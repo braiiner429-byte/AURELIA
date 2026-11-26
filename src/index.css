@@ -17,3 +17,47 @@
     font-family: 'Montserrat', system-ui, sans-serif;
   }
 }
+
+@keyframes aureviaFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes aureviaEditorialReveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes aureviaGoldShimmer {
+  0%,
+  100% {
+    box-shadow: 0 12px 32px rgba(197, 160, 89, 0.14);
+  }
+  50% {
+    box-shadow: 0 16px 38px rgba(197, 160, 89, 0.28);
+  }
+}
+
+.anim-subtle_fade {
+  animation: aureviaFadeIn 0.55s ease-out both;
+}
+
+.anim-editorial_reveal {
+  animation: aureviaEditorialReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.anim-gold_shimmer {
+  animation: aureviaFadeIn 0.55s ease-out both, aureviaGoldShimmer 4.5s ease-in-out infinite;
+}

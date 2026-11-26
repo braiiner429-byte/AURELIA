@@ -1,11 +1,18 @@
+import { optimizeImageForMobile } from '@/lib/imageOptimizer';
 import { getSupabaseClient, PRIVATE_STORAGE_BUCKET } from '@/lib/supabase';
 import type {
   EnabledModules,
   EventAssetRecord,
+  EventConfigVersionRecord,
   EventFormValues,
   EventRecord,
   ThemeConfig,
 } from '@/types/event.types';
+import {
+  createDefaultInvitationConfig,
+  type InvitationConfig,
+  type TemplateId,
+} from '@/types/template.types';
 
 export interface EventAssetWithUrl extends EventAssetRecord {
   signedUrl: string | null;
@@ -24,8 +31,11 @@ export interface GuestEventPayload {
   venue_address: string;
   maps_url: string;
   dress_code: string;
+  template_id: TemplateId;
   theme_config: ThemeConfig;
   enabled_modules: EnabledModules;
+  published_config: Record<string, unknown> | null;
+  published_version: number;
   require_guest_pin: boolean;
   access_granted: boolean;
 }
@@ -58,8 +68,30 @@ export async function createEvent(
   values: EventFormValues,
   themeConfig: ThemeConfig,
   enabledModules: EnabledModules,
+  templateId: TemplateId = 'luxury_classic',
 ): Promise<EventRecord> {
   const supabase = getSupabaseClient();
+  const isoDate = values.event_date ? new Date(values.event_date).toISOString() : null;
+  const initialDraft = createDefaultInvitationConfig(templateId, {
+    title: values.title,
+    subtitle: values.subtitle,
+    honorees: values.title,
+    eventType: values.event_type,
+    eventDate: isoDate,
+    timezone: values.timezone,
+    location: {
+      venueName: values.venue_name,
+      address: values.venue_address,
+      googleMapsUrl: values.maps_url,
+      wazeUrl: '',
+    },
+    dressCode: {
+      title: values.dress_code || 'Etiqueta Formal',
+      description: '',
+      paletteNotes: '',
+    },
+  });
+
   const { data, error } = await supabase
     .from('events')
     .insert({
@@ -69,14 +101,21 @@ export async function createEvent(
       subtitle: values.subtitle,
       event_type: values.event_type,
       status: values.status,
-      event_date: values.event_date ? new Date(values.event_date).toISOString() : null,
+      event_date: isoDate,
       timezone: values.timezone,
       venue_name: values.venue_name,
       venue_address: values.venue_address,
       maps_url: values.maps_url,
       dress_code: values.dress_code,
+      template_id: templateId,
       theme_config: themeConfig,
       enabled_modules: enabledModules,
+      draft_config: initialDraft as unknown as Record<string, unknown>,
+      published_config:
+        values.status === 'published' || values.status === 'live'
+          ? (initialDraft as unknown as Record<string, unknown>)
+          : null,
+      published_version: values.status === 'published' || values.status === 'live' ? 1 : 0,
       is_test_data: values.is_test_data,
     })
     .select('*')
@@ -100,6 +139,105 @@ export async function updateEvent(
 
   if (error) throw error;
   return data as EventRecord;
+}
+
+export async function saveEventDraft(
+  eventId: string,
+  draftConfig: InvitationConfig,
+  metadata: {
+    slug: string;
+    is_test_data?: boolean;
+    enabled_modules?: EnabledModules;
+  },
+  recordVersion = true,
+): Promise<EventRecord> {
+  const supabase = getSupabaseClient();
+  const metadataPayload: Record<string, unknown> = {
+    title: draftConfig.title,
+    subtitle: draftConfig.subtitle,
+    slug: metadata.slug,
+    event_type: draftConfig.eventType,
+    event_date: draftConfig.eventDate ? new Date(draftConfig.eventDate).toISOString() : '',
+    timezone: draftConfig.timezone,
+    venue_name: draftConfig.location.venueName,
+    venue_address: draftConfig.location.address,
+    maps_url: draftConfig.location.googleMapsUrl,
+    dress_code: draftConfig.dressCode.title,
+    template_id: draftConfig.templateId,
+    theme_config: {
+      preset:
+        draftConfig.templateId === 'royal_emerald'
+          ? 'aurevia_emerald'
+          : draftConfig.templateId === 'golden_night'
+            ? 'aurevia_graphite'
+            : 'aurevia_champagne',
+      primaryColor: draftConfig.theme.primaryColor,
+      accentColor: draftConfig.theme.accentColor,
+      backgroundColor: draftConfig.theme.backgroundColor,
+      textColor: draftConfig.theme.textColor,
+      fontHeading: draftConfig.theme.fontHeading,
+      fontBody: draftConfig.theme.fontBody,
+    },
+  };
+
+  if (metadata.is_test_data !== undefined) {
+    metadataPayload.is_test_data = metadata.is_test_data;
+  }
+  if (metadata.enabled_modules) {
+    metadataPayload.enabled_modules = metadata.enabled_modules;
+  }
+
+  const { data, error } = await supabase.rpc('save_event_draft', {
+    p_event_id: eventId,
+    p_metadata: metadataPayload,
+    p_draft_config: draftConfig as unknown as Record<string, unknown>,
+    p_record_version: recordVersion,
+  });
+
+  if (error) throw error;
+  return data as EventRecord;
+}
+
+export async function publishEvent(eventId: string): Promise<EventRecord> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('publish_event', {
+    p_event_id: eventId,
+  });
+  if (error) throw error;
+  return data as EventRecord;
+}
+
+export async function unpublishEvent(eventId: string): Promise<EventRecord> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('unpublish_event', {
+    p_event_id: eventId,
+  });
+  if (error) throw error;
+  return data as EventRecord;
+}
+
+export async function getEventPreviewForOwner(eventId: string): Promise<EventRecord> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('get_event_preview_for_owner', {
+    p_event_id: eventId,
+  });
+  if (error) throw error;
+  return data as EventRecord;
+}
+
+export async function listEventConfigVersions(
+  eventId: string,
+): Promise<EventConfigVersionRecord[]> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase
+    .from('event_config_versions')
+    .select('*')
+    .eq('event_id', eventId)
+    .order('version_number', { ascending: false })
+    .limit(15);
+
+  if (error) throw error;
+  return (data ?? []) as EventConfigVersionRecord[];
 }
 
 export async function duplicateEvent(
@@ -151,21 +289,28 @@ export async function uploadPrivateEventAsset(
   file: File,
   kind: EventAssetRecord['asset_kind'],
 ): Promise<EventAssetWithUrl> {
-  if (!ALLOWED_ASSET_MIMES.includes(file.type)) {
+  let fileToUpload = file;
+  if (file.type.startsWith('image/')) {
+    const maxWidth = kind === 'brand_logo' ? 600 : kind === 'hero_cover' ? 1280 : 960;
+    fileToUpload = await optimizeImageForMobile(file, { maxWidth, quality: 0.84 });
+  }
+
+  if (!ALLOWED_ASSET_MIMES.includes(fileToUpload.type)) {
     throw new Error('Formato no permitido. Solo se aceptan JPEG, PNG, WebP o PDF.');
   }
-  if (file.size <= 0 || file.size > MAX_ASSET_BYTES) {
+  if (fileToUpload.size <= 0 || fileToUpload.size > MAX_ASSET_BYTES) {
     throw new Error('El archivo debe pesar máximo 10 MB.');
   }
 
   const supabase = getSupabaseClient();
-  const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
+  const ext =
+    fileToUpload.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'bin';
   const storagePath = `${eventId}/${kind}/${crypto.randomUUID()}.${ext}`;
 
   const { error: uploadError } = await supabase.storage
     .from(PRIVATE_STORAGE_BUCKET)
-    .upload(storagePath, file, {
-      contentType: file.type,
+    .upload(storagePath, fileToUpload, {
+      contentType: fileToUpload.type,
       upsert: false,
     });
 
@@ -178,8 +323,8 @@ export async function uploadPrivateEventAsset(
       uploaded_by: userId,
       storage_path: storagePath,
       asset_kind: kind,
-      mime_type: file.type,
-      file_size: file.size,
+      mime_type: fileToUpload.type,
+      file_size: fileToUpload.size,
     })
     .select('*')
     .single();
@@ -199,6 +344,28 @@ export async function uploadPrivateEventAsset(
   };
 }
 
+export async function resolveSignedUrlsForPaths(
+  paths: Array<string | null | undefined>,
+): Promise<Record<string, string>> {
+  const uniquePaths = Array.from(new Set(paths.filter((p): p is string => Boolean(p))));
+  if (uniquePaths.length === 0) return {};
+
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.storage
+    .from(PRIVATE_STORAGE_BUCKET)
+    .createSignedUrls(uniquePaths, 3600);
+
+  if (error || !data) return {};
+
+  const result: Record<string, string> = {};
+  data.forEach((item) => {
+    if (item.path && item.signedUrl) {
+      result[item.path] = item.signedUrl;
+    }
+  });
+  return result;
+}
+
 export async function listEventAssetsWithSignedUrls(
   eventId: string,
 ): Promise<EventAssetWithUrl[]> {
@@ -213,25 +380,11 @@ export async function listEventAssetsWithSignedUrls(
   const rows = (data ?? []) as EventAssetRecord[];
   if (rows.length === 0) return [];
 
-  const paths = rows.map((r) => r.storage_path);
-  const { data: signedUrls, error: signErr } = await supabase.storage
-    .from(PRIVATE_STORAGE_BUCKET)
-    .createSignedUrls(paths, 3600);
-
-  if (signErr) {
-    return rows.map((r) => ({ ...r, signedUrl: null }));
-  }
-
-  const urlMap = new Map<string, string>();
-  (signedUrls ?? []).forEach((item) => {
-    if (item.path && item.signedUrl) {
-      urlMap.set(item.path, item.signedUrl);
-    }
-  });
+  const urlMap = await resolveSignedUrlsForPaths(rows.map((r) => r.storage_path));
 
   return rows.map((r) => ({
     ...r,
-    signedUrl: urlMap.get(r.storage_path) ?? null,
+    signedUrl: urlMap[r.storage_path] ?? null,
   }));
 }
 
@@ -240,6 +393,16 @@ export async function deletePrivateEventAsset(asset: EventAssetRecord): Promise<
   const { error: dbErr } = await supabase.from('event_assets').delete().eq('id', asset.id);
   if (dbErr) throw dbErr;
   await supabase.storage.from(PRIVATE_STORAGE_BUCKET).remove([asset.storage_path]);
+}
+
+export async function deletePrivateAssetByPath(eventId: string, storagePath: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  await supabase
+    .from('event_assets')
+    .delete()
+    .eq('event_id', eventId)
+    .eq('storage_path', storagePath);
+  await supabase.storage.from(PRIVATE_STORAGE_BUCKET).remove([storagePath]);
 }
 
 export async function validateGuestEventAccess(

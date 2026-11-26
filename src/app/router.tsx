@@ -4,6 +4,7 @@ import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { DashboardPage } from '@/features/dashboard/DashboardPage';
 import { EventCreatePage } from '@/features/events/pages/EventCreatePage';
 import { EventDirectorPage } from '@/features/events/pages/EventDirectorPage';
+import { EventPrivatePreviewPage } from '@/features/events/pages/EventPrivatePreviewPage';
 import { HomePage } from '@/features/public/HomePage';
 import { PublicEventGatePage } from '@/features/public/PublicEventGatePage';
 
@@ -30,6 +31,10 @@ export const router = createBrowserRouter([
       {
         path: '/admin/events/:eventId',
         element: <EventDirectorPage />,
+      },
+      {
+        path: '/admin/events/:eventId/preview',
+        element: <EventPrivatePreviewPage />,
       },
     ],
   },

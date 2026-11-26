@@ -1,42 +1,58 @@
 # AUREVIA — Plataforma Multi-Evento de Invitaciones Digitales
 
-> **Fase 1 (Completada y Verificada):** Infraestructura, Autenticación Administrativa, Base de Datos PostgreSQL con RLS, Storage Privado y Administrador Multi-Evento.
+> **Fase 1 & Fase 2 (Completadas y Verificadas):** Infraestructura, Autenticación, Base de Datos con RLS, Storage Privado, Administrador Multi-Evento y **Motor Universal de Plantillas Personalizables**.
 
 ---
 
 ## 1. Stack Tecnológico
 
 - **Frontend:** React 18 + TypeScript + Vite 5
-- **Estilos:** Tailwind CSS 3 + Tokens de diseño (`Marfil #FAF7F2`, `Oro Champaña #C5A059`, `Verde Esmeralda Profundo #14261F`, `Grafito #1F2421`)
+- **Estilos:** Tailwind CSS 3 + CSS Variables dinámicas (`Marfil #FAF7F2`, `Oro Champaña #C5A059`, `Verde Esmeralda Profundo #14261F`, `Grafito #1F2421`)
 - **Enrutamiento:** React Router v6
 - **Estado Remoto / Caché:** TanStack Query v5
-- **Backend / Datos / Auth / Storage:** Supabase (`aurevia-platform`, PostgreSQL 17, RLS, Auth + Anonymous Auth, Storage Privado)
+- **Validación:** Zod + Tipado estricto TypeScript
+- **QR:** `qrcode` (generación local PNG y SVG)
+- **Backend / Datos / Auth / Storage:** Supabase (`aurevia-platform`, PostgreSQL 17, RLS, Auth + Anonymous Auth, Storage Privado con URLs firmadas)
 - **Despliegue:** GitHub + Netlify (`netlify.toml`)
 
-Consulta el análisis previo y el plan por fases completo en [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
+Consulta el análisis previo y la arquitectura detallada por fases en [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
 
 ---
 
-## 2. Requisitos Previos
+## 2. Funcionalidades Implementadas (Fases 1 y 2)
 
-- **Node.js LTS** (`v26.13.1` verificado) y **npm** (`11.20.0` verificado)
-- **Supabase CLI** (incluido como dependencia de desarrollo `supabase@3.4.0` vía `npx supabase`)
-- Cuenta en [Supabase](https://supabase.com)
-- Cuenta en [GitHub](https://github.com) y [Netlify](https://www.netlify.com)
+### Fase 1: Núcleo Multi-Evento y Seguridad
+- Autenticación administrativa (`/admin/login`) con bloqueo estricto para sesiones no autorizadas o anónimas en `/admin/*`.
+- Dashboard central (`/admin`) con métricas, filtros por estado, búsqueda y carga controlada de datos `[TEST]`.
+- Creación (`/admin/events/new`), edición, duplicación segura (`duplicate_event` RPC), eliminación y PIN opcional con hash SHA-256 (`set_event_access_pin`).
+- Bucket privado `aurevia-private` (`public = false`) aislado por prefijo `<event_id>/...` y servido mediante URLs firmadas.
+
+### Fase 2: Motor Universal de Plantillas y Editor Visual
+- **Editor Visual Split-Screen (`/admin/events/:eventId`):** Panel de configuración por pestañas + vista previa en vivo con selector **Móvil / Desktop**.
+- **3 Plantillas Comerciales Configurables:**
+  1. **Luxury Classic** (Bodas: marfil, oro champaña y tipografía serif).
+  2. **Royal Emerald** (XV Años: verde esmeralda profundo, dorado metálico y ornamentos botánicos discretos).
+  3. **Golden Night** (Cumpleaños y Aniversarios: negro, grafito y dorado elegante).
+- **10 Componentes Universales Reutilizables:** `EventCover`, `EventCountdown`, `EventMessage`, `EventLocation`, `EventSchedule`, `EventDressCode`, `EventGiftInfo`, `EventGallery`, `EventRSVP` (punto de extensión Fase 3) y `EventFooter`.
+- **Personalización Total sin Código:** Colores, tipografías, animaciones, fotografías optimizadas para móvil (`imageOptimizer.ts`), logotipo/monograma, cronograma dinámico, código de vestimenta, regalos, activación y reordenamiento de secciones.
+- **Separación Borrador vs Publicación + Versionado:** Guardar borrador (`save_event_draft`), Vista Previa Privada (`/admin/events/:eventId/preview`), Publicar (`publish_event`), Despublicar (`unpublish_event`), historial en `event_config_versions`, enlace público y código QR descargable en PNG/SVG.
 
 ---
 
-## 3. Configuración Local y Comandos
+## 3. Requisitos Previos y Comandos Locales
 
-### Paso 1: Instalar dependencias
+- **Node.js LTS** (`v26.13.1` verificado), **npm** (`11.20.0`), **Git** (`2.56.1`) y **Supabase CLI** (`supabase@3.4.0` vía `npx supabase`).
+
 ```bash
 cd C:\Users\braiiner\.gemini\antigravity\scratch\aurevia
 npm install
+npm run dev       # Servidor local Vite en http://localhost:5173
+npm run typecheck # Verificación TypeScript (tsc --noEmit)
+npm run build     # Typecheck + compilación de producción en dist/
 ```
 *(En Windows PowerShell con política de scripts restringida, utiliza `npm.cmd` y `npx.cmd` o ejecuta desde CMD / Git Bash).*
 
-### Paso 2: Variables de entorno (`.env.local`)
-El archivo `.env.local` (excluido por `.gitignore`) utiliza las siguientes variables públicas del proyecto `aurevia-platform` (`xaqlpbtobdnqpooostfd`):
+### Variables de entorno (`.env.local`, excluido por `.gitignore`)
 ```env
 VITE_SUPABASE_URL=https://xaqlpbtobdnqpooostfd.supabase.co
 VITE_SUPABASE_ANON_KEY=<Publishable Key de Supabase>
@@ -45,36 +61,20 @@ VITE_PUBLIC_SITE_URL=http://localhost:5173
 ```
 > **Regla estricta de seguridad:** Nunca agregues `SUPABASE_SERVICE_ROLE_KEY` ni contraseñas privadas en variables `VITE_*` o archivos versionados.
 
-### Paso 3: Comandos disponibles
-- `npm run dev` — Inicia servidor local Vite (`http://localhost:5173`)
-- `npm run typecheck` — Verifica tipos estrictos con `tsc --noEmit`
-- `npm run build` — Verifica TypeScript y genera compilación de producción en `dist/`
-- `npm run preview` — Previsualiza el bundle `dist/` localmente
-
 ---
 
-## 4. Configuración de Supabase y Migraciones
+## 4. Migraciones de Supabase Aplicadas (`supabase/migrations/`)
 
 Proyecto vinculado: **`aurevia-platform`** (`xaqlpbtobdnqpooostfd`, región `us-east-1`, plan Free).
 
-### Migraciones aplicadas en `supabase/migrations/`
-1. `20261126000001_phase1_core_schema_and_rls.sql`
-   - Tablas con RLS activo: `profiles`, `events`, `event_security_settings`, `event_guest_access`, `event_assets`.
-   - Funciones y RPCs `SECURITY DEFINER`: `is_superadmin`, `is_organizer`, `is_event_owner`, `has_event_guest_access`, `set_event_access_pin`, `validate_and_grant_guest_access`, `duplicate_event`.
-   - Bucket privado `aurevia-private` (`public = FALSE`, límite `10 MB`, MIME `image/jpeg`, `image/png`, `image/webp`, `application/pdf`).
-2. `20261126000002_phase1_test_seed.sql`
-   - Función `seed_aurevia_test_events(owner_id)` para generar datos claramente marcados con `is_test_data = TRUE` y prefijo `[TEST]`.
-3. `20261126000003_grant_authenticated_privileges.sql`
-   - Privilegios mínimos (`GRANT`) para el rol `authenticated`, revocación directa de `anon` / `PUBLIC` sobre tablas sensibles y endurecimiento de `seed_aurevia_test_events`.
-4. `20261126000004_promote_primary_admin_and_seed_test_event.sql`
-   - Promoción idempotente de `braiiner429@gmail.com` a `superadmin` y siembra de los eventos `[TEST]` (`test-boda-valeria-alejandro` y `test-xv-valentina-luxury`).
-5. `20261126000005_fix_rpc_ambiguity_and_update_rls.sql`
-   - Corrección de ambigüedad PL/pgSQL (`#variable_conflict use_column`) en `validate_and_grant_guest_access` y trigger `prevent_event_owner_change()` para actualizaciones seguras en `events`.
+1. `20261126000001_phase1_core_schema_and_rls.sql` — Tablas base, RLS, RPCs y bucket `aurevia-private`.
+2. `20261126000002_phase1_test_seed.sql` — Siembra controlada `[TEST]`.
+3. `20261126000003_grant_authenticated_privileges.sql` — Privilegios mínimos para `authenticated` y revocación directa de `anon`.
+4. `20261126000004_promote_primary_admin_and_seed_test_event.sql` — Promoción idempotente de `braiiner429@gmail.com` a `superadmin`.
+5. `20261126000005_fix_rpc_ambiguity_and_update_rls.sql` — Corrección en `validate_and_grant_guest_access` y trigger `prevent_event_owner_change`.
+6. `20261126000006_phase2_templates_and_versioning.sql` — Columnas `template_id`, `draft_config`, `published_config`, `published_version`, tabla `event_config_versions`, y RPCs `save_event_draft`, `publish_event`, `unpublish_event` y `get_event_preview_for_owner`.
 
-### Comandos útiles de Supabase CLI
 ```bash
-npx supabase login
-npx supabase link --project-ref xaqlpbtobdnqpooostfd
 npx supabase migration list --remote
 npx supabase db push --remote --dry-run
 npx supabase db push --remote --yes
@@ -84,17 +84,6 @@ npx supabase db push --remote --yes
 
 ## 5. Despliegue en GitHub + Netlify
 
-1. Instala Git si aún no está presente en el equipo, inicializa el repositorio y súbelo a GitHub:
-   ```bash
-   git init
-   git add .
-   git commit -m "feat(phase1): AUREVIA core multi-event infrastructure, auth, RLS and admin"
-   git branch -M main
-   git remote add origin https://github.com/TU-USUARIO/aurevia.git
-   git push -u origin main
-   ```
-2. En **Netlify > Add new project > Import from Git**:
-   - Build command: `npm run build`
-   - Publish directory: `dist` (configurado en `netlify.toml`).
-   - Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_APP_NAME=AUREVIA`.
+1. Crea un repositorio en GitHub y vincula el remoto (`git remote add origin ... && git push -u origin main`).
+2. En **Netlify > Import from Git**: Build command `npm run build`, Publish directory `dist` (`netlify.toml`), Environment variables `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_APP_NAME=AUREVIA`.
 3. En Supabase **Authentication > URL Configuration**, agrega `https://tu-sitio.netlify.app/**` en **Redirect URLs**.

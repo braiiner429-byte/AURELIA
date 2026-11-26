@@ -1,0 +1,388 @@
+import { z } from 'zod';
+import type { EventRecord, EventType } from './event.types';
+
+export type TemplateId = 'luxury_classic' | 'royal_emerald' | 'golden_night';
+export type AnimationStyle = 'none' | 'subtle_fade' | 'editorial_reveal' | 'gold_shimmer';
+export type SectionId =
+  | 'cover'
+  | 'countdown'
+  | 'message'
+  | 'location'
+  | 'schedule'
+  | 'dress_code'
+  | 'gift_info'
+  | 'gallery'
+  | 'rsvp'
+  | 'footer';
+
+export const SECTION_LABELS: Record<SectionId, string> = {
+  cover: 'Portada Principal',
+  countdown: 'Cuenta Regresiva',
+  message: 'Mensaje Personalizado',
+  location: 'Ubicación y Mapas',
+  schedule: 'Cronograma',
+  dress_code: 'Código de Vestimenta',
+  gift_info: 'Información de Regalos',
+  gallery: 'Galería de Portada',
+  rsvp: 'Confirmación RSVP (Extensión Fase 3)',
+  footer: 'Pie de Invitación',
+};
+
+export const invitationThemeSchema = z.object({
+  primaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color hexadecimal inválido'),
+  secondaryColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color hexadecimal inválido'),
+  accentColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color hexadecimal inválido'),
+  backgroundColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color hexadecimal inválido'),
+  surfaceColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color hexadecimal inválido'),
+  textColor: z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Color hexadecimal inválido'),
+  fontHeading: z.string().min(2).max(80),
+  fontBody: z.string().min(2).max(80),
+});
+
+export type InvitationThemeTokens = z.infer<typeof invitationThemeSchema>;
+
+const safeUrlSchema = z
+  .string()
+  .trim()
+  .refine((v) => v === '' || v.startsWith('https://') || v.startsWith('http://'), {
+    message: 'La URL debe comenzar con https:// o http://',
+  });
+
+export const scheduleItemSchema = z.object({
+  id: z.string().min(1),
+  time: z.string().trim().min(1).max(30),
+  title: z.string().trim().min(1).max(100),
+  description: z.string().trim().max(220).default(''),
+});
+
+export const galleryPhotoSchema = z.object({
+  id: z.string().min(1),
+  storagePath: z.string().min(1),
+  caption: z.string().trim().max(120).default(''),
+});
+
+export const sectionConfigItemSchema = z.object({
+  id: z.enum([
+    'cover',
+    'countdown',
+    'message',
+    'location',
+    'schedule',
+    'dress_code',
+    'gift_info',
+    'gallery',
+    'rsvp',
+    'footer',
+  ]),
+  enabled: z.boolean(),
+});
+
+export const invitationConfigSchema = z.object({
+  templateId: z.enum(['luxury_classic', 'royal_emerald', 'golden_night']),
+  honorees: z.string().trim().min(2, 'Ingresa el nombre de los homenajeados').max(120),
+  title: z.string().trim().min(2, 'Ingresa el título del evento').max(140),
+  subtitle: z.string().trim().max(160).default(''),
+  description: z.string().trim().max(600).default(''),
+  eventType: z.enum(['wedding', 'quinceanera', 'birthday_vip', 'corporate', 'other']),
+  eventDate: z.string().nullable().default(null),
+  timezone: z.string().min(2).default('America/Bogota'),
+  monogram: z.string().trim().max(12).default(''),
+  heroPhotoPath: z.string().nullable().default(null),
+  logoPath: z.string().nullable().default(null),
+  theme: invitationThemeSchema,
+  location: z.object({
+    venueName: z.string().trim().max(160).default(''),
+    address: z.string().trim().max(240).default(''),
+    googleMapsUrl: safeUrlSchema.default(''),
+    wazeUrl: safeUrlSchema.default(''),
+  }),
+  dressCode: z.object({
+    title: z.string().trim().max(120).default('Etiqueta Formal'),
+    description: z.string().trim().max(300).default(''),
+    paletteNotes: z.string().trim().max(220).default(''),
+  }),
+  giftInfo: z.object({
+    title: z.string().trim().max(120).default('Mesa de Regalos / Lluvia de Sobres'),
+    description: z.string().trim().max(320).default(''),
+    note: z.string().trim().max(240).default(''),
+  }),
+  schedule: z.array(scheduleItemSchema).max(12),
+  customMessages: z.object({
+    welcomeTitle: z.string().trim().max(120).default('Bienvenidos a Nuestra Celebración'),
+    welcomeBody: z.string().trim().max(600).default(''),
+    footerNote: z.string().trim().max(200).default('Con cariño, esperamos contar con tu presencia.'),
+  }),
+  galleryPhotos: z.array(galleryPhotoSchema).max(12),
+  animationStyle: z.enum(['none', 'subtle_fade', 'editorial_reveal', 'gold_shimmer']),
+  sections: z.array(sectionConfigItemSchema),
+});
+
+export type InvitationConfig = z.infer<typeof invitationConfigSchema>;
+
+export const DEFAULT_SECTIONS_ORDER: Array<{ id: SectionId; enabled: boolean }> = [
+  { id: 'cover', enabled: true },
+  { id: 'countdown', enabled: true },
+  { id: 'message', enabled: true },
+  { id: 'location', enabled: true },
+  { id: 'schedule', enabled: true },
+  { id: 'dress_code', enabled: true },
+  { id: 'gift_info', enabled: true },
+  { id: 'gallery', enabled: true },
+  { id: 'rsvp', enabled: false },
+  { id: 'footer', enabled: true },
+];
+
+export type TemplatePresetDefinition = {
+  id: TemplateId;
+  name: string;
+  occasion: string;
+  description: string;
+  suggestedEventType: EventType;
+  hasBotanicalAccents: boolean;
+  isDarkTheme: boolean;
+  theme: InvitationThemeTokens;
+  defaultCopy: {
+    title: string;
+    subtitle: string;
+    honorees: string;
+    monogram: string;
+    welcomeTitle: string;
+    welcomeBody: string;
+    dressCodeTitle: string;
+    dressCodeDescription: string;
+    giftTitle: string;
+    giftDescription: string;
+  };
+};
+
+export const TEMPLATE_PRESETS: Record<TemplateId, TemplatePresetDefinition> = {
+  luxury_classic: {
+    id: 'luxury_classic',
+    name: 'Luxury Classic',
+    occasion: 'Bodas',
+    description: 'Estética editorial en marfil, oro champaña y tipografía serif clásica.',
+    suggestedEventType: 'wedding',
+    hasBotanicalAccents: false,
+    isDarkTheme: false,
+    theme: {
+      primaryColor: '#1F2421',
+      secondaryColor: '#5C6660',
+      accentColor: '#C5A059',
+      backgroundColor: '#FAF7F2',
+      surfaceColor: '#FFFFFF',
+      textColor: '#1F2421',
+      fontHeading: 'Cormorant Garamond',
+      fontBody: 'Montserrat',
+    },
+    defaultCopy: {
+      title: 'Nuestra Boda',
+      subtitle: 'Uniendo nuestras vidas para siempre',
+      honorees: 'Sofía & Sebastián',
+      monogram: 'S & S',
+      welcomeTitle: 'El Comienzo de Nuestro Siempre',
+      welcomeBody:
+        'Hay momentos en la vida que merecen ser compartidos con quienes más amamos. Acompáñanos a celebrar el día en que decimos sí para toda la vida.',
+      dressCodeTitle: 'Etiqueta Rigurosa / Formal',
+      dressCodeDescription: 'Traje formal oscuro o vestido largo de noche.',
+      giftTitle: 'Lluvia de Sobres',
+      giftDescription:
+        'Tu presencia es nuestro mejor regalo. Si deseas brindarnos un detalle adicional, habrá un cofre especial en la recepción.',
+    },
+  },
+  royal_emerald: {
+    id: 'royal_emerald',
+    name: 'Royal Emerald',
+    occasion: 'XV Años',
+    description: 'Verde esmeralda profundo, dorado metálico y detalles botánicos discretos.',
+    suggestedEventType: 'quinceanera',
+    hasBotanicalAccents: true,
+    isDarkTheme: false,
+    theme: {
+      primaryColor: '#14261F',
+      secondaryColor: '#1F3A30',
+      accentColor: '#D4AF37',
+      backgroundColor: '#FAF7F2',
+      surfaceColor: '#FFFFFF',
+      textColor: '#14261F',
+      fontHeading: 'Cinzel',
+      fontBody: 'Montserrat',
+    },
+    defaultCopy: {
+      title: 'Mis XV Años',
+      subtitle: 'Una Noche Real e Inolvidable',
+      honorees: 'Valentina Morales',
+      monogram: 'XV · V',
+      welcomeTitle: 'Una Nueva Etapa Comienza',
+      welcomeBody:
+        'Con la bendición de Dios y el amor de mi familia, te invito a vivir conmigo una noche llena de magia, música y alegría.',
+      dressCodeTitle: 'Gala / Etiqueta Juvenil',
+      dressCodeDescription:
+        'Vestimenta formal elegante. Reservamos el verde esmeralda para la quinceañera.',
+      giftTitle: 'Cofre de Deseos',
+      giftDescription:
+        'Tu compañía hace mágica esta noche; si deseas obsequiar un detalle, dispondremos de lluvia de sobres.',
+    },
+  },
+  golden_night: {
+    id: 'golden_night',
+    name: 'Golden Night',
+    occasion: 'Cumpleaños y Aniversarios',
+    description: 'Atmósfera nocturna en negro, grafito y dorado metálico elegante.',
+    suggestedEventType: 'birthday_vip',
+    hasBotanicalAccents: false,
+    isDarkTheme: true,
+    theme: {
+      primaryColor: '#D4AF37',
+      secondaryColor: '#252A34',
+      accentColor: '#D4AF37',
+      backgroundColor: '#0C0E12',
+      surfaceColor: '#161922',
+      textColor: '#F5F2EB',
+      fontHeading: 'Cinzel',
+      fontBody: 'Montserrat',
+    },
+    defaultCopy: {
+      title: 'Celebración Golden Night',
+      subtitle: 'Gala de Aniversario & Cumpleaños',
+      honorees: 'Roberto Morales · 50 Años',
+      monogram: '50 · RM',
+      welcomeTitle: 'Brindemos por Medio Siglo',
+      welcomeBody:
+        'Una trayectoria de vida, sueños cumplidos y grandes amistades merece celebrarse en grande bajo las luces de una noche inolvidable.',
+      dressCodeTitle: 'Black Tie / Cóctel Nocturno',
+      dressCodeDescription: 'Traje oscuro, cóctel elegante o acentos dorados.',
+      giftTitle: 'Tu Presencia es el Mejor Brindis',
+      giftDescription:
+        'No se requiere obsequio material; el verdadero regalo es compartir la pista y la copa en alto.',
+    },
+  },
+};
+
+export function createDefaultInvitationConfig(
+  templateId: TemplateId = 'luxury_classic',
+  overrides?: Partial<InvitationConfig>,
+): InvitationConfig {
+  const preset = TEMPLATE_PRESETS[templateId];
+  return {
+    templateId,
+    honorees: overrides?.honorees ?? preset.defaultCopy.honorees,
+    title: overrides?.title ?? preset.defaultCopy.title,
+    subtitle: overrides?.subtitle ?? preset.defaultCopy.subtitle,
+    description: overrides?.description ?? '',
+    eventType: overrides?.eventType ?? preset.suggestedEventType,
+    eventDate: overrides?.eventDate ?? null,
+    timezone: overrides?.timezone ?? 'America/Bogota',
+    monogram: overrides?.monogram ?? preset.defaultCopy.monogram,
+    heroPhotoPath: overrides?.heroPhotoPath ?? null,
+    logoPath: overrides?.logoPath ?? null,
+    theme: overrides?.theme ?? { ...preset.theme },
+    location: overrides?.location ?? {
+      venueName: '',
+      address: '',
+      googleMapsUrl: '',
+      wazeUrl: '',
+    },
+    dressCode: overrides?.dressCode ?? {
+      title: preset.defaultCopy.dressCodeTitle,
+      description: preset.defaultCopy.dressCodeDescription,
+      paletteNotes: '',
+    },
+    giftInfo: overrides?.giftInfo ?? {
+      title: preset.defaultCopy.giftTitle,
+      description: preset.defaultCopy.giftDescription,
+      note: '',
+    },
+    schedule: overrides?.schedule ?? [
+      { id: 'sch-1', time: '18:00', title: 'Recepción de Invitados', description: 'Cóctel de bienvenida en jardín.' },
+      { id: 'sch-2', time: '19:30', title: 'Ceremonia & Brindis', description: 'Momento central de la noche.' },
+      { id: 'sch-3', time: '21:00', title: 'Cena y Celebración', description: 'Música en vivo y pista abierta.' },
+    ],
+    customMessages: overrides?.customMessages ?? {
+      welcomeTitle: preset.defaultCopy.welcomeTitle,
+      welcomeBody: preset.defaultCopy.welcomeBody,
+      footerNote: 'Gracias por formar parte de este capítulo tan especial.',
+    },
+    galleryPhotos: overrides?.galleryPhotos ?? [],
+    animationStyle: overrides?.animationStyle ?? 'subtle_fade',
+    sections: overrides?.sections ?? DEFAULT_SECTIONS_ORDER.map((s) => ({ ...s })),
+  };
+}
+
+export function resolveInvitationConfig(
+  event: Pick<
+    EventRecord,
+    | 'template_id'
+    | 'title'
+    | 'subtitle'
+    | 'event_type'
+    | 'event_date'
+    | 'timezone'
+    | 'venue_name'
+    | 'venue_address'
+    | 'maps_url'
+    | 'dress_code'
+    | 'theme_config'
+  >,
+  rawConfig?: Record<string, unknown> | null,
+): InvitationConfig {
+  const tid = ((rawConfig?.templateId as TemplateId | undefined) ??
+    event.template_id ??
+    'luxury_classic') as TemplateId;
+  const base = createDefaultInvitationConfig(tid, {
+    title: event.title,
+    subtitle: event.subtitle,
+    honorees: event.title.replace(/^\[TEST\]\s*/i, ''),
+    eventType: event.event_type,
+    eventDate: event.event_date,
+    timezone: event.timezone,
+    location: {
+      venueName: event.venue_name,
+      address: event.venue_address,
+      googleMapsUrl: event.maps_url,
+      wazeUrl: '',
+    },
+    dressCode: {
+      title: event.dress_code || TEMPLATE_PRESETS[tid].defaultCopy.dressCodeTitle,
+      description: TEMPLATE_PRESETS[tid].defaultCopy.dressCodeDescription,
+      paletteNotes: '',
+    },
+    theme: {
+      ...TEMPLATE_PRESETS[tid].theme,
+      primaryColor: event.theme_config?.primaryColor || TEMPLATE_PRESETS[tid].theme.primaryColor,
+      accentColor: event.theme_config?.accentColor || TEMPLATE_PRESETS[tid].theme.accentColor,
+      backgroundColor: event.theme_config?.backgroundColor || TEMPLATE_PRESETS[tid].theme.backgroundColor,
+      textColor: event.theme_config?.textColor || TEMPLATE_PRESETS[tid].theme.textColor,
+      fontHeading: event.theme_config?.fontHeading || TEMPLATE_PRESETS[tid].theme.fontHeading,
+      fontBody: event.theme_config?.fontBody || TEMPLATE_PRESETS[tid].theme.fontBody,
+    },
+  });
+
+  if (!rawConfig || Object.keys(rawConfig).length === 0) {
+    return base;
+  }
+
+  const parsed = invitationConfigSchema.safeParse({
+    ...base,
+    ...rawConfig,
+    theme: { ...base.theme, ...(rawConfig.theme as object | undefined) },
+    location: { ...base.location, ...(rawConfig.location as object | undefined) },
+    dressCode: { ...base.dressCode, ...(rawConfig.dressCode as object | undefined) },
+    giftInfo: { ...base.giftInfo, ...(rawConfig.giftInfo as object | undefined) },
+    customMessages: {
+      ...base.customMessages,
+      ...(rawConfig.customMessages as object | undefined),
+    },
+  });
+
+  if (parsed.success) {
+    // Ensure all 10 known sections exist if older configs missed any
+    const known = new Set(parsed.data.sections.map((s) => s.id));
+    const missing = DEFAULT_SECTIONS_ORDER.filter((d) => !known.has(d.id));
+    return {
+      ...parsed.data,
+      sections: [...parsed.data.sections, ...missing],
+    };
+  }
+
+  return base;
+}

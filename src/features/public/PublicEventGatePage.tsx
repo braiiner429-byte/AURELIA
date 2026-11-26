@@ -1,20 +1,22 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { useParams } from 'react-router-dom';
-import { Calendar, Lock, MapPin, ShieldCheck } from 'lucide-react';
-import { Badge } from '@/components/ui/Badge';
+import { Lock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import {
+  resolveSignedUrlsForPaths,
   validateGuestEventAccess,
   type GuestEventPayload,
 } from '@/features/events/api/eventsApi';
+import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { isSupabaseConfigured } from '@/lib/supabase';
-import { formatEventDate } from '@/lib/utils';
+import { resolveInvitationConfig } from '@/types/template.types';
 
 export function PublicEventGatePage() {
   const { slug } = useParams<{ slug: string }>();
   const [payload, setPayload] = useState<GuestEventPayload | null>(null);
+  const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [pin, setPin] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -29,6 +31,17 @@ export function PublicEventGatePage() {
     try {
       const res = await validateGuestEventAccess(slug, inputPin);
       setPayload(res);
+
+      if (res && res.access_granted) {
+        const effectiveConfig = resolveInvitationConfig(res, res.published_config);
+        const paths = [
+          effectiveConfig.heroPhotoPath,
+          effectiveConfig.logoPath,
+          ...effectiveConfig.galleryPhotos.map((g) => g.storagePath),
+        ];
+        const urls = await resolveSignedUrlsForPaths(paths);
+        setSignedUrls(urls);
+      }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'No fue posible validar el acceso al evento.');
     } finally {
@@ -51,7 +64,7 @@ export function PublicEventGatePage() {
         <Card className="max-w-md p-6 text-center">
           <h1 className="font-serif text-2xl font-bold text-emeraldDeep">AUREVIA · Ruta Pública</h1>
           <p className="mt-2 text-xs text-graphite-muted">
-            Configura las variables de Supabase en <code className="font-mono">.env.local</code> para activar la validación anónima de invitados.
+            Configura las variables de Supabase en <code className="font-mono">.env.local</code>.
           </p>
         </Card>
       </div>
@@ -106,51 +119,18 @@ export function PublicEventGatePage() {
     );
   }
 
+  const invitationConfig = resolveInvitationConfig(payload, payload.published_config);
+
   return (
     <div
-      className="min-h-screen px-4 py-10"
-      style={{
-        backgroundColor: payload.theme_config.backgroundColor,
-        color: payload.theme_config.textColor,
-      }}
+      className="min-h-screen"
+      style={{ backgroundColor: invitationConfig.theme.backgroundColor }}
     >
-      <div className="mx-auto max-w-lg space-y-5">
-        <Card className="p-7 text-center">
-          <div className="mb-3 flex justify-center gap-2">
-            <Badge tone="emerald">
-              <ShieldCheck className="h-3 w-3" /> Sesión Anónima Validada
-            </Badge>
-            <Badge tone="champagne">{payload.status}</Badge>
-          </div>
-          <h1
-            className="text-4xl font-bold"
-            style={{
-              color: payload.theme_config.primaryColor,
-              fontFamily: payload.theme_config.fontHeading,
-            }}
-          >
-            {payload.title}
-          </h1>
-          {payload.subtitle && (
-            <p className="mt-1 text-sm italic text-graphite-muted">{payload.subtitle}</p>
-          )}
-
-          <div className="mt-6 space-y-2 rounded-xl bg-ivory p-4 text-left text-xs">
-            <div className="flex items-center gap-2">
-              <Calendar className="h-4 w-4 text-champagne-dark" />
-              <span>{formatEventDate(payload.event_date)}</span>
-            </div>
-            <div className="flex items-center gap-2">
-              <MapPin className="h-4 w-4 text-champagne-dark" />
-              <span>{payload.venue_name || 'Ubicación por confirmar'}</span>
-            </div>
-          </div>
-
-          <p className="mt-5 text-[11px] text-graphite-muted">
-            Fase 1 completada: acceso validado por RLS en Supabase para este evento. Los módulos interactivos de invitados (RSVP, Galería y Juegos) se activarán en las Fases 2–5.
-          </p>
-        </Card>
-      </div>
+      <UniversalInvitationRenderer
+        config={invitationConfig}
+        signedUrls={signedUrls}
+        viewportMode="desktop"
+      />
     </div>
   );
 }

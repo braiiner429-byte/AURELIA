@@ -47,8 +47,13 @@ export type EventRecord = {
   venue_address: string;
   maps_url: string;
   dress_code: string;
+  template_id: 'luxury_classic' | 'royal_emerald' | 'golden_night';
   theme_config: ThemeConfig;
   enabled_modules: EnabledModules;
+  draft_config: Record<string, unknown>;
+  published_config: Record<string, unknown> | null;
+  published_version: number;
+  published_at: string | null;
   require_guest_pin: boolean;
   is_test_data: boolean;
   created_at: string;
@@ -60,9 +65,19 @@ export type EventAssetRecord = {
   event_id: string;
   uploaded_by: string;
   storage_path: string;
-  asset_kind: 'hero_cover' | 'couple_portrait' | 'brand_logo' | 'invitation_pdf';
+  asset_kind: 'hero_cover' | 'couple_portrait' | 'brand_logo' | 'invitation_pdf' | 'gallery_image';
   mime_type: string;
   file_size: number;
+  created_at: string;
+};
+
+export type EventConfigVersionRecord = {
+  id: string;
+  event_id: string;
+  version_number: number;
+  action: 'draft_save' | 'publish' | 'unpublish';
+  config_snapshot: Record<string, unknown>;
+  created_by: string;
   created_at: string;
 };
 

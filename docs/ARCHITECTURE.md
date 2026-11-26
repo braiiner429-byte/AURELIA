@@ -1,69 +1,50 @@
 # AUREVIA — Plan de Arquitectura e Implementación Multi-Evento
 
-## 1. Inspección del Entorno y Arquitectura Actual (Pre-Implementación)
+## 1. Inspección del Entorno y Arquitectura Previa
 
-Antes de construir **AUREVIA**, se inspeccionó el espacio de trabajo actual en `C:\Users\braiiner\.gemini\antigravity\scratch\`:
+Antes de construir **AUREVIA**, se inspeccionó el espacio de trabajo en `C:\Users\braiiner\.gemini\antigravity\scratch\`:
+1. `mis-xv-luren-sofia/`: Prototipo monoevento Next.js 14 + Supabase (`luren-sofia-xv`) y sistema productivo en Google Apps Script.
+2. `eventos-interactivos-pro/` y `plantilla-boda-vip-netlify/`: Demos estáticas independientes en Netlify.
 
-1. **`mis-xv-luren-sofia/` (Prototipo Legacy Monoevento):**
-   - Stack: Next.js 14 (App Router), Tailwind CSS, TypeScript y un esquema inicial de Supabase (`supabase/migrations/20261110000001..000003`) junto con una implementación paralela productiva en Google Apps Script (`Codigo_Limpio.gs`, `Index.html`).
-   - **Brechas arquitectónicas detectadas frente a AUREVIA:**
-     - Diseño pensado para un único evento (`luren-sofia-xv`) y administradores globales (`is_admin()` sin `owner_id` por evento).
-     - Bucket de Storage configurado como `public = true` (`event-photos`), sin URLs firmadas.
-     - Autenticación de invitados mediante cookies HMAC personalizadas en API Routes de Next.js en lugar de Supabase Anonymous Auth + RLS directo.
-     - No usa Vite + React Router + TanStack Query ni está preparado para despliegue SPA multi-evento en Netlify.
-2. **`eventos-interactivos-pro/` (Catálogo Comercial Estático):**
-   - Contiene demos HTML estáticas independientes (`demo_boda_andrea_carlos.html`, `demo_xv_anos_rosa_gold.html`, `boda_completa_elegante.html`), generador de tarjetas QR y dossiers PDF desplegados en Netlify (`eventos-interactivos-pro.netlify.app`).
-3. **`plantilla-boda-vip-netlify/` (Plantilla Híbrida):**
-   - Frontend estático en Netlify (`boda-valeria-alejandro.netlify.app`) conectado por `fetch` a Google Apps Script (`Codigo_API_Eventos.gs`). Funciona como sitio independiente por cliente.
-
-**Decisión de Arquitectura:** Se mantienen intactos los proyectos anteriores (sin eliminar ni romper nada existente) y se construye **AUREVIA** desde cero en un repositorio limpio (`aurevia/`) como **una única aplicación SPA modular y una única base de datos PostgreSQL multi-evento** en Supabase.
+**Decisión de Arquitectura:** Se preservan intactos los proyectos previos y se construye **AUREVIA** como una única aplicación React + Vite + TypeScript y una única base PostgreSQL multi-evento en Supabase (`aurevia-platform`).
 
 ---
 
-## 2. Stack Tecnológico Obligatorio
+## 2. Stack Tecnológico
 
-- **Frontend:** React 18 + TypeScript + Vite
-- **Estilos & Tokens:** Tailwind CSS + CSS Variables (`Marfil #FAF7F2`, `Oro Champaña #C5A059`, `Verde Esmeralda Profundo #14261F`, `Grafito #1F2421`)
-- **Enrutamiento:** React Router v6+
-- **Estado Remoto / Caché:** TanStack Query v5
-- **Backend as a Service (BaaS):** Supabase (PostgreSQL, Auth, Storage privado, Realtime)
-- **Despliegue & Control de Versiones:** Netlify (`netlify.toml`) + GitHub
-
----
-
-## 3. Plan de Implementación por Fases
-
-### Fase 1 (Alcance Actual): Infraestructura, Auth, Base de Datos y Administrador de Eventos
-- Inicialización de proyecto Vite + React + TypeScript + Tailwind CSS + React Router + TanStack Query.
-- Configuración de Supabase Client tipado (`src/lib/supabase.ts`), variables de entorno (`.env.example`) y protección contra exposición de credenciales privadas.
-- Esquema SQL inicial y RLS multi-evento desde la Migración 1 (`profiles`, `events`, `event_guest_access`, `event_assets`), Storage privado (`aurevia-private`) y RPCs de seguridad (`duplicate_event`, `validate_and_grant_guest_access`).
-- Datos de prueba claramente marcados (`is_test_data = true`) y documentados.
-- **Módulo 1:** Autenticación administrativa (`/admin/login`, `/admin/register`) con rutas protegidas (`AdminGuard`).
-- **Módulo 2:** Dashboard central (`/admin`) con métricas reales de eventos del propietario, búsqueda y filtros por estado.
-- **Módulo 3:** Creación, duplicación (vía RPC segura) y edición de eventos (`/admin/events/new`, `/admin/events/:eventId`).
-- **Módulo 10 (Base):** Director administrativo del evento (`/admin/events/:eventId`) con pestañas estructurales listas para los módulos de Fases 2–5 y gestión de configuración visual/módulos habilitados.
-- Configuración de despliegue en Netlify (`netlify.toml` con fallback SPA) y documentación completa en `README.md`.
-
-### Fase 2: Motor de Plantillas Personalizables y Acceso de Invitados
-- Carga dinámica de evento por `:slug` (`/e/:slug`) mediante Supabase Anonymous Auth + validación server-side (`validate_and_grant_guest_access`).
-- Motor de tokens visuales (`ThemeProvider` dinámico leyendo `theme_config` JSONB) + 3 presets iniciales (Boda Luxury, XV Años, Gala VIP).
-
-### Fase 3: Confirmación de Asistencia (RSVP) y Gestión de Mesas
-- Tablas `event_tables` y `guest_rsvps` con RLS por `event_id` y `user_id` anónimo + restricciones `UNIQUE` anti-duplicados.
-- Asignación de mesas, control de cupos, notas dietarias y exportación CSV administrativa.
-
-### Fase 4: Galería Fotográfica Colaborativa con Moderación y Libro de Dedicatorias
-- Tablas `event_photos` y `guestbook_entries` con moderación (`pending` / `approved` / `rejected`).
-- Subida privada a Storage (`aurevia-private/<event_id>/photos/...`) con validación de tamaño/MIME y lectura exclusiva mediante URLs firmadas (`createSignedUrl`).
-- Sincronización en vivo con Supabase Realtime.
-
-### Fase 5: Pantalla Gigante en Tiempo Real y Motor Universal de Juegos
-- Ruta de proyección `/screen/:slug` optimizada para 1080p/4K con suscripción Realtime.
-- Tablas `game_sessions`, `game_questions`, `game_responses` (trivia, retos paparazzi, votaciones) con restricción anti-respuestas duplicadas por sesión anónima.
+- **Frontend:** React 18 + TypeScript + Vite 5 + Tailwind CSS 3
+- **Enrutamiento y Estado:** React Router v6 + TanStack Query v5
+- **Validación y Utilidades:** Zod + `qrcode` + optimización cliente en Canvas (`imageOptimizer.ts`)
+- **BaaS:** Supabase (PostgreSQL 17, RLS, Auth + Anonymous Auth, Storage privado `aurevia-private`)
+- **Despliegue:** GitHub + Netlify (`netlify.toml`)
 
 ---
 
-## 4. Estructura de Carpetas Propuesta (Fase 1)
+## 3. Estado del Plan por Fases
+
+### Fase 1 (Completada): Infraestructura, Auth, Base de Datos y Administrador de Eventos
+- Esquema inicial (`profiles`, `events`, `event_security_settings`, `event_guest_access`, `event_assets`), RLS por `owner_id` y `event_id`, bucket privado `aurevia-private`.
+- Autenticación administrativa, Dashboard multi-evento, creación, duplicación y PIN SHA-256.
+
+### Fase 2 (Completada): Motor Universal de Plantillas Personalizables
+- **Migración `006`:** Separación estricta entre `draft_config` y `published_config`, versionado auditado en `event_config_versions` (`draft_save`, `publish`, `unpublish`), y RPCs `save_event_draft`, `publish_event`, `unpublish_event`, `get_event_preview_for_owner`.
+- **Validación Zod (`src/types/template.types.ts`):** Esquema `invitationConfigSchema` con 3 presets comerciales (`luxury_classic`, `royal_emerald`, `golden_night`).
+- **Motor Universal (`src/features/templates/components/`):** 10 componentes reutilizables adaptados mediante CSS custom properties (`--ev-*`) + `UniversalInvitationRenderer.tsx`.
+- **Editor Visual Split-Screen (`src/features/editor/EventVisualEditor.tsx`):** Edición en tiempo real con vista previa Móvil/Desktop, optimización de imágenes a WebP/JPEG antes de subir a Storage privado y consumo mediante URLs firmadas.
+- **Publicación y QR:** Guardado de borrador independiente, Vista Previa Privada (`/admin/events/:eventId/preview`), publicación/despublicación, duplicación y generación de QR PNG/SVG (`EventQrModal.tsx`).
+
+### Fase 3 (Pendiente): Confirmación de Asistencia (RSVP) y Gestión de Mesas
+- Tablas `event_tables` y `guest_rsvps` con RLS por `event_id` y sesión anónima + restricción anti-duplicados.
+
+### Fase 4 (Pendiente): Galería Fotográfica Colaborativa con Moderación y Libro de Dedicatorias
+- Tablas `event_photos` y `guestbook_entries`, Storage privado por evento, moderación y Realtime.
+
+### Fase 5 (Pendiente): Pantalla Gigante en Tiempo Real y Motor Universal de Juegos
+- Ruta `/screen/:slug` en vivo y motor de juegos/trivias con restricciones anti-duplicados.
+
+---
+
+## 4. Estructura de Carpetas Actual (Fases 1–2)
 
 ```text
 aurevia/
@@ -73,52 +54,46 @@ aurevia/
 │   ├── config.toml
 │   └── migrations/
 │       ├── 20261126000001_phase1_core_schema_and_rls.sql
-│       └── 20261126000002_phase1_test_seed.sql
+│       ├── 20261126000002_phase1_test_seed.sql
+│       ├── 20261126000003_grant_authenticated_privileges.sql
+│       ├── 20261126000004_promote_primary_admin_and_seed_test_event.sql
+│       ├── 20261126000005_fix_rpc_ambiguity_and_update_rls.sql
+│       └── 20261126000006_phase2_templates_and_versioning.sql
 ├── src/
 │   ├── app/
 │   │   ├── App.tsx
 │   │   ├── providers.tsx
 │   │   └── router.tsx
 │   ├── components/
-│   │   ├── layout/
-│   │   │   └── AdminLayout.tsx
-│   │   └── ui/
-│   │       ├── Badge.tsx
-│   │       ├── Button.tsx
-│   │       ├── Card.tsx
-│   │       └── Input.tsx
+│   │   ├── layout/AdminLayout.tsx
+│   │   └── ui/{Badge,Button,Card,Input}.tsx
 │   ├── features/
-│   │   ├── auth/
-│   │   │   ├── AuthContext.tsx
-│   │   │   ├── ProtectedRoute.tsx
-│   │   │   └── LoginPage.tsx
-│   │   ├── dashboard/
-│   │   │   └── DashboardPage.tsx
+│   │   ├── auth/{AuthContext,LoginPage,ProtectedRoute}.tsx
+│   │   ├── dashboard/DashboardPage.tsx
+│   │   ├── editor/EventVisualEditor.tsx
 │   │   ├── events/
 │   │   │   ├── api/eventsApi.ts
-│   │   │   ├── components/EventForm.tsx
-│   │   │   ├── components/DuplicateEventModal.tsx
-│   │   │   ├── pages/EventCreatePage.tsx
-│   │   │   └── pages/EventDirectorPage.tsx
-│   │   └── public/
-│   │       └── PublicEventPlaceholderPage.tsx
-│   ├── lib/
-│   │   ├── queryClient.ts
-│   │   └── supabase.ts
-│   ├── types/
-│   │   ├── database.types.ts
-│   │   └── event.types.ts
+│   │   │   ├── components/{DuplicateEventModal,EventForm,EventQrModal}.tsx
+│   │   │   └── pages/{EventCreatePage,EventDirectorPage,EventPrivatePreviewPage}.tsx
+│   │   ├── public/{HomePage,PublicEventGatePage}.tsx
+│   │   └── templates/components/
+│   │       ├── {EventCover,EventCountdown,EventMessage,EventLocation}.tsx
+│   │       ├── {EventSchedule,EventDressCode,EventGiftInfo,EventGallery}.tsx
+│   │       ├── {EventRSVP,EventFooter,TemplateOrnament,UniversalInvitationRenderer}.tsx
+│   ├── lib/{imageOptimizer,queryClient,supabase,utils}.ts
+│   ├── types/{database.types,event.types,template.types}.ts
 │   ├── index.css
-│   └── main.tsx
+│   ├── main.tsx
+│   └── vite-env.d.ts
 ├── .env.example
 ├── .gitignore
 ├── index.html
 ├── netlify.toml
 ├── package.json
+├── PHASE_1_REPORT.md
+├── PHASE_2_REPORT.md
 ├── README.md
-├── tailwind.config.ts
-├── tsconfig.json
-└── vite.config.ts
+└── tsconfig.json
 ```
 
 ---
@@ -127,10 +102,10 @@ aurevia/
 
 | Ruta | Acceso | Propósito |
 | :--- | :--- | :--- |
-| `/` | Público / Redirección | Landing institucional de AUREVIA o acceso al panel admin |
-| `/admin/login` | Público | Inicio de sesión y registro de organizadores (Supabase Auth) |
+| `/` | Público | Portada institucional AUREVIA |
+| `/admin/login` | Público | Autenticación y registro de organizadores |
 | `/admin` | Protegido (Admin) | Dashboard central multi-evento |
-| `/admin/events/new` | Protegido (Admin) | Creación de un nuevo evento (UUID, slug, tema, módulos) |
-| `/admin/events/:eventId` | Protegido (Owner) | Director administrativo del evento (Edición, duplicación, estado, módulos y vista de URLs) |
-| `/e/:slug` | Invitado (Auth Anónimo) | Puerta de entrada para invitados (Fase 1 valida existencia/acceso; Fases 2–5 activan módulos) |
-| `/screen/:slug` | Proyector (Fase 5) | Reservada para pantalla gigante en tiempo real |
+| `/admin/events/new` | Protegido (Admin) | Creación con selector de plantilla comercial |
+| `/admin/events/:eventId` | Protegido (Owner) | Director del evento + Editor Visual split-screen + Publicación/QR |
+| `/admin/events/:eventId/preview` | Protegido (Owner) | Vista previa privada del borrador (`draft_config`) |
+| `/e/:slug` | Invitado (Auth Anónimo) | Renderizado público de `published_config` con URLs firmadas |
