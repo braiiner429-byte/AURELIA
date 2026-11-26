@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Briefcase, Crown, LayoutDashboard, LogOut, PlusCircle } from 'lucide-react';
+import { Briefcase, Crown, HardDrive, HelpCircle, LayoutDashboard, LogOut, PlusCircle } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
 import { usePageSeo } from '@/lib/seo';
@@ -61,6 +61,28 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             >
               <Briefcase className="h-3.5 w-3.5" />
               Comercial &amp; CRM
+            </Link>
+            <Link
+              to="/admin/storage"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                location.pathname === '/admin/storage'
+                  ? 'bg-champagne text-emeraldDeep-dark'
+                  : 'text-ivory/85 hover:bg-emeraldDeep-soft'
+              }`}
+            >
+              <HardDrive className="h-3.5 w-3.5" />
+              Storage
+            </Link>
+            <Link
+              to="/admin/help"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                location.pathname === '/admin/help'
+                  ? 'bg-champagne text-emeraldDeep-dark'
+                  : 'text-ivory/85 hover:bg-emeraldDeep-soft'
+              }`}
+            >
+              <HelpCircle className="h-3.5 w-3.5" />
+              Ayuda
             </Link>
           </nav>
 

@@ -111,6 +111,16 @@ const AdminCommercialPage = lazy(() =>
     default: m.AdminCommercialPage,
   })),
 );
+const AdminStorageManagerPage = lazy(() =>
+  import('@/features/admin/pages/AdminStorageManagerPage').then((m) => ({
+    default: m.AdminStorageManagerPage,
+  })),
+);
+const AdminHelpCenterPage = lazy(() =>
+  import('@/features/admin/pages/AdminHelpCenterPage').then((m) => ({
+    default: m.AdminHelpCenterPage,
+  })),
+);
 const PrivacyPolicyPage = lazy(() =>
   import('@/features/commercial/pages/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage })),
 );
@@ -206,6 +216,22 @@ export const router = createBrowserRouter([
         element: (
           <RouteLoader>
             <AdminCommercialPage />
+          </RouteLoader>
+        ),
+      },
+      {
+        path: '/admin/storage',
+        element: (
+          <RouteLoader>
+            <AdminStorageManagerPage />
+          </RouteLoader>
+        ),
+      },
+      {
+        path: '/admin/help',
+        element: (
+          <RouteLoader>
+            <AdminHelpCenterPage />
           </RouteLoader>
         ),
       },
