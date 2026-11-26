@@ -7,8 +7,10 @@ import {
   Camera,
   Check,
   ChevronDown,
+  Disc3,
   FileDown,
   Gamepad2,
+  Heart,
   MailOpen,
   MessageCircle,
   MonitorPlay,
@@ -16,6 +18,22 @@ import {
   Users,
 } from 'lucide-react';
 import { AureviaLogo } from '@/components/ui/AureviaLogo';
+import { AmbientAudioControl } from '@/components/cinematic/AmbientAudioControl';
+import {
+  AmbientGlow,
+  CinematicLight,
+  CrystalLight,
+  GoldenBokeh,
+  GoldenDust,
+  MetallicShine,
+  SilkMotion,
+  SoftParallax,
+} from '@/components/cinematic/LightingEffects';
+import { EffectsToggleButton, RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
+import {
+  ServiceShowcaseVisual,
+  type ShowcaseVisualKey,
+} from '@/components/cinematic/ServiceShowcaseVisuals';
 import {
   createVerifiedQuote,
   formatCop,
@@ -25,10 +43,19 @@ import {
 } from '@/features/commercial/api/commercialApi';
 import { usePageSeo } from '@/lib/seo';
 
-const PRODUCTS = [
+const PRODUCTS: Array<{
+  name: string;
+  title: string;
+  visualKey: ShowcaseVisualKey;
+  icon: typeof MailOpen;
+  eventFit: string;
+  example: string;
+  points: string[];
+}> = [
   {
     name: 'Aurevia Invite',
     title: 'Tu invitación digital personalizada.',
+    visualKey: 'invite',
     icon: MailOpen,
     eventFit: 'Bodas, XV años, cumpleaños y aniversarios',
     example:
@@ -42,6 +69,7 @@ const PRODUCTS = [
   {
     name: 'Aurevia Guest',
     title: 'Organiza a tus invitados sin complicaciones.',
+    visualKey: 'guest',
     icon: Users,
     eventFit: 'Celebraciones con lista de invitados y mesas asignadas',
     example:
@@ -55,6 +83,7 @@ const PRODUCTS = [
   {
     name: 'Aurevia Memories',
     title: 'Todos tus recuerdos en un solo lugar.',
+    visualKey: 'memories',
     icon: Camera,
     eventFit: 'Familias que quieren guardar cada momento de la fiesta',
     example:
@@ -68,6 +97,7 @@ const PRODUCTS = [
   {
     name: 'Aurevia Play',
     title: 'Diversión para todos tus invitados.',
+    visualKey: 'play',
     icon: Gamepad2,
     eventFit: 'Recepciones alegres donde todas las mesas participan',
     example:
@@ -81,6 +111,7 @@ const PRODUCTS = [
   {
     name: 'Aurevia Live',
     title: 'Lleva la celebración a la pantalla gigante.',
+    visualKey: 'live',
     icon: MonitorPlay,
     eventFit: 'Salones con televisor, proyector o pantalla LED',
     example:
@@ -90,6 +121,31 @@ const PRODUCTS = [
       'Cuenta regresiva en pantalla para anunciar la hora loca o el brindis.',
       'Control sencillo desde un computador o tableta, con vista especial para el DJ.',
     ],
+  },
+];
+
+const EXTRA_EXPERIENCES: Array<{
+  badge: string;
+  title: string;
+  description: string;
+  visualKey: ShowcaseVisualKey;
+  icon: typeof Disc3;
+}> = [
+  {
+    badge: 'Cabina Musical',
+    title: 'Tus invitados eligen el ritmo de la noche.',
+    description:
+      'Desde su celular proponen canciones y votan por sus favoritas. El DJ ve el ranking en vivo para mantener la pista llena.',
+    visualKey: 'dj',
+    icon: Disc3,
+  },
+  {
+    badge: 'Recuerdos Digitales',
+    title: 'Un álbum privado con fotos y dedicatorias firmadas.',
+    description:
+      'Cada fotografía y mensaje de cariño queda guardado en un álbum elegante para revivir la celebración en familia.',
+    visualKey: 'album',
+    icon: Heart,
   },
 ];
 
@@ -139,30 +195,33 @@ const HOW_IT_WORKS_STEPS = [
 const DEMO_HIGHLIGHTS = [
   {
     slug: 'boda-valeria-alejandro',
-    category: 'Boda · Estilo Clásico',
+    category: 'Boda · Romantic Cinema',
     title: 'Valeria & Alejandro',
+    cover: '/images/editorial/demo-wedding-cover.jpg',
     description:
-      'Prueba cómo los invitados confirman su asistencia en familia, consultan su mesa y suben fotos de la ceremonia.',
+      'Prueba la apertura con sobre sellado, confirma tu asistencia en familia, consulta tu mesa y sube fotos de la ceremonia.',
     cta: 'Vive la experiencia de una boda',
     bg: 'bg-[#FAF8F3] text-[#202320] border-[#EDE5D8]',
     btn: 'bg-[#193B32] text-[#FAF8F3] hover:bg-[#235044]',
   },
   {
     slug: 'xv-isabella',
-    category: 'Mis XV Años · Esmeralda & Oro',
+    category: 'Mis XV Años · Royal Fantasy',
     title: 'Los XV de Isabella',
+    cover: '/images/editorial/demo-xv-cover.jpg',
     description:
-      'Descubre las preguntas sobre la quinceañera, el bingo fotográfico, la ruleta de premios y la cabina musical.',
+      'Vive la revelación esmeralda, responde preguntas sobre la quinceañera, juega bingo fotográfico y gira la ruleta de premios.',
     cta: 'Descubre unos XV años diferentes',
     bg: 'bg-[#193B32] text-[#FAF8F3] border-[#193B32]',
     btn: 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]',
   },
   {
     slug: 'cumpleanos-golden-night',
-    category: 'Cumpleaños & Gala · Noche Dorada',
+    category: 'Cumpleaños & Gala · Golden Night',
     title: 'Golden Night · 40 Años',
+    cover: '/images/editorial/demo-birthday-cover.jpg',
     description:
-      'Explora una fiesta nocturna con competencia por mesas, pedidos de canciones y pantalla gigante en vivo.',
+      'Explora una fiesta nocturna en grafito y oro con competencia por mesas, pedidos de canciones y pantalla gigante en vivo.',
     cta: 'Explora una celebración de cumpleaños',
     bg: 'bg-[#161922] text-[#FAF8F3] border-[#2C3140]',
     btn: 'bg-[#D4AF37] text-[#0C0E12] hover:bg-[#FAF8F3]',
@@ -414,40 +473,44 @@ export function HomePage() {
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-[#202320]">
       {/* Navegación Editorial */}
-      <header className="sticky top-0 z-40 border-b border-[#EDE5D8] bg-[#FAF8F3]/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between px-5 py-4">
-          <Link to="/" aria-label="AUREVIA Inicio">
+      <header className="sticky top-0 z-40 border-b border-[#EDE5D8] bg-[#FAF8F3]/90 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5">
+          <Link to="/" aria-label="AUREVIA Inicio" className="anim-subtle_fade">
             <AureviaLogo variant="dark" size="md" />
           </Link>
 
           <nav className="hidden items-center gap-6 text-xs font-semibold uppercase tracking-[0.14em] text-[#585E58] lg:flex">
-            <a href="#servicios" className="hover:text-[#193B32]">
+            <a href="#servicios" className="transition hover:text-[#193B32]">
               Servicios
             </a>
-            <a href="#como-funciona" className="hover:text-[#193B32]">
+            <a href="#como-funciona" className="transition hover:text-[#193B32]">
               Cómo funciona
             </a>
-            <a href="#paquetes" className="hover:text-[#193B32]">
+            <a href="#paquetes" className="transition hover:text-[#193B32]">
               Planes y Precios
             </a>
-            <a href="#cotizador" className="hover:text-[#193B32]">
+            <a href="#cotizador" className="transition hover:text-[#193B32]">
               Cotizar
             </a>
-            <a href="#preguntas" className="hover:text-[#193B32]">
+            <a href="#preguntas" className="transition hover:text-[#193B32]">
               Preguntas
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <div className="hidden xl:flex items-center gap-2">
+              <AmbientAudioControl mood="commercial" />
+              <EffectsToggleButton />
+            </div>
             <Link
               to="/demo"
-              className="hidden rounded-full border border-[#193B32]/25 px-4 py-2 text-xs font-semibold text-[#193B32] hover:bg-[#EDE5D8]/60 sm:inline-block"
+              className="hidden rounded-full border border-[#193B32]/25 px-4 py-2 text-xs font-semibold text-[#193B32] transition hover:bg-[#EDE5D8]/60 sm:inline-block"
             >
               Ver Ejemplos
             </Link>
             <Link
               to="/admin/login"
-              className="rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3] hover:bg-[#235044]"
+              className="rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3] transition hover:bg-[#235044]"
             >
               Ingresar a mi Evento
             </Link>
@@ -455,120 +518,203 @@ export function HomePage() {
         </div>
       </header>
 
-      {/* Hero Editorial */}
-      <section className="mx-auto max-w-6xl px-5 pb-16 pt-12 sm:pb-24 sm:pt-20">
-        <div className="grid items-center gap-10 lg:grid-cols-12">
-          <div className="space-y-6 lg:col-span-7">
-            <p className="inline-flex items-center gap-2 rounded-full bg-[#EDE5D8] px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#193B32]">
-              <Sparkles className="h-3.5 w-3.5 text-[#826735]" />
-              Bodas · XV Años · Cumpleaños · Eventos Especiales
-            </p>
-            <h1 className="font-serif text-4xl font-semibold leading-[1.08] text-[#193B32] sm:text-5xl lg:text-6xl">
-              Tu celebración comienza con una invitación y termina con{' '}
-              <span className="italic text-[#826735]">recuerdos inolvidables.</span>
-            </h1>
-            <p className="max-w-xl text-base leading-relaxed text-[#585E58]">
-              Invitaciones digitales personalizadas, fotografías compartidas por tus invitados, juegos, música y experiencias que hacen de tu evento algo diferente.
-            </p>
+      {/* Portada Publicitaria Cinematográfica */}
+      <section className="relative overflow-hidden bg-[#193B32] text-[#FAF8F3]">
+        {/* Capa 1: Fotografía editorial con movimiento lento Ken Burns */}
+        <div className="absolute inset-0 overflow-hidden">
+          <img
+            src="/images/editorial/hero-celebration.jpg"
+            alt="Celebración elegante iluminada con velas y detalles dorados"
+            className="anim-ken_burns h-full w-full object-cover opacity-35"
+          />
+          <div className="absolute inset-0 bg-gradient-to-r from-[#0F251F]/95 via-[#193B32]/85 to-[#193B32]/65" />
+        </div>
 
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <a
-                href="#como-funciona"
-                className="inline-flex items-center gap-2 rounded-full bg-[#193B32] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF8F3] transition hover:bg-[#235044]"
-              >
-                Descubre cómo funciona
-                <ArrowRight className="h-4 w-4" />
-              </a>
-              <Link
-                to="/demo"
-                className="inline-flex items-center gap-2 rounded-full border border-[#193B32]/30 bg-white px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#193B32] transition hover:bg-[#EDE5D8]/50"
-              >
-                Ver ejemplos de eventos
-              </Link>
-            </div>
-          </div>
+        {/* Capa 2: Iluminación ambiental y partículas doradas */}
+        <AmbientGlow color="rgba(185, 154, 97, 0.28)" position="top" />
+        <CinematicLight intensity="soft" />
+        <GoldenDust density={22} color="212, 175, 55" />
 
-          {/* Composición Editorial */}
-          <div className="lg:col-span-5">
-            <div className="rounded-[2rem] border border-[#EDE5D8] bg-[#193B32] p-7 text-[#FAF8F3] shadow-luxury sm:p-8">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#B99A61]">
-                Todo desde el celular, sin instalar apps
+        <div className="relative z-10 mx-auto max-w-6xl px-5 pb-20 pt-14 sm:pb-28 sm:pt-24">
+          <div className="grid items-center gap-10 lg:grid-cols-12">
+            <div className="space-y-6 lg:col-span-7">
+              <p className="anim-subtle_fade inline-flex items-center gap-2 rounded-full border border-[#B99A61]/40 bg-black/20 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B99A61] backdrop-blur-sm">
+                <Sparkles className="h-3.5 w-3.5" />
+                Bodas · XV Años · Cumpleaños · Eventos Especiales
               </p>
-              <h2 className="mt-3 font-serif text-2xl font-semibold leading-snug sm:text-3xl">
-                Diseñado para que cualquier invitado lo use en segundos.
-              </h2>
-              <p className="mt-3 text-xs leading-relaxed text-[#EDE5D8]/90">
-                Desde el abuelo que confirma su asistencia por WhatsApp hasta los amigos que suben fotos y votan canciones en la fiesta.
+
+              <h1 className="anim-editorial_reveal font-serif text-4xl font-semibold leading-[1.06] text-white sm:text-5xl lg:text-6xl">
+                Tu celebración comienza con una invitación y termina con{' '}
+                <span className="italic text-[#B99A61]">recuerdos inolvidables.</span>
+              </h1>
+
+              <p className="anim-subtle_fade max-w-xl text-base leading-relaxed text-[#EDE5D8]/95">
+                Invitaciones digitales personalizadas, fotografías compartidas por tus invitados, juegos, música y experiencias que hacen de tu evento algo diferente.
               </p>
-              <div className="mt-6 space-y-3 border-t border-white/15 pt-5 text-xs text-[#EDE5D8]">
-                <div className="flex items-center justify-between">
-                  <span>Bodas</span>
-                  <span className="font-serif text-sm italic text-[#B99A61]">Clásica Marfil y Oro</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Mis XV Años</span>
-                  <span className="font-serif text-sm italic text-[#B99A61]">Esmeralda Real</span>
-                </div>
-                <div className="flex items-center justify-between">
-                  <span>Cumpleaños y Galas</span>
-                  <span className="font-serif text-sm italic text-[#B99A61]">Noche Dorada</span>
-                </div>
+
+              <div className="anim-subtle_fade flex flex-wrap items-center gap-3 pt-2">
+                <a
+                  href="#como-funciona"
+                  className="inline-flex items-center gap-2 rounded-full bg-[#B99A61] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.14em] text-[#193B32] shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-[#FAF8F3]"
+                >
+                  Descubre cómo funciona
+                  <ArrowRight className="h-4 w-4" />
+                </a>
+                <Link
+                  to="/demo"
+                  className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white backdrop-blur-sm transition duration-300 hover:-translate-y-0.5 hover:bg-white/20"
+                >
+                  Ver ejemplos de eventos
+                </Link>
               </div>
+
+              <div className="flex flex-wrap items-center gap-3 pt-2 xl:hidden">
+                <AmbientAudioControl mood="commercial" dark />
+                <EffectsToggleButton dark />
+              </div>
+            </div>
+
+            {/* Capa 3: Composición Editorial con Parallax suave */}
+            <div className="lg:col-span-5">
+              <SoftParallax speed={0.05}>
+                <MetallicShine className="group rounded-[2rem]">
+                  <div className="rounded-[2rem] border border-[#B99A61]/40 bg-[#0F251F]/80 p-7 text-[#FAF8F3] shadow-2xl backdrop-blur-md sm:p-8">
+                    <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#B99A61]">
+                      Todo desde el celular, sin instalar apps
+                    </p>
+                    <h2 className="mt-3 font-serif text-2xl font-semibold leading-snug text-white sm:text-3xl">
+                      Diseñado para que cualquier invitado lo use en segundos.
+                    </h2>
+                    <p className="mt-3 text-xs leading-relaxed text-[#EDE5D8]/90">
+                      Desde el abuelo que confirma su asistencia por WhatsApp hasta los amigos que suben fotos y votan canciones en la fiesta.
+                    </p>
+                    <div className="mt-6 space-y-3 border-t border-white/15 pt-5 text-xs text-[#EDE5D8]">
+                      <div className="flex items-center justify-between">
+                        <span>Bodas</span>
+                        <span className="font-serif text-sm italic text-[#B99A61]">
+                          Clásica Marfil y Oro
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Mis XV Años</span>
+                        <span className="font-serif text-sm italic text-[#B99A61]">
+                          Esmeralda Real
+                        </span>
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <span>Cumpleaños y Galas</span>
+                        <span className="font-serif text-sm italic text-[#B99A61]">
+                          Noche Dorada
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </MetallicShine>
+              </SoftParallax>
             </div>
           </div>
         </div>
       </section>
 
-      {/* Servicios y Beneficios */}
-      <section id="servicios" className="border-y border-[#EDE5D8] bg-[#FDFCF9] py-20">
-        <div className="mx-auto max-w-6xl px-5">
-          <div className="max-w-2xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-              Nuestros Servicios
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
-              Todo lo que puedes incluir en tu celebración
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
-              Elige solo la invitación o combina confirmación de asistencia, álbum de fotos, juegos y pantalla gigante según lo que sueñes para tu fiesta.
-            </p>
+      {/* Publicidad de los Servicios — Composiciones Editoriales Alternadas */}
+      <section id="servicios" className="relative overflow-hidden border-b border-[#EDE5D8] bg-[#FDFCF9] py-20">
+        <SilkMotion tone="ivory" />
+
+        <div className="relative z-10 mx-auto max-w-6xl px-5">
+          <RevealOnScroll variant="fade-up">
+            <div className="max-w-2xl">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+                Nuestros Servicios
+              </p>
+              <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
+                Todo lo que puedes incluir en tu celebración
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
+                Elige solo la invitación o combina confirmación de asistencia, álbum de fotos, juegos y pantalla gigante según lo que sueñes para tu fiesta.
+              </p>
+            </div>
+          </RevealOnScroll>
+
+          <div className="mt-14 space-y-12">
+            {PRODUCTS.map((prod, idx) => {
+              const Icon = prod.icon;
+              const reverse = idx % 2 === 1;
+              return (
+                <RevealOnScroll
+                  key={prod.name}
+                  variant={reverse ? 'slide-right' : 'slide-left'}
+                  durationMs={750}
+                >
+                  <article className="grid items-center gap-8 rounded-[2rem] border border-[#EDE5D8] bg-white p-6 shadow-luxury transition duration-500 hover:border-[#B99A61]/60 sm:p-8 lg:grid-cols-12">
+                    <div className={`space-y-4 lg:col-span-6 ${reverse ? 'lg:order-2' : ''}`}>
+                      <div className="flex items-center gap-3">
+                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EDE5D8]/70 text-[#193B32]">
+                          <Icon className="h-5 w-5" strokeWidth={1.6} />
+                        </span>
+                        <span className="rounded-full bg-[#EDE5D8] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#193B32]">
+                          {prod.name}
+                        </span>
+                      </div>
+
+                      <h3 className="font-serif text-3xl font-semibold leading-snug text-[#193B32]">
+                        {prod.title}
+                      </h3>
+
+                      <p className="rounded-2xl border border-[#EDE5D8] bg-[#FAF8F3] p-4 text-xs leading-relaxed text-[#585E58]">
+                        {prod.example}
+                      </p>
+
+                      <ul className="space-y-2 text-xs leading-relaxed text-[#585E58]">
+                        {prod.points.map((pt) => (
+                          <li key={pt} className="flex items-start gap-2">
+                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#193B32]" />
+                            <span>{pt}</span>
+                          </li>
+                        ))}
+                      </ul>
+
+                      <p className="border-t border-[#EDE5D8] pt-3 text-[11px] text-[#585E58]">
+                        Ideal para: <strong className="text-[#202320]">{prod.eventFit}</strong>
+                      </p>
+                    </div>
+
+                    <div className={`lg:col-span-6 ${reverse ? 'lg:order-1' : ''}`}>
+                      <ServiceShowcaseVisual kind={prod.visualKey} />
+                    </div>
+                  </article>
+                </RevealOnScroll>
+              );
+            })}
           </div>
 
-          <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
-            {PRODUCTS.map((prod) => {
-              const Icon = prod.icon;
+          {/* Experiencias complementarias: Cabina DJ y Recuerdos Digitales */}
+          <div className="mt-12 grid gap-8 md:grid-cols-2">
+            {EXTRA_EXPERIENCES.map((exp, idx) => {
+              const Icon = exp.icon;
               return (
-                <article
-                  key={prod.name}
-                  className="flex flex-col justify-between rounded-3xl border border-[#EDE5D8] bg-[#FAF8F3] p-7 transition hover:border-[#B99A61]/60"
+                <RevealOnScroll
+                  key={exp.badge}
+                  variant="scale-subtle"
+                  delayMs={idx * 120}
                 >
-                  <div>
-                    <div className="flex items-center justify-between">
-                      <Icon className="h-6 w-6 text-[#193B32]" strokeWidth={1.6} />
-                      <span className="rounded-full bg-[#EDE5D8] px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#193B32]">
-                        {prod.name}
-                      </span>
+                  <div className="flex h-full flex-col justify-between gap-5 rounded-[2rem] border border-[#EDE5D8] bg-white p-6 shadow-luxury sm:p-7">
+                    <div>
+                      <div className="flex items-center justify-between">
+                        <span className="rounded-full bg-[#EDE5D8] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#193B32]">
+                          {exp.badge}
+                        </span>
+                        <Icon className="h-5 w-5 text-[#826735]" />
+                      </div>
+                      <h3 className="mt-3 font-serif text-2xl font-semibold text-[#193B32]">
+                        {exp.title}
+                      </h3>
+                      <p className="mt-2 text-xs leading-relaxed text-[#585E58]">
+                        {exp.description}
+                      </p>
                     </div>
-                    <h3 className="mt-5 font-serif text-2xl font-semibold leading-snug text-[#193B32]">
-                      {prod.title}
-                    </h3>
-                    <p className="mt-3 rounded-2xl border border-[#EDE5D8] bg-white p-3.5 text-xs leading-relaxed text-[#585E58]">
-                      {prod.example}
-                    </p>
-                    <ul className="mt-4 space-y-2 text-xs leading-relaxed text-[#585E58]">
-                      {prod.points.map((pt) => (
-                        <li key={pt} className="flex items-start gap-2">
-                          <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#193B32]" />
-                          <span>{pt}</span>
-                        </li>
-                      ))}
-                    </ul>
+                    <ServiceShowcaseVisual kind={exp.visualKey} />
                   </div>
-
-                  <div className="mt-6 border-t border-[#EDE5D8] pt-4 text-[11px] text-[#585E58]">
-                    Ideal para: <strong className="text-[#202320]">{prod.eventFit}</strong>
-                  </div>
-                </article>
+                </RevealOnScroll>
               );
             })}
           </div>
@@ -576,94 +722,119 @@ export function HomePage() {
       </section>
 
       {/* Cómo Funciona — 5 Pasos Visuales */}
-      <section id="como-funciona" className="mx-auto max-w-6xl px-5 py-20">
-        <div className="max-w-2xl">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-            Paso a Paso
-          </p>
-          <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
-            Cómo funciona AUREVIA para tu evento
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
-            Te acompañamos desde la primera idea hasta el día después de la fiesta, para que tú solo te dediques a disfrutar con los tuyos.
-          </p>
-        </div>
+      <section id="como-funciona" className="relative overflow-hidden mx-auto max-w-6xl px-5 py-20">
+        <RevealOnScroll variant="fade-up">
+          <div className="max-w-2xl">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+              Paso a Paso
+            </p>
+            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
+              Cómo funciona AUREVIA para tu evento
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
+              Te acompañamos desde la primera idea hasta el día después de la fiesta, para que tú solo te dediques a disfrutar con los tuyos.
+            </p>
+          </div>
+        </RevealOnScroll>
 
         <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {HOW_IT_WORKS_STEPS.map((item) => (
-            <article
+          {HOW_IT_WORKS_STEPS.map((item, idx) => (
+            <RevealOnScroll
               key={item.step}
-              className="flex flex-col overflow-hidden rounded-3xl border border-[#EDE5D8] bg-white shadow-sm transition hover:border-[#B99A61]/60"
+              variant={idx % 2 === 0 ? 'fade-up' : 'scale-subtle'}
+              delayMs={idx * 90}
             >
-              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EDE5D8]">
-                <img
-                  src={item.image}
-                  alt={item.alt}
-                  loading="lazy"
-                  className="h-full w-full object-cover"
-                />
-                <span className="absolute left-4 top-4 rounded-full bg-[#193B32]/90 px-3 py-1 font-serif text-xs font-semibold text-[#FAF8F3] backdrop-blur-sm">
-                  Paso {item.step}
-                </span>
-              </div>
-              <div className="flex flex-1 flex-col p-6">
-                <h3 className="font-serif text-xl font-semibold text-[#193B32]">
-                  {item.title}
-                </h3>
-                <p className="mt-2 text-xs leading-relaxed text-[#585E58]">
-                  {item.description}
-                </p>
-              </div>
-            </article>
+              <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-[#EDE5D8] bg-white shadow-sm transition duration-500 hover:-translate-y-1 hover:border-[#B99A61]/70 hover:shadow-luxury">
+                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EDE5D8]">
+                  <img
+                    src={item.image}
+                    alt={item.alt}
+                    loading="lazy"
+                    className="h-full w-full object-cover transition-transform duration-1000 group-hover:scale-105"
+                  />
+                  <span className="absolute left-4 top-4 rounded-full bg-[#193B32]/90 px-3 py-1 font-serif text-xs font-semibold text-[#FAF8F3] backdrop-blur-sm">
+                    Paso {item.step}
+                  </span>
+                </div>
+                <div className="flex flex-1 flex-col p-6">
+                  <h3 className="font-serif text-xl font-semibold text-[#193B32]">
+                    {item.title}
+                  </h3>
+                  <p className="mt-2 text-xs leading-relaxed text-[#585E58]">
+                    {item.description}
+                  </p>
+                </div>
+              </article>
+            </RevealOnScroll>
           ))}
         </div>
       </section>
 
       {/* Demostraciones Interactivas */}
-      <section className="border-y border-[#EDE5D8] bg-[#FDFCF9] py-20">
-        <div className="mx-auto max-w-6xl px-5">
-          <div className="flex flex-wrap items-end justify-between gap-4">
-            <div className="max-w-2xl">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-                Pruébalo Tú Mismo
-              </p>
-              <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
-                Explora tres celebraciones reales de ejemplo
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
-                Entra como si fueras un invitado: confirma asistencia, sube una foto de prueba, juega en vivo y mira cómo reacciona la pantalla gigante.
-              </p>
+      <section className="relative overflow-hidden border-y border-[#EDE5D8] bg-[#FDFCF9] py-20">
+        <CrystalLight />
+        <div className="relative z-10 mx-auto max-w-6xl px-5">
+          <RevealOnScroll variant="fade-up">
+            <div className="flex flex-wrap items-end justify-between gap-4">
+              <div className="max-w-2xl">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+                  Pruébalo Tú Mismo
+                </p>
+                <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
+                  Explora tres celebraciones reales de ejemplo
+                </h2>
+                <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
+                  Entra como si fueras un invitado: vive su apertura cinematográfica, confirma asistencia, sube una foto de prueba, juega en vivo y mira cómo reacciona la pantalla gigante.
+                </p>
+              </div>
+              <Link
+                to="/demo"
+                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#193B32] underline hover:text-[#826735]"
+              >
+                Ver galería completa de ejemplos
+                <ArrowRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
-            <Link
-              to="/demo"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#193B32] underline hover:text-[#826735]"
-            >
-              Ver todos los ejemplos y pantallas
-              <ArrowRight className="h-3.5 w-3.5" />
-            </Link>
-          </div>
+          </RevealOnScroll>
 
           <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {DEMO_HIGHLIGHTS.map((demo) => (
-              <div
-                key={demo.slug}
-                className={`flex flex-col justify-between rounded-3xl border p-7 shadow-sm ${demo.bg}`}
-              >
-                <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-75">
-                    {demo.category}
-                  </p>
-                  <h3 className="mt-2 font-serif text-2xl font-semibold">{demo.title}</h3>
-                  <p className="mt-3 text-xs leading-relaxed opacity-85">{demo.description}</p>
-                </div>
-                <Link
-                  to={`/demo/${demo.slug}`}
-                  className={`mt-6 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-center text-xs font-bold transition ${demo.btn}`}
-                >
-                  {demo.cta}
-                  <ArrowRight className="h-3.5 w-3.5" />
-                </Link>
-              </div>
+            {DEMO_HIGHLIGHTS.map((demo, idx) => (
+              <RevealOnScroll key={demo.slug} variant="curtain" delayMs={idx * 100}>
+                <MetallicShine className="group h-full rounded-3xl">
+                  <div
+                    className={`flex h-full flex-col justify-between overflow-hidden rounded-3xl border shadow-sm transition duration-500 hover:-translate-y-1 hover:shadow-luxury ${demo.bg}`}
+                  >
+                    <div>
+                      <div className="aspect-[4/3] overflow-hidden">
+                        <img
+                          src={demo.cover}
+                          alt={demo.title}
+                          loading="lazy"
+                          className="h-full w-full object-cover object-top transition-transform duration-1000 group-hover:scale-105"
+                        />
+                      </div>
+                      <div className="p-6 pb-2">
+                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-75">
+                          {demo.category}
+                        </p>
+                        <h3 className="mt-2 font-serif text-2xl font-semibold">{demo.title}</h3>
+                        <p className="mt-3 text-xs leading-relaxed opacity-85">
+                          {demo.description}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="p-6 pt-4">
+                      <Link
+                        to={`/demo/${demo.slug}`}
+                        className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-center text-xs font-bold transition ${demo.btn}`}
+                      >
+                        {demo.cta}
+                        <ArrowRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                </MetallicShine>
+              </RevealOnScroll>
             ))}
           </div>
         </div>
@@ -671,111 +842,114 @@ export function HomePage() {
 
       {/* Paquetes Comerciales (Precios desde Base de Datos) */}
       <section id="paquetes" className="mx-auto max-w-6xl px-5 py-20">
-        <div className="mx-auto max-w-2xl text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-            Planes y Precios en Colombia
-          </p>
-          <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
-            Elige el plan ideal para tu celebración
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
-            Pago único por evento, sin mensualidades ocultas. Todos los planes incluyen acompañamiento para dejar tu evento listo.
-          </p>
-        </div>
+        <RevealOnScroll variant="fade-up">
+          <div className="mx-auto max-w-2xl text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+              Planes y Precios en Colombia
+            </p>
+            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
+              Elige el plan ideal para tu celebración
+            </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
+              Pago único por evento, sin mensualidades ocultas. Todos los planes incluyen acompañamiento para dejar tu evento listo.
+            </p>
+          </div>
+        </RevealOnScroll>
 
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {packages.map((pkg) => {
+          {packages.map((pkg, idx) => {
             const isHighlighted = pkg.code === 'experience';
             const details = getPackageDetails(pkg);
             return (
-              <div
-                key={pkg.id}
-                className={`flex flex-col justify-between rounded-3xl border p-6 transition ${
-                  isHighlighted
-                    ? 'border-[#193B32] bg-[#193B32] text-[#FAF8F3] shadow-luxury'
-                    : 'border-[#EDE5D8] bg-white text-[#202320]'
-                }`}
-              >
-                <div>
-                  <div className="flex items-center justify-between gap-2">
+              <RevealOnScroll key={pkg.id} variant="fade-up" delayMs={idx * 80}>
+                <div
+                  className={`flex h-full flex-col justify-between rounded-3xl border p-6 transition duration-300 hover:-translate-y-1 ${
+                    isHighlighted
+                      ? 'border-[#193B32] bg-[#193B32] text-[#FAF8F3] shadow-luxury'
+                      : 'border-[#EDE5D8] bg-white text-[#202320] hover:border-[#B99A61]/60'
+                  }`}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <p
+                        className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${
+                          isHighlighted ? 'text-[#B99A61]' : 'text-[#826735]'
+                        }`}
+                      >
+                        {pkg.name}
+                      </p>
+                      {isHighlighted && (
+                        <span className="rounded-full bg-[#B99A61] px-2.5 py-0.5 text-[10px] font-bold text-[#193B32]">
+                          Más elegido
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-3 font-serif text-4xl font-semibold">
+                      {formatCop(pkg.price_cop)}
+                    </p>
                     <p
-                      className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${
-                        isHighlighted ? 'text-[#B99A61]' : 'text-[#826735]'
+                      className={`mt-2 text-xs leading-relaxed ${
+                        isHighlighted ? 'text-[#EDE5D8]' : 'text-[#585E58]'
                       }`}
                     >
-                      {pkg.name}
+                      {details.tagline}
                     </p>
-                    {isHighlighted && (
-                      <span className="rounded-full bg-[#B99A61] px-2.5 py-0.5 text-[10px] font-bold text-[#193B32]">
-                        Más elegido
-                      </span>
+
+                    {/* Límites claros y verificables */}
+                    <div
+                      className={`mt-4 space-y-1 rounded-2xl p-3 text-[11px] ${
+                        isHighlighted ? 'bg-white/10 text-[#FAF8F3]' : 'bg-[#FAF8F3] text-[#202320]'
+                      }`}
+                    >
+                      <p>
+                        <strong>Capacidad:</strong> Hasta {pkg.max_guests} invitados
+                      </p>
+                      <p>
+                        <strong>Espacio:</strong> {formatStorageLabel(pkg.storage_quota_bytes)}
+                      </p>
+                      <p>
+                        <strong>Vigencia:</strong> {pkg.validity_days} días de acceso
+                      </p>
+                    </div>
+
+                    <ul className="mt-5 space-y-2.5 text-xs leading-relaxed">
+                      {details.features.map((feat) => (
+                        <li key={feat} className="flex items-start gap-2">
+                          <Check
+                            className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
+                              isHighlighted ? 'text-[#B99A61]' : 'text-[#193B32]'
+                            }`}
+                          />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+
+                  <div className="mt-7">
+                    {details.idealFor && (
+                      <p
+                        className={`mb-3 text-[11px] leading-relaxed ${
+                          isHighlighted ? 'text-[#EDE5D8]/80' : 'text-[#585E58]'
+                        }`}
+                      >
+                        {details.idealFor}
+                      </p>
                     )}
-                  </div>
-                  <p className="mt-3 font-serif text-4xl font-semibold">
-                    {formatCop(pkg.price_cop)}
-                  </p>
-                  <p
-                    className={`mt-2 text-xs leading-relaxed ${
-                      isHighlighted ? 'text-[#EDE5D8]' : 'text-[#585E58]'
-                    }`}
-                  >
-                    {details.tagline}
-                  </p>
-
-                  {/* Límites claros y verificables */}
-                  <div
-                    className={`mt-4 space-y-1 rounded-2xl p-3 text-[11px] ${
-                      isHighlighted ? 'bg-white/10 text-[#FAF8F3]' : 'bg-[#FAF8F3] text-[#202320]'
-                    }`}
-                  >
-                    <p>
-                      <strong>Capacidad:</strong> Hasta {pkg.max_guests} invitados
-                    </p>
-                    <p>
-                      <strong>Espacio:</strong> {formatStorageLabel(pkg.storage_quota_bytes)}
-                    </p>
-                    <p>
-                      <strong>Vigencia:</strong> {pkg.validity_days} días de acceso
-                    </p>
-                  </div>
-
-                  <ul className="mt-5 space-y-2.5 text-xs leading-relaxed">
-                    {details.features.map((feat) => (
-                      <li key={feat} className="flex items-start gap-2">
-                        <Check
-                          className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                            isHighlighted ? 'text-[#B99A61]' : 'text-[#193B32]'
-                          }`}
-                        />
-                        <span>{feat}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <div className="mt-7">
-                  {details.idealFor && (
-                    <p
-                      className={`mb-3 text-[11px] leading-relaxed ${
-                        isHighlighted ? 'text-[#EDE5D8]/80' : 'text-[#585E58]'
+                    <a
+                      href="#cotizador"
+                      onClick={() => setSelectedPkgId(pkg.id)}
+                      className={`block rounded-full py-2.5 text-center text-xs font-semibold uppercase tracking-wider transition ${
+                        isHighlighted
+                          ? 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]'
+                          : 'bg-[#EDE5D8] text-[#193B32] hover:bg-[#193B32] hover:text-[#FAF8F3]'
                       }`}
                     >
-                      {details.idealFor}
-                    </p>
-                  )}
-                  <a
-                    href="#cotizador"
-                    onClick={() => setSelectedPkgId(pkg.id)}
-                    className={`block rounded-full py-2.5 text-center text-xs font-semibold uppercase tracking-wider transition ${
-                      isHighlighted
-                        ? 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]'
-                        : 'bg-[#EDE5D8] text-[#193B32] hover:bg-[#193B32] hover:text-[#FAF8F3]'
-                    }`}
-                  >
-                    Cotizar plan {pkg.name}
-                  </a>
+                      Cotizar plan {pkg.name}
+                    </a>
+                  </div>
                 </div>
-              </div>
+              </RevealOnScroll>
             );
           })}
         </div>
@@ -786,207 +960,212 @@ export function HomePage() {
       </section>
 
       {/* Cotizador Interactivo */}
-      <section id="cotizador" className="border-y border-[#EDE5D8] bg-[#EDE5D8]/45 py-20">
-        <div className="mx-auto max-w-4xl px-5">
-          <div className="rounded-[2rem] border border-[#EDE5D8] bg-[#FDFCF9] p-7 shadow-luxury sm:p-10">
-            <div className="text-center">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-                Cotizador en Línea
-              </p>
-              <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32] sm:text-4xl">
-                Calcula el valor para tu evento
-              </h2>
-              <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-[#585E58]">
-                Selecciona tu celebración y recibe al instante tu propuesta en PDF lista para compartir por WhatsApp.
-              </p>
-            </div>
-
-            <form onSubmit={handleQuoteSubmit} className="mt-8 grid gap-5 sm:grid-cols-2">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  Tipo de celebración
-                </label>
-                <select
-                  value={eventType}
-                  onChange={(e) => setEventType(e.target.value)}
-                  className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                >
-                  <option value="wedding">Boda</option>
-                  <option value="quinceanera">Mis XV Años</option>
-                  <option value="birthday_vip">Cumpleaños / Aniversario</option>
-                  <option value="corporate">Evento Empresarial</option>
-                </select>
+      <section id="cotizador" className="relative overflow-hidden border-y border-[#EDE5D8] bg-[#EDE5D8]/45 py-20">
+        <GoldenBokeh count={4} tone="warm" />
+        <div className="relative z-10 mx-auto max-w-4xl px-5">
+          <RevealOnScroll variant="scale-subtle">
+            <div className="rounded-[2rem] border border-[#EDE5D8] bg-[#FDFCF9] p-7 shadow-luxury sm:p-10">
+              <div className="text-center">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+                  Cotizador en Línea
+                </p>
+                <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32] sm:text-4xl">
+                  Calcula el valor para tu evento
+                </h2>
+                <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-[#585E58]">
+                  Selecciona tu celebración y recibe al instante tu propuesta en PDF lista para compartir por WhatsApp.
+                </p>
               </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  Plan elegido
-                </label>
-                <select
-                  value={selectedPkgId}
-                  onChange={(e) => setSelectedPkgId(e.target.value)}
-                  className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                >
-                  {packages.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name} — {formatCop(p.price_cop)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <form onSubmit={handleQuoteSubmit} className="mt-8 grid gap-5 sm:grid-cols-2">
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
+                    Tipo de celebración
+                  </label>
+                  <select
+                    value={eventType}
+                    onChange={(e) => setEventType(e.target.value)}
+                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
+                  >
+                    <option value="wedding">Boda</option>
+                    <option value="quinceanera">Mis XV Años</option>
+                    <option value="birthday_vip">Cumpleaños / Aniversario</option>
+                    <option value="corporate">Evento Empresarial</option>
+                  </select>
+                </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  Fecha aproximada del evento
-                </label>
-                <input
-                  type="date"
-                  value={eventDate}
-                  onChange={(e) => setEventDate(e.target.value)}
-                  className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                />
-              </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
+                    Plan elegido
+                  </label>
+                  <select
+                    value={selectedPkgId}
+                    onChange={(e) => setSelectedPkgId(e.target.value)}
+                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
+                  >
+                    {packages.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} — {formatCop(p.price_cop)}
+                      </option>
+                    ))}
+                  </select>
+                </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  ¿Cuántos invitados esperas?
-                </label>
-                <input
-                  type="number"
-                  min={10}
-                  max={2000}
-                  value={guestCount}
-                  onChange={(e) => setGuestCount(Number(e.target.value))}
-                  className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                />
-              </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
+                    Fecha aproximada del evento
+                  </label>
+                  <input
+                    type="date"
+                    value={eventDate}
+                    onChange={(e) => setEventDate(e.target.value)}
+                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
+                  />
+                </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  Tu nombre *
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={contactName}
-                  onChange={(e) => setContactName(e.target.value)}
-                  placeholder="Ej. Valeria Gómez"
-                  className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                />
-              </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
+                    ¿Cuántos invitados esperas?
+                  </label>
+                  <input
+                    type="number"
+                    min={10}
+                    max={2000}
+                    value={guestCount}
+                    onChange={(e) => setGuestCount(Number(e.target.value))}
+                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
+                  />
+                </div>
 
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  Tu número de WhatsApp *
-                </label>
-                <input
-                  type="tel"
-                  required
-                  value={contactPhone}
-                  onChange={(e) => setContactPhone(e.target.value)}
-                  placeholder="Ej. +57 300 123 4567"
-                  className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                />
-              </div>
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
+                    Tu nombre *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={contactName}
+                    onChange={(e) => setContactName(e.target.value)}
+                    placeholder="Ej. Valeria Gómez"
+                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
+                  />
+                </div>
 
-              {addons.length > 0 && (
-                <div className="sm:col-span-2">
-                  <p className="mb-2 text-xs font-semibold text-[#202320]">
-                    Opciones adicionales (si las necesitas):
+                <div>
+                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
+                    Tu número de WhatsApp *
+                  </label>
+                  <input
+                    type="tel"
+                    required
+                    value={contactPhone}
+                    onChange={(e) => setContactPhone(e.target.value)}
+                    placeholder="Ej. +57 300 123 4567"
+                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
+                  />
+                </div>
+
+                {addons.length > 0 && (
+                  <div className="sm:col-span-2">
+                    <p className="mb-2 text-xs font-semibold text-[#202320]">
+                      Opciones adicionales (si las necesitas):
+                    </p>
+                    <div className="grid gap-2 sm:grid-cols-2">
+                      {addons.map((a) => {
+                        const active = selectedAddons.includes(a.id);
+                        return (
+                          <button
+                            key={a.id}
+                            type="button"
+                            onClick={() => toggleAddon(a.id)}
+                            className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
+                              active
+                                ? 'border-[#193B32] bg-[#193B32]/5 font-semibold text-[#193B32]'
+                                : 'border-[#EDE5D8] bg-white text-[#585E58]'
+                            }`}
+                          >
+                            <span>{a.name}</span>
+                            <span className="shrink-0 font-mono font-bold">
+                              +{formatCop(a.price_cop)}
+                            </span>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#EDE5D8] pt-5 sm:col-span-2">
+                  <div>
+                    <p className="text-[11px] uppercase tracking-wider text-[#585E58]">
+                      Inversión Total Estimada
+                    </p>
+                    <p className="font-serif text-3xl font-semibold text-[#193B32]">
+                      {formatCop(estimatedTotal)}
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submittingQuote}
+                    className="rounded-full bg-[#193B32] px-7 py-3 text-xs font-semibold uppercase tracking-wider text-[#FAF8F3] transition hover:-translate-y-0.5 hover:bg-[#235044] disabled:opacity-60"
+                  >
+                    {submittingQuote ? 'Calculando propuesta...' : 'Crear mi Cotización'}
+                  </button>
+                </div>
+              </form>
+
+              {quoteError && (
+                <p className="mt-4 text-xs font-semibold text-rose-700">{quoteError}</p>
+              )}
+
+              {quoteResult && (
+                <div className="mt-6 rounded-2xl border border-[#193B32]/25 bg-[#EDE5D8]/50 p-5">
+                  <p className="text-xs font-semibold text-[#193B32]">
+                    Propuesta lista: <strong>{quoteResult.quoteCode}</strong> · Total:{' '}
+                    <strong>{formatCop(quoteResult.totalCop)}</strong>
                   </p>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {addons.map((a) => {
-                      const active = selectedAddons.includes(a.id);
-                      return (
-                        <button
-                          key={a.id}
-                          type="button"
-                          onClick={() => toggleAddon(a.id)}
-                          className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
-                            active
-                              ? 'border-[#193B32] bg-[#193B32]/5 font-semibold text-[#193B32]'
-                              : 'border-[#EDE5D8] bg-white text-[#585E58]'
-                          }`}
-                        >
-                          <span>{a.name}</span>
-                          <span className="shrink-0 font-mono font-bold">
-                            +{formatCop(a.price_cop)}
-                          </span>
-                        </button>
-                      );
-                    })}
+                  <div className="mt-3 flex flex-wrap gap-3">
+                    <button
+                      type="button"
+                      onClick={downloadQuotePdf}
+                      className="inline-flex items-center gap-1.5 rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3]"
+                    >
+                      <FileDown className="h-3.5 w-3.5" />
+                      Descargar Propuesta en PDF
+                    </button>
+                    <a
+                      href={whatsappUrl}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#193B32] bg-white px-4 py-2 text-xs font-semibold text-[#193B32]"
+                    >
+                      <MessageCircle className="h-3.5 w-3.5" />
+                      Enviar por WhatsApp
+                    </a>
                   </div>
                 </div>
               )}
-
-              <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#EDE5D8] pt-5 sm:col-span-2">
-                <div>
-                  <p className="text-[11px] uppercase tracking-wider text-[#585E58]">
-                    Inversión Total Estimada
-                  </p>
-                  <p className="font-serif text-3xl font-semibold text-[#193B32]">
-                    {formatCop(estimatedTotal)}
-                  </p>
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submittingQuote}
-                  className="rounded-full bg-[#193B32] px-7 py-3 text-xs font-semibold uppercase tracking-wider text-[#FAF8F3] hover:bg-[#235044] disabled:opacity-60"
-                >
-                  {submittingQuote ? 'Calculando propuesta...' : 'Crear mi Cotización'}
-                </button>
-              </div>
-            </form>
-
-            {quoteError && (
-              <p className="mt-4 text-xs font-semibold text-rose-700">{quoteError}</p>
-            )}
-
-            {quoteResult && (
-              <div className="mt-6 rounded-2xl border border-[#193B32]/25 bg-[#EDE5D8]/50 p-5">
-                <p className="text-xs font-semibold text-[#193B32]">
-                  Propuesta lista: <strong>{quoteResult.quoteCode}</strong> · Total:{' '}
-                  <strong>{formatCop(quoteResult.totalCop)}</strong>
-                </p>
-                <div className="mt-3 flex flex-wrap gap-3">
-                  <button
-                    type="button"
-                    onClick={downloadQuotePdf}
-                    className="inline-flex items-center gap-1.5 rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3]"
-                  >
-                    <FileDown className="h-3.5 w-3.5" />
-                    Descargar Propuesta en PDF
-                  </button>
-                  <a
-                    href={whatsappUrl}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[#193B32] bg-white px-4 py-2 text-xs font-semibold text-[#193B32]"
-                  >
-                    <MessageCircle className="h-3.5 w-3.5" />
-                    Enviar por WhatsApp
-                  </a>
-                </div>
-              </div>
-            )}
-          </div>
+            </div>
+          </RevealOnScroll>
         </div>
       </section>
 
       {/* Preguntas Frecuentes */}
       <section id="preguntas" className="mx-auto max-w-4xl px-5 py-20">
-        <div className="text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-            Resolvemos tus Dudas
-          </p>
-          <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-4xl">
-            Preguntas Frecuentes
-          </h2>
-          <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-[#585E58]">
-            Todo lo que necesitas saber antes de contratar tu invitación y experiencia digital.
-          </p>
-        </div>
+        <RevealOnScroll variant="fade-up">
+          <div className="text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+              Resolvemos tus Dudas
+            </p>
+            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-4xl">
+              Preguntas Frecuentes
+            </h2>
+            <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-[#585E58]">
+              Todo lo que necesitas saber antes de contratar tu invitación y experiencia digital.
+            </p>
+          </div>
+        </RevealOnScroll>
 
         <div className="mt-10 space-y-3">
           {FAQS.map((item) => (
@@ -1008,7 +1187,7 @@ export function HomePage() {
       <footer className="border-t border-[#EDE5D8] bg-[#193B32] px-5 py-10 text-[#FAF8F3]">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
           <AureviaLogo variant="light" size="sm" />
-          <div className="flex flex-wrap justify-center gap-5 text-xs text-[#EDE5D8]">
+          <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-[#EDE5D8]">
             <Link to="/demo" className="hover:text-white">
               Ver Ejemplos
             </Link>

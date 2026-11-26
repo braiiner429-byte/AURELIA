@@ -12,6 +12,10 @@
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
     background-color: var(--aurevia-ivory);
     color: var(--aurevia-graphite);
@@ -48,6 +52,104 @@
   }
 }
 
+@keyframes aureviaKenBurns {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.09) translate3d(-1.5%, -1%, 0);
+  }
+}
+
+@keyframes aureviaBokehFloat {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(24px, -22px, 0) scale(1.16);
+  }
+}
+
+@keyframes aureviaCrystalDrift {
+  0% {
+    transform: translate3d(-4%, -3%, 0) rotate(0deg);
+  }
+  100% {
+    transform: translate3d(4%, 3%, 0) rotate(6deg);
+  }
+}
+
+@keyframes aureviaSilkWave {
+  0% {
+    transform: translate3d(-3%, 0, 0) skewY(-1deg);
+  }
+  100% {
+    transform: translate3d(3%, -2%, 0) skewY(1.5deg);
+  }
+}
+
+@keyframes aureviaLightSweep {
+  0% {
+    transform: translateX(-28%) rotate(-12deg);
+  }
+  100% {
+    transform: translateX(35%) rotate(-12deg);
+  }
+}
+
+@keyframes aureviaPetalFall {
+  0% {
+    transform: translate3d(0, -10px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  12% {
+    opacity: 0.78;
+  }
+  85% {
+    opacity: 0.65;
+  }
+  100% {
+    transform: translate3d(38px, 105vh, 0) rotate(260deg);
+    opacity: 0;
+  }
+}
+
+@keyframes aureviaFloatSlow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes aureviaPulseRing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.7;
+  }
+  70% {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+}
+
+@keyframes aureviaConfettiFall {
+  0% {
+    transform: translateY(-12px) rotate(0deg);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translateY(220px) rotate(320deg);
+    opacity: 0;
+  }
+}
+
 .anim-subtle_fade {
   animation: aureviaFadeIn 0.55s ease-out both;
 }
@@ -58,4 +160,24 @@
 
 .anim-gold_shimmer {
   animation: aureviaFadeIn 0.55s ease-out both;
+}
+
+.anim-ken_burns {
+  animation: aureviaKenBurns 22s ease-in-out infinite alternate;
+}
+
+.anim-float_slow {
+  animation: aureviaFloatSlow 6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .anim-ken_burns,
+  .anim-float_slow,
+  .anim-subtle_fade,
+  .anim-editorial_reveal {
+    animation: none !important;
+  }
 }

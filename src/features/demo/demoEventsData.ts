@@ -50,6 +50,7 @@ export interface DemoEventDefinition {
   cardText: string;
   cardAccent: string;
   heroSvgDataUri: string;
+  coverPhotoUrl: string;
   config: InvitationConfig;
   exampleGuest: {
     groupName: string;
@@ -101,6 +102,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
     cardText: '#202320',
     cardAccent: '#B99A61',
     heroSvgDataUri: makeEditorialArtwork('#FAF8F3', '#EDE5D8', '#826735', 'V & A', 'EDICIÓN MARFIL & ORO'),
+    coverPhotoUrl: '/images/editorial/demo-wedding-cover.jpg',
     config: (() => {
       const cfg = createDefaultInvitationConfig('luxury_classic', {
         title: 'Valeria & Alejandro',
@@ -249,6 +251,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
     cardText: '#FAF8F3',
     cardAccent: '#D4AF37',
     heroSvgDataUri: makeEditorialArtwork('#193B32', '#0F251F', '#D4AF37', 'XV · I', 'ROYAL EMERALD'),
+    coverPhotoUrl: '/images/editorial/demo-xv-cover.jpg',
     config: (() => {
       const cfg = createDefaultInvitationConfig('royal_emerald', {
         title: 'Los XV de Isabella',
@@ -372,6 +375,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
     cardText: '#F5F2EB',
     cardAccent: '#D4AF37',
     heroSvgDataUri: makeEditorialArtwork('#0C0E12', '#161922', '#D4AF37', '40 · MV', 'GOLDEN NIGHT VIP'),
+    coverPhotoUrl: '/images/editorial/demo-birthday-cover.jpg',
     config: (() => {
       const cfg = createDefaultInvitationConfig('golden_night', {
         title: 'Celebración Golden Night',

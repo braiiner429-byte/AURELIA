@@ -27,6 +27,15 @@ import {
   Trophy,
   Tv,
 } from 'lucide-react';
+import { AmbientAudioControl, type AudioMood } from '@/components/cinematic/AmbientAudioControl';
+import {
+  AmbientGlow,
+  GoldenBokeh,
+  GoldenDust,
+  PetalFlow,
+} from '@/components/cinematic/LightingEffects';
+import { EffectsToggleButton } from '@/components/cinematic/RevealOnScroll';
+import { DemoIntroSequence } from '@/features/demo/DemoIntroSequence';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { SignatureCanvas } from '@/features/memories/components/SignatureCanvas';
 import { processMemoryPhoto } from '@/features/memories/utils/mediaProcessor';
@@ -92,12 +101,18 @@ export function DemoEventPortalPage() {
   const [msgText, setMsgText] = useState('');
   const [msgSig, setMsgSig] = useState('');
   const [photoFeedback, setPhotoFeedback] = useState<string | null>(null);
+  const [showIntro, setShowIntro] = useState(true);
+  const [autoPlayAudio, setAutoPlayAudio] = useState(false);
+  const [rouletteRotation, setRouletteRotation] = useState(0);
+  const [isSpinning, setIsSpinning] = useState(false);
   const photoInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     setSession(loadDemoSession(def.slug));
     setSection('invitation');
     setStage('before');
+    setShowIntro(true);
+    setAutoPlayAudio(false);
   }, [def.slug]);
 
   useEffect(() => {
@@ -159,6 +174,12 @@ export function DemoEventPortalPage() {
 
   const theme = def.config.theme;
   const isDark = def.templateId === 'golden_night';
+  const audioMood: AudioMood =
+    def.slug === 'boda-valeria-alejandro'
+      ? 'wedding'
+      : def.slug === 'xv-isabella'
+        ? 'quinceanera'
+        : 'golden_night';
 
   const navItems: Array<{ id: PortalSection; label: string; icon: typeof Home; stageHint: DemoStage[] }> = [
     { id: 'invitation', label: 'Invitación', icon: Home, stageHint: ['before', 'during', 'after'] },
@@ -231,10 +252,23 @@ export function DemoEventPortalPage() {
             ))}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <AmbientAudioControl mood={audioMood} dark autoRequestPlay={autoPlayAudio} />
+            <EffectsToggleButton dark />
+            {!showIntro && (
+              <button
+                type="button"
+                onClick={() => setShowIntro(true)}
+                className="inline-flex items-center gap-1 rounded-full border border-[#B99A61]/50 px-2.5 py-1 text-[#B99A61] hover:bg-[#B99A61]/10"
+              >
+                <Sparkles className="h-3 w-3" />
+                Ver apertura
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
+                setShowIntro(false);
                 setTourIndex(0);
                 setStage(GUIDED_TOUR_STEPS[0].stage);
                 setSection(GUIDED_TOUR_STEPS[0].target);
@@ -256,15 +290,30 @@ export function DemoEventPortalPage() {
         </div>
       </div>
 
+      {showIntro ? (
+        <DemoIntroSequence
+          def={def}
+          onComplete={(withSound) => {
+            setAutoPlayAudio(withSound);
+            setShowIntro(false);
+          }}
+        />
+      ) : (
+        <>
+
       {/* Identidad dinámica del evento (sin fijar marca AUREVIA) */}
       <header
-        className="px-4 py-5 text-center"
+        className="relative overflow-hidden px-4 py-6 text-center"
         style={{
           backgroundColor: isDark ? '#161922' : theme.primaryColor,
           color: '#FAF8F3',
         }}
       >
-        <div className="mx-auto max-w-4xl">
+        <AmbientGlow color="rgba(185, 154, 97, 0.2)" position="center" />
+        {def.slug === 'boda-valeria-alejandro' && <PetalFlow count={8} />}
+        {def.slug === 'xv-isabella' && <GoldenDust density={16} color="212, 175, 55" />}
+        {def.slug === 'cumpleanos-golden-night' && <GoldenBokeh count={4} tone="champagne" />}
+        <div className="relative z-10 mx-auto max-w-4xl">
           <p className="text-[10px] font-semibold uppercase tracking-[0.28em]" style={{ color: theme.accentColor }}>
             {def.config.monogram} · {def.dateLabel}
           </p>
@@ -732,50 +781,94 @@ export function DemoEventPortalPage() {
                 <p className="text-xs text-[#585E58]">
                   Sortea un premio al azar entre las mesas e invitados conectados.
                 </p>
+
+                {/* Ruleta visual giratoria */}
+                <div className="relative mx-auto my-2 flex h-32 w-32 items-center justify-center">
+                  <div className="absolute -top-1.5 z-10 h-3 w-3 rotate-45 bg-[#193B32]" />
+                  <svg
+                    viewBox="0 0 100 100"
+                    className="h-28 w-28 drop-shadow-md transition-transform duration-[1600ms] ease-out"
+                    style={{ transform: `rotate(${rouletteRotation}deg)` }}
+                  >
+                    <circle cx="50" cy="50" r="46" fill="#FAF8F3" stroke="#B99A61" strokeWidth="3" />
+                    <path d="M50 50 L50 4 A46 46 0 0 1 96 50 Z" fill="#193B32" />
+                    <path d="M50 50 L96 50 A46 46 0 0 1 50 96 Z" fill="#B99A61" />
+                    <path d="M50 50 L50 96 A46 46 0 0 1 4 50 Z" fill="#EDE5D8" />
+                    <path d="M50 50 L4 50 A46 46 0 0 1 50 4 Z" fill="#235044" />
+                    <circle cx="50" cy="50" r="10" fill="#FAF8F3" stroke="#826735" strokeWidth="2" />
+                  </svg>
+                </div>
+
                 <button
                   type="button"
+                  disabled={isSpinning}
                   onClick={() => {
-                    const prize = def.rafflePrizes[Math.floor(Math.random() * def.rafflePrizes.length)];
-                    const candidates = [session.participantName, ...def.tables.map((t) => t.name)];
-                    const winner = candidates[Math.floor(Math.random() * candidates.length)];
-                    updateSession((prev) => ({
-                      ...prev,
-                      lastRaffleWinner: { prize, winner },
-                      liveScene: 'raffle',
-                    }));
+                    setIsSpinning(true);
+                    setRouletteRotation((r) => r + 720 + Math.floor(Math.random() * 360));
+                    window.setTimeout(() => {
+                      const prize = def.rafflePrizes[Math.floor(Math.random() * def.rafflePrizes.length)];
+                      const candidates = [session.participantName, ...def.tables.map((t) => t.name)];
+                      const winner = candidates[Math.floor(Math.random() * candidates.length)];
+                      updateSession((prev) => ({
+                        ...prev,
+                        lastRaffleWinner: { prize, winner },
+                        liveScene: 'raffle',
+                      }));
+                      setIsSpinning(false);
+                    }, 1200);
                   }}
-                  className="w-full rounded-full bg-[#193B32] py-2.5 text-xs font-semibold text-white"
+                  className="w-full rounded-full bg-[#193B32] py-2.5 text-xs font-semibold text-white transition hover:bg-[#235044] disabled:opacity-60"
                 >
-                  Girar Ruleta de Prueba
+                  {isSpinning ? 'Girando ruleta...' : 'Girar Ruleta de Prueba'}
                 </button>
                 {session.lastRaffleWinner && (
-                  <p className="rounded-xl bg-[#FAF8F3] p-3 text-xs font-semibold text-[#193B32]">
+                  <p className="anim-editorial_reveal rounded-xl border border-[#B99A61]/40 bg-[#FAF8F3] p-3 text-xs font-semibold text-[#193B32]">
                     Ganador: <strong>{session.lastRaffleWinner.winner}</strong> ({session.lastRaffleWinner.prize})
                   </p>
                 )}
               </div>
 
-              <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5 space-y-3">
-                <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#193B32]">
-                  <BellRing className="h-5 w-5 text-[#B99A61]" />
-                  Botón Rápido de Concurso
-                </h3>
-                <p className="text-xs text-[#585E58]">
-                  Para juegos de rapidez: el primer invitado en pulsar el botón gana el turno.
+              <div className="flex flex-col justify-between rounded-3xl border border-[#EDE5D8] bg-white p-5 space-y-3">
+                <div>
+                  <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#193B32]">
+                    <BellRing className="h-5 w-5 text-[#B99A61]" />
+                    Botón Rápido de Concurso
+                  </h3>
+                  <p className="mt-1 text-xs text-[#585E58]">
+                    Para juegos de rapidez: el primer invitado en pulsar el botón gana el turno.
+                  </p>
+                </div>
+                <div className="relative flex items-center justify-center py-4">
+                  {!session.buzzerPressedAt && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute h-20 w-20 rounded-full bg-[#B99A61]/40"
+                      style={{ animation: 'aureviaPulseRing 2s ease-out infinite' }}
+                    />
+                  )}
+                  <button
+                    type="button"
+                    onClick={() =>
+                      updateSession((prev) => ({
+                        ...prev,
+                        buzzerPressedAt: new Date().toLocaleTimeString(),
+                        myPoints: prev.buzzerPressedAt ? prev.myPoints : prev.myPoints + 40,
+                      }))
+                    }
+                    className={`relative z-10 flex h-24 w-24 items-center justify-center rounded-full border-4 text-center text-[11px] font-bold shadow-lg transition active:scale-95 ${
+                      session.buzzerPressedAt
+                        ? 'border-emerald-500 bg-emerald-600 text-white'
+                        : 'border-[#FAF8F3] bg-[#B99A61] text-[#193B32] hover:bg-[#d4af37]'
+                    }`}
+                  >
+                    {session.buzzerPressedAt ? '¡LISTO!' : 'PULSAR (+40)'}
+                  </button>
+                </div>
+                <p className="text-center text-[11px] font-medium text-[#585E58]">
+                  {session.buzzerPressedAt
+                    ? `¡Pulsado a las ${session.buzzerPressedAt}!`
+                    : 'Toca el botón dorado para registrar tu turno.'}
                 </p>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateSession((prev) => ({
-                      ...prev,
-                      buzzerPressedAt: new Date().toLocaleTimeString(),
-                      myPoints: prev.buzzerPressedAt ? prev.myPoints : prev.myPoints + 40,
-                    }))
-                  }
-                  className="w-full rounded-full bg-[#B99A61] py-2.5 text-xs font-bold text-[#193B32]"
-                >
-                  {session.buzzerPressedAt ? `¡Pulsado a las ${session.buzzerPressedAt}!` : '¡PULSAR AHORA! (+40 pts)'}
-                </button>
               </div>
             </div>
 
@@ -873,60 +966,71 @@ export function DemoEventPortalPage() {
               </button>
             </form>
 
-            <div className="space-y-2">
-              {[...session.songs]
-                .sort((a, b) => b.votes - a.votes)
-                .map((s) => {
+            <div className="space-y-2.5">
+              {(() => {
+                const sorted = [...session.songs].sort((a, b) => b.votes - a.votes);
+                const maxVotes = Math.max(1, sorted[0]?.votes ?? 1);
+                return sorted.map((s) => {
                   const voted = session.votedSongIds.includes(s.id);
+                  const pct = Math.round((s.votes / maxVotes) * 100);
                   return (
                     <div
                       key={s.id}
-                      className="flex items-center justify-between rounded-xl bg-[#FAF8F3] px-4 py-3 text-xs"
+                      className="rounded-2xl border border-[#EDE5D8] bg-[#FAF8F3] px-4 py-3 text-xs"
                     >
-                      <div>
-                        <p className="font-bold text-[#193B32]">
-                          {s.title} — {s.artist}{' '}
-                          {s.duelTag && (
-                            <span className="ml-1 rounded bg-[#EDE5D8] px-2 py-0.5 text-[10px]">
-                              {s.duelTag}
-                            </span>
-                          )}
-                        </p>
-                        <p className="text-[11px] text-[#585E58]">
-                          Estado: {s.status === 'played' ? 'Ya sonó' : s.status === 'approved' ? 'En lista' : 'Pendiente de aprobación'}
-                        </p>
+                      <div className="flex items-center justify-between gap-2">
+                        <div>
+                          <p className="font-bold text-[#193B32]">
+                            {s.title} — {s.artist}{' '}
+                            {s.duelTag && (
+                              <span className="ml-1 rounded bg-[#EDE5D8] px-2 py-0.5 text-[10px]">
+                                {s.duelTag}
+                              </span>
+                            )}
+                          </p>
+                          <p className="text-[11px] text-[#585E58]">
+                            Estado: {s.status === 'played' ? 'Ya sonó' : s.status === 'approved' ? 'En lista' : 'Pendiente de aprobación'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            updateSession((prev) => ({
+                              ...prev,
+                              votedSongIds: voted
+                                ? prev.votedSongIds.filter((x) => x !== s.id)
+                                : [...prev.votedSongIds, s.id],
+                              songs: prev.songs.map((row) =>
+                                row.id === s.id
+                                  ? { ...row, votes: row.votes + (voted ? -1 : 1) }
+                                  : row,
+                              ),
+                            }))
+                          }
+                          className={`inline-flex shrink-0 items-center gap-1 rounded-full px-3 py-1.5 font-bold transition ${
+                            voted ? 'bg-[#193B32] text-white' : 'border border-[#EDE5D8] bg-white hover:border-[#B99A61]'
+                          }`}
+                        >
+                          <Flame className="h-3.5 w-3.5 text-[#B99A61]" />
+                          {s.votes}
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          updateSession((prev) => ({
-                            ...prev,
-                            votedSongIds: voted
-                              ? prev.votedSongIds.filter((x) => x !== s.id)
-                              : [...prev.votedSongIds, s.id],
-                            songs: prev.songs.map((row) =>
-                              row.id === s.id
-                                ? { ...row, votes: row.votes + (voted ? -1 : 1) }
-                                : row,
-                            ),
-                          }))
-                        }
-                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 font-bold ${
-                          voted ? 'bg-[#193B32] text-white' : 'border border-[#EDE5D8] bg-white'
-                        }`}
-                      >
-                        <Flame className="h-3.5 w-3.5 text-[#B99A61]" />
-                        {s.votes}
-                      </button>
+                      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#EDE5D8]">
+                        <div
+                          className="h-full rounded-full bg-gradient-to-r from-[#193B32] to-[#B99A61] transition-all duration-700"
+                          style={{ width: `${pct}%` }}
+                        />
+                      </div>
                     </div>
                   );
-                })}
+                });
+              })()}
             </div>
           </div>
         )}
 
         {section === 'ranking' && (
-          <div className="space-y-4 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320]">
+          <div className="space-y-5 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320]">
             <div>
               <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
                 Tabla de Puntos por Mesas
@@ -935,21 +1039,61 @@ export function DemoEventPortalPage() {
                 Cada mesa suma puntos cuando sus invitados participan en preguntas, bingo, búsqueda QR y concursos.
               </p>
             </div>
-            <div className="space-y-2">
-              {def.tables.map((t, i) => (
-                <div
-                  key={t.id}
-                  className="flex items-center justify-between rounded-xl bg-[#FAF8F3] px-4 py-3 text-xs"
-                >
-                  <span className="font-bold text-[#193B32]">
-                    #{i + 1} · {t.name} ({t.membersCount} participantes)
-                  </span>
-                  <span className="font-mono font-bold">
-                    {t.basePoints + (i === 2 ? session.myPoints : 0)} pts
-                  </span>
-                </div>
-              ))}
-            </div>
+            {(() => {
+              const ranked = def.tables
+                .map((t, idx) => ({
+                  ...t,
+                  total: t.basePoints + (idx === 2 ? session.myPoints : 0),
+                }))
+                .sort((a, b) => b.total - a.total);
+              const maxPts = Math.max(1, ranked[0]?.total ?? 1);
+              return (
+                <>
+                  {/* Podio Top 3 */}
+                  <div className="grid grid-cols-3 gap-2.5 rounded-2xl bg-[#193B32] p-4 text-center text-[#FAF8F3]">
+                    {ranked.slice(0, 3).map((t, pos) => (
+                      <div
+                        key={t.id}
+                        className={`rounded-xl p-3 ${
+                          pos === 0 ? 'bg-[#B99A61] text-[#193B32]' : 'bg-white/10'
+                        }`}
+                      >
+                        <p className="text-[10px] font-bold uppercase tracking-wider">
+                          #{pos + 1} Lugar
+                        </p>
+                        <p className="mt-1 truncate text-xs font-bold">{t.name}</p>
+                        <p className="mt-1 font-mono text-sm font-extrabold">{t.total} pts</p>
+                      </div>
+                    ))}
+                  </div>
+
+                  {/* Barras dinámicas */}
+                  <div className="space-y-2.5">
+                    {ranked.map((t, i) => (
+                      <div
+                        key={t.id}
+                        className="rounded-xl bg-[#FAF8F3] px-4 py-3 text-xs"
+                      >
+                        <div className="flex items-center justify-between">
+                          <span className="font-bold text-[#193B32]">
+                            #{i + 1} · {t.name} ({t.membersCount} participantes)
+                          </span>
+                          <span className="font-mono font-bold text-[#826735]">
+                            {t.total} pts
+                          </span>
+                        </div>
+                        <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#EDE5D8]">
+                          <div
+                            className="h-full rounded-full bg-gradient-to-r from-[#193B32] to-[#B99A61] transition-all duration-700"
+                            style={{ width: `${Math.round((t.total / maxPts) * 100)}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </>
+              );
+            })()}
           </div>
         )}
 
@@ -1039,6 +1183,8 @@ export function DemoEventPortalPage() {
           </div>
         </section>
       </main>
+        </>
+      )}
     </div>
   );
 }
