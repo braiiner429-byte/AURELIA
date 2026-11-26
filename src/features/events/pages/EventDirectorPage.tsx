@@ -112,6 +112,7 @@ export function EventDirectorPage() {
     const paths = [
       resolved.heroPhotoPath,
       resolved.logoPath,
+      resolved.audio?.customTrackPath,
       ...resolved.galleryPhotos.map((g) => g.storagePath),
     ];
     void resolveSignedUrlsForPaths(paths).then((urls) => setSignedUrls(urls));

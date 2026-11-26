@@ -2,19 +2,30 @@ import { useState, type ChangeEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  FolderOpen,
   ImagePlus,
   Monitor,
   Palette,
+  Play,
   Plus,
   Smartphone,
   Sparkles,
+  Tablet,
   Trash2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import {
+  AudioStudioPanel,
+  MotionStudioPanel,
+  ReusableDesignsPanel,
+  UniversalStylePanel,
+} from '@/features/editor/CreativeStudioPanels';
+import { MediaLibraryModal } from '@/features/editor/MediaLibraryModal';
+import {
   deletePrivateAssetByPath,
+  listEventAssetsWithSignedUrls,
   uploadPrivateEventAsset,
 } from '@/features/events/api/eventsApi';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
@@ -43,10 +54,13 @@ interface EventVisualEditorProps {
 type EditorSubTab =
   | 'identity'
   | 'template'
+  | 'motion'
+  | 'audio'
   | 'location'
   | 'schedule'
   | 'media'
-  | 'sections';
+  | 'sections'
+  | 'designs';
 
 const FONT_HEADING_OPTIONS = [
   'Cormorant Garamond',
@@ -69,9 +83,22 @@ export function EventVisualEditor({
   onSignedUrlRemoved,
 }: EventVisualEditorProps) {
   const [subTab, setSubTab] = useState<EditorSubTab>('identity');
-  const [viewportMode, setViewportMode] = useState<'mobile' | 'desktop'>('mobile');
+  const [viewportMode, setViewportMode] = useState<'mobile' | 'tablet' | 'desktop'>('mobile');
+  const [forceShowIntro, setForceShowIntro] = useState(false);
+  const [mediaLibOpen, setMediaLibOpen] = useState(false);
+  const [mediaAssets, setMediaAssets] = useState<Awaited<ReturnType<typeof listEventAssetsWithSignedUrls>>>([]);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
   const [mediaError, setMediaError] = useState<string | null>(null);
+
+  const openMediaLibrary = async () => {
+    setMediaLibOpen(true);
+    try {
+      const list = await listEventAssetsWithSignedUrls(eventId);
+      setMediaAssets(list);
+    } catch {
+      setMediaAssets([]);
+    }
+  };
 
   function applyTemplatePreset(templateId: TemplateId) {
     const preset = TEMPLATE_PRESETS[templateId];
@@ -192,11 +219,14 @@ export function EventVisualEditor({
             {(
               [
                 { id: 'identity', label: 'Identidad & Textos' },
-                { id: 'template', label: 'Plantilla & Diseño' },
+                { id: 'template', label: 'Estilo & Colores' },
+                { id: 'motion', label: 'Apertura & Movimiento' },
+                { id: 'audio', label: 'Música & Sonido' },
+                { id: 'media', label: 'Fotos & Recursos' },
                 { id: 'location', label: 'Lugar & Regalos' },
                 { id: 'schedule', label: 'Cronograma' },
-                { id: 'media', label: 'Fotos & Recursos' },
-                { id: 'sections', label: 'Secciones & Orden' },
+                { id: 'sections', label: 'Secciones' },
+                { id: 'designs', label: 'Plantillas' },
               ] as const
             ).map((t) => (
               <button
@@ -329,7 +359,13 @@ export function EventVisualEditor({
 
           {/* SUBTAB 2: PLANTILLA & DISEÑO */}
           {subTab === 'template' && (
-            <div className="space-y-5">
+            <div className="space-y-6">
+              <UniversalStylePanel config={config} onChange={onChange} />
+              <div className="border-t border-champagne/25 pt-4">
+                <p className="mb-1 text-xs font-bold uppercase tracking-wider text-emeraldDeep">
+                  Ajuste Fino de Plantilla Base, Colores y Tipografía
+                </p>
+              </div>
               <div>
                 <p className="mb-2.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-emeraldDeep">
                   <Palette className="h-3.5 w-3.5 text-champagne-dark" />
@@ -672,6 +708,20 @@ export function EventVisualEditor({
           {/* SUBTAB 5: FOTOS & RECURSOS EN STORAGE PRIVADO */}
           {subTab === 'media' && (
             <div className="space-y-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-champagne/35 bg-ivory-soft p-3.5">
+                <div>
+                  <p className="text-xs font-bold text-emeraldDeep">
+                    Biblioteca Centralizada de Recursos
+                  </p>
+                  <p className="text-[11px] text-graphite-muted">
+                    Explora los archivos privados del evento y el catálogo editorial.
+                  </p>
+                </div>
+                <Button type="button" size="sm" variant="outline" onClick={() => void openMediaLibrary()}>
+                  <FolderOpen className="mr-1.5 h-3.5 w-3.5" />
+                  Abrir Media Library
+                </Button>
+              </div>
               <div className="rounded-xl border border-champagne/40 bg-ivory-soft p-3 text-xs text-graphite-muted">
                 Todas las imágenes se optimizan automáticamente en el navegador para móviles y se guardan en el bucket privado{' '}
                 <code className="font-mono font-semibold">aurevia-private</code> (acceso mediante URLs firmadas).
@@ -831,6 +881,31 @@ export function EventVisualEditor({
             </div>
           )}
 
+          {/* SUBTAB: MOTION STUDIO */}
+          {subTab === 'motion' && (
+            <MotionStudioPanel
+              config={config}
+              onChange={onChange}
+              onReplayIntro={() => setForceShowIntro(true)}
+            />
+          )}
+
+          {/* SUBTAB: AUDIO STUDIO */}
+          {subTab === 'audio' && (
+            <AudioStudioPanel
+              eventId={eventId}
+              config={config}
+              signedUrls={signedUrls}
+              onSignedUrlAdded={onSignedUrlAdded}
+              onChange={onChange}
+            />
+          )}
+
+          {/* SUBTAB: PLANTILLAS REUTILIZABLES */}
+          {subTab === 'designs' && (
+            <ReusableDesignsPanel config={config} onChange={onChange} />
+          )}
+
           {/* SUBTAB 6: SECCIONES Y ORDEN */}
           {subTab === 'sections' && (
             <div className="space-y-2.5">
@@ -882,56 +957,99 @@ export function EventVisualEditor({
         </Card>
       </div>
 
-      {/* VISTA PREVIA EN TIEMPO REAL (DERECHA) */}
+          {/* VISTA PREVIA EN TIEMPO REAL (DERECHA) */}
       <div className="lg:col-span-5">
         <div className="sticky top-20 rounded-3xl border border-champagne/40 bg-white p-4 shadow-luxury">
-          <div className="mb-3 flex items-center justify-between border-b border-champagne/25 pb-2.5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-champagne/25 pb-2.5">
             <span className="text-[11px] font-bold uppercase tracking-wider text-emeraldDeep">
-              Vista Previa en Vivo
+              Preview Studio
             </span>
 
-            <div className="flex rounded-full bg-ivory-muted p-0.5">
-              <button
-                type="button"
-                onClick={() => setViewportMode('mobile')}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
-                  viewportMode === 'mobile'
-                    ? 'bg-emeraldDeep text-ivory'
-                    : 'text-graphite-muted'
-                }`}
-              >
-                <Smartphone className="h-3 w-3" />
-                Móvil
-              </button>
-              <button
-                type="button"
-                onClick={() => setViewportMode('desktop')}
-                className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-bold transition ${
-                  viewportMode === 'desktop'
-                    ? 'bg-emeraldDeep text-ivory'
-                    : 'text-graphite-muted'
-                }`}
-              >
-                <Monitor className="h-3 w-3" />
-                Desktop
-              </button>
+            <div className="flex items-center gap-2">
+              {config.motion?.introType && config.motion.introType !== 'none' && (
+                <button
+                  type="button"
+                  onClick={() => setForceShowIntro(true)}
+                  className="inline-flex items-center gap-1 rounded-full border border-champagne/50 bg-ivory-soft px-2.5 py-1 text-[10px] font-bold text-emeraldDeep hover:bg-ivory-muted"
+                >
+                  <Play className="h-3 w-3 text-champagne-dark" />
+                  Apertura
+                </button>
+              )}
+
+              <div className="flex rounded-full bg-ivory-muted p-0.5">
+                <button
+                  type="button"
+                  onClick={() => setViewportMode('mobile')}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold transition ${
+                    viewportMode === 'mobile'
+                      ? 'bg-emeraldDeep text-ivory'
+                      : 'text-graphite-muted'
+                  }`}
+                >
+                  <Smartphone className="h-3 w-3" />
+                  Móvil
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewportMode('tablet')}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold transition ${
+                    viewportMode === 'tablet'
+                      ? 'bg-emeraldDeep text-ivory'
+                      : 'text-graphite-muted'
+                  }`}
+                >
+                  <Tablet className="h-3 w-3" />
+                  iPad
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewportMode('desktop')}
+                  className={`inline-flex items-center gap-1 rounded-full px-2 py-1 text-[10px] font-bold transition ${
+                    viewportMode === 'desktop'
+                      ? 'bg-emeraldDeep text-ivory'
+                      : 'text-graphite-muted'
+                  }`}
+                >
+                  <Monitor className="h-3 w-3" />
+                  PC
+                </button>
+              </div>
             </div>
           </div>
 
           <div
             className={`mx-auto max-h-[75vh] overflow-y-auto rounded-[28px] border-4 border-graphite shadow-inner transition-all ${
-              viewportMode === 'mobile' ? 'max-w-[375px]' : 'w-full'
+              viewportMode === 'mobile'
+                ? 'max-w-[375px]'
+                : viewportMode === 'tablet'
+                  ? 'max-w-[540px]'
+                  : 'w-full'
             }`}
           >
             <UniversalInvitationRenderer
               config={config}
               signedUrls={signedUrls}
-              viewportMode={viewportMode}
+              viewportMode={viewportMode === 'mobile' ? 'mobile' : 'desktop'}
               isDraftPreview
+              forceShowIntro={forceShowIntro}
+              onIntroDismissed={() => setForceShowIntro(false)}
             />
           </div>
         </div>
       </div>
+
+      <MediaLibraryModal
+        open={mediaLibOpen}
+        onClose={() => setMediaLibOpen(false)}
+        privateAssets={mediaAssets}
+        referencedPaths={[
+          config.heroPhotoPath ?? '',
+          config.logoPath ?? '',
+          ...config.galleryPhotos.map((g) => g.storagePath),
+        ].filter(Boolean)}
+        onSelectPrivateAsset={(path) => onChange({ ...config, heroPhotoPath: path })}
+      />
     </div>
   );
 }

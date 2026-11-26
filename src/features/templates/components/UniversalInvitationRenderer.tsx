@@ -1,4 +1,16 @@
-import type { CSSProperties } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { Volume2, VolumeX } from 'lucide-react';
+import {
+  AmbientGlow,
+  CinematicLight,
+  CrystalLight,
+  GoldenBokeh,
+  GoldenDust,
+  PetalFlow,
+  SilkMotion,
+} from '@/components/cinematic/LightingEffects';
+import { RevealOnScroll, type RevealVariant } from '@/components/cinematic/RevealOnScroll';
+import { audioManager } from '@/lib/audioManager';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig, SectionId } from '@/types/template.types';
 import { EventCountdown } from './EventCountdown';
@@ -7,6 +19,7 @@ import { EventDressCode } from './EventDressCode';
 import { EventFooter } from './EventFooter';
 import { EventGallery } from './EventGallery';
 import { EventGiftInfo } from './EventGiftInfo';
+import { EventIntroOverlay } from './EventIntroOverlay';
 import { EventLocation } from './EventLocation';
 import { EventMessage } from './EventMessage';
 import { EventRSVP } from './EventRSVP';
@@ -22,6 +35,9 @@ interface UniversalInvitationRendererProps {
   guestContext?: GuestInvitationContext | null;
   tokenError?: string | null;
   onRsvpUpdated?: (next: GuestInvitationContext) => void;
+  /** Permite forzar la reproducción de la apertura desde Preview Studio */
+  forceShowIntro?: boolean;
+  onIntroDismissed?: () => void;
 }
 
 export function UniversalInvitationRenderer({
@@ -34,7 +50,84 @@ export function UniversalInvitationRenderer({
   guestContext,
   tokenError,
   onRsvpUpdated,
+  forceShowIntro = false,
+  onIntroDismissed,
 }: UniversalInvitationRendererProps) {
+  const motion = config.motion;
+  const audio = config.audio;
+  const introType = motion?.introType ?? 'none';
+
+  const [introVisible, setIntroVisible] = useState<boolean>(() => {
+    if (introType === 'none') return false;
+    if (forceShowIntro) return true;
+    if (isDraftPreview) return false;
+    if (motion?.introFirstVisitOnly && slug && typeof window !== 'undefined') {
+      try {
+        return window.localStorage.getItem(`aurevia_intro_seen_${slug}`) !== '1';
+      } catch {
+        return true;
+      }
+    }
+    return true;
+  });
+
+  const [audioPlaying, setAudioPlaying] = useState(false);
+
+  useEffect(() => {
+    if (forceShowIntro && introType !== 'none') {
+      setIntroVisible(true);
+    }
+  }, [forceShowIntro, introType]);
+
+  // Suscribirse al AudioManager centralizado y limpiar al salir del evento
+  useEffect(() => {
+    const unsub = audioManager.subscribe((st) => setAudioPlaying(st.isPlaying));
+    return () => {
+      unsub();
+      audioManager.stopImmediate();
+    };
+  }, [slug]);
+
+  const resolvedAudioSrc = audio?.customTrackPath
+    ? signedUrls[audio.customTrackPath]
+    : audio?.trackId
+      ? `/audio/${audio.trackId}.mp3`
+      : undefined;
+
+  const handleEnterInvitation = (withSound: boolean) => {
+    setIntroVisible(false);
+    onIntroDismissed?.();
+    if (slug && typeof window !== 'undefined') {
+      try {
+        window.localStorage.setItem(`aurevia_intro_seen_${slug}`, '1');
+      } catch {
+        // ignore
+      }
+    }
+    if (withSound && audio?.enabled && resolvedAudioSrc) {
+      void audioManager.play(resolvedAudioSrc, {
+        volume: audio.volume,
+        loop: audio.loop,
+        fadeIn: audio.fadeIn,
+      });
+    } else if (!withSound) {
+      audioManager.markMutedByGuest();
+    }
+  };
+
+  const toggleMusic = () => {
+    if (!resolvedAudioSrc) return;
+    if (audioPlaying) {
+      audioManager.pause(audio?.fadeOut ?? true);
+    } else {
+      void audioManager.play(resolvedAudioSrc, {
+        volume: audio?.volume ?? 0.35,
+        loop: audio?.loop ?? true,
+        fadeIn: audio?.fadeIn ?? true,
+      });
+    }
+  };
+
   const themeVars: CSSProperties = {
     ['--ev-primary' as string]: config.theme.primaryColor,
     ['--ev-secondary' as string]: config.theme.secondaryColor,
@@ -49,36 +142,52 @@ export function UniversalInvitationRenderer({
     fontFamily: `"${config.theme.fontBody}", system-ui, sans-serif`,
   };
 
-  function renderSection(id: SectionId) {
+  const revealVariant: RevealVariant =
+    motion?.sectionTransition === 'slide'
+      ? 'slide-left'
+      : motion?.sectionTransition === 'scale'
+        ? 'scale-subtle'
+        : motion?.sectionTransition === 'none'
+          ? 'fade-in'
+          : 'fade-up';
+
+  function renderSection(id: SectionId, index: number) {
+    let content = null;
     switch (id) {
       case 'cover':
-        return <EventCover key={id} config={config} signedUrls={signedUrls} />;
+        content = <EventCover config={config} signedUrls={signedUrls} />;
+        break;
       case 'countdown':
-        return <EventCountdown key={id} config={config} />;
+        content = <EventCountdown config={config} />;
+        break;
       case 'message':
-        return <EventMessage key={id} config={config} />;
+        content = <EventMessage config={config} />;
+        break;
       case 'location':
-        return <EventLocation key={id} config={config} />;
+        content = <EventLocation config={config} />;
+        break;
       case 'schedule':
-        return <EventSchedule key={id} config={config} />;
+        content = <EventSchedule config={config} />;
+        break;
       case 'dress_code':
-        return <EventDressCode key={id} config={config} />;
+        content = <EventDressCode config={config} />;
+        break;
       case 'gift_info':
-        return <EventGiftInfo key={id} config={config} />;
+        content = <EventGiftInfo config={config} />;
+        break;
       case 'gallery':
-        return (
+        content = (
           <EventGallery
-            key={id}
             config={config}
             signedUrls={signedUrls}
             slug={slug}
             guestToken={guestToken}
           />
         );
+        break;
       case 'rsvp':
-        return (
+        content = (
           <EventRSVP
-            key={id}
             config={config}
             slug={slug}
             guestToken={guestToken}
@@ -87,9 +196,21 @@ export function UniversalInvitationRenderer({
             onRsvpUpdated={onRsvpUpdated}
           />
         );
+        break;
       case 'footer':
-        return <EventFooter key={id} config={config} />;
+        content = <EventFooter config={config} />;
+        break;
     }
+
+    if (id === 'cover' || motion?.sectionTransition === 'none') {
+      return <div key={id}>{content}</div>;
+    }
+
+    return (
+      <RevealOnScroll key={id} variant={revealVariant} delayMs={Math.min(index * 40, 160)}>
+        {content}
+      </RevealOnScroll>
+    );
   }
 
   // Si llega un enlace personalizado con token (?t=...) y la sección 'rsvp' estaba desactivada en borrador antiguo, asegurar renderizado de RSVP autorizado
@@ -99,15 +220,39 @@ export function UniversalInvitationRenderer({
       ? config.sections.map((s) => (s.id === 'rsvp' ? { ...s, enabled: true } : s))
       : config.sections;
 
+  const densityCount =
+    motion?.particlesDensity === 'high' ? 24 : motion?.particlesDensity === 'medium' ? 14 : 8;
+
   return (
     <div
       style={themeVars}
       className={
         viewportMode === 'mobile'
-          ? 'mx-auto min-h-full w-full max-w-[440px] pb-8'
-          : 'mx-auto min-h-full w-full max-w-[680px] pb-10'
+          ? 'relative mx-auto min-h-full w-full max-w-[440px] overflow-hidden pb-8'
+          : 'relative mx-auto min-h-full w-full max-w-[680px] overflow-hidden pb-10'
       }
     >
+      {introVisible && (
+        <EventIntroOverlay
+          config={config}
+          signedUrls={signedUrls}
+          onEnter={handleEnterInvitation}
+        />
+      )}
+
+      {/* Botón flotante accesible de música si el evento tiene audio habilitado */}
+      {audio?.enabled && resolvedAudioSrc && !introVisible && (
+        <button
+          type="button"
+          onClick={toggleMusic}
+          aria-label={audioPlaying ? 'Pausar música' : 'Reproducir música'}
+          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-1.5 rounded-full border border-[#B99A61]/50 bg-[#193B32]/90 px-3.5 py-2 text-xs font-semibold text-[#FAF8F3] shadow-lg backdrop-blur-md transition hover:scale-105"
+        >
+          {audioPlaying ? <Volume2 className="h-4 w-4 text-[#B99A61]" /> : <VolumeX className="h-4 w-4" />}
+          <span>{audioPlaying ? 'Sonando' : 'Música'}</span>
+        </button>
+      )}
+
       {isDraftPreview && (
         <div
           className="sticky top-0 z-20 border-b px-3 py-1.5 text-center text-[10px] font-bold uppercase tracking-widest"
@@ -121,8 +266,28 @@ export function UniversalInvitationRenderer({
         </div>
       )}
 
-      <div className="relative">
-        {config.templateId === 'royal_emerald' && (
+      {/* Capas audiovisuales configuradas en Motion Studio */}
+      {motion?.lightingEffect === 'ambient_glow' && (
+        <AmbientGlow color={`${motion.lightingColor || config.theme.accentColor}28`} position="top" />
+      )}
+      {motion?.lightingEffect === 'cinematic_light' && (
+        <CinematicLight intensity={motion.lightingIntensity} />
+      )}
+      {motion?.lightingEffect === 'silk_motion' && <SilkMotion tone="ivory" />}
+      {motion?.lightingEffect === 'crystal_light' && <CrystalLight />}
+
+      {motion?.particlesEnabled && motion.particlesType === 'golden_dust' && (
+        <GoldenDust density={densityCount} />
+      )}
+      {motion?.particlesEnabled && motion.particlesType === 'petals' && (
+        <PetalFlow count={densityCount} />
+      )}
+      {motion?.particlesEnabled && motion.particlesType === 'bokeh' && (
+        <GoldenBokeh count={Math.max(3, Math.floor(densityCount / 3))} tone="champagne" />
+      )}
+
+      <div className="relative z-10">
+        {(config.templateId === 'royal_emerald' || config.identity?.ornamentStyle === 'botanical') && (
           <div
             className="pointer-events-none flex justify-between px-4 pt-3 opacity-50"
             aria-hidden="true"
@@ -145,7 +310,7 @@ export function UniversalInvitationRenderer({
           </div>
         )}
 
-        {effectiveSections.filter((s) => s.enabled).map((s) => renderSection(s.id))}
+        {effectiveSections.filter((s) => s.enabled).map((s, idx) => renderSection(s.id, idx))}
       </div>
     </div>
   );

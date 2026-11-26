@@ -50,11 +50,11 @@ export function SceneRenderer({
       theme?: { primaryColor?: string; secondaryColor?: string; backgroundColor?: string };
     };
     return {
-      primary: pub.theme?.primaryColor || '#14261F',
-      accent: pub.theme?.secondaryColor || '#C5A059',
-      bg: pub.theme?.backgroundColor || '#FAF7F2',
+      primary: String(payload.primaryColor || pub.theme?.primaryColor || '#14261F'),
+      accent: String(payload.accentColor || pub.theme?.secondaryColor || '#C5A059'),
+      bg: String(payload.backgroundColor || pub.theme?.backgroundColor || '#FAF7F2'),
     };
-  }, [event?.published_config]);
+  }, [event?.published_config, payload.primaryColor, payload.accentColor, payload.backgroundColor]);
 
   const photos = data.approved_photos ?? [];
   const messages = data.approved_messages ?? [];

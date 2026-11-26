@@ -77,6 +77,71 @@ export const sectionConfigItemSchema = z.object({
   enabled: z.boolean(),
 });
 
+export const introTypeSchema = z.enum([
+  'none',
+  'envelope_seal',
+  'monogram_reveal',
+  'silk_curtains',
+  'cinematic_light',
+  'number_reveal',
+  'photo_fade',
+  'minimalist',
+]);
+
+export type IntroType = z.infer<typeof introTypeSchema>;
+
+export const identityConfigSchema = z.object({
+  buttonStyle: z.enum(['pill', 'editorial', 'outline_gold']).default('pill'),
+  cardStyle: z.enum(['elevated', 'bordered', 'glass']).default('elevated'),
+  texture: z.enum(['none', 'linen', 'silk', 'marble']).default('none'),
+  ornamentStyle: z.enum(['classic', 'botanical', 'geometric', 'minimal']).default('classic'),
+  backgroundPattern: z.enum(['solid', 'radial_glow', 'soft_gradient']).default('solid'),
+});
+
+export const motionConfigSchema = z.object({
+  introType: introTypeSchema.default('none'),
+  introFirstVisitOnly: z.boolean().default(true),
+  introDurationMs: z.number().min(800).max(8000).default(2800),
+  introHeadline: z.string().trim().max(120).default(''),
+  titleReveal: z.enum(['none', 'fade', 'slide', 'scale']).default('fade'),
+  photoMotion: z.enum(['none', 'ken_burns', 'soft_zoom']).default('soft_zoom'),
+  particlesEnabled: z.boolean().default(false),
+  particlesType: z.enum(['none', 'golden_dust', 'petals', 'bokeh', 'crystal']).default('none'),
+  particlesDensity: z.enum(['low', 'medium', 'high']).default('low'),
+  lightingEffect: z
+    .enum(['none', 'ambient_glow', 'cinematic_light', 'silk_motion', 'crystal_light'])
+    .default('ambient_glow'),
+  lightingColor: z.string().regex(/^#[0-9a-fA-F]{6}$/).default('#B99A61'),
+  lightingIntensity: z.enum(['soft', 'medium']).default('soft'),
+  sectionTransition: z.enum(['none', 'fade', 'slide', 'scale']).default('fade'),
+  buttonAnimation: z.enum(['subtle', 'shine', 'lift']).default('lift'),
+  confettiEnabled: z.boolean().default(true),
+  parallaxEnabled: z.boolean().default(false),
+});
+
+export const audioConfigSchema = z.object({
+  enabled: z.boolean().default(false),
+  trackId: z.string().nullable().default(null),
+  customTrackPath: z.string().nullable().default(null),
+  customTrackName: z.string().nullable().default(null),
+  volume: z.number().min(0.05).max(1).default(0.35),
+  loop: z.boolean().default(true),
+  fadeIn: z.boolean().default(true),
+  fadeOut: z.boolean().default(true),
+  introSoundEnabled: z.boolean().default(true),
+  awardSoundEnabled: z.boolean().default(true),
+  countdownSoundEnabled: z.boolean().default(true),
+});
+
+export const sectionOverrideSchema = z.object({
+  customTitle: z.string().trim().max(120).optional(),
+  presentationStyle: z.enum(['default', 'editorial', 'card']).default('default'),
+});
+
+export type IdentityConfig = z.infer<typeof identityConfigSchema>;
+export type MotionConfig = z.infer<typeof motionConfigSchema>;
+export type AudioConfig = z.infer<typeof audioConfigSchema>;
+
 export const invitationConfigSchema = z.object({
   templateId: z.enum(['luxury_classic', 'royal_emerald', 'golden_night']),
   honorees: z.string().trim().min(2, 'Ingresa el nombre de los homenajeados').max(120),
@@ -115,6 +180,22 @@ export const invitationConfigSchema = z.object({
   galleryPhotos: z.array(galleryPhotoSchema).max(12),
   animationStyle: z.enum(['none', 'subtle_fade', 'editorial_reveal', 'gold_shimmer']),
   sections: z.array(sectionConfigItemSchema),
+  stylePresetId: z
+    .enum([
+      'romantic_ivory',
+      'royal_emerald',
+      'golden_night',
+      'royal_sapphire',
+      'rose_elegance',
+      'modern_pearl',
+      'burgundy_prestige',
+      'botanical_essence',
+    ])
+    .optional(),
+  identity: identityConfigSchema.optional(),
+  motion: motionConfigSchema.optional(),
+  audio: audioConfigSchema.optional(),
+  sectionOverrides: z.record(sectionOverrideSchema).optional(),
 });
 
 export type InvitationConfig = z.infer<typeof invitationConfigSchema>;
@@ -305,6 +386,17 @@ export function createDefaultInvitationConfig(
     galleryPhotos: overrides?.galleryPhotos ?? [],
     animationStyle: overrides?.animationStyle ?? 'subtle_fade',
     sections: overrides?.sections ?? DEFAULT_SECTIONS_ORDER.map((s) => ({ ...s })),
+    stylePresetId:
+      overrides?.stylePresetId ??
+      (templateId === 'royal_emerald'
+        ? 'royal_emerald'
+        : templateId === 'golden_night'
+          ? 'golden_night'
+          : 'romantic_ivory'),
+    identity: overrides?.identity ?? identityConfigSchema.parse({}),
+    motion: overrides?.motion ?? motionConfigSchema.parse({}),
+    audio: overrides?.audio ?? audioConfigSchema.parse({}),
+    sectionOverrides: overrides?.sectionOverrides ?? {},
   };
 }
 
@@ -371,6 +463,18 @@ export function resolveInvitationConfig(
     customMessages: {
       ...base.customMessages,
       ...(rawConfig.customMessages as object | undefined),
+    },
+    identity: {
+      ...base.identity,
+      ...(rawConfig.identity as object | undefined),
+    },
+    motion: {
+      ...base.motion,
+      ...(rawConfig.motion as object | undefined),
+    },
+    audio: {
+      ...base.audio,
+      ...(rawConfig.audio as object | undefined),
     },
   });
 

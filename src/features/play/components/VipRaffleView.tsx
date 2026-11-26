@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Award, Gift, Sparkles } from 'lucide-react';
+import { GoldenConfettiBurst } from '@/components/cinematic/GoldenConfettiBurst';
 import { fetchRaffleView } from '@/features/play/api/playApi';
 import type { ActivityLiveState, PlayActivity } from '@/types/play.types';
 
@@ -35,9 +36,10 @@ export function VipRaffleView({ activity, liveState }: VipRaffleViewProps) {
 
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-[#C5A059]/40 bg-gradient-to-br from-[#14261F] to-[#1F3A30] p-6 text-center text-[#FAF7F2] shadow-md">
+      <div className="relative overflow-hidden rounded-2xl border border-[#C5A059]/40 bg-gradient-to-br from-[#14261F] to-[#1F3A30] p-6 text-center text-[#FAF7F2] shadow-md">
+        <GoldenConfettiBurst active={Boolean(lastResult && !isSpinning)} />
         <div
-          className={`mx-auto flex h-24 w-24 items-center justify-center rounded-full border-4 border-[#C5A059] bg-black/30 transition-transform duration-[2200ms] ease-out ${
+          className={`relative z-10 mx-auto flex h-24 w-24 items-center justify-center rounded-full border-4 border-[#C5A059] bg-black/30 transition-transform duration-[2200ms] ease-out ${
             isSpinning ? 'rotate-[720deg] scale-105' : ''
           }`}
         >

@@ -281,7 +281,52 @@ export async function seedTestEvents(ownerId: string): Promise<number> {
 }
 
 const ALLOWED_ASSET_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const ALLOWED_AUDIO_MIMES = ['audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/wav', 'audio/x-wav'];
 const MAX_ASSET_BYTES = 10 * 1024 * 1024;
+const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
+
+export async function uploadPrivateAudioAsset(
+  eventId: string,
+  file: File,
+): Promise<{
+  storagePath: string;
+  signedUrl: string | null;
+  fileName: string;
+  fileSize: number;
+  mimeType: string;
+}> {
+  if (!ALLOWED_AUDIO_MIMES.includes(file.type)) {
+    throw new Error('Formato de audio no permitido. Usa MP3, OGG o WAV.');
+  }
+  if (file.size <= 0 || file.size > MAX_AUDIO_BYTES) {
+    throw new Error('El archivo de audio debe pesar máximo 8 MB.');
+  }
+
+  const supabase = getSupabaseClient();
+  const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3';
+  const storagePath = `${eventId}/audio/${crypto.randomUUID()}.${ext}`;
+
+  const { error: uploadError } = await supabase.storage
+    .from(PRIVATE_STORAGE_BUCKET)
+    .upload(storagePath, file, {
+      contentType: file.type,
+      upsert: false,
+    });
+
+  if (uploadError) throw uploadError;
+
+  const { data: signedData } = await supabase.storage
+    .from(PRIVATE_STORAGE_BUCKET)
+    .createSignedUrl(storagePath, 3600);
+
+  return {
+    storagePath,
+    signedUrl: signedData?.signedUrl ?? null,
+    fileName: file.name,
+    fileSize: file.size,
+    mimeType: file.type,
+  };
+}
 
 export async function uploadPrivateEventAsset(
   eventId: string,
