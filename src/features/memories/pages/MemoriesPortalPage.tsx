@@ -294,11 +294,15 @@ export function MemoriesPortalPage({ initialTab = 'upload' }: MemoriesPortalPage
                 Invitación: {ctx.group.group_name}
               </span>
             )}
-            {ctx.table && (
+            {ctx.table ? (
               <span className="rounded-full bg-white/15 px-3 py-1 backdrop-blur-sm">
                 Mesa #{ctx.table.table_number} · {ctx.table.table_name}
               </span>
-            )}
+            ) : tableNumberParam && Number.isFinite(tableNumberParam) ? (
+              <span className="rounded-full bg-white/15 px-3 py-1 backdrop-blur-sm">
+                Mesa {tableNumberParam}
+              </span>
+            ) : null}
             <Link
               to={`/e/${slug}${tokenParam ? `?t=${tokenParam}` : ''}`}
               className="rounded-full border border-white/30 px-3 py-1 hover:bg-white/10"
@@ -310,43 +314,43 @@ export function MemoriesPortalPage({ initialTab = 'upload' }: MemoriesPortalPage
       </header>
 
       {/* Navegación móvil de pestañas */}
-      <nav className="sticky top-0 z-30 border-b border-graphite/10 bg-white/95 px-3 py-2.5 backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl gap-2">
+      <nav className="sticky top-0 z-30 border-b border-graphite/10 bg-white/95 px-2.5 py-2.5 backdrop-blur-md">
+        <div className="mx-auto flex max-w-3xl gap-1.5">
           <button
             type="button"
             onClick={() => setActiveTab('upload')}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition ${
+            className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-[11px] font-semibold transition sm:text-xs ${
               activeTab === 'upload'
                 ? 'bg-emeraldDeep text-ivory shadow-sm'
                 : 'bg-ivory-soft text-graphite/75 hover:text-emeraldDeep'
             }`}
           >
-            <Camera className="h-3.5 w-3.5" />
-            Subir Fotos
+            <Camera className="h-3.5 w-3.5 shrink-0" />
+            <span>Subir Fotos</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('gallery')}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition ${
+            className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-[11px] font-semibold transition sm:text-xs ${
               activeTab === 'gallery'
                 ? 'bg-emeraldDeep text-ivory shadow-sm'
                 : 'bg-ivory-soft text-graphite/75 hover:text-emeraldDeep'
             }`}
           >
-            <Images className="h-3.5 w-3.5" />
-            Galería ({ctx.approved_photos_count ?? 0})
+            <Images className="h-3.5 w-3.5 shrink-0" />
+            <span>Galería ({ctx.approved_photos_count ?? 0})</span>
           </button>
           <button
             type="button"
             onClick={() => setActiveTab('messages')}
-            className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition ${
+            className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-2 text-[11px] font-semibold transition sm:text-xs ${
               activeTab === 'messages'
                 ? 'bg-emeraldDeep text-ivory shadow-sm'
                 : 'bg-ivory-soft text-graphite/75 hover:text-emeraldDeep'
             }`}
           >
-            <BookHeart className="h-3.5 w-3.5" />
-            Dedicatorias ({ctx.approved_messages_count ?? 0})
+            <BookHeart className="h-3.5 w-3.5 shrink-0" />
+            <span>Dedicatorias ({ctx.approved_messages_count ?? 0})</span>
           </button>
         </div>
       </nav>

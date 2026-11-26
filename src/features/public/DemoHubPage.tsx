@@ -362,6 +362,40 @@ export function DemoHubPage() {
               </Card>
             </div>
 
+            {/* AUREVIA PLAY (Fase 5) */}
+            <Card className="border-[#C5A059]/40 bg-white p-6">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                <div>
+                  <span className="rounded-full bg-[#14261F] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#C5A059]">
+                    Fase 5 · AUREVIA PLAY
+                  </span>
+                  <h3 className="mt-2 font-serif text-xl font-bold text-[#14261F]">
+                    Juegos, Competencias &amp; Experiencias en Tiempo Real
+                  </h3>
+                  <p className="mt-1 text-xs text-[#5C6660]">
+                    Trivia Live, Batalla de Mesas, Bingo Fotográfico 3×3, Ruleta VIP, Cabina DJ, Live Buzzer, QR Hunter y Reacciones Live.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <Link to="/e/test-boda-valeria-alejandro/play">
+                    <Button variant="primary" size="sm" className="text-xs font-bold">
+                      Portal PLAY
+                    </Button>
+                  </Link>
+                  <Link to="/e/test-boda-valeria-alejandro/ranking">
+                    <Button variant="outline" size="sm" className="text-xs font-bold">
+                      Ranking
+                    </Button>
+                  </Link>
+                  <Link to="/e/test-boda-valeria-alejandro/dj">
+                    <Button variant="outline" size="sm" className="text-xs font-bold">
+                      Cabina DJ
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </Card>
+
             {/* QR Card Showcase */}
             <Card className="border-[#C5A059]/40 bg-gradient-to-r from-[#14261F] to-[#1F3A30] text-[#FAF7F2] p-6">
               <div className="flex flex-col sm:flex-row items-center gap-6">

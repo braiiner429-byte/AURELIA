@@ -376,6 +376,12 @@ export function EventDirectorPage() {
             QR
           </Button>
 
+          <Link to={`/admin/events/${ev.id}/play`}>
+            <Button variant="champagne" size="sm">
+              AUREVIA PLAY
+            </Button>
+          </Link>
+
           <Button variant="outline" size="sm" onClick={() => setShowDuplicate(true)}>
             <Copy className="h-3.5 w-3.5" />
             Duplicar

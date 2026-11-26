@@ -15,6 +15,11 @@ import { AdminMediaModerationPage } from '@/features/memories/pages/AdminMediaMo
 import { AdminMessagesModerationPage } from '@/features/memories/pages/AdminMessagesModerationPage';
 import { AdminPrivateAlbumPage } from '@/features/memories/pages/AdminPrivateAlbumPage';
 import { AdminPrintablesPage } from '@/features/memories/pages/AdminPrintablesPage';
+import { PlayPortalPage } from '@/features/play/pages/PlayPortalPage';
+import { EventRankingPage } from '@/features/play/pages/EventRankingPage';
+import { AdminPlayHubPage } from '@/features/play/pages/AdminPlayHubPage';
+import { AdminPlayActivityPage } from '@/features/play/pages/AdminPlayActivityPage';
+import { AdminPlayRankingPage } from '@/features/play/pages/AdminPlayRankingPage';
 
 export const router = createBrowserRouter([
   {
@@ -72,6 +77,18 @@ export const router = createBrowserRouter([
         path: '/admin/events/:eventId/printables',
         element: <AdminPrintablesPage />,
       },
+      {
+        path: '/admin/events/:eventId/play',
+        element: <AdminPlayHubPage />,
+      },
+      {
+        path: '/admin/events/:eventId/play/ranking',
+        element: <AdminPlayRankingPage />,
+      },
+      {
+        path: '/admin/events/:eventId/play/:activityId',
+        element: <AdminPlayActivityPage />,
+      },
     ],
   },
   {
@@ -89,6 +106,22 @@ export const router = createBrowserRouter([
   {
     path: '/e/:slug/messages',
     element: <MemoriesPortalPage initialTab="messages" />,
+  },
+  {
+    path: '/e/:slug/play',
+    element: <PlayPortalPage />,
+  },
+  {
+    path: '/e/:slug/play/:activityId',
+    element: <PlayPortalPage />,
+  },
+  {
+    path: '/e/:slug/ranking',
+    element: <EventRankingPage />,
+  },
+  {
+    path: '/e/:slug/dj',
+    element: <PlayPortalPage forceDjMode />,
   },
   {
     path: '*',
