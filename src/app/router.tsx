@@ -6,6 +6,8 @@ import { EventCreatePage } from '@/features/events/pages/EventCreatePage';
 import { EventDirectorPage } from '@/features/events/pages/EventDirectorPage';
 import { EventPrivatePreviewPage } from '@/features/events/pages/EventPrivatePreviewPage';
 import { HomePage } from '@/features/public/HomePage';
+import { DemoHubPage } from '@/features/public/DemoHubPage';
+import { DemoInvitationViewPage } from '@/features/public/DemoInvitationViewPage';
 import { PublicEventGatePage } from '@/features/public/PublicEventGatePage';
 import { ReceptionCheckInPage } from '@/features/checkin/pages/ReceptionCheckInPage';
 import { MemoriesPortalPage } from '@/features/memories/pages/MemoriesPortalPage';
@@ -18,6 +20,14 @@ export const router = createBrowserRouter([
   {
     path: '/',
     element: <HomePage />,
+  },
+  {
+    path: '/demo',
+    element: <DemoHubPage />,
+  },
+  {
+    path: '/demo/preview/:templateId',
+    element: <DemoInvitationViewPage />,
   },
   {
     path: '/admin/login',

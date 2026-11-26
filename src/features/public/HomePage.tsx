@@ -31,10 +31,15 @@ export function HomePage() {
           <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-graphite-muted">
             Arquitectura única multi-evento con aislamiento estricto mediante Row Level Security (RLS), almacenamiento privado con URLs firmadas y panel administrativo centralizado.
           </p>
-          <div className="mt-7 flex justify-center gap-3">
+          <div className="mt-7 flex flex-wrap justify-center gap-3">
+            <Link to="/demo">
+              <Button variant="champagne" size="lg" className="font-bold">
+                Centro de Demostración (3 Invitaciones &amp; Memories)
+              </Button>
+            </Link>
             <Link to="/admin">
               <Button variant="primary" size="lg">
-                Ir al Dashboard Administrativo
+                Dashboard Administrativo
               </Button>
             </Link>
           </div>
