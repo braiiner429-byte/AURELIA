@@ -3,25 +3,33 @@
 @tailwind utilities;
 
 :root {
-  --aurevia-ivory: #faf7f2;
-  --aurevia-champagne: #c5a059;
-  --aurevia-champagne-dark: #9c7a38;
-  --aurevia-emerald: #14261f;
-  --aurevia-graphite: #1f2421;
+  --aurevia-ivory: #faf8f3;
+  --aurevia-sand: #ede5d8;
+  --aurevia-champagne: #b99a61;
+  --aurevia-champagne-dark: #826735;
+  --aurevia-emerald: #193b32;
+  --aurevia-graphite: #202320;
 }
 
 @layer base {
   body {
     background-color: var(--aurevia-ivory);
     color: var(--aurevia-graphite);
-    font-family: 'Montserrat', system-ui, sans-serif;
+    font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+    letter-spacing: -0.005em;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: 'Cormorant Garamond', Georgia, serif;
   }
 }
 
 @keyframes aureviaFadeIn {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(8px);
   }
   to {
     opacity: 1;
@@ -32,21 +40,11 @@
 @keyframes aureviaEditorialReveal {
   from {
     opacity: 0;
-    transform: translateY(18px) scale(0.985);
+    transform: translateY(14px) scale(0.99);
   }
   to {
     opacity: 1;
     transform: translateY(0) scale(1);
-  }
-}
-
-@keyframes aureviaGoldShimmer {
-  0%,
-  100% {
-    box-shadow: 0 12px 32px rgba(197, 160, 89, 0.14);
-  }
-  50% {
-    box-shadow: 0 16px 38px rgba(197, 160, 89, 0.28);
   }
 }
 
@@ -55,9 +53,9 @@
 }
 
 .anim-editorial_reveal {
-  animation: aureviaEditorialReveal 0.75s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: aureviaEditorialReveal 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 .anim-gold_shimmer {
-  animation: aureviaFadeIn 0.55s ease-out both, aureviaGoldShimmer 4.5s ease-in-out infinite;
+  animation: aureviaFadeIn 0.55s ease-out both;
 }

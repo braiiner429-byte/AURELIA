@@ -1,150 +1,373 @@
+import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router-dom';
-import { LoginPage } from '@/features/auth/LoginPage';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
-import { DashboardPage } from '@/features/dashboard/DashboardPage';
-import { EventCreatePage } from '@/features/events/pages/EventCreatePage';
-import { EventDirectorPage } from '@/features/events/pages/EventDirectorPage';
-import { EventPrivatePreviewPage } from '@/features/events/pages/EventPrivatePreviewPage';
 import { HomePage } from '@/features/public/HomePage';
-import { DemoHubPage } from '@/features/public/DemoHubPage';
-import { DemoInvitationViewPage } from '@/features/public/DemoInvitationViewPage';
-import { PublicEventGatePage } from '@/features/public/PublicEventGatePage';
-import { ReceptionCheckInPage } from '@/features/checkin/pages/ReceptionCheckInPage';
-import { MemoriesPortalPage } from '@/features/memories/pages/MemoriesPortalPage';
-import { AdminMediaModerationPage } from '@/features/memories/pages/AdminMediaModerationPage';
-import { AdminMessagesModerationPage } from '@/features/memories/pages/AdminMessagesModerationPage';
-import { AdminPrivateAlbumPage } from '@/features/memories/pages/AdminPrivateAlbumPage';
-import { AdminPrintablesPage } from '@/features/memories/pages/AdminPrintablesPage';
-import { PlayPortalPage } from '@/features/play/pages/PlayPortalPage';
-import { EventRankingPage } from '@/features/play/pages/EventRankingPage';
-import { AdminPlayHubPage } from '@/features/play/pages/AdminPlayHubPage';
-import { AdminPlayActivityPage } from '@/features/play/pages/AdminPlayActivityPage';
-import { AdminPlayRankingPage } from '@/features/play/pages/AdminPlayRankingPage';
-import { ScreenPairingPage } from '@/features/live/pages/ScreenPairingPage';
-import { BigScreenPage } from '@/features/live/pages/BigScreenPage';
-import { AdminLiveControlCenterPage } from '@/features/live/pages/AdminLiveControlCenterPage';
-import { DjAuxiliaryPanelPage } from '@/features/live/pages/DjAuxiliaryPanelPage';
+
+const LoginPage = lazy(() =>
+  import('@/features/auth/LoginPage').then((m) => ({ default: m.LoginPage })),
+);
+const DashboardPage = lazy(() =>
+  import('@/features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
+const EventCreatePage = lazy(() =>
+  import('@/features/events/pages/EventCreatePage').then((m) => ({ default: m.EventCreatePage })),
+);
+const EventDirectorPage = lazy(() =>
+  import('@/features/events/pages/EventDirectorPage').then((m) => ({ default: m.EventDirectorPage })),
+);
+const EventPrivatePreviewPage = lazy(() =>
+  import('@/features/events/pages/EventPrivatePreviewPage').then((m) => ({
+    default: m.EventPrivatePreviewPage,
+  })),
+);
+const DemoHubPage = lazy(() =>
+  import('@/features/public/DemoHubPage').then((m) => ({ default: m.DemoHubPage })),
+);
+const DemoInvitationViewPage = lazy(() =>
+  import('@/features/public/DemoInvitationViewPage').then((m) => ({
+    default: m.DemoInvitationViewPage,
+  })),
+);
+const PublicEventGatePage = lazy(() =>
+  import('@/features/public/PublicEventGatePage').then((m) => ({ default: m.PublicEventGatePage })),
+);
+const ReceptionCheckInPage = lazy(() =>
+  import('@/features/checkin/pages/ReceptionCheckInPage').then((m) => ({
+    default: m.ReceptionCheckInPage,
+  })),
+);
+const MemoriesPortalPage = lazy(() =>
+  import('@/features/memories/pages/MemoriesPortalPage').then((m) => ({
+    default: m.MemoriesPortalPage,
+  })),
+);
+const AdminMediaModerationPage = lazy(() =>
+  import('@/features/memories/pages/AdminMediaModerationPage').then((m) => ({
+    default: m.AdminMediaModerationPage,
+  })),
+);
+const AdminMessagesModerationPage = lazy(() =>
+  import('@/features/memories/pages/AdminMessagesModerationPage').then((m) => ({
+    default: m.AdminMessagesModerationPage,
+  })),
+);
+const AdminPrivateAlbumPage = lazy(() =>
+  import('@/features/memories/pages/AdminPrivateAlbumPage').then((m) => ({
+    default: m.AdminPrivateAlbumPage,
+  })),
+);
+const AdminPrintablesPage = lazy(() =>
+  import('@/features/memories/pages/AdminPrintablesPage').then((m) => ({
+    default: m.AdminPrintablesPage,
+  })),
+);
+const PlayPortalPage = lazy(() =>
+  import('@/features/play/pages/PlayPortalPage').then((m) => ({ default: m.PlayPortalPage })),
+);
+const EventRankingPage = lazy(() =>
+  import('@/features/play/pages/EventRankingPage').then((m) => ({ default: m.EventRankingPage })),
+);
+const AdminPlayHubPage = lazy(() =>
+  import('@/features/play/pages/AdminPlayHubPage').then((m) => ({ default: m.AdminPlayHubPage })),
+);
+const AdminPlayActivityPage = lazy(() =>
+  import('@/features/play/pages/AdminPlayActivityPage').then((m) => ({
+    default: m.AdminPlayActivityPage,
+  })),
+);
+const AdminPlayRankingPage = lazy(() =>
+  import('@/features/play/pages/AdminPlayRankingPage').then((m) => ({
+    default: m.AdminPlayRankingPage,
+  })),
+);
+const ScreenPairingPage = lazy(() =>
+  import('@/features/live/pages/ScreenPairingPage').then((m) => ({ default: m.ScreenPairingPage })),
+);
+const BigScreenPage = lazy(() =>
+  import('@/features/live/pages/BigScreenPage').then((m) => ({ default: m.BigScreenPage })),
+);
+const AdminLiveControlCenterPage = lazy(() =>
+  import('@/features/live/pages/AdminLiveControlCenterPage').then((m) => ({
+    default: m.AdminLiveControlCenterPage,
+  })),
+);
+const DjAuxiliaryPanelPage = lazy(() =>
+  import('@/features/live/pages/DjAuxiliaryPanelPage').then((m) => ({
+    default: m.DjAuxiliaryPanelPage,
+  })),
+);
+const AdminCommercialPage = lazy(() =>
+  import('@/features/commercial/pages/AdminCommercialPage').then((m) => ({
+    default: m.AdminCommercialPage,
+  })),
+);
+const PrivacyPolicyPage = lazy(() =>
+  import('@/features/commercial/pages/LegalPages').then((m) => ({ default: m.PrivacyPolicyPage })),
+);
+const TermsOfServicePage = lazy(() =>
+  import('@/features/commercial/pages/LegalPages').then((m) => ({ default: m.TermsOfServicePage })),
+);
+
+function RouteLoader({ children }: { children: React.ReactNode }) {
+  return (
+    <Suspense
+      fallback={
+        <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3]">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#B99A61] border-t-[#193B32]" />
+        </div>
+      }
+    >
+      {children}
+    </Suspense>
+  );
+}
 
 export const router = createBrowserRouter([
+  { path: '/', element: <HomePage /> },
   {
-    path: '/',
-    element: <HomePage />,
+    path: '/privacidad',
+    element: (
+      <RouteLoader>
+        <PrivacyPolicyPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/terminos',
+    element: (
+      <RouteLoader>
+        <TermsOfServicePage />
+      </RouteLoader>
+    ),
   },
   {
     path: '/demo',
-    element: <DemoHubPage />,
+    element: (
+      <RouteLoader>
+        <DemoHubPage />
+      </RouteLoader>
+    ),
   },
   {
     path: '/demo/preview/:templateId',
-    element: <DemoInvitationViewPage />,
+    element: (
+      <RouteLoader>
+        <DemoInvitationViewPage />
+      </RouteLoader>
+    ),
   },
   {
     path: '/admin/login',
-    element: <LoginPage />,
+    element: (
+      <RouteLoader>
+        <LoginPage />
+      </RouteLoader>
+    ),
   },
   {
     element: <ProtectedRoute />,
     children: [
       {
         path: '/admin',
-        element: <DashboardPage />,
+        element: (
+          <RouteLoader>
+            <DashboardPage />
+          </RouteLoader>
+        ),
+      },
+      {
+        path: '/admin/commercial',
+        element: (
+          <RouteLoader>
+            <AdminCommercialPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/new',
-        element: <EventCreatePage />,
+        element: (
+          <RouteLoader>
+            <EventCreatePage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId',
-        element: <EventDirectorPage />,
+        element: (
+          <RouteLoader>
+            <EventDirectorPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId/preview',
-        element: <EventPrivatePreviewPage />,
+        element: (
+          <RouteLoader>
+            <EventPrivatePreviewPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId/checkin',
-        element: <ReceptionCheckInPage />,
+        element: (
+          <RouteLoader>
+            <ReceptionCheckInPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId/media',
-        element: <AdminMediaModerationPage />,
+        element: (
+          <RouteLoader>
+            <AdminMediaModerationPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId/messages',
-        element: <AdminMessagesModerationPage />,
+        element: (
+          <RouteLoader>
+            <AdminMessagesModerationPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId/album',
-        element: <AdminPrivateAlbumPage />,
+        element: (
+          <RouteLoader>
+            <AdminPrivateAlbumPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId/printables',
-        element: <AdminPrintablesPage />,
+        element: (
+          <RouteLoader>
+            <AdminPrintablesPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId/play',
-        element: <AdminPlayHubPage />,
+        element: (
+          <RouteLoader>
+            <AdminPlayHubPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId/play/ranking',
-        element: <AdminPlayRankingPage />,
+        element: (
+          <RouteLoader>
+            <AdminPlayRankingPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId/play/:activityId',
-        element: <AdminPlayActivityPage />,
+        element: (
+          <RouteLoader>
+            <AdminPlayActivityPage />
+          </RouteLoader>
+        ),
       },
       {
         path: '/admin/events/:eventId/live',
-        element: <AdminLiveControlCenterPage />,
+        element: (
+          <RouteLoader>
+            <AdminLiveControlCenterPage />
+          </RouteLoader>
+        ),
       },
     ],
   },
   {
     path: '/screen',
-    element: <ScreenPairingPage />,
+    element: (
+      <RouteLoader>
+        <ScreenPairingPage />
+      </RouteLoader>
+    ),
   },
   {
     path: '/screen/:slug',
-    element: <BigScreenPage />,
+    element: (
+      <RouteLoader>
+        <BigScreenPage />
+      </RouteLoader>
+    ),
   },
   {
     path: '/e/:slug',
-    element: <PublicEventGatePage />,
+    element: (
+      <RouteLoader>
+        <PublicEventGatePage />
+      </RouteLoader>
+    ),
   },
   {
     path: '/e/:slug/memories',
-    element: <MemoriesPortalPage initialTab="upload" />,
+    element: (
+      <RouteLoader>
+        <MemoriesPortalPage initialTab="upload" />
+      </RouteLoader>
+    ),
   },
   {
     path: '/e/:slug/gallery',
-    element: <MemoriesPortalPage initialTab="gallery" />,
+    element: (
+      <RouteLoader>
+        <MemoriesPortalPage initialTab="gallery" />
+      </RouteLoader>
+    ),
   },
   {
     path: '/e/:slug/messages',
-    element: <MemoriesPortalPage initialTab="messages" />,
+    element: (
+      <RouteLoader>
+        <MemoriesPortalPage initialTab="messages" />
+      </RouteLoader>
+    ),
   },
   {
     path: '/e/:slug/play',
-    element: <PlayPortalPage />,
+    element: (
+      <RouteLoader>
+        <PlayPortalPage />
+      </RouteLoader>
+    ),
   },
   {
     path: '/e/:slug/play/:activityId',
-    element: <PlayPortalPage />,
+    element: (
+      <RouteLoader>
+        <PlayPortalPage />
+      </RouteLoader>
+    ),
   },
   {
     path: '/e/:slug/ranking',
-    element: <EventRankingPage />,
+    element: (
+      <RouteLoader>
+        <EventRankingPage />
+      </RouteLoader>
+    ),
   },
   {
     path: '/e/:slug/dj',
-    element: <PlayPortalPage forceDjMode />,
+    element: (
+      <RouteLoader>
+        <PlayPortalPage forceDjMode />
+      </RouteLoader>
+    ),
   },
   {
     path: '/e/:slug/dj-live',
-    element: <DjAuxiliaryPanelPage />,
+    element: (
+      <RouteLoader>
+        <DjAuxiliaryPanelPage />
+      </RouteLoader>
+    ),
   },
-  {
-    path: '*',
-    element: <Navigate to="/" replace />,
-  },
+  { path: '*', element: <Navigate to="/" replace /> },
 ]);

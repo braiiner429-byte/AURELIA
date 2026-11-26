@@ -12,10 +12,12 @@ import {
 import { fetchGuestInvitationByToken } from '@/features/guests/api/guestsApi';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import { usePageSeo } from '@/lib/seo';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import { resolveInvitationConfig } from '@/types/template.types';
 
 export function PublicEventGatePage() {
+  usePageSeo({ title: 'Invitación Privada · AUREVIA', noindex: true });
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const tokenParam = searchParams.get('t');

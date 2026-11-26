@@ -49,6 +49,10 @@ Antes de construir **AUREVIA**, se inspeccionó el espacio de trabajo en `C:\Use
 - **Migraciones `013` y `014`:** `live_scenes` (15 tipos), `live_program_state` (PREVIEW vs PROGRAM con `revision`), `display_devices` y `display_pairing_tokens` (códigos temporales de 6 caracteres), `live_timelines` / `live_timeline_items`, `live_commands` y `live_audit_logs`.
 - **Rutas:** `/screen`, `/screen/:slug`, `/e/:slug/dj-live`, `/admin/events/:eventId/live`.
 
+### Fase 7 (Completada): AUREVIA SIGNATURE — Rediseño Editorial, Modelo Comercial y Optimización
+- **Migración `015`:** `commercial_packages`, `commercial_addons`, `customers`, `quotes`, `quote_items`, `orders`, `payments`, `event_entitlements` y RPCs `create_verified_quote`, `register_manual_payment`, `activate_event_entitlements_from_package`.
+- **Optimización y SEO:** Code-splitting por rutas (`React.lazy`), Design System `#FAF8F3 / #EDE5D8 / #B99A61 / #193B32 / #202320`, `Cormorant Garamond` + `Manrope`, `robots.txt`, `sitemap.xml`, `/privacidad`, `/terminos` y `/admin/commercial`.
+
 ---
 
 ## 4. Estructura de Carpetas Actual (Fases 1–3)

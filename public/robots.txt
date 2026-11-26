@@ -1,0 +1,8 @@
+User-agent: *
+Allow: /
+Allow: /demo
+Disallow: /admin/
+Disallow: /e/
+Disallow: /screen/
+
+Sitemap: https://aurevia-demo-8cr5.netlify.app/sitemap.xml

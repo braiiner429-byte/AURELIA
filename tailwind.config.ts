@@ -6,34 +6,38 @@ const config: Config = {
     extend: {
       colors: {
         ivory: {
-          DEFAULT: '#FAF7F2',
-          soft: '#FCFBF8',
-          muted: '#F2ECE1',
+          DEFAULT: '#FAF8F3',
+          soft: '#FDFCF9',
+          muted: '#EDE5D8',
+        },
+        sand: {
+          DEFAULT: '#EDE5D8',
+          deep: '#DFD4C2',
         },
         champagne: {
-          DEFAULT: '#C5A059',
-          light: '#EFE4CD',
-          dark: '#9C7A38',
+          DEFAULT: '#B99A61',
+          light: '#EFE7D6',
+          dark: '#826735',
         },
         emeraldDeep: {
-          DEFAULT: '#14261F',
-          soft: '#1F3A30',
-          dark: '#0C1713',
+          DEFAULT: '#193B32',
+          soft: '#235044',
+          dark: '#0F251F',
         },
         graphite: {
-          DEFAULT: '#1F2421',
-          muted: '#5C6660',
-          light: '#8A948E',
+          DEFAULT: '#202320',
+          muted: '#585E58',
+          light: '#868C86',
         },
       },
       fontFamily: {
         serif: ['"Cormorant Garamond"', 'Georgia', 'serif'],
         display: ['"Cinzel"', 'Georgia', 'serif'],
-        sans: ['"Montserrat"', 'system-ui', 'sans-serif'],
+        sans: ['"Manrope"', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        luxury: '0 12px 32px rgba(20, 38, 31, 0.08)',
-        goldGlow: '0 8px 24px rgba(197, 160, 89, 0.22)',
+        luxury: '0 8px 28px rgba(25, 59, 50, 0.06)',
+        goldGlow: '0 6px 20px rgba(185, 154, 97, 0.16)',
       },
     },
   },

@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Crown, LayoutDashboard, LogOut, PlusCircle } from 'lucide-react';
+import { Briefcase, Crown, LayoutDashboard, LogOut, PlusCircle } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { Button } from '@/components/ui/Button';
+import { usePageSeo } from '@/lib/seo';
 
 export function AdminLayout({ children }: { children: ReactNode }) {
   const { profile, user, signOut } = useAuth();
   const location = useLocation();
+  usePageSeo({ title: 'AUREVIA Studio · Administración', noindex: true });
 
   return (
     <div className="min-h-screen bg-ivory text-graphite">
@@ -48,6 +50,17 @@ export function AdminLayout({ children }: { children: ReactNode }) {
             >
               <PlusCircle className="h-3.5 w-3.5" />
               Nuevo Evento
+            </Link>
+            <Link
+              to="/admin/commercial"
+              className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                location.pathname === '/admin/commercial'
+                  ? 'bg-champagne text-emeraldDeep-dark'
+                  : 'text-ivory/85 hover:bg-emeraldDeep-soft'
+              }`}
+            >
+              <Briefcase className="h-3.5 w-3.5" />
+              Comercial &amp; CRM
             </Link>
           </nav>
 

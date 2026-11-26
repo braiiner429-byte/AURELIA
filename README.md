@@ -1,6 +1,6 @@
 # AUREVIA — Plataforma Multi-Evento de Invitaciones Digitales
 
-> **Fases 1 a 6 (Completadas y Verificadas):** Infraestructura, Autenticación, RLS, Storage Privado, Motor de Plantillas, Invitados/RSVP/Mesas/Check-in, AUREVIA Memories, AUREVIA PLAY y **AUREVIA LIVE (Control Center, Pantalla Gigante y Programador)**.
+> **Fases 1 a 7 (Completadas y Verificadas):** Infraestructura, Autenticación, RLS, Storage Privado, Motor de Plantillas, Invitados/RSVP/Mesas/Check-in, AUREVIA Memories, AUREVIA PLAY, AUREVIA LIVE y **AUREVIA SIGNATURE (Rediseño Editorial, Cotizador, CRM Comercial, Pedidos, Pagos Manuales y Code-Splitting)**.
 
 ---
 
