@@ -20,6 +20,10 @@ import { EventRankingPage } from '@/features/play/pages/EventRankingPage';
 import { AdminPlayHubPage } from '@/features/play/pages/AdminPlayHubPage';
 import { AdminPlayActivityPage } from '@/features/play/pages/AdminPlayActivityPage';
 import { AdminPlayRankingPage } from '@/features/play/pages/AdminPlayRankingPage';
+import { ScreenPairingPage } from '@/features/live/pages/ScreenPairingPage';
+import { BigScreenPage } from '@/features/live/pages/BigScreenPage';
+import { AdminLiveControlCenterPage } from '@/features/live/pages/AdminLiveControlCenterPage';
+import { DjAuxiliaryPanelPage } from '@/features/live/pages/DjAuxiliaryPanelPage';
 
 export const router = createBrowserRouter([
   {
@@ -89,7 +93,19 @@ export const router = createBrowserRouter([
         path: '/admin/events/:eventId/play/:activityId',
         element: <AdminPlayActivityPage />,
       },
+      {
+        path: '/admin/events/:eventId/live',
+        element: <AdminLiveControlCenterPage />,
+      },
     ],
+  },
+  {
+    path: '/screen',
+    element: <ScreenPairingPage />,
+  },
+  {
+    path: '/screen/:slug',
+    element: <BigScreenPage />,
   },
   {
     path: '/e/:slug',
@@ -122,6 +138,10 @@ export const router = createBrowserRouter([
   {
     path: '/e/:slug/dj',
     element: <PlayPortalPage forceDjMode />,
+  },
+  {
+    path: '/e/:slug/dj-live',
+    element: <DjAuxiliaryPanelPage />,
   },
   {
     path: '*',

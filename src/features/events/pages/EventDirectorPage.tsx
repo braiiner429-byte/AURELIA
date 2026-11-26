@@ -382,6 +382,12 @@ export function EventDirectorPage() {
             </Button>
           </Link>
 
+          <Link to={`/admin/events/${ev.id}/live`}>
+            <Button variant="primary" size="sm">
+              Control Center LIVE
+            </Button>
+          </Link>
+
           <Button variant="outline" size="sm" onClick={() => setShowDuplicate(true)}>
             <Copy className="h-3.5 w-3.5" />
             Duplicar

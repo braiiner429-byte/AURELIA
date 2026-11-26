@@ -45,8 +45,9 @@ Antes de construir **AUREVIA**, se inspeccionó el espacio de trabajo en `C:\Use
 - **Migraciones `010`, `011`, `012`:** Game Engine centralizado (`activities`, `activity_rounds`, `activity_live_state`, `activity_participants`, `game_teams`, `score_transactions` con `idempotency_key`) + Trivia Live, Batalla de Mesas, Bingo Fotográfico 3×3, Ruleta VIP, Cabina DJ Interactiva, Live Buzzer, QR Hunter y Reacciones Live.
 - **Rutas:** `/e/:slug/play`, `/e/:slug/play/:activityId`, `/e/:slug/ranking`, `/e/:slug/dj`, `/admin/events/:eventId/play`, `/admin/events/:eventId/play/:activityId`, `/admin/events/:eventId/play/ranking`.
 
-### Fase 6 (Pendiente): Pantalla Gigante en Tiempo Real y Director Avanzado de Eventos
-- Ruta `/screen/:slug` en vivo y sincronización visual avanzada.
+### Fase 6 (Completada): AUREVIA LIVE — Control Center y Pantalla Gigante Sincronizada
+- **Migraciones `013` y `014`:** `live_scenes` (15 tipos), `live_program_state` (PREVIEW vs PROGRAM con `revision`), `display_devices` y `display_pairing_tokens` (códigos temporales de 6 caracteres), `live_timelines` / `live_timeline_items`, `live_commands` y `live_audit_logs`.
+- **Rutas:** `/screen`, `/screen/:slug`, `/e/:slug/dj-live`, `/admin/events/:eventId/live`.
 
 ---
 
