@@ -20,6 +20,14 @@ import type {
   TableAssignmentRecord,
 } from './rsvp.types';
 import type { TemplateId } from './template.types';
+import type {
+  EventMediaSettingsRecord,
+  EventStorageUsageRecord,
+  GuestMessageRecord,
+  MediaModerationLogRecord,
+  MediaRecord,
+  MemoriesPortalContext,
+} from './memories.types';
 
 export type Database = {
   public: {
@@ -190,6 +198,42 @@ export type Database = {
         Update: Partial<CheckInAuditLogRecord>;
         Relationships: [];
       };
+      event_media_settings: {
+        Row: EventMediaSettingsRecord;
+        Insert: Partial<EventMediaSettingsRecord> & { event_id: string };
+        Update: Partial<EventMediaSettingsRecord>;
+        Relationships: [];
+      };
+      event_storage_usage: {
+        Row: EventStorageUsageRecord;
+        Insert: Partial<EventStorageUsageRecord> & { event_id: string };
+        Update: Partial<EventStorageUsageRecord>;
+        Relationships: [];
+      };
+      media: {
+        Row: MediaRecord;
+        Insert: Partial<MediaRecord>;
+        Update: Partial<MediaRecord>;
+        Relationships: [];
+      };
+      media_moderation_logs: {
+        Row: MediaModerationLogRecord;
+        Insert: Partial<MediaModerationLogRecord>;
+        Update: Partial<MediaModerationLogRecord>;
+        Relationships: [];
+      };
+      messages: {
+        Row: GuestMessageRecord;
+        Insert: Partial<GuestMessageRecord>;
+        Update: Partial<GuestMessageRecord>;
+        Relationships: [];
+      };
+      album_favorites: {
+        Row: { id: string; event_id: string; media_id: string; user_id: string; created_at: string };
+        Insert: { id?: string; event_id: string; media_id: string; user_id: string };
+        Update: { id?: string };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -357,6 +401,82 @@ export type Database = {
             checked_in_at: string | null;
           }>;
         };
+      };
+      get_memories_portal_context: {
+        Args: { p_slug: string; p_token?: string | null; p_table_number?: number | null };
+        Returns: MemoriesPortalContext;
+      };
+      initiate_media_upload: {
+        Args: {
+          p_slug: string;
+          p_mime_type: string;
+          p_expected_bytes: number;
+          p_file_sha256: string;
+          p_participant_name?: string;
+          p_consent_accepted?: boolean;
+          p_table_id?: string | null;
+          p_invitation_group_id?: string | null;
+        };
+        Returns: {
+          upload_id: string;
+          media_id: string;
+          event_id: string;
+          original_path: string;
+          thumb_path: string;
+        };
+      };
+      complete_media_upload: {
+        Args: {
+          p_upload_id: string;
+          p_width?: number;
+          p_height?: number;
+          p_thumb_width?: number;
+          p_thumb_height?: number;
+          p_caption?: string;
+          p_is_minor_protected?: boolean;
+        };
+        Returns: { media_id: string; moderation_status: string; file_size_bytes: number };
+      };
+      abort_media_upload: {
+        Args: { p_upload_id: string };
+        Returns: undefined;
+      };
+      cleanup_incomplete_media_uploads: {
+        Args: { p_event_id: string };
+        Returns: {
+          expired_uploads_marked: number;
+          orphan_objects: Array<{ path: string; size_bytes: number; created_at: string }>;
+        };
+      };
+      moderate_media_batch: {
+        Args: { p_event_id: string; p_media_ids: string[]; p_action: string; p_note?: string };
+        Returns: { affected: number; deleted_paths: string[] };
+      };
+      list_approved_gallery_media: {
+        Args: {
+          p_slug: string;
+          p_table_id?: string | null;
+          p_featured_only?: boolean;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: Record<string, unknown>;
+      };
+      submit_guest_message: {
+        Args: {
+          p_slug: string;
+          p_author_name: string;
+          p_message_text: string;
+          p_signature_data_url?: string;
+          p_consent_accepted?: boolean;
+          p_table_id?: string | null;
+          p_invitation_group_id?: string | null;
+        };
+        Returns: { id: string; moderation_status: string };
+      };
+      moderate_guest_message: {
+        Args: { p_event_id: string; p_message_id: string; p_action: string };
+        Returns: undefined;
       };
     };
     Enums: {

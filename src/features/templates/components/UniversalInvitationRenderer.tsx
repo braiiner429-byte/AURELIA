@@ -66,7 +66,15 @@ export function UniversalInvitationRenderer({
       case 'gift_info':
         return <EventGiftInfo key={id} config={config} />;
       case 'gallery':
-        return <EventGallery key={id} config={config} signedUrls={signedUrls} />;
+        return (
+          <EventGallery
+            key={id}
+            config={config}
+            signedUrls={signedUrls}
+            slug={slug}
+            guestToken={guestToken}
+          />
+        );
       case 'rsvp':
         return (
           <EventRSVP

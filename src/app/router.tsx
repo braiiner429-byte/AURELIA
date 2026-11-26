@@ -8,6 +8,11 @@ import { EventPrivatePreviewPage } from '@/features/events/pages/EventPrivatePre
 import { HomePage } from '@/features/public/HomePage';
 import { PublicEventGatePage } from '@/features/public/PublicEventGatePage';
 import { ReceptionCheckInPage } from '@/features/checkin/pages/ReceptionCheckInPage';
+import { MemoriesPortalPage } from '@/features/memories/pages/MemoriesPortalPage';
+import { AdminMediaModerationPage } from '@/features/memories/pages/AdminMediaModerationPage';
+import { AdminMessagesModerationPage } from '@/features/memories/pages/AdminMessagesModerationPage';
+import { AdminPrivateAlbumPage } from '@/features/memories/pages/AdminPrivateAlbumPage';
+import { AdminPrintablesPage } from '@/features/memories/pages/AdminPrintablesPage';
 
 export const router = createBrowserRouter([
   {
@@ -41,11 +46,39 @@ export const router = createBrowserRouter([
         path: '/admin/events/:eventId/checkin',
         element: <ReceptionCheckInPage />,
       },
+      {
+        path: '/admin/events/:eventId/media',
+        element: <AdminMediaModerationPage />,
+      },
+      {
+        path: '/admin/events/:eventId/messages',
+        element: <AdminMessagesModerationPage />,
+      },
+      {
+        path: '/admin/events/:eventId/album',
+        element: <AdminPrivateAlbumPage />,
+      },
+      {
+        path: '/admin/events/:eventId/printables',
+        element: <AdminPrintablesPage />,
+      },
     ],
   },
   {
     path: '/e/:slug',
     element: <PublicEventGatePage />,
+  },
+  {
+    path: '/e/:slug/memories',
+    element: <MemoriesPortalPage initialTab="upload" />,
+  },
+  {
+    path: '/e/:slug/gallery',
+    element: <MemoriesPortalPage initialTab="gallery" />,
+  },
+  {
+    path: '/e/:slug/messages',
+    element: <MemoriesPortalPage initialTab="messages" />,
   },
   {
     path: '*',

@@ -50,7 +50,15 @@ import {
 } from '@/types/template.types';
 import type { EventAssetRecord } from '@/types/event.types';
 
-type DirectorTab = 'editor' | 'guests' | 'tables' | 'checkin' | 'security' | 'assets' | 'versions';
+type DirectorTab =
+  | 'editor'
+  | 'guests'
+  | 'tables'
+  | 'checkin'
+  | 'memories'
+  | 'security'
+  | 'assets'
+  | 'versions';
 
 export function EventDirectorPage() {
   const { eventId } = useParams<{ eventId: string }>();
@@ -408,6 +416,7 @@ export function EventDirectorPage() {
             { id: 'guests', label: 'Invitados & RSVP' },
             { id: 'tables', label: 'Mesas' },
             { id: 'checkin', label: 'Check-in / Recepción' },
+            { id: 'memories', label: 'Memories & QR' },
             { id: 'security', label: 'Seguridad & PIN' },
             { id: 'assets', label: 'Archivos Privados (Storage)' },
             { id: 'versions', label: 'Historial de Versiones' },
@@ -465,6 +474,91 @@ export function EventDirectorPage() {
 
       {/* TAB: CHECK-IN */}
       {activeTab === 'checkin' && <CheckInTab eventId={ev.id} />}
+
+      {/* TAB: MEMORIES & QR */}
+      {activeTab === 'memories' && (
+        <Card className="p-6 sm:p-8">
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="font-serif text-2xl font-bold text-emeraldDeep">
+                AUREVIA MEMORIES · Recuerdos & Material QR
+              </h2>
+              <p className="text-xs text-graphite-muted">
+                Gestiona la galería colaborativa, moderación de dedicatorias, álbum privado y material imprimible.
+              </p>
+            </div>
+            <Link
+              to={`/e/${ev.slug}/memories`}
+              target="_blank"
+              className="rounded-full border border-emeraldDeep/25 bg-ivory-soft px-4 py-2 text-xs font-semibold text-emeraldDeep hover:bg-champagne-light/40"
+            >
+              Abrir Portal Móvil (/e/{ev.slug}/memories) →
+            </Link>
+          </div>
+
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <Link
+              to={`/admin/events/${ev.id}/media`}
+              className="rounded-2xl border border-champagne/35 bg-ivory-soft p-5 transition hover:border-emeraldDeep"
+            >
+              <p className="text-xs font-bold uppercase tracking-wider text-champagne-dark">
+                Moderación & Cuotas
+              </p>
+              <h3 className="mt-1 font-serif text-lg font-bold text-emeraldDeep">
+                Galería y Config.
+              </h3>
+              <p className="mt-1 text-xs text-graphite-muted">
+                Aprobar/rechazar por lotes, cuotas de almacenamiento y limpieza.
+              </p>
+            </Link>
+
+            <Link
+              to={`/admin/events/${ev.id}/messages`}
+              className="rounded-2xl border border-champagne/35 bg-ivory-soft p-5 transition hover:border-emeraldDeep"
+            >
+              <p className="text-xs font-bold uppercase tracking-wider text-champagne-dark">
+                Libro Digital
+              </p>
+              <h3 className="mt-1 font-serif text-lg font-bold text-emeraldDeep">
+                Dedicatorias
+              </h3>
+              <p className="mt-1 text-xs text-graphite-muted">
+                Moderar mensajes, ver firmas manuscritas y exportar CSV/PDF.
+              </p>
+            </Link>
+
+            <Link
+              to={`/admin/events/${ev.id}/album`}
+              className="rounded-2xl border border-champagne/35 bg-ivory-soft p-5 transition hover:border-emeraldDeep"
+            >
+              <p className="text-xs font-bold uppercase tracking-wider text-champagne-dark">
+                Anfitriones
+              </p>
+              <h3 className="mt-1 font-serif text-lg font-bold text-emeraldDeep">
+                Álbum Privado
+              </h3>
+              <p className="mt-1 text-xs text-graphite-muted">
+                Favoritas, estadísticas finales, descarga ZIP por lotes y PDF.
+              </p>
+            </Link>
+
+            <Link
+              to={`/admin/events/${ev.id}/printables`}
+              className="rounded-2xl border border-champagne/35 bg-ivory-soft p-5 transition hover:border-emeraldDeep"
+            >
+              <p className="text-xs font-bold uppercase tracking-wider text-champagne-dark">
+                Impresión & Pantallas
+              </p>
+              <h3 className="mt-1 font-serif text-lg font-bold text-emeraldDeep">
+                Material QR
+              </h3>
+              <p className="mt-1 text-xs text-graphite-muted">
+                Centros de mesa 4×Carta, cartel bienvenida y pantalla 16:9.
+              </p>
+            </Link>
+          </div>
+        </Card>
+      )}
 
       {/* TAB 2: SEGURIDAD & PIN */}
       {activeTab === 'security' && (
