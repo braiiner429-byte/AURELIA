@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -9,14 +9,22 @@ import {
   validateGuestEventAccess,
   type GuestEventPayload,
 } from '@/features/events/api/eventsApi';
+import { fetchGuestInvitationByToken } from '@/features/guests/api/guestsApi';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { isSupabaseConfigured } from '@/lib/supabase';
+import type { GuestInvitationContext } from '@/types/rsvp.types';
 import { resolveInvitationConfig } from '@/types/template.types';
 
 export function PublicEventGatePage() {
   const { slug } = useParams<{ slug: string }>();
+  const [searchParams] = useSearchParams();
+  const tokenParam = searchParams.get('t');
+
   const [payload, setPayload] = useState<GuestEventPayload | null>(null);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
+  const [guestContext, setGuestContext] = useState<GuestInvitationContext | null>(null);
+  const [tokenError, setTokenError] = useState<string | null>(null);
+
   const [loading, setLoading] = useState(true);
   const [pin, setPin] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -28,6 +36,9 @@ export function PublicEventGatePage() {
     }
     setLoading(true);
     setErrorMsg(null);
+    setTokenError(null);
+    setGuestContext(null);
+
     try {
       const res = await validateGuestEventAccess(slug, inputPin);
       setPayload(res);
@@ -41,6 +52,19 @@ export function PublicEventGatePage() {
         ];
         const urls = await resolveSignedUrlsForPaths(paths);
         setSignedUrls(urls);
+
+        if (tokenParam) {
+          try {
+            const ctx = await fetchGuestInvitationByToken(slug, tokenParam);
+            setGuestContext(ctx);
+          } catch (tErr) {
+            setTokenError(
+              tErr instanceof Error
+                ? tErr.message
+                : 'El enlace personalizado es inválido o fue revocado.',
+            );
+          }
+        }
       }
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'No fue posible validar el acceso al evento.');
@@ -51,7 +75,7 @@ export function PublicEventGatePage() {
 
   useEffect(() => {
     void runValidation();
-  }, [slug]);
+  }, [slug, tokenParam]);
 
   function handlePinSubmit(e: FormEvent) {
     e.preventDefault();
@@ -130,6 +154,11 @@ export function PublicEventGatePage() {
         config={invitationConfig}
         signedUrls={signedUrls}
         viewportMode="desktop"
+        slug={slug}
+        guestToken={tokenParam}
+        guestContext={guestContext}
+        tokenError={tokenError}
+        onRsvpUpdated={(next) => setGuestContext(next)}
       />
     </div>
   );

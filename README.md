@@ -1,6 +1,6 @@
 # AUREVIA — Plataforma Multi-Evento de Invitaciones Digitales
 
-> **Fase 1 & Fase 2 (Completadas y Verificadas):** Infraestructura, Autenticación, Base de Datos con RLS, Storage Privado, Administrador Multi-Evento y **Motor Universal de Plantillas Personalizables**.
+> **Fases 1, 2 y 3 (Completadas y Verificadas):** Infraestructura, Autenticación, Base de Datos con RLS, Storage Privado, Administrador Multi-Evento, Motor Universal de Plantillas y **Gestión de Invitados, Tokens Privados, RSVP, Mesas y Check-in Digital**.
 
 ---
 
@@ -11,7 +11,7 @@
 - **Enrutamiento:** React Router v6
 - **Estado Remoto / Caché:** TanStack Query v5
 - **Validación:** Zod + Tipado estricto TypeScript
-- **QR:** `qrcode` (generación local PNG y SVG)
+- **Importación/Exportación y QR:** `xlsx` (CSV y Excel `.xlsx`), `qrcode` (PNG y SVG) y `jsqr` (lector de QR en cámara para recepción)
 - **Backend / Datos / Auth / Storage:** Supabase (`aurevia-platform`, PostgreSQL 17, RLS, Auth + Anonymous Auth, Storage Privado con URLs firmadas)
 - **Despliegue:** GitHub + Netlify (`netlify.toml`)
 
@@ -36,6 +36,13 @@ Consulta el análisis previo y la arquitectura detallada por fases en [docs/ARCH
 - **10 Componentes Universales Reutilizables:** `EventCover`, `EventCountdown`, `EventMessage`, `EventLocation`, `EventSchedule`, `EventDressCode`, `EventGiftInfo`, `EventGallery`, `EventRSVP` (punto de extensión Fase 3) y `EventFooter`.
 - **Personalización Total sin Código:** Colores, tipografías, animaciones, fotografías optimizadas para móvil (`imageOptimizer.ts`), logotipo/monograma, cronograma dinámico, código de vestimenta, regalos, activación y reordenamiento de secciones.
 - **Separación Borrador vs Publicación + Versionado:** Guardar borrador (`save_event_draft`), Vista Previa Privada (`/admin/events/:eventId/preview`), Publicar (`publish_event`), Despublicar (`unpublish_event`), historial en `event_config_versions`, enlace público y código QR descargable en PNG/SVG.
+
+### Fase 3: Invitados, Enlaces Personalizados, RSVP, Mesas y Check-in Digital
+- **Gestión Administrativa de Invitados (`GuestsManagerTab`):** CRUD de grupos e integrantes, cupos autorizados, categorías personalizadas, búsqueda, ordenamiento, importación CSV/XLSX con vista previa y detección de duplicados (`excelCsv.ts`), y exportación a CSV/XLSX.
+- **Invitaciones Personalizadas con Tokens Revocables:** Enlaces opacos `/e/:slug?t=<token>` generados en servidor con hash SHA-256 (`generate_group_invitation_token` / `revoke_group_invitation_token`), copia directa, QR individual, compartir preconfigurado vía `wa.me` (sin WhatsApp API) y rate limiting en intentos inválidos.
+- **RSVP Interactivo & Buscador Privado de Mesas (`EventRSVP`):** Confirmación total, parcial o declinación; alta de acompañantes dentro del cupo autorizado; notas alimentarias; consentimiento de datos; bloqueo automático al vencer `rsvp_deadline`; consulta privada de mesa asignada exclusiva del grupo y pase QR de recepción.
+- **Asignación Visual de Mesas (`TablesManagerTab`):** Tablero de mesas por evento, cálculo de ocupación en vivo y RPC transaccional (`assign_guest_to_table`) con bloqueo `FOR UPDATE` contra sobreasignación.
+- **Check-in Digital en Recepción (`CheckInTab` y `/admin/events/:eventId/checkin`):** Escaneo QR con cámara (`jsqr`) o validación de enlace/token, check-in manual, bloqueo de ingresos duplicados y reversión con motivo obligatorio en `check_in_audit_logs`.
 
 ---
 
@@ -73,6 +80,8 @@ Proyecto vinculado: **`aurevia-platform`** (`xaqlpbtobdnqpooostfd`, región `us-
 4. `20261126000004_promote_primary_admin_and_seed_test_event.sql` — Promoción idempotente de `braiiner429@gmail.com` a `superadmin`.
 5. `20261126000005_fix_rpc_ambiguity_and_update_rls.sql` — Corrección en `validate_and_grant_guest_access` y trigger `prevent_event_owner_change`.
 6. `20261126000006_phase2_templates_and_versioning.sql` — Columnas `template_id`, `draft_config`, `published_config`, `published_version`, tabla `event_config_versions`, y RPCs `save_event_draft`, `publish_event`, `unpublish_event` y `get_event_preview_for_owner`.
+7. `20261126000007_phase3_guests_rsvp_tables_checkin.sql` — Tablas `invitation_groups`, `guests`, `invitation_tokens`, `rsvp_responses`, `event_tables`, `table_assignments`, `check_ins`, `check_in_audit_logs` y `guest_token_attempts` con RLS estricto y RPCs transaccionales de token, RSVP, mesas y check-in.
+8. `20261126000008_phase3_fix_token_rate_limit.sql` — Persistencia de intentos fallidos en `guest_token_attempts` dentro de `get_guest_invitation_by_token` antes de activar el bloqueo por rate limit.
 
 ```bash
 npx supabase migration list --remote

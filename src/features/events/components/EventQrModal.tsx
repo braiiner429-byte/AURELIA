@@ -7,11 +7,19 @@ import { Card } from '@/components/ui/Card';
 interface EventQrModalProps {
   title: string;
   slug: string;
+  customUrl?: string;
+  subtitle?: string;
   onClose: () => void;
 }
 
-export function EventQrModal({ title, slug, onClose }: EventQrModalProps) {
-  const publicUrl = `${window.location.origin}/e/${slug}`;
+export function EventQrModal({
+  title,
+  slug,
+  customUrl,
+  subtitle,
+  onClose,
+}: EventQrModalProps) {
+  const publicUrl = customUrl ?? `${window.location.origin}/e/${slug}`;
   const [pngUrl, setPngUrl] = useState<string>('');
   const [svgMarkup, setSvgMarkup] = useState<string>('');
   const [copied, setCopied] = useState(false);
@@ -75,7 +83,8 @@ export function EventQrModal({ title, slug, onClose }: EventQrModalProps) {
         </div>
 
         <p className="text-xs font-semibold text-emeraldDeep">{title}</p>
-        <p className="mt-1 break-all font-mono text-[11px] text-graphite-muted">{publicUrl}</p>
+        {subtitle && <p className="mt-0.5 text-[11px] text-champagne-dark">{subtitle}</p>}
+        <p className="mt-1 break-all font-mono text-[10px] text-graphite-muted">{publicUrl}</p>
 
         <div className="my-5 flex justify-center">
           {pngUrl ? (

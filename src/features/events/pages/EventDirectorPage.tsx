@@ -40,6 +40,9 @@ import {
 } from '@/features/events/api/eventsApi';
 import { DuplicateEventModal } from '@/features/events/components/DuplicateEventModal';
 import { EventQrModal } from '@/features/events/components/EventQrModal';
+import { GuestsManagerTab } from '@/features/guests/components/GuestsManagerTab';
+import { TablesManagerTab } from '@/features/tables/components/TablesManagerTab';
+import { CheckInTab } from '@/features/checkin/components/CheckInTab';
 import {
   invitationConfigSchema,
   resolveInvitationConfig,
@@ -47,7 +50,7 @@ import {
 } from '@/types/template.types';
 import type { EventAssetRecord } from '@/types/event.types';
 
-type DirectorTab = 'editor' | 'security' | 'assets' | 'versions';
+type DirectorTab = 'editor' | 'guests' | 'tables' | 'checkin' | 'security' | 'assets' | 'versions';
 
 export function EventDirectorPage() {
   const { eventId } = useParams<{ eventId: string }>();
@@ -402,6 +405,9 @@ export function EventDirectorPage() {
         {(
           [
             { id: 'editor', label: 'Editor Visual & Plantillas' },
+            { id: 'guests', label: 'Invitados & RSVP' },
+            { id: 'tables', label: 'Mesas' },
+            { id: 'checkin', label: 'Check-in / Recepción' },
             { id: 'security', label: 'Seguridad & PIN' },
             { id: 'assets', label: 'Archivos Privados (Storage)' },
             { id: 'versions', label: 'Historial de Versiones' },
@@ -450,6 +456,15 @@ export function EventDirectorPage() {
           }
         />
       )}
+
+      {/* TAB: INVITADOS & RSVP */}
+      {activeTab === 'guests' && <GuestsManagerTab event={ev} />}
+
+      {/* TAB: MESAS */}
+      {activeTab === 'tables' && <TablesManagerTab eventId={ev.id} />}
+
+      {/* TAB: CHECK-IN */}
+      {activeTab === 'checkin' && <CheckInTab eventId={ev.id} />}
 
       {/* TAB 2: SEGURIDAD & PIN */}
       {activeTab === 'security' && (

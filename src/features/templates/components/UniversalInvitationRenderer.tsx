@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig, SectionId } from '@/types/template.types';
 import { EventCountdown } from './EventCountdown';
 import { EventCover } from './EventCover';
@@ -16,6 +17,11 @@ interface UniversalInvitationRendererProps {
   signedUrls: Record<string, string>;
   viewportMode?: 'mobile' | 'desktop';
   isDraftPreview?: boolean;
+  slug?: string;
+  guestToken?: string | null;
+  guestContext?: GuestInvitationContext | null;
+  tokenError?: string | null;
+  onRsvpUpdated?: (next: GuestInvitationContext) => void;
 }
 
 export function UniversalInvitationRenderer({
@@ -23,6 +29,11 @@ export function UniversalInvitationRenderer({
   signedUrls,
   viewportMode = 'mobile',
   isDraftPreview = false,
+  slug,
+  guestToken,
+  guestContext,
+  tokenError,
+  onRsvpUpdated,
 }: UniversalInvitationRendererProps) {
   const themeVars: CSSProperties = {
     ['--ev-primary' as string]: config.theme.primaryColor,
@@ -57,11 +68,28 @@ export function UniversalInvitationRenderer({
       case 'gallery':
         return <EventGallery key={id} config={config} signedUrls={signedUrls} />;
       case 'rsvp':
-        return <EventRSVP key={id} config={config} />;
+        return (
+          <EventRSVP
+            key={id}
+            config={config}
+            slug={slug}
+            guestToken={guestToken}
+            guestContext={guestContext}
+            tokenError={tokenError}
+            onRsvpUpdated={onRsvpUpdated}
+          />
+        );
       case 'footer':
         return <EventFooter key={id} config={config} />;
     }
   }
+
+  // Si llega un enlace personalizado con token (?t=...) y la sección 'rsvp' estaba desactivada en borrador antiguo, asegurar renderizado de RSVP autorizado
+  const hasEnabledRsvp = config.sections.some((s) => s.id === 'rsvp' && s.enabled);
+  const effectiveSections =
+    (guestContext || tokenError) && !hasEnabledRsvp
+      ? config.sections.map((s) => (s.id === 'rsvp' ? { ...s, enabled: true } : s))
+      : config.sections;
 
   return (
     <div
@@ -85,7 +113,6 @@ export function UniversalInvitationRenderer({
         </div>
       )}
 
-      {/* Marco sutil para Royal Emerald (botánico) o Luxury Classic */}
       <div className="relative">
         {config.templateId === 'royal_emerald' && (
           <div
@@ -110,7 +137,7 @@ export function UniversalInvitationRenderer({
           </div>
         )}
 
-        {config.sections.filter((s) => s.enabled).map((s) => renderSection(s.id))}
+        {effectiveSections.filter((s) => s.enabled).map((s) => renderSection(s.id))}
       </div>
     </div>
   );

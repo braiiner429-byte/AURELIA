@@ -8,6 +8,17 @@ import type {
   ProfileRecord,
   ThemeConfig,
 } from './event.types';
+import type {
+  CheckInAuditLogRecord,
+  CheckInRecord,
+  EventTableRecord,
+  GuestInvitationContext,
+  GuestRecord,
+  InvitationGroupRecord,
+  InvitationTokenRecord,
+  RsvpResponseRecord,
+  TableAssignmentRecord,
+} from './rsvp.types';
 import type { TemplateId } from './template.types';
 
 export type Database = {
@@ -42,6 +53,8 @@ export type Database = {
           published_config?: Record<string, unknown> | null;
           published_version?: number;
           published_at?: string | null;
+          rsvp_deadline?: string | null;
+          table_welcome_note?: string;
           require_guest_pin?: boolean;
           is_test_data?: boolean;
         };
@@ -73,6 +86,108 @@ export type Database = {
           created_by: string;
         };
         Update: Partial<EventConfigVersionRecord>;
+        Relationships: [];
+      };
+      invitation_groups: {
+        Row: InvitationGroupRecord;
+        Insert: {
+          id?: string;
+          event_id: string;
+          group_name: string;
+          group_type?: InvitationGroupRecord['group_type'];
+          category_label?: string;
+          authorized_quota?: number;
+          contact_phone?: string;
+          contact_email?: string;
+          notes?: string;
+          is_test_data?: boolean;
+        };
+        Update: Partial<Omit<InvitationGroupRecord, 'id' | 'event_id' | 'created_at' | 'updated_at'>>;
+        Relationships: [];
+      };
+      guests: {
+        Row: GuestRecord;
+        Insert: {
+          id?: string;
+          event_id: string;
+          group_id: string;
+          full_name: string;
+          normalized_name?: string;
+          role_in_group?: GuestRecord['role_in_group'];
+          is_minor?: boolean;
+          dietary_notes?: string;
+          attendance_status?: GuestRecord['attendance_status'];
+          phone?: string;
+          email?: string;
+        };
+        Update: Partial<Omit<GuestRecord, 'id' | 'event_id' | 'group_id' | 'created_at' | 'updated_at'>>;
+        Relationships: [];
+      };
+      invitation_tokens: {
+        Row: InvitationTokenRecord;
+        Insert: {
+          id?: string;
+          event_id: string;
+          group_id: string;
+          token_value: string;
+          token_hash: string;
+          is_active?: boolean;
+        };
+        Update: Partial<InvitationTokenRecord>;
+        Relationships: [];
+      };
+      rsvp_responses: {
+        Row: RsvpResponseRecord;
+        Insert: Partial<RsvpResponseRecord> & { event_id: string; group_id: string };
+        Update: Partial<RsvpResponseRecord>;
+        Relationships: [];
+      };
+      event_tables: {
+        Row: EventTableRecord;
+        Insert: {
+          id?: string;
+          event_id: string;
+          table_number: number;
+          table_name: string;
+          capacity?: number;
+          notes?: string;
+        };
+        Update: Partial<Omit<EventTableRecord, 'id' | 'event_id' | 'created_at' | 'updated_at'>>;
+        Relationships: [];
+      };
+      table_assignments: {
+        Row: TableAssignmentRecord;
+        Insert: {
+          id?: string;
+          event_id: string;
+          table_id: string;
+          guest_id: string;
+          seat_note?: string;
+        };
+        Update: Partial<TableAssignmentRecord>;
+        Relationships: [];
+      };
+      check_ins: {
+        Row: CheckInRecord;
+        Insert: Partial<CheckInRecord> & {
+          event_id: string;
+          guest_id: string;
+          group_id: string;
+          checked_in_by: string;
+        };
+        Update: Partial<CheckInRecord>;
+        Relationships: [];
+      };
+      check_in_audit_logs: {
+        Row: CheckInAuditLogRecord;
+        Insert: {
+          event_id: string;
+          guest_id: string;
+          action: CheckInAuditLogRecord['action'];
+          reason?: string;
+          performed_by: string;
+        };
+        Update: Partial<CheckInAuditLogRecord>;
         Relationships: [];
       };
     };
@@ -154,6 +269,94 @@ export type Database = {
           p_owner_id: string;
         };
         Returns: number;
+      };
+      generate_group_invitation_token: {
+        Args: {
+          p_event_id: string;
+          p_group_id: string;
+        };
+        Returns: string;
+      };
+      revoke_group_invitation_token: {
+        Args: {
+          p_event_id: string;
+          p_group_id: string;
+        };
+        Returns: undefined;
+      };
+      get_guest_invitation_by_token: {
+        Args: {
+          p_slug: string;
+          p_token: string;
+        };
+        Returns: GuestInvitationContext;
+      };
+      submit_guest_rsvp: {
+        Args: {
+          p_slug: string;
+          p_token: string;
+          p_decision: string;
+          p_attending_member_ids?: string[];
+          p_new_companions?: Array<{
+            full_name: string;
+            is_minor?: boolean;
+            dietary_notes?: string;
+          }>;
+          p_dietary_summary?: string;
+          p_guest_message?: string;
+          p_data_consent?: boolean;
+        };
+        Returns: GuestInvitationContext;
+      };
+      assign_guest_to_table: {
+        Args: {
+          p_event_id: string;
+          p_guest_id: string;
+          p_table_id?: string | null;
+          p_seat_note?: string;
+        };
+        Returns: undefined;
+      };
+      perform_guest_check_in: {
+        Args: {
+          p_event_id: string;
+          p_guest_id: string;
+          p_method?: string;
+          p_reason?: string;
+        };
+        Returns: CheckInRecord;
+      };
+      revert_guest_check_in: {
+        Args: {
+          p_event_id: string;
+          p_guest_id: string;
+          p_reason?: string;
+        };
+        Returns: CheckInRecord;
+      };
+      resolve_check_in_by_token: {
+        Args: {
+          p_event_id: string;
+          p_token: string;
+        };
+        Returns: {
+          group: {
+            id: string;
+            group_name: string;
+            authorized_quota: number;
+            category_label: string;
+          };
+          guests: Array<{
+            id: string;
+            full_name: string;
+            role_in_group: 'primary' | 'companion';
+            attendance_status: 'pending' | 'confirmed' | 'declined';
+            table_number: number | null;
+            table_name: string | null;
+            check_in_status: 'pending' | 'checked_in' | 'reverted';
+            checked_in_at: string | null;
+          }>;
+        };
       };
     };
     Enums: {

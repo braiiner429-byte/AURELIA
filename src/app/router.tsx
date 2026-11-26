@@ -7,6 +7,7 @@ import { EventDirectorPage } from '@/features/events/pages/EventDirectorPage';
 import { EventPrivatePreviewPage } from '@/features/events/pages/EventPrivatePreviewPage';
 import { HomePage } from '@/features/public/HomePage';
 import { PublicEventGatePage } from '@/features/public/PublicEventGatePage';
+import { ReceptionCheckInPage } from '@/features/checkin/pages/ReceptionCheckInPage';
 
 export const router = createBrowserRouter([
   {
@@ -35,6 +36,10 @@ export const router = createBrowserRouter([
       {
         path: '/admin/events/:eventId/preview',
         element: <EventPrivatePreviewPage />,
+      },
+      {
+        path: '/admin/events/:eventId/checkin',
+        element: <ReceptionCheckInPage />,
       },
     ],
   },

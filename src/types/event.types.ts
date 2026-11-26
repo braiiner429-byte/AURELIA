@@ -54,6 +54,8 @@ export type EventRecord = {
   published_config: Record<string, unknown> | null;
   published_version: number;
   published_at: string | null;
+  rsvp_deadline: string | null;
+  table_welcome_note: string;
   require_guest_pin: boolean;
   is_test_data: boolean;
   created_at: string;

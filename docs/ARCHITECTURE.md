@@ -14,7 +14,7 @@ Antes de construir **AUREVIA**, se inspeccionó el espacio de trabajo en `C:\Use
 
 - **Frontend:** React 18 + TypeScript + Vite 5 + Tailwind CSS 3
 - **Enrutamiento y Estado:** React Router v6 + TanStack Query v5
-- **Validación y Utilidades:** Zod + `qrcode` + optimización cliente en Canvas (`imageOptimizer.ts`)
+- **Validación y Utilidades:** Zod + `qrcode` + `xlsx` + `jsqr` + optimización cliente en Canvas (`imageOptimizer.ts`)
 - **BaaS:** Supabase (PostgreSQL 17, RLS, Auth + Anonymous Auth, Storage privado `aurevia-private`)
 - **Despliegue:** GitHub + Netlify (`netlify.toml`)
 
@@ -33,8 +33,10 @@ Antes de construir **AUREVIA**, se inspeccionó el espacio de trabajo en `C:\Use
 - **Editor Visual Split-Screen (`src/features/editor/EventVisualEditor.tsx`):** Edición en tiempo real con vista previa Móvil/Desktop, optimización de imágenes a WebP/JPEG antes de subir a Storage privado y consumo mediante URLs firmadas.
 - **Publicación y QR:** Guardado de borrador independiente, Vista Previa Privada (`/admin/events/:eventId/preview`), publicación/despublicación, duplicación y generación de QR PNG/SVG (`EventQrModal.tsx`).
 
-### Fase 3 (Pendiente): Confirmación de Asistencia (RSVP) y Gestión de Mesas
-- Tablas `event_tables` y `guest_rsvps` con RLS por `event_id` y sesión anónima + restricción anti-duplicados.
+### Fase 3 (Completada): Invitados, Tokens Privados, RSVP, Mesas y Check-in Digital
+- **Migraciones `007` y `008`:** Tablas `invitation_groups`, `guests` (con `normalize_guest_name_trigger`), `invitation_tokens` (tokens opacos con hash SHA-256), `rsvp_responses`, `event_tables`, `table_assignments`, `check_ins`, `check_in_audit_logs` y `guest_token_attempts`, todas con RLS estricto por `is_event_owner(event_id)` y acceso de invitados únicamente mediante RPCs `SECURITY DEFINER`.
+- **RPCs de Seguridad y Negocio:** `generate_group_invitation_token`, `revoke_group_invitation_token`, `get_guest_invitation_by_token` (con rate limit de 15 intentos cada 5 minutos), `submit_guest_rsvp` (valida fecha límite, consentimiento y cupos autorizados), `assign_guest_to_table` (bloqueo `FOR UPDATE` contra sobreasignación), `perform_guest_check_in`, `revert_guest_check_in` y `resolve_check_in_by_token`.
+- **Módulos Frontend:** `src/features/guests/`, `src/features/tables/`, `src/features/checkin/`, integración en `EventDirectorPage.tsx` y `EventRSVP.tsx` + ruta dedicada `/admin/events/:eventId/checkin`.
 
 ### Fase 4 (Pendiente): Galería Fotográfica Colaborativa con Moderación y Libro de Dedicatorias
 - Tablas `event_photos` y `guestbook_entries`, Storage privado por evento, moderación y Realtime.
@@ -44,7 +46,7 @@ Antes de construir **AUREVIA**, se inspeccionó el espacio de trabajo en `C:\Use
 
 ---
 
-## 4. Estructura de Carpetas Actual (Fases 1–2)
+## 4. Estructura de Carpetas Actual (Fases 1–3)
 
 ```text
 aurevia/
@@ -58,7 +60,9 @@ aurevia/
 │       ├── 20261126000003_grant_authenticated_privileges.sql
 │       ├── 20261126000004_promote_primary_admin_and_seed_test_event.sql
 │       ├── 20261126000005_fix_rpc_ambiguity_and_update_rls.sql
-│       └── 20261126000006_phase2_templates_and_versioning.sql
+│       ├── 20261126000006_phase2_templates_and_versioning.sql
+│       ├── 20261126000007_phase3_guests_rsvp_tables_checkin.sql
+│       └── 20261126000008_phase3_fix_token_rate_limit.sql
 ├── src/
 │   ├── app/
 │   │   ├── App.tsx
@@ -69,19 +73,30 @@ aurevia/
 │   │   └── ui/{Badge,Button,Card,Input}.tsx
 │   ├── features/
 │   │   ├── auth/{AuthContext,LoginPage,ProtectedRoute}.tsx
+│   │   ├── checkin/
+│   │   │   ├── api/checkinApi.ts
+│   │   │   ├── components/CheckInTab.tsx
+│   │   │   └── pages/ReceptionCheckInPage.tsx
 │   │   ├── dashboard/DashboardPage.tsx
 │   │   ├── editor/EventVisualEditor.tsx
 │   │   ├── events/
 │   │   │   ├── api/eventsApi.ts
 │   │   │   ├── components/{DuplicateEventModal,EventForm,EventQrModal}.tsx
 │   │   │   └── pages/{EventCreatePage,EventDirectorPage,EventPrivatePreviewPage}.tsx
+│   │   ├── guests/
+│   │   │   ├── api/guestsApi.ts
+│   │   │   ├── components/{GroupFormModal,GuestsManagerTab,ImportGuestsModal}.tsx
+│   │   │   └── utils/excelCsv.ts
 │   │   ├── public/{HomePage,PublicEventGatePage}.tsx
+│   │   ├── tables/
+│   │   │   ├── api/tablesApi.ts
+│   │   │   └── components/TablesManagerTab.tsx
 │   │   └── templates/components/
 │   │       ├── {EventCover,EventCountdown,EventMessage,EventLocation}.tsx
 │   │       ├── {EventSchedule,EventDressCode,EventGiftInfo,EventGallery}.tsx
 │   │       ├── {EventRSVP,EventFooter,TemplateOrnament,UniversalInvitationRenderer}.tsx
 │   ├── lib/{imageOptimizer,queryClient,supabase,utils}.ts
-│   ├── types/{database.types,event.types,template.types}.ts
+│   ├── types/{database.types,event.types,rsvp.types,template.types}.ts
 │   ├── index.css
 │   ├── main.tsx
 │   └── vite-env.d.ts
@@ -92,6 +107,7 @@ aurevia/
 ├── package.json
 ├── PHASE_1_REPORT.md
 ├── PHASE_2_REPORT.md
+├── PHASE_3_REPORT.md
 ├── README.md
 └── tsconfig.json
 ```
@@ -106,6 +122,7 @@ aurevia/
 | `/admin/login` | Público | Autenticación y registro de organizadores |
 | `/admin` | Protegido (Admin) | Dashboard central multi-evento |
 | `/admin/events/new` | Protegido (Admin) | Creación con selector de plantilla comercial |
-| `/admin/events/:eventId` | Protegido (Owner) | Director del evento + Editor Visual split-screen + Publicación/QR |
+| `/admin/events/:eventId` | Protegido (Owner) | Director del evento (Editor, Invitados & RSVP, Mesas, Check-in, Seguridad, Storage, Versiones) |
 | `/admin/events/:eventId/preview` | Protegido (Owner) | Vista previa privada del borrador (`draft_config`) |
-| `/e/:slug` | Invitado (Auth Anónimo) | Renderizado público de `published_config` con URLs firmadas |
+| `/admin/events/:eventId/checkin` | Protegido (Owner) | Pantalla dedicada de recepción y check-in QR/manual |
+| `/e/:slug` | Invitado (Auth Anónimo + `?t=` opcional) | Renderizado público de `published_config`, RSVP privado, buscador de mesa y pase QR |
