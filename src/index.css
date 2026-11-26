@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --aurevia-ivory: #faf7f2;
+  --aurevia-champagne: #c5a059;
+  --aurevia-champagne-dark: #9c7a38;
+  --aurevia-emerald: #14261f;
+  --aurevia-graphite: #1f2421;
+}
+
+@layer base {
+  body {
+    background-color: var(--aurevia-ivory);
+    color: var(--aurevia-graphite);
+    font-family: 'Montserrat', system-ui, sans-serif;
+  }
+}

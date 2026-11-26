@@ -1,0 +1,44 @@
+import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { LoginPage } from '@/features/auth/LoginPage';
+import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
+import { DashboardPage } from '@/features/dashboard/DashboardPage';
+import { EventCreatePage } from '@/features/events/pages/EventCreatePage';
+import { EventDirectorPage } from '@/features/events/pages/EventDirectorPage';
+import { HomePage } from '@/features/public/HomePage';
+import { PublicEventGatePage } from '@/features/public/PublicEventGatePage';
+
+export const router = createBrowserRouter([
+  {
+    path: '/',
+    element: <HomePage />,
+  },
+  {
+    path: '/admin/login',
+    element: <LoginPage />,
+  },
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        path: '/admin',
+        element: <DashboardPage />,
+      },
+      {
+        path: '/admin/events/new',
+        element: <EventCreatePage />,
+      },
+      {
+        path: '/admin/events/:eventId',
+        element: <EventDirectorPage />,
+      },
+    ],
+  },
+  {
+    path: '/e/:slug',
+    element: <PublicEventGatePage />,
+  },
+  {
+    path: '*',
+    element: <Navigate to="/" replace />,
+  },
+]);
