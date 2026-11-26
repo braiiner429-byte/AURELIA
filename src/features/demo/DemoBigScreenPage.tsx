@@ -25,14 +25,14 @@ import {
 
 const SCENE_BUTTONS: Array<{ key: DemoLiveSceneKey; label: string }> = [
   { key: 'welcome', label: 'Bienvenida' },
-  { key: 'photo_mosaic', label: 'Mosaico Fotos' },
+  { key: 'photo_mosaic', label: 'Mosaico de Fotos' },
   { key: 'guest_messages', label: 'Dedicatorias' },
-  { key: 'trivia', label: 'Trivia' },
-  { key: 'leaderboard', label: 'Ranking' },
-  { key: 'raffle', label: 'Ruleta VIP' },
-  { key: 'dj_poll', label: 'Cabina DJ' },
+  { key: 'trivia', label: 'Preguntas en Vivo' },
+  { key: 'leaderboard', label: 'Tabla de Puntos' },
+  { key: 'raffle', label: 'Ruleta de Premios' },
+  { key: 'dj_poll', label: 'Cabina Musical' },
   { key: 'countdown', label: 'Hora Loca' },
-  { key: 'qr_display', label: 'Escena QR' },
+  { key: 'qr_display', label: 'Código QR para Fotos' },
 ];
 
 export function DemoBigScreenPage() {
@@ -123,10 +123,10 @@ export function DemoBigScreenPage() {
             className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/30 px-3 py-1.5 text-xs font-semibold text-white/90 hover:bg-black/50"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Volver al Portal
+            Volver a la invitación de prueba
           </Link>
           <span className="text-xs font-bold uppercase tracking-[0.25em]" style={{ color: theme.accentColor }}>
-            {def.headline} · Pantalla Demo Sincronizada
+            {def.headline} · Pantalla Gigante de Prueba
           </span>
         </div>
 

@@ -34,7 +34,7 @@ export function PrivacyPolicyPage() {
           <strong>1. Finalidad de los datos:</strong> Los datos proporcionados en formularios de cotización, confirmación de asistencia (RSVP), registro de mesas, dedicatorias y álbumes colaborativos se utilizan exclusivamente para la organización, control de acceso y experiencia interactiva de la celebración contratada.
         </p>
         <p>
-          <strong>2. Privacidad de menores y fotografías:</strong> Las fotografías cargadas en AUREVIA Memories se almacenan en buckets privados con acceso mediante URLs firmadas temporales y pasan por flujo de moderación del anfitrión antes de exhibirse en galerías o pantallas.
+          <strong>2. Privacidad de menores y fotografías:</strong> Las fotografías cargadas en AUREVIA Memories se guardan en almacenamiento privado con acceso seguro y pasan por revisión del anfitrión antes de mostrarse en galerías o pantallas.
         </p>
         <p>
           <strong>3. Derechos del titular:</strong> Los asistentes y organizadores pueden solicitar la actualización, rectificación o eliminación de sus registros y fotografías a través del anfitrión del evento o los canales de contacto de AUREVIA.
@@ -72,13 +72,13 @@ export function TermsOfServicePage() {
           <strong>Aviso importante:</strong> Documento base de condiciones operativas sujeto a validación jurídica del propietario del negocio.
         </p>
         <p>
-          <strong>1. Alcance del servicio:</strong> Cada paquete (Essential, Memories, Experience o Signature) habilita los módulos tecnológicos contratados, la cuota de almacenamiento y la vigencia de acceso indicados en la orden de pedido.
+          <strong>1. Alcance del servicio:</strong> Cada paquete (Essential, Memories, Experience o Signature) habilita los servicios contratados, la capacidad de almacenamiento para fotografías y el tiempo de vigencia indicados en tu orden de pedido.
         </p>
         <p>
           <strong>2. Pagos y activación:</strong> Las reservas se confirman mediante el anticipo acordado por transferencia, Nequi o Daviplata y registro manual en el sistema. No se procesan tarjetas en línea en esta etapa.
         </p>
         <p>
-          <strong>3. Disponibilidad técnica:</strong> Las experiencias en tiempo real (AUREVIA PLAY y AUREVIA LIVE) requieren conectividad a internet estable en el salón y dispositivos de los asistentes.
+          <strong>3. Disponibilidad técnica:</strong> Las experiencias en vivo (juegos interactivos AUREVIA PLAY y pantalla gigante AUREVIA LIVE) requieren conexión estable a internet en el salón y en los celulares de los invitados.
         </p>
       </main>
     </div>

@@ -4,11 +4,17 @@ import { AureviaLogo } from '@/components/ui/AureviaLogo';
 import { DEMO_EVENTS_LIST } from '@/features/demo/demoEventsData';
 import { usePageSeo } from '@/lib/seo';
 
+const DEMO_CTA_LABELS: Record<string, string> = {
+  'boda-valeria-alejandro': 'Vive la experiencia de una boda',
+  'xv-isabella': 'Descubre unos XV años diferentes',
+  'cumpleanos-golden-night': 'Explora una celebración de cumpleaños',
+};
+
 export function DemoHubPage() {
   usePageSeo({
-    title: 'Showroom de Celebraciones · AUREVIA',
+    title: 'Ejemplos de Celebraciones · AUREVIA',
     description:
-      'Explora tres celebraciones digitales completas: Boda Luxury Classic, XV Años Royal Emerald y Cumpleaños Golden Night con RSVP, álbum colaborativo, juegos y pantalla gigante.',
+      'Explora tres celebraciones digitales completas: Boda, Mis XV Años y Cumpleaños con confirmación de asistencia, álbum de fotos, juegos, música y pantalla gigante.',
     canonicalPath: '/demo',
   });
 
@@ -24,13 +30,13 @@ export function DemoHubPage() {
               to="/#cotizador"
               className="rounded-full border border-[#193B32]/25 px-4 py-2 text-xs font-semibold text-[#193B32] hover:bg-[#EDE5D8]/60"
             >
-              Cotizador
+              Cotizar mi Evento
             </Link>
             <Link
               to="/admin/login"
               className="rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3]"
             >
-              Acceso Clientes
+              Ingresar a mi Evento
             </Link>
           </div>
         </div>
@@ -40,13 +46,13 @@ export function DemoHubPage() {
       <section className="mx-auto max-w-5xl px-5 pb-12 pt-14 text-center">
         <p className="inline-flex items-center gap-2 rounded-full bg-[#EDE5D8] px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#193B32]">
           <Sparkles className="h-3.5 w-3.5 text-[#826735]" />
-          Showroom Digital · Sesiones Aisladas
+          Ejemplos Reales · Prueba Sin Compromiso
         </p>
         <h1 className="mt-4 font-serif text-4xl font-semibold leading-tight text-[#193B32] sm:text-6xl">
-          Explora cada celebración de principio a fin
+          Conoce cómo vivirán tus invitados cada momento
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-[#585E58]">
-          Cada demostración es un portal completo y aislado donde puedes confirmar asistencia, consultar tu mesa, compartir fotografías, jugar en vivo, votar en la cabina DJ y sincronizar la pantalla gigante sin afectar eventos reales.
+          Cada ejemplo es una celebración interactiva completa. Puedes probar cómo se ve la invitación, confirmar tu asistencia, consultar una mesa, subir fotos de prueba, jugar por puntos, pedir canciones y ver la pantalla gigante en acción.
         </p>
       </section>
 
@@ -81,16 +87,16 @@ export function DemoHubPage() {
                   {ev.dateLabel} · {ev.cityLabel}
                 </p>
                 <p className="mt-4 text-sm leading-relaxed opacity-85">
-                  {ev.config.subtitle}. Incluye invitación editorial completa, RSVP con acompañantes, buscador de mesa y pase QR, álbum Memories, juegos AUREVIA PLAY, Cabina DJ y pantalla gigante sincronizada.
+                  {ev.config.subtitle}. Dentro de esta demostración podrás abrir la invitación, confirmar asistentes, ver tu mesa y pase QR, subir fotografías de prueba, jugar con otras mesas, pedir música y probar la pantalla gigante.
                 </p>
 
                 <div className="mt-5 flex flex-wrap gap-2 text-[11px]">
                   {[
-                    'Invitación & RSVP',
-                    'Mi Mesa & QR',
-                    'Memories & Firmas',
-                    'Trivia, Bingo & Ruleta',
-                    'Cabina DJ',
+                    'Invitación y Confirmación',
+                    'Mi Mesa y Pase QR',
+                    'Fotos y Dedicatorias',
+                    'Juegos y Ruleta',
+                    'Cabina Musical',
                     'Pantalla Gigante',
                   ].map((tag) => (
                     <span
@@ -112,7 +118,7 @@ export function DemoHubPage() {
                     color: ev.templateId === 'golden_night' ? '#0C0E12' : '#FAF8F3',
                   }}
                 >
-                  Explorar Evento Completo
+                  {DEMO_CTA_LABELS[ev.slug] ?? 'Explorar Evento Completo'}
                   <ArrowRight className="h-4 w-4" />
                 </Link>
 
@@ -122,7 +128,7 @@ export function DemoHubPage() {
                   className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-5 py-3 text-xs font-semibold opacity-90 hover:opacity-100"
                 >
                   <MonitorPlay className="h-4 w-4" />
-                  Pantalla Gigante
+                  Ver Pantalla Gigante
                   <ExternalLink className="h-3 w-3" />
                 </Link>
 
@@ -130,7 +136,7 @@ export function DemoHubPage() {
                   to={`/?template=${ev.templateId}&pkg=${ev.recommendedPackageCode}#cotizador`}
                   className="ml-auto text-xs font-semibold underline opacity-80 hover:opacity-100"
                 >
-                  Quiero una como esta →
+                  Cotizar un evento como este →
                 </Link>
               </div>
             </div>

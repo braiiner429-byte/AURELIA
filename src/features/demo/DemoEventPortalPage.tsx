@@ -61,14 +61,14 @@ const GUIDED_TOUR_STEPS: Array<{
   target: PortalSection;
   stage: DemoStage;
 }> = [
-  { title: '1. Invitación Editorial', body: 'Así reciben tus invitados la invitación personalizada con portada, cuenta regresiva, mapa y cronograma.', target: 'invitation', stage: 'before' },
-  { title: '2. Confirmación RSVP', body: 'Confirman su asistencia, eligen acompañantes dentro de su cupo autorizado y registran alergias.', target: 'rsvp', stage: 'before' },
-  { title: '3. Mi Mesa y Pase QR', body: 'Consultan su mesa asignada y obtienen su código QR individual para recepción.', target: 'table', stage: 'before' },
-  { title: '4. Fotografías Colaborativas', body: 'Suben recuerdos desde su celular sin instalar aplicaciones (en esta demo puedes subir hasta 5 fotos de prueba).', target: 'photos', stage: 'during' },
-  { title: '5. Juegos AUREVIA PLAY', body: 'Participan en Trivia Live, Bingo 3×3, Ruleta VIP, Live Buzzer y QR Hunter acumulando puntos.', target: 'play', stage: 'during' },
-  { title: '6. Cabina DJ Interactiva', body: 'Proponen canciones y votan por los duelos musicales de la noche.', target: 'dj', stage: 'during' },
-  { title: '7. Pantalla Gigante Sincronizada', body: 'Abre la Pantalla Gigante en otra pestaña y observa cómo reacciona en vivo a tus acciones.', target: 'live', stage: 'during' },
-  { title: '8. Dedicatorias y Recuerdos', body: 'Al finalizar el evento, los invitados dejan firmas manuscritas y conservan el álbum.', target: 'messages', stage: 'after' },
+  { title: '1. Invitación Personalizada', body: 'Así reciben tus invitados la invitación por WhatsApp, con portada, cuenta regresiva, mapa para llegar fácil e itinerario.', target: 'invitation', stage: 'before' },
+  { title: '2. Confirmación de Asistencia', body: 'Confirman quiénes asistirán dentro de su cupo familiar y anotan si tienen alergias o preferencias de comida.', target: 'rsvp', stage: 'before' },
+  { title: '3. Mi Mesa y Pase QR', body: 'Consultan su mesa asignada y obtienen su pase con código QR para agilizar la entrada en recepción.', target: 'table', stage: 'before' },
+  { title: '4. Fotografías Compartidas', body: 'Suben las fotos que toman con su celular sin instalar aplicaciones (en esta prueba puedes subir hasta 5 fotos).', target: 'photos', stage: 'during' },
+  { title: '5. Juegos en Vivo', body: 'Participan en preguntas sobre los anfitriones, bingo fotográfico, ruleta de premios, botón rápido y búsqueda de códigos QR.', target: 'play', stage: 'during' },
+  { title: '6. Cabina Musical', body: 'Proponen canciones y votan por sus favoritas para que suenen en la fiesta.', target: 'dj', stage: 'during' },
+  { title: '7. Pantalla Gigante', body: 'Abre la Pantalla Gigante en otra pestaña y observa cómo cambia en vivo según lo que elijas aquí.', target: 'live', stage: 'during' },
+  { title: '8. Dedicatorias y Recuerdos', body: 'Al terminar la celebración, los invitados dejan mensajes con su firma y tú conservas todo el álbum.', target: 'messages', stage: 'after' },
 ];
 
 export function DemoEventPortalPage() {
@@ -162,14 +162,14 @@ export function DemoEventPortalPage() {
 
   const navItems: Array<{ id: PortalSection; label: string; icon: typeof Home; stageHint: DemoStage[] }> = [
     { id: 'invitation', label: 'Invitación', icon: Home, stageHint: ['before', 'during', 'after'] },
-    { id: 'rsvp', label: 'Confirmación', icon: CheckCircle2, stageHint: ['before'] },
-    { id: 'table', label: 'Mi Mesa', icon: MapPin, stageHint: ['before', 'during'] },
+    { id: 'rsvp', label: 'Confirmar Asistencia', icon: CheckCircle2, stageHint: ['before'] },
+    { id: 'table', label: 'Mi Mesa y Pase', icon: MapPin, stageHint: ['before', 'during'] },
     { id: 'photos', label: 'Fotografías', icon: Camera, stageHint: ['during', 'after'] },
     { id: 'messages', label: 'Dedicatorias', icon: BookHeart, stageHint: ['during', 'after'] },
     { id: 'play', label: 'Juegos', icon: Gamepad2, stageHint: ['during'] },
-    { id: 'dj', label: 'Cabina DJ', icon: Disc3, stageHint: ['during'] },
-    { id: 'ranking', label: 'Ranking', icon: Trophy, stageHint: ['during', 'after'] },
-    { id: 'live', label: 'En Vivo', icon: Tv, stageHint: ['during'] },
+    { id: 'dj', label: 'Cabina Musical', icon: Disc3, stageHint: ['during'] },
+    { id: 'ranking', label: 'Tabla de Puntos', icon: Trophy, stageHint: ['during', 'after'] },
+    { id: 'live', label: 'Pantalla Gigante', icon: Tv, stageHint: ['during'] },
   ];
 
   const quoteLink = useMemo(() => {
@@ -201,11 +201,11 @@ export function DemoEventPortalPage() {
           <div className="flex items-center gap-2">
             <Link to="/demo" className="inline-flex items-center gap-1 font-semibold text-[#B99A61] hover:text-white">
               <ArrowLeft className="h-3.5 w-3.5" />
-              Showroom
+              Otros ejemplos
             </Link>
             <span className="text-white/30">|</span>
             <span className="rounded-full bg-white/10 px-2 py-0.5 font-medium">
-              Modo Demo Aislado
+              Modo de Prueba Interactivo
             </span>
           </div>
 
@@ -213,8 +213,8 @@ export function DemoEventPortalPage() {
           <div className="flex items-center gap-1 rounded-full bg-black/30 p-0.5">
             {(
               [
-                { id: 'before', label: 'Antes' },
-                { id: 'during', label: 'Durante' },
+                { id: 'before', label: 'Antes del evento' },
+                { id: 'during', label: 'Durante la fiesta' },
                 { id: 'after', label: 'Después' },
               ] as const
             ).map((st) => (
@@ -242,7 +242,7 @@ export function DemoEventPortalPage() {
               className="inline-flex items-center gap-1 rounded-full border border-[#B99A61]/50 px-2.5 py-1 text-[#B99A61] hover:bg-[#B99A61]/10"
             >
               <HelpCircle className="h-3 w-3" />
-              Recorrido
+              Guía paso a paso
             </button>
             <button
               type="button"
@@ -250,7 +250,7 @@ export function DemoEventPortalPage() {
               className="inline-flex items-center gap-1 rounded-full border border-white/20 px-2.5 py-1 text-white/85 hover:bg-white/10"
             >
               <RotateCcw className="h-3 w-3" />
-              Reiniciar
+              Reiniciar prueba
             </button>
           </div>
         </div>
@@ -351,8 +351,27 @@ export function DemoEventPortalPage() {
 
       {/* Contenido por sección */}
       <main className="mx-auto max-w-4xl px-4 py-6">
+        {section !== 'invitation' && (
+          <div className="mb-4 flex items-center justify-between gap-3">
+            <button
+              type="button"
+              onClick={() => setSection('invitation')}
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#193B32]/25 bg-white px-4 py-2 text-xs font-semibold text-[#193B32] shadow-sm transition hover:bg-[#EDE5D8]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Volver a la invitación
+            </button>
+            <span className="text-[11px] font-medium opacity-75">
+              Estás probando una actividad del evento
+            </span>
+          </div>
+        )}
+
         {section === 'invitation' && (
           <div className="space-y-6">
+            <div className="rounded-2xl border border-[#EDE5D8] bg-white/95 p-4 text-xs text-[#585E58] shadow-sm">
+              <strong className="text-[#193B32]">Cómo explorar este ejemplo:</strong> Desliza hacia abajo para ver la invitación completa (portada, cuenta regresiva, mapa, horario y vestimenta). Luego usa las pestañas de arriba para probar la confirmación de asistencia, la mesa con código QR, el álbum de fotos, los juegos y la pantalla gigante.
+            </div>
             <UniversalInvitationRenderer
               config={def.config}
               signedUrls={{}}
@@ -364,13 +383,13 @@ export function DemoEventPortalPage() {
         {section === 'rsvp' && (
           <div className="rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320] shadow-sm sm:p-8">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#826735]">
-              Confirmación de Asistencia (Ejemplo Interactivo)
+              Confirmación de Asistencia (Prueba Interactiva)
             </p>
             <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
               {def.exampleGuest.groupName}
             </h2>
-            <p className="mt-1 text-xs text-[#585E58]">
-              Cupo autorizado: <strong>{def.exampleGuest.authorizedQuota} personas</strong>. Selecciona quiénes asistirán:
+            <p className="mt-2 rounded-xl bg-[#FAF8F3] p-3 text-xs leading-relaxed text-[#585E58]">
+              <strong className="text-[#193B32]">¿Qué estás probando?</strong> Así confirma una familia invitada desde su celular. Marca quiénes asistirán (máximo {def.exampleGuest.authorizedQuota} cupos), escribe si hay alergias alimentarias y presiona confirmar.
             </p>
 
             <div className="mt-5 space-y-2">
@@ -437,17 +456,20 @@ export function DemoEventPortalPage() {
         {section === 'table' && (
           <div className="rounded-3xl border border-[#EDE5D8] bg-white p-6 text-center text-[#202320] shadow-sm sm:p-8">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#826735]">
-              Buscador de Mesa &amp; Pase Digital
+              Mi Mesa y Pase de Entrada con Código QR
             </p>
             <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
               Mesa #{def.exampleGuest.tableNumber} · {def.exampleGuest.tableName}
             </h2>
-            <p className="mt-1 text-xs text-[#585E58]">
+            <p className="mx-auto mt-2 max-w-md text-xs leading-relaxed text-[#585E58]">
+              Cada invitado confirmado ve aquí su mesa asignada y su código QR personal para agilizar el ingreso en recepción, sin filas ni listas en papel.
+            </p>
+            <p className="mt-2 text-xs text-[#585E58]">
               Grupo: {def.exampleGuest.groupName} · Código de pase: <strong>{def.exampleGuest.passCode}</strong>
             </p>
             {qrPassUrl && (
               <div className="mx-auto mt-5 w-fit rounded-2xl border border-[#EDE5D8] bg-[#FAF8F3] p-4">
-                <img src={qrPassUrl} alt="Pase QR Demo" className="h-44 w-44" />
+                <img src={qrPassUrl} alt="Pase QR de ejemplo" className="h-44 w-44" />
               </div>
             )}
           </div>
@@ -458,10 +480,10 @@ export function DemoEventPortalPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
-                  Galería Colaborativa
+                  Álbum de Fotografías Compartidas
                 </h2>
-                <p className="text-xs text-[#585E58]">
-                  Sube una fotografía de prueba en tu sesión aislada (máximo 5 por visitante).
+                <p className="mt-1 text-xs leading-relaxed text-[#585E58]">
+                  Tus invitados escanean el código QR de su mesa y suben fotos al instante desde su celular, sin instalar aplicaciones. Prueba subir una foto de ejemplo (hasta 5 en esta demostración).
                 </p>
               </div>
               <button
@@ -470,7 +492,7 @@ export function DemoEventPortalPage() {
                 className="inline-flex items-center gap-2 rounded-full bg-[#193B32] px-5 py-2.5 text-xs font-semibold text-white"
               >
                 <Camera className="h-4 w-4" />
-                Subir Foto Demo
+                Subir Foto de Prueba
               </button>
               <input
                 ref={photoInputRef}
@@ -503,9 +525,14 @@ export function DemoEventPortalPage() {
 
         {section === 'messages' && (
           <div className="space-y-5 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320] shadow-sm">
-            <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
-              Libro de Dedicatorias &amp; Firmas
-            </h2>
+            <div>
+              <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
+                Libro de Dedicatorias y Firmas
+              </h2>
+              <p className="mt-1 text-xs leading-relaxed text-[#585E58]">
+                Tus invitados pueden escribir un mensaje de cariño y dibujar su firma con el dedo desde el celular. Escribe un mensaje de prueba para verlo publicado abajo.
+              </p>
+            </div>
 
             <form
               onSubmit={(e: FormEvent) => {
@@ -604,7 +631,12 @@ export function DemoEventPortalPage() {
 
             {/* Trivia Personalizada */}
             <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5 space-y-4">
-              <h3 className="font-serif text-2xl font-semibold text-[#193B32]">Trivia Live</h3>
+              <div>
+                <h3 className="font-serif text-2xl font-semibold text-[#193B32]">Preguntas sobre los Anfitriones</h3>
+                <p className="mt-1 text-xs text-[#585E58]">
+                  Elige la respuesta correcta en cada pregunta para sumar puntos a tu mesa.
+                </p>
+              </div>
               {def.trivia.map((q) => {
                 const chosen = session.triviaAnswers[q.id];
                 return (
@@ -658,6 +690,9 @@ export function DemoEventPortalPage() {
                   {session.bingoCompletedIds.length} / 9
                 </span>
               </div>
+              <p className="mt-1 text-xs text-[#585E58]">
+                Toca cada reto del tablero para simular que completaste esa foto durante la fiesta (+50 pts por casilla).
+              </p>
               <div className="mt-3 grid grid-cols-3 gap-2">
                 {def.bingoMissions.map((mission, idx) => {
                   const mid = `b-${idx}`;
@@ -687,13 +722,16 @@ export function DemoEventPortalPage() {
               </div>
             </div>
 
-            {/* Ruleta VIP + Live Buzzer + QR Hunter */}
+            {/* Ruleta de Premios + Botón Rápido + Búsqueda QR */}
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5 space-y-3">
                 <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#193B32]">
                   <Gift className="h-5 w-5 text-[#B99A61]" />
-                  Ruleta VIP (Sorteo)
+                  Ruleta de Premios
                 </h3>
+                <p className="text-xs text-[#585E58]">
+                  Sortea un premio al azar entre las mesas e invitados conectados.
+                </p>
                 <button
                   type="button"
                   onClick={() => {
@@ -708,7 +746,7 @@ export function DemoEventPortalPage() {
                   }}
                   className="w-full rounded-full bg-[#193B32] py-2.5 text-xs font-semibold text-white"
                 >
-                  Girar Ruleta Demo
+                  Girar Ruleta de Prueba
                 </button>
                 {session.lastRaffleWinner && (
                   <p className="rounded-xl bg-[#FAF8F3] p-3 text-xs font-semibold text-[#193B32]">
@@ -720,8 +758,11 @@ export function DemoEventPortalPage() {
               <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5 space-y-3">
                 <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#193B32]">
                   <BellRing className="h-5 w-5 text-[#B99A61]" />
-                  Live Buzzer
+                  Botón Rápido de Concurso
                 </h3>
+                <p className="text-xs text-[#585E58]">
+                  Para juegos de rapidez: el primer invitado en pulsar el botón gana el turno.
+                </p>
                 <button
                   type="button"
                   onClick={() =>
@@ -741,8 +782,11 @@ export function DemoEventPortalPage() {
             <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5 space-y-3">
               <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#193B32]">
                 <Compass className="h-5 w-5 text-[#B99A61]" />
-                QR Hunter · Estaciones
+                Búsqueda de Códigos QR en el Salón
               </h3>
+              <p className="text-xs text-[#585E58]">
+                Los invitados recorren el salón buscando pistas y escanean códigos QR escondidos para sumar puntos. Toca una estación para simular el escaneo.
+              </p>
               <div className="grid gap-2 sm:grid-cols-3">
                 {def.qrStations.map((st) => {
                   const claimed = session.qrClaimedIds.includes(st.id);
@@ -765,7 +809,7 @@ export function DemoEventPortalPage() {
                       <p className="font-bold text-[#193B32]">#{st.order} · {st.title}</p>
                       <p className="text-[11px] text-[#585E58]">{st.clue}</p>
                       <p className="mt-1 font-mono font-bold text-[#826735]">
-                        {claimed ? 'Reclamada ✓' : `Simular escaneo (+${st.points} pts)`}
+                        {claimed ? 'Encontrada ✓' : `Probar escaneo (+${st.points} pts)`}
                       </p>
                     </button>
                   );
@@ -777,7 +821,12 @@ export function DemoEventPortalPage() {
 
         {section === 'dj' && (
           <div className="space-y-4 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320]">
-            <h2 className="font-serif text-3xl font-semibold text-[#193B32]">Cabina DJ Interactiva</h2>
+            <div>
+              <h2 className="font-serif text-3xl font-semibold text-[#193B32]">Cabina Musical Interactiva</h2>
+              <p className="mt-1 text-xs text-[#585E58]">
+                Tus invitados pueden proponer canciones o votar por las que ya están en lista para que el DJ las ponga primero.
+              </p>
+            </div>
             <form
               onSubmit={(e: FormEvent) => {
                 e.preventDefault();
@@ -843,7 +892,9 @@ export function DemoEventPortalPage() {
                             </span>
                           )}
                         </p>
-                        <p className="text-[11px] text-[#585E58]">Estado: {s.status}</p>
+                        <p className="text-[11px] text-[#585E58]">
+                          Estado: {s.status === 'played' ? 'Ya sonó' : s.status === 'approved' ? 'En lista' : 'Pendiente de aprobación'}
+                        </p>
                       </div>
                       <button
                         type="button"
@@ -876,9 +927,14 @@ export function DemoEventPortalPage() {
 
         {section === 'ranking' && (
           <div className="space-y-4 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320]">
-            <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
-              Clasificación por Mesas e Individual
-            </h2>
+            <div>
+              <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
+                Tabla de Puntos por Mesas
+              </h2>
+              <p className="mt-1 text-xs text-[#585E58]">
+                Cada mesa suma puntos cuando sus invitados participan en preguntas, bingo, búsqueda QR y concursos.
+              </p>
+            </div>
             <div className="space-y-2">
               {def.tables.map((t, i) => (
                 <div
@@ -902,11 +958,14 @@ export function DemoEventPortalPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#B99A61]">
-                  Sincronización con Pantalla Gigante Demo
+                  Pantalla Gigante de Prueba
                 </p>
                 <h2 className="mt-1 font-serif text-2xl font-bold">
-                  Proyecta en otra pestaña y cambia la escena aquí
+                  Abre la pantalla en otra pestaña y cambia lo que se proyecta
                 </h2>
+                <p className="mt-1 text-xs text-white/80">
+                  Así se controla el televisor o proyector del salón. Elige una escena abajo y mírala cambiar al instante en la otra pestaña.
+                </p>
               </div>
               <Link
                 to={`/demo/${def.slug}/screen`}
@@ -914,7 +973,7 @@ export function DemoEventPortalPage() {
                 className="inline-flex items-center gap-2 rounded-full bg-[#B99A61] px-5 py-2.5 text-xs font-bold text-[#193B32]"
               >
                 <MonitorPlay className="h-4 w-4" />
-                Abrir Pantalla Gigante Demo
+                Abrir Pantalla Gigante
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
             </div>
@@ -925,12 +984,12 @@ export function DemoEventPortalPage() {
                   { k: 'welcome', l: 'Bienvenida' },
                   { k: 'photo_mosaic', l: 'Mosaico de Fotos' },
                   { k: 'guest_messages', l: 'Dedicatorias' },
-                  { k: 'trivia', l: 'Trivia en Vivo' },
-                  { k: 'leaderboard', l: 'Ranking Mesas' },
-                  { k: 'raffle', l: 'Ruleta VIP' },
-                  { k: 'dj_poll', l: 'Cabina DJ' },
-                  { k: 'countdown', l: 'Hora Loca (3m)' },
-                  { k: 'qr_display', l: 'Escena QR' },
+                  { k: 'trivia', l: 'Preguntas en Vivo' },
+                  { k: 'leaderboard', l: 'Tabla de Puntos' },
+                  { k: 'raffle', l: 'Ruleta de Premios' },
+                  { k: 'dj_poll', l: 'Cabina Musical' },
+                  { k: 'countdown', l: 'Hora Loca (3 min)' },
+                  { k: 'qr_display', l: 'Código QR para Fotos' },
                 ] as Array<{ k: DemoLiveSceneKey; l: string }>
               ).map((item) => (
                 <button

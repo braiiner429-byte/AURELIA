@@ -21,96 +21,268 @@ import {
   formatCop,
   listCommercialAddons,
   listCommercialPackages,
+  type CommercialPackage,
 } from '@/features/commercial/api/commercialApi';
 import { usePageSeo } from '@/lib/seo';
 
 const PRODUCTS = [
   {
     name: 'Aurevia Invite',
-    tagline: 'Invitaciones digitales de estética editorial',
+    title: 'Tu invitación digital personalizada.',
     icon: MailOpen,
-    eventFit: 'Bodas, XV Años y Aniversarios VIP',
-    tier: 'Desde Essential',
+    eventFit: 'Bodas, XV años, cumpleaños y aniversarios',
+    example:
+      'Tus invitados reciben un enlace elegante por WhatsApp, ven las fotos de los homenajeados, el horario y abren Google Maps o Waze para llegar sin perderse.',
     points: [
-      'Tres colecciones curadas: Luxury Classic, Royal Emerald y Golden Night.',
-      'Cuenta regresiva en vivo, mapas con Google Maps / Waze y cronograma.',
-      'Código de vestimenta, lluvia de sobres y galería previa sin instalar apps.',
+      'Estilos exclusivos para boda, XV años o fiesta de gala.',
+      'Cuenta regresiva al gran día, mapa directo e itinerario completo.',
+      'Indicaciones de vestimenta y lluvia de sobres sin instalar aplicaciones.',
     ],
   },
   {
     name: 'Aurevia Guest',
-    tagline: 'RSVP privado, mesas y recepción QR',
+    title: 'Organiza a tus invitados sin complicaciones.',
     icon: Users,
-    eventFit: 'Eventos con lista controlada y asignación de mesas',
-    tier: 'Desde Essential',
+    eventFit: 'Celebraciones con lista de invitados y mesas asignadas',
+    example:
+      'Imagina que en tu boda cada familia puede confirmar su asistencia desde WhatsApp y tú puedes consultar todas las respuestas desde un único lugar.',
     points: [
-      'Enlaces personalizados con token único revocable por familia o invitado.',
-      'Confirmación con cupos autorizados, acompañantes y notas alimentarias.',
-      'Asignación visual de mesas y check-in digital QR en puerta.',
+      'Cada familia confirma quiénes asisten y anota alergias o dieta especial.',
+      'Organiza las mesas con claridad y evita llamadas de última hora.',
+      'Pase de entrada con código QR para recibir rápido en la puerta.',
     ],
   },
   {
     name: 'Aurevia Memories',
-    tagline: 'Álbum colaborativo y libro de dedicatorias',
+    title: 'Todos tus recuerdos en un solo lugar.',
     icon: Camera,
-    eventFit: 'Celebraciones que quieren conservar cada ángulo',
-    tier: 'Desde Memories',
+    eventFit: 'Familias que quieren guardar cada momento de la fiesta',
+    example:
+      'Imagina que durante los XV años de tu hija todos los invitados pueden compartir las fotografías que toman con sus celulares. Al finalizar la celebración podrás encontrar esos recuerdos reunidos en una sola galería.',
     points: [
-      'Carga móvil directa con QR por mesa o general, sin registro previo.',
-      'Libro de firmas manuscritas en pantalla táctil y mensajes aprobados.',
-      'Moderación del anfitrión y descarga privada en archivo ZIP.',
+      'Los invitados escanean el código QR de su mesa y suben fotos sin crear cuentas.',
+      'Libro de dedicatorias donde escriben sus buenos deseos y firman en pantalla.',
+      'Tú decides qué fotos se muestran y descargas todo el álbum cuando quieras.',
     ],
   },
   {
     name: 'Aurevia Play',
-    tagline: 'Competencias y juegos en vivo desde el celular',
+    title: 'Diversión para todos tus invitados.',
     icon: Gamepad2,
-    eventFit: 'Recepciones dinámicas con interacción por mesas',
-    tier: 'Desde Experience',
+    eventFit: 'Recepciones alegres donde todas las mesas participan',
+    example:
+      'Imagina una fiesta donde cada mesa compite por puntos, participa en concursos y vota por sus canciones favoritas.',
     points: [
-      'Trivia Live con temporizador en servidor, Batalla de Mesas y Bingo 3×3.',
-      'Ruleta VIP gratuita, Cabina DJ con votaciones, Live Buzzer y QR Hunter.',
-      'Ranking individual y por mesas con anti-duplicados en PostgreSQL.',
+      'Preguntas sobre los homenajeados, bingo de fotos, ruleta de premios y concursos.',
+      'Búsqueda de códigos QR escondidos en el salón para sumar puntos por mesa.',
+      'Cabina musical para que tus invitados pidan canciones y voten por ellas.',
     ],
   },
   {
     name: 'Aurevia Live',
-    tagline: 'Control Center y pantalla gigante sincronizada',
+    title: 'Lleva la celebración a la pantalla gigante.',
     icon: MonitorPlay,
-    eventFit: 'Salones con pantallas LED, televisores o proyectores',
-    tier: 'Incluido en Signature',
+    eventFit: 'Salones con televisor, proyector o pantalla LED',
+    example:
+      'Durante la cena y el baile, la pantalla del salón cobra vida mostrando las fotos recién tomadas, las dedicatorias, los puntajes de cada mesa y la ruleta de sorteos.',
     points: [
-      'Consola PREVIEW / PROGRAM para el director audiovisual del evento.',
-      'Proyección 1080p/4K de fotos aprobadas, dedicatorias, ranking y Hora Loca.',
-      'Vinculación segura por código temporal y panel auxiliar para el DJ.',
+      'Proyecta fotos aprobadas, mensajes de cariño y tabla de puntos en tiempo real.',
+      'Cuenta regresiva en pantalla para anunciar la hora loca o el brindis.',
+      'Control sencillo desde un computador o tableta, con vista especial para el DJ.',
     ],
   },
 ];
 
+const HOW_IT_WORKS_STEPS = [
+  {
+    step: '01',
+    title: 'Cuéntanos cómo será tu evento.',
+    description:
+      'Eliges el tipo de celebración, la fecha aproximada y los servicios que quieres incluir. En minutos obtienes una cotización clara en pesos colombianos.',
+    image: '/images/steps/step-1-cuentanos.jpg',
+    alt: 'Pareja planeando los detalles de su celebración en una mesa luminosa',
+  },
+  {
+    step: '02',
+    title: 'Personalizamos tu experiencia.',
+    description:
+      'Adaptamos tu invitación con tus fotografías, colores, horario, ubicación, lista de invitados y actividades para que refleje el estilo de tu fiesta.',
+    image: '/images/steps/step-2-personalizamos.jpg',
+    alt: 'Invitación digital elegante junto a detalles botánicos y cinta champaña',
+  },
+  {
+    step: '03',
+    title: 'Comparte tu invitación.',
+    description:
+      'Envías el enlace personalizado por WhatsApp a cada familia o invitado. Ellos confirman su asistencia en segundos desde su celular, sin descargar nada.',
+    image: '/images/steps/step-3-comparte.jpg',
+    alt: 'Madre e hija compartiendo la invitación digital desde su celular',
+  },
+  {
+    step: '04',
+    title: 'Disfruta tu celebración.',
+    description:
+      'El día de la fiesta tus invitados ubican su mesa, suben fotos, participan en juegos por puntos, piden música y ven los mejores momentos en pantalla.',
+    image: '/images/steps/step-4-disfruta.jpg',
+    alt: 'Invitados celebrando y tomando fotografías en una cena con velas',
+  },
+  {
+    step: '05',
+    title: 'Conserva tus recuerdos.',
+    description:
+      'Al terminar el evento encuentras reunidas todas las fotografías y dedicatorias en un álbum privado, listo para ver en familia y descargar completo.',
+    image: '/images/steps/step-5-conserva.jpg',
+    alt: 'Pareja disfrutando de los recuerdos fotográficos de su evento en casa',
+  },
+];
+
+const DEMO_HIGHLIGHTS = [
+  {
+    slug: 'boda-valeria-alejandro',
+    category: 'Boda · Estilo Clásico',
+    title: 'Valeria & Alejandro',
+    description:
+      'Prueba cómo los invitados confirman su asistencia en familia, consultan su mesa y suben fotos de la ceremonia.',
+    cta: 'Vive la experiencia de una boda',
+    bg: 'bg-[#FAF8F3] text-[#202320] border-[#EDE5D8]',
+    btn: 'bg-[#193B32] text-[#FAF8F3] hover:bg-[#235044]',
+  },
+  {
+    slug: 'xv-isabella',
+    category: 'Mis XV Años · Esmeralda & Oro',
+    title: 'Los XV de Isabella',
+    description:
+      'Descubre las preguntas sobre la quinceañera, el bingo fotográfico, la ruleta de premios y la cabina musical.',
+    cta: 'Descubre unos XV años diferentes',
+    bg: 'bg-[#193B32] text-[#FAF8F3] border-[#193B32]',
+    btn: 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]',
+  },
+  {
+    slug: 'cumpleanos-golden-night',
+    category: 'Cumpleaños & Gala · Noche Dorada',
+    title: 'Golden Night · 40 Años',
+    description:
+      'Explora una fiesta nocturna con competencia por mesas, pedidos de canciones y pantalla gigante en vivo.',
+    cta: 'Explora una celebración de cumpleaños',
+    bg: 'bg-[#161922] text-[#FAF8F3] border-[#2C3140]',
+    btn: 'bg-[#D4AF37] text-[#0C0E12] hover:bg-[#FAF8F3]',
+  },
+];
+
+const PACKAGE_COPY_BY_CODE: Record<
+  string,
+  {
+    tagline: string;
+    idealFor: string;
+    features: string[];
+  }
+> = {
+  essential: {
+    tagline: 'Tu invitación digital elegante y la lista de confirmados bajo control.',
+    idealFor: 'Ideal para reuniones íntimas o ceremonias donde lo principal es invitar y confirmar.',
+    features: [
+      'Invitación digital personalizada con tu historia, fotos, horario y mapa en Google Maps o Waze.',
+      'Enlaces personalizados por familia para confirmar asistencia y alergias desde WhatsApp.',
+      'Organización de mesas y pase de entrada con código QR para recepción.',
+    ],
+  },
+  memories: {
+    tagline: 'Invitación completa más el álbum de fotos y libro de dedicatorias de tus invitados.',
+    idealFor: 'Ideal para bodas y XV años que quieren reunir las fotos de todos los celulares.',
+    features: [
+      'Todo lo incluido en el plan Essential.',
+      'Álbum colaborativo con códigos QR por mesa para subir fotos sin instalar aplicaciones.',
+      'Libro digital de dedicatorias con firma en pantalla y revisión previa del anfitrión.',
+      'Descarga completa de todas las fotografías y mensajes en un archivo comprimido.',
+    ],
+  },
+  experience: {
+    tagline: 'Suma juegos interactivos, concursos por mesas y cabina musical a tu celebración.',
+    idealFor: 'Ideal para fiestas dinámicas donde quieres que todas las mesas participen y se diviertan.',
+    features: [
+      'Todo lo incluido en el plan Memories.',
+      'Preguntas personalizadas sobre los homenajeados, bingo fotográfico y ruleta de premios.',
+      'Botón rápido de concursos, búsqueda de códigos QR y competencia de puntos por mesas.',
+      'Cabina musical para que tus invitados propongan canciones y voten por sus favoritas.',
+    ],
+  },
+  signature: {
+    tagline: 'La experiencia completa con proyección en vivo para la pantalla gigante del salón.',
+    idealFor: 'Ideal para recepciones en salón con televisor, proyector o pantalla LED.',
+    features: [
+      'Todo lo incluido en el plan Experience.',
+      'Pantalla gigante sincronizada con mosaico de fotos, dedicatorias y tabla de puntos.',
+      'Ruleta de sorteos y conteo regresivo de hora loca proyectados en vivo.',
+      'Panel de control sencillo para el organizador y vista auxiliar para el DJ.',
+    ],
+  },
+};
+
+function formatStorageLabel(bytes: number): string {
+  if (bytes >= 1073741824) {
+    const gb = bytes / 1073741824;
+    return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB para fotos y recuerdos`;
+  }
+  const mb = Math.round(bytes / 1048576);
+  return `${mb} MB de almacenamiento`;
+}
+
 const FAQS = [
   {
     q: '¿Los invitados deben descargar alguna aplicación o crear cuentas?',
-    a: 'No. Todas las experiencias de AUREVIA funcionan directamente desde el navegador del celular (iPhone y Android) mediante enlaces privados o códigos QR.',
+    a: 'No. Todas las experiencias de AUREVIA funcionan directamente desde el navegador del celular (iPhone o Android) al abrir el enlace por WhatsApp o escanear un código QR.',
   },
   {
-    q: '¿Cómo se protegen las fotografías y los datos de los asistentes?',
-    a: 'Las imágenes se almacenan en contenedores privados mediante URLs firmadas temporales y pasan por moderación del anfitrión antes de exhibirse en la galería o pantalla gigante.',
+    q: '¿Cómo se comparte una invitación?',
+    a: 'Te entregamos enlaces personalizados para cada familia o invitado, además de un enlace general. Solo los copias y los envías por WhatsApp, correo electrónico o redes sociales.',
   },
   {
-    q: '¿Cómo realizo el pago en Colombia?',
-    a: 'Una vez generas tu cotización, coordinamos la reserva por WhatsApp con anticipo mediante transferencia bancaria, Nequi o Daviplata y activamos tu evento.',
+    q: '¿Cómo se confirma la asistencia?',
+    a: 'Cada invitado abre su enlace, selecciona quiénes de su grupo asistirán dentro de los cupos asignados, puede escribir alergias o preferencias de comida y envía su respuesta en segundos. Tú ves todas las confirmaciones en un solo lugar.',
   },
   {
-    q: '¿Qué necesito en el salón para usar Aurevia Live?',
-    a: 'Únicamente un computador o tableta conectado a la pantalla o proyector del salón y conexión estable a internet.',
+    q: '¿Cómo funcionan los códigos QR?',
+    a: 'Cada invitado confirmado recibe su pase con código QR para agilizar el ingreso en recepción. Además, puedes imprimir códigos QR para colocar en las mesas y que los invitados suban fotos o entren a los juegos con solo apuntar la cámara.',
+  },
+  {
+    q: '¿Cómo se comparten fotografías?',
+    a: 'Al escanear el código QR de su mesa o entrar a la sección de recuerdos, los invitados eligen fotos de su galería o toman una al instante. Si activas la revisión previa, ninguna foto se publica sin tu aprobación.',
+  },
+  {
+    q: '¿Cómo funcionan los juegos?',
+    a: 'Desde sus propios celulares, los invitados responden preguntas sobre los homenajeados, completan retos de bingo fotográfico, giran la ruleta de premios, compiten en tabla de puntos por mesas y votan por canciones.',
+  },
+  {
+    q: '¿Qué sucede si no hay internet en el lugar?',
+    a: 'Las funciones en vivo (subir fotografías, juegos interactivos y pantalla gigante) necesitan conexión a internet en el salón y en los celulares. Si la señal móvil es baja en la finca o hacienda, recomendamos conectar los equipos y celulares al Wi-Fi del lugar.',
+  },
+  {
+    q: '¿Cuánto tiempo se conservan las fotografías?',
+    a: 'Tus fotos y dedicatorias permanecen disponibles durante toda la vigencia de tu plan (entre 90 y 365 días según el paquete elegido) para que las disfrutes en familia y descargues todo el álbum antes del cierre.',
+  },
+  {
+    q: '¿Qué incluye cada paquete?',
+    a: 'Todos los planes incluyen la invitación digital y la gestión de invitados. A medida que subes de plan se agregan el álbum colaborativo de fotos y firmas (Memories), los juegos y cabina musical (Experience) y la pantalla gigante en vivo (Signature).',
+  },
+  {
+    q: '¿Qué equipos audiovisuales se necesitan para la pantalla gigante?',
+    a: 'Solo necesitas un computador o tableta conectado por cable HDMI o de forma inalámbrica al televisor, proyector o pantalla LED del salón, junto con conexión estable a internet.',
+  },
+  {
+    q: '¿Cómo puedo contratar?',
+    a: 'Calcula tu propuesta en el cotizador de esta página, descarga tu resumen en PDF si lo deseas y envíanos un mensaje por WhatsApp. Confirmamos la disponibilidad de tu fecha y apartamos tu evento con un anticipo por transferencia bancaria, Nequi o Daviplata.',
+  },
+  {
+    q: '¿Cómo solicito soporte si necesito ayuda?',
+    a: 'Te acompañamos por WhatsApp durante toda la preparación de tu evento. Si además deseas respaldo en vivo el día de la fiesta para probar la pantalla y el sonido, puedes sumar el acompañamiento técnico remoto en tu cotización.',
   },
 ];
 
 export function HomePage() {
   usePageSeo({
-    title: 'AUREVIA — Cada momento. Una experiencia.',
+    title: 'AUREVIA — Tu celebración comienza con una invitación y termina con recuerdos inolvidables',
     description:
-      'Invitaciones digitales en Colombia, RSVP inteligente, álbum colaborativo de fotografías, juegos interactivos y pantalla gigante sincronizada para bodas, XV años y eventos.',
+      'Invitaciones digitales personalizadas en Colombia, confirmación de asistencia por WhatsApp, álbum de fotos de tus invitados, juegos, música y pantalla gigante para bodas, XV años y cumpleaños.',
     canonicalPath: '/',
   });
 
@@ -215,7 +387,7 @@ export function HomePage() {
       doc.text(`Servicios adicionales: ${names}`, 20, 80, { maxWidth: 170 });
     }
     doc.setFontSize(14);
-    doc.text(`Inversión Total Verificada: ${formatCop(quoteResult.totalCop)}`, 20, 102);
+    doc.text(`Inversión Total: ${formatCop(quoteResult.totalCop)}`, 20, 102);
     doc.setFontSize(9);
     doc.text(
       'Propuesta informativa sujeta a disponibilidad de fecha y confirmación de anticipo.',
@@ -227,8 +399,17 @@ export function HomePage() {
 
   const whatsappText = quoteResult
     ? `Hola AUREVIA, generé la cotización ${quoteResult.quoteCode} para mi evento (${eventType}, ${guestCount} invitados) con el paquete ${quoteResult.packageName} por ${formatCop(quoteResult.totalCop)}. Quisiera confirmar disponibilidad.`
-    : `Hola AUREVIA, me interesa conocer más sobre los paquetes de invitaciones y experiencias para mi celebración.`;
+    : `Hola AUREVIA, me interesa conocer más sobre las invitaciones y experiencias para mi celebración.`;
   const whatsappUrl = `https://wa.me/573000000000?text=${encodeURIComponent(whatsappText)}`;
+
+  const getPackageDetails = (pkg: CommercialPackage) => {
+    const mapped = PACKAGE_COPY_BY_CODE[pkg.code];
+    return {
+      tagline: mapped?.tagline ?? pkg.tagline,
+      idealFor: mapped?.idealFor ?? '',
+      features: mapped?.features ?? pkg.features ?? [],
+    };
+  };
 
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-[#202320]">
@@ -239,92 +420,98 @@ export function HomePage() {
             <AureviaLogo variant="dark" size="md" />
           </Link>
 
-          <nav className="hidden items-center gap-7 text-xs font-semibold uppercase tracking-[0.16em] text-[#585E58] md:flex">
-            <a href="#ecosistema" className="hover:text-[#193B32]">
-              Ecosistema
+          <nav className="hidden items-center gap-6 text-xs font-semibold uppercase tracking-[0.14em] text-[#585E58] lg:flex">
+            <a href="#servicios" className="hover:text-[#193B32]">
+              Servicios
+            </a>
+            <a href="#como-funciona" className="hover:text-[#193B32]">
+              Cómo funciona
             </a>
             <a href="#paquetes" className="hover:text-[#193B32]">
-              Paquetes
+              Planes y Precios
             </a>
             <a href="#cotizador" className="hover:text-[#193B32]">
-              Cotizador
+              Cotizar
             </a>
-            <Link to="/demo" className="hover:text-[#193B32]">
-              Showroom
-            </Link>
+            <a href="#preguntas" className="hover:text-[#193B32]">
+              Preguntas
+            </a>
           </nav>
 
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2.5">
             <Link
               to="/demo"
               className="hidden rounded-full border border-[#193B32]/25 px-4 py-2 text-xs font-semibold text-[#193B32] hover:bg-[#EDE5D8]/60 sm:inline-block"
             >
-              Ver Demos
+              Ver Ejemplos
             </Link>
             <Link
               to="/admin/login"
               className="rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3] hover:bg-[#235044]"
             >
-              Acceso Clientes
+              Ingresar a mi Evento
             </Link>
           </div>
         </div>
       </header>
 
       {/* Hero Editorial */}
-      <section className="mx-auto max-w-6xl px-5 pb-16 pt-14 sm:pb-24 sm:pt-20">
-        <div className="grid items-center gap-12 lg:grid-cols-12">
+      <section className="mx-auto max-w-6xl px-5 pb-16 pt-12 sm:pb-24 sm:pt-20">
+        <div className="grid items-center gap-10 lg:grid-cols-12">
           <div className="space-y-6 lg:col-span-7">
-            <p className="inline-flex items-center gap-2 rounded-full bg-[#EDE5D8] px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.22em] text-[#193B32]">
+            <p className="inline-flex items-center gap-2 rounded-full bg-[#EDE5D8] px-3.5 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#193B32]">
               <Sparkles className="h-3.5 w-3.5 text-[#826735]" />
-              Quiet Luxury · Event Technology
+              Bodas · XV Años · Cumpleaños · Eventos Especiales
             </p>
-            <h1 className="font-serif text-5xl font-semibold leading-[1.06] text-[#193B32] sm:text-6xl lg:text-7xl">
-              Cada momento.
-              <span className="block italic text-[#826735]">Una experiencia.</span>
+            <h1 className="font-serif text-4xl font-semibold leading-[1.08] text-[#193B32] sm:text-5xl lg:text-6xl">
+              Tu celebración comienza con una invitación y termina con{' '}
+              <span className="italic text-[#826735]">recuerdos inolvidables.</span>
             </h1>
             <p className="max-w-xl text-base leading-relaxed text-[#585E58]">
-              Más que una invitación digital: un ecosistema completo para bodas, XV años y celebraciones memorables en Colombia. Invitaciones editoriales, RSVP inteligente, álbum colaborativo, juegos en vivo y pantalla gigante sincronizada.
+              Invitaciones digitales personalizadas, fotografías compartidas por tus invitados, juegos, música y experiencias que hacen de tu evento algo diferente.
             </p>
 
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <a
-                href="#cotizador"
-                className="inline-flex items-center gap-2 rounded-full bg-[#193B32] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.15em] text-[#FAF8F3] transition hover:bg-[#235044]"
+                href="#como-funciona"
+                className="inline-flex items-center gap-2 rounded-full bg-[#193B32] px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#FAF8F3] transition hover:bg-[#235044]"
               >
-                Cotizar mi Evento
+                Descubre cómo funciona
                 <ArrowRight className="h-4 w-4" />
               </a>
               <Link
                 to="/demo"
-                className="inline-flex items-center gap-2 rounded-full border border-[#193B32]/30 bg-white px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.15em] text-[#193B32] transition hover:bg-[#EDE5D8]/50"
+                className="inline-flex items-center gap-2 rounded-full border border-[#193B32]/30 bg-white px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#193B32] transition hover:bg-[#EDE5D8]/50"
               >
-                Explorar Showroom
+                Ver ejemplos de eventos
               </Link>
             </div>
           </div>
 
           {/* Composición Editorial */}
           <div className="lg:col-span-5">
-            <div className="rounded-[2rem] border border-[#EDE5D8] bg-[#193B32] p-8 text-[#FAF8F3] shadow-luxury">
-              <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#B99A61]">
-                Tres Colecciones · Cinco Módulos
+            <div className="rounded-[2rem] border border-[#EDE5D8] bg-[#193B32] p-7 text-[#FAF8F3] shadow-luxury sm:p-8">
+              <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#B99A61]">
+                Todo desde el celular, sin instalar apps
               </p>
-              <h2 className="mt-3 font-serif text-3xl font-semibold leading-snug">
-                Del primer envío hasta el último recuerdo de la noche.
+              <h2 className="mt-3 font-serif text-2xl font-semibold leading-snug sm:text-3xl">
+                Diseñado para que cualquier invitado lo use en segundos.
               </h2>
+              <p className="mt-3 text-xs leading-relaxed text-[#EDE5D8]/90">
+                Desde el abuelo que confirma su asistencia por WhatsApp hasta los amigos que suben fotos y votan canciones en la fiesta.
+              </p>
               <div className="mt-6 space-y-3 border-t border-white/15 pt-5 text-xs text-[#EDE5D8]">
                 <div className="flex items-center justify-between">
                   <span>Bodas</span>
-                  <span className="font-serif text-sm italic text-[#B99A61]">Luxury Classic</span>
+                  <span className="font-serif text-sm italic text-[#B99A61]">Clásica Marfil y Oro</span>
                 </div>
                 <div className="flex items-center justify-between">
                   <span>Mis XV Años</span>
-                  <span className="font-serif text-sm italic text-[#B99A61]">Royal Emerald</span>
+                  <span className="font-serif text-sm italic text-[#B99A61]">Esmeralda Real</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span>Cumpleaños &amp; Galas VIP</span>
-                  <span className="font-serif text-sm italic text-[#B99A61]">Golden Night</span>
+                  <span>Cumpleaños y Galas</span>
+                  <span className="font-serif text-sm italic text-[#B99A61]">Noche Dorada</span>
                 </div>
               </div>
             </div>
@@ -332,16 +519,19 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Categorías y Ecosistema de 5 Productos */}
-      <section id="ecosistema" className="border-y border-[#EDE5D8] bg-[#FDFCF9] py-20">
+      {/* Servicios y Beneficios */}
+      <section id="servicios" className="border-y border-[#EDE5D8] bg-[#FDFCF9] py-20">
         <div className="mx-auto max-w-6xl px-5">
           <div className="max-w-2xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#826735]">
-              Ecosistema Modular
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+              Nuestros Servicios
             </p>
-            <h2 className="mt-2 font-serif text-4xl font-semibold text-[#193B32] sm:text-5xl">
-              Cinco experiencias diseñadas para convivir en armonía
+            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
+              Todo lo que puedes incluir en tu celebración
             </h2>
+            <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
+              Elige solo la invitación o combina confirmación de asistencia, álbum de fotos, juegos y pantalla gigante según lo que sueñes para tu fiesta.
+            </p>
           </div>
 
           <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
@@ -356,13 +546,15 @@ export function HomePage() {
                     <div className="flex items-center justify-between">
                       <Icon className="h-6 w-6 text-[#193B32]" strokeWidth={1.6} />
                       <span className="rounded-full bg-[#EDE5D8] px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#193B32]">
-                        {prod.tier}
+                        {prod.name}
                       </span>
                     </div>
-                    <h3 className="mt-5 font-serif text-2xl font-semibold text-[#193B32]">
-                      {prod.name}
+                    <h3 className="mt-5 font-serif text-2xl font-semibold leading-snug text-[#193B32]">
+                      {prod.title}
                     </h3>
-                    <p className="mt-1 text-xs font-medium text-[#826735]">{prod.tagline}</p>
+                    <p className="mt-3 rounded-2xl border border-[#EDE5D8] bg-white p-3.5 text-xs leading-relaxed text-[#585E58]">
+                      {prod.example}
+                    </p>
                     <ul className="mt-4 space-y-2 text-xs leading-relaxed text-[#585E58]">
                       {prod.points.map((pt) => (
                         <li key={pt} className="flex items-start gap-2">
@@ -383,20 +575,118 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Paquetes Comerciales (Desde Base de Datos) */}
-      <section id="paquetes" className="mx-auto max-w-6xl px-5 py-20">
-        <div className="text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#826735]">
-            Planes Transparentes en Colombia
+      {/* Cómo Funciona — 5 Pasos Visuales */}
+      <section id="como-funciona" className="mx-auto max-w-6xl px-5 py-20">
+        <div className="max-w-2xl">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+            Paso a Paso
           </p>
-          <h2 className="mt-2 font-serif text-4xl font-semibold text-[#193B32] sm:text-5xl">
-            Elige el alcance ideal para tu celebración
+          <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
+            Cómo funciona AUREVIA para tu evento
           </h2>
+          <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
+            Te acompañamos desde la primera idea hasta el día después de la fiesta, para que tú solo te dediques a disfrutar con los tuyos.
+          </p>
+        </div>
+
+        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+          {HOW_IT_WORKS_STEPS.map((item) => (
+            <article
+              key={item.step}
+              className="flex flex-col overflow-hidden rounded-3xl border border-[#EDE5D8] bg-white shadow-sm transition hover:border-[#B99A61]/60"
+            >
+              <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EDE5D8]">
+                <img
+                  src={item.image}
+                  alt={item.alt}
+                  loading="lazy"
+                  className="h-full w-full object-cover"
+                />
+                <span className="absolute left-4 top-4 rounded-full bg-[#193B32]/90 px-3 py-1 font-serif text-xs font-semibold text-[#FAF8F3] backdrop-blur-sm">
+                  Paso {item.step}
+                </span>
+              </div>
+              <div className="flex flex-1 flex-col p-6">
+                <h3 className="font-serif text-xl font-semibold text-[#193B32]">
+                  {item.title}
+                </h3>
+                <p className="mt-2 text-xs leading-relaxed text-[#585E58]">
+                  {item.description}
+                </p>
+              </div>
+            </article>
+          ))}
+        </div>
+      </section>
+
+      {/* Demostraciones Interactivas */}
+      <section className="border-y border-[#EDE5D8] bg-[#FDFCF9] py-20">
+        <div className="mx-auto max-w-6xl px-5">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <div className="max-w-2xl">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+                Pruébalo Tú Mismo
+              </p>
+              <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
+                Explora tres celebraciones reales de ejemplo
+              </h2>
+              <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
+                Entra como si fueras un invitado: confirma asistencia, sube una foto de prueba, juega en vivo y mira cómo reacciona la pantalla gigante.
+              </p>
+            </div>
+            <Link
+              to="/demo"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#193B32] underline hover:text-[#826735]"
+            >
+              Ver todos los ejemplos y pantallas
+              <ArrowRight className="h-3.5 w-3.5" />
+            </Link>
+          </div>
+
+          <div className="mt-10 grid gap-6 md:grid-cols-3">
+            {DEMO_HIGHLIGHTS.map((demo) => (
+              <div
+                key={demo.slug}
+                className={`flex flex-col justify-between rounded-3xl border p-7 shadow-sm ${demo.bg}`}
+              >
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-75">
+                    {demo.category}
+                  </p>
+                  <h3 className="mt-2 font-serif text-2xl font-semibold">{demo.title}</h3>
+                  <p className="mt-3 text-xs leading-relaxed opacity-85">{demo.description}</p>
+                </div>
+                <Link
+                  to={`/demo/${demo.slug}`}
+                  className={`mt-6 inline-flex items-center justify-center gap-2 rounded-full px-5 py-3 text-center text-xs font-bold transition ${demo.btn}`}
+                >
+                  {demo.cta}
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Paquetes Comerciales (Precios desde Base de Datos) */}
+      <section id="paquetes" className="mx-auto max-w-6xl px-5 py-20">
+        <div className="mx-auto max-w-2xl text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+            Planes y Precios en Colombia
+          </p>
+          <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
+            Elige el plan ideal para tu celebración
+          </h2>
+          <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
+            Pago único por evento, sin mensualidades ocultas. Todos los planes incluyen acompañamiento para dejar tu evento listo.
+          </p>
         </div>
 
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {packages.map((pkg) => {
             const isHighlighted = pkg.code === 'experience';
+            const details = getPackageDetails(pkg);
             return (
               <div
                 key={pkg.id}
@@ -407,13 +697,20 @@ export function HomePage() {
                 }`}
               >
                 <div>
-                  <p
-                    className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${
-                      isHighlighted ? 'text-[#B99A61]' : 'text-[#826735]'
-                    }`}
-                  >
-                    {pkg.name}
-                  </p>
+                  <div className="flex items-center justify-between gap-2">
+                    <p
+                      className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${
+                        isHighlighted ? 'text-[#B99A61]' : 'text-[#826735]'
+                      }`}
+                    >
+                      {pkg.name}
+                    </p>
+                    {isHighlighted && (
+                      <span className="rounded-full bg-[#B99A61] px-2.5 py-0.5 text-[10px] font-bold text-[#193B32]">
+                        Más elegido
+                      </span>
+                    )}
+                  </div>
                   <p className="mt-3 font-serif text-4xl font-semibold">
                     {formatCop(pkg.price_cop)}
                   </p>
@@ -422,11 +719,28 @@ export function HomePage() {
                       isHighlighted ? 'text-[#EDE5D8]' : 'text-[#585E58]'
                     }`}
                   >
-                    {pkg.tagline}
+                    {details.tagline}
                   </p>
 
-                  <ul className="mt-5 space-y-2.5 text-xs">
-                    {(pkg.features ?? []).map((feat) => (
+                  {/* Límites claros y verificables */}
+                  <div
+                    className={`mt-4 space-y-1 rounded-2xl p-3 text-[11px] ${
+                      isHighlighted ? 'bg-white/10 text-[#FAF8F3]' : 'bg-[#FAF8F3] text-[#202320]'
+                    }`}
+                  >
+                    <p>
+                      <strong>Capacidad:</strong> Hasta {pkg.max_guests} invitados
+                    </p>
+                    <p>
+                      <strong>Espacio:</strong> {formatStorageLabel(pkg.storage_quota_bytes)}
+                    </p>
+                    <p>
+                      <strong>Vigencia:</strong> {pkg.validity_days} días de acceso
+                    </p>
+                  </div>
+
+                  <ul className="mt-5 space-y-2.5 text-xs leading-relaxed">
+                    {details.features.map((feat) => (
                       <li key={feat} className="flex items-start gap-2">
                         <Check
                           className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
@@ -439,40 +753,58 @@ export function HomePage() {
                   </ul>
                 </div>
 
-                <a
-                  href="#cotizador"
-                  onClick={() => setSelectedPkgId(pkg.id)}
-                  className={`mt-7 block rounded-full py-2.5 text-center text-xs font-semibold uppercase tracking-wider transition ${
-                    isHighlighted
-                      ? 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]'
-                      : 'bg-[#EDE5D8] text-[#193B32] hover:bg-[#193B32] hover:text-[#FAF8F3]'
-                  }`}
-                >
-                  Cotizar {pkg.name}
-                </a>
+                <div className="mt-7">
+                  {details.idealFor && (
+                    <p
+                      className={`mb-3 text-[11px] leading-relaxed ${
+                        isHighlighted ? 'text-[#EDE5D8]/80' : 'text-[#585E58]'
+                      }`}
+                    >
+                      {details.idealFor}
+                    </p>
+                  )}
+                  <a
+                    href="#cotizador"
+                    onClick={() => setSelectedPkgId(pkg.id)}
+                    className={`block rounded-full py-2.5 text-center text-xs font-semibold uppercase tracking-wider transition ${
+                      isHighlighted
+                        ? 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]'
+                        : 'bg-[#EDE5D8] text-[#193B32] hover:bg-[#193B32] hover:text-[#FAF8F3]'
+                    }`}
+                  >
+                    Cotizar plan {pkg.name}
+                  </a>
+                </div>
               </div>
             );
           })}
         </div>
+
+        <p className="mt-6 text-center text-xs text-[#585E58]">
+          ¿Tienes más invitados o necesitas más espacio para fotos? Puedes ampliar la capacidad fácilmente en el cotizador de abajo.
+        </p>
       </section>
 
-      {/* Cotizador Interactivo con Validación en Servidor y PDF */}
+      {/* Cotizador Interactivo */}
       <section id="cotizador" className="border-y border-[#EDE5D8] bg-[#EDE5D8]/45 py-20">
         <div className="mx-auto max-w-4xl px-5">
           <div className="rounded-[2rem] border border-[#EDE5D8] bg-[#FDFCF9] p-7 shadow-luxury sm:p-10">
             <div className="text-center">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#826735]">
-                Cotizador Oficial
+              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+                Cotizador en Línea
               </p>
               <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32] sm:text-4xl">
-                Calcula tu propuesta personalizada
+                Calcula el valor para tu evento
               </h2>
+              <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-[#585E58]">
+                Selecciona tu celebración y recibe al instante tu propuesta en PDF lista para compartir por WhatsApp.
+              </p>
             </div>
 
             <form onSubmit={handleQuoteSubmit} className="mt-8 grid gap-5 sm:grid-cols-2">
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  Tipo de evento
+                  Tipo de celebración
                 </label>
                 <select
                   value={eventType}
@@ -481,14 +813,14 @@ export function HomePage() {
                 >
                   <option value="wedding">Boda</option>
                   <option value="quinceanera">Mis XV Años</option>
-                  <option value="birthday_vip">Cumpleaños / Aniversario VIP</option>
-                  <option value="corporate">Evento Corporativo</option>
+                  <option value="birthday_vip">Cumpleaños / Aniversario</option>
+                  <option value="corporate">Evento Empresarial</option>
                 </select>
               </div>
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  Paquete base
+                  Plan elegido
                 </label>
                 <select
                   value={selectedPkgId}
@@ -505,7 +837,7 @@ export function HomePage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  Fecha estimada
+                  Fecha aproximada del evento
                 </label>
                 <input
                   type="date"
@@ -517,7 +849,7 @@ export function HomePage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  Cantidad aproximada de invitados
+                  ¿Cuántos invitados esperas?
                 </label>
                 <input
                   type="number"
@@ -545,7 +877,7 @@ export function HomePage() {
 
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                  WhatsApp de contacto *
+                  Tu número de WhatsApp *
                 </label>
                 <input
                   type="tel"
@@ -560,7 +892,7 @@ export function HomePage() {
               {addons.length > 0 && (
                 <div className="sm:col-span-2">
                   <p className="mb-2 text-xs font-semibold text-[#202320]">
-                    Servicios adicionales opcionales:
+                    Opciones adicionales (si las necesitas):
                   </p>
                   <div className="grid gap-2 sm:grid-cols-2">
                     {addons.map((a) => {
@@ -570,14 +902,16 @@ export function HomePage() {
                           key={a.id}
                           type="button"
                           onClick={() => toggleAddon(a.id)}
-                          className={`flex items-center justify-between rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
+                          className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
                             active
                               ? 'border-[#193B32] bg-[#193B32]/5 font-semibold text-[#193B32]'
                               : 'border-[#EDE5D8] bg-white text-[#585E58]'
                           }`}
                         >
                           <span>{a.name}</span>
-                          <span className="font-mono font-bold">+{formatCop(a.price_cop)}</span>
+                          <span className="shrink-0 font-mono font-bold">
+                            +{formatCop(a.price_cop)}
+                          </span>
                         </button>
                       );
                     })}
@@ -588,7 +922,7 @@ export function HomePage() {
               <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#EDE5D8] pt-5 sm:col-span-2">
                 <div>
                   <p className="text-[11px] uppercase tracking-wider text-[#585E58]">
-                    Valor Estimado
+                    Inversión Total Estimada
                   </p>
                   <p className="font-serif text-3xl font-semibold text-[#193B32]">
                     {formatCop(estimatedTotal)}
@@ -600,7 +934,7 @@ export function HomePage() {
                   disabled={submittingQuote}
                   className="rounded-full bg-[#193B32] px-7 py-3 text-xs font-semibold uppercase tracking-wider text-[#FAF8F3] hover:bg-[#235044] disabled:opacity-60"
                 >
-                  {submittingQuote ? 'Validando precios...' : 'Generar Cotización Oficial'}
+                  {submittingQuote ? 'Calculando propuesta...' : 'Crear mi Cotización'}
                 </button>
               </div>
             </form>
@@ -612,7 +946,7 @@ export function HomePage() {
             {quoteResult && (
               <div className="mt-6 rounded-2xl border border-[#193B32]/25 bg-[#EDE5D8]/50 p-5">
                 <p className="text-xs font-semibold text-[#193B32]">
-                  Cotización registrada: <strong>{quoteResult.quoteCode}</strong> · Total verificado:{' '}
+                  Propuesta lista: <strong>{quoteResult.quoteCode}</strong> · Total:{' '}
                   <strong>{formatCop(quoteResult.totalCop)}</strong>
                 </p>
                 <div className="mt-3 flex flex-wrap gap-3">
@@ -622,7 +956,7 @@ export function HomePage() {
                     className="inline-flex items-center gap-1.5 rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3]"
                   >
                     <FileDown className="h-3.5 w-3.5" />
-                    Descargar Propuesta PDF
+                    Descargar Propuesta en PDF
                   </button>
                   <a
                     href={whatsappUrl}
@@ -640,41 +974,33 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Proceso de contratación y FAQ */}
-      <section className="mx-auto max-w-5xl px-5 py-20">
-        <div className="grid gap-12 lg:grid-cols-2">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#826735]">
-              Proceso Simple
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32]">
-              Cómo contratamos y preparamos tu evento
-            </h2>
-            <ol className="mt-6 space-y-4 text-sm text-[#585E58]">
-              <li><strong className="text-[#193B32]">1. Cotiza y elige tu paquete:</strong> define fecha, cantidad de invitados y módulos.</li>
-              <li><strong className="text-[#193B32]">2. Reserva con anticipo manual:</strong> transferencia, Nequi o Daviplata confirmado por WhatsApp.</li>
-              <li><strong className="text-[#193B32]">3. Personalización editorial:</strong> cargamos fotografías, cronograma y lista de invitados.</li>
-              <li><strong className="text-[#193B32]">4. Disfruta en vivo:</strong> invitados conectados y recuerdos resguardados en tu álbum privado.</li>
-            </ol>
-          </div>
+      {/* Preguntas Frecuentes */}
+      <section id="preguntas" className="mx-auto max-w-4xl px-5 py-20">
+        <div className="text-center">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
+            Resolvemos tus Dudas
+          </p>
+          <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-4xl">
+            Preguntas Frecuentes
+          </h2>
+          <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-[#585E58]">
+            Todo lo que necesitas saber antes de contratar tu invitación y experiencia digital.
+          </p>
+        </div>
 
-          <div className="space-y-3">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#826735]">
-              Preguntas Frecuentes
-            </p>
-            {FAQS.map((item) => (
-              <details
-                key={item.q}
-                className="group rounded-2xl border border-[#EDE5D8] bg-white p-4 text-xs"
-              >
-                <summary className="flex cursor-pointer list-none items-center justify-between font-semibold text-[#193B32]">
-                  {item.q}
-                  <ChevronDown className="h-4 w-4 text-[#826735]" />
-                </summary>
-                <p className="mt-2 leading-relaxed text-[#585E58]">{item.a}</p>
-              </details>
-            ))}
-          </div>
+        <div className="mt-10 space-y-3">
+          {FAQS.map((item) => (
+            <details
+              key={item.q}
+              className="group rounded-2xl border border-[#EDE5D8] bg-white p-5 text-xs transition hover:border-[#B99A61]/60"
+            >
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-[#193B32]">
+                <span className="text-sm leading-snug">{item.q}</span>
+                <ChevronDown className="h-4 w-4 shrink-0 text-[#826735] transition group-open:rotate-180" />
+              </summary>
+              <p className="mt-3 leading-relaxed text-[#585E58]">{item.a}</p>
+            </details>
+          ))}
         </div>
       </section>
 
@@ -682,9 +1008,9 @@ export function HomePage() {
       <footer className="border-t border-[#EDE5D8] bg-[#193B32] px-5 py-10 text-[#FAF8F3]">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
           <AureviaLogo variant="light" size="sm" />
-          <div className="flex flex-wrap gap-5 text-xs text-[#EDE5D8]">
+          <div className="flex flex-wrap justify-center gap-5 text-xs text-[#EDE5D8]">
             <Link to="/demo" className="hover:text-white">
-              Showroom
+              Ver Ejemplos
             </Link>
             <Link to="/privacidad" className="hover:text-white">
               Privacidad y Datos
@@ -693,7 +1019,7 @@ export function HomePage() {
               Términos del Servicio
             </Link>
             <a href={whatsappUrl} target="_blank" rel="noreferrer" className="hover:text-white">
-              WhatsApp
+              Hablar por WhatsApp
             </a>
           </div>
         </div>
