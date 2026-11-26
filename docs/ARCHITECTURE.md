@@ -38,11 +38,15 @@ Antes de construir **AUREVIA**, se inspeccionó el espacio de trabajo en `C:\Use
 - **RPCs de Seguridad y Negocio:** `generate_group_invitation_token`, `revoke_group_invitation_token`, `get_guest_invitation_by_token` (con rate limit de 15 intentos cada 5 minutos), `submit_guest_rsvp` (valida fecha límite, consentimiento y cupos autorizados), `assign_guest_to_table` (bloqueo `FOR UPDATE` contra sobreasignación), `perform_guest_check_in`, `revert_guest_check_in` y `resolve_check_in_by_token`.
 - **Módulos Frontend:** `src/features/guests/`, `src/features/tables/`, `src/features/checkin/`, integración en `EventDirectorPage.tsx` y `EventRSVP.tsx` + ruta dedicada `/admin/events/:eventId/checkin`.
 
-### Fase 4 (Pendiente): Galería Fotográfica Colaborativa con Moderación y Libro de Dedicatorias
-- Tablas `event_photos` y `guestbook_entries`, Storage privado por evento, moderación y Realtime.
+### Fase 4 (Completada): Galería Fotográfica Colaborativa con Moderación y Libro de Dedicatorias
+- Tablas `event_media_settings`, `event_storage_usage`, `media`, `media_variants`, `media_moderation_logs`, `messages`, `album_favorites`, Storage privado por evento y moderación.
 
-### Fase 5 (Pendiente): Pantalla Gigante en Tiempo Real y Motor Universal de Juegos
-- Ruta `/screen/:slug` en vivo y motor de juegos/trivias con restricciones anti-duplicados.
+### Fase 5 (Completada): AUREVIA PLAY — Motor Universal de Juegos y Experiencias en Tiempo Real
+- **Migraciones `010`, `011`, `012`:** Game Engine centralizado (`activities`, `activity_rounds`, `activity_live_state`, `activity_participants`, `game_teams`, `score_transactions` con `idempotency_key`) + Trivia Live, Batalla de Mesas, Bingo Fotográfico 3×3, Ruleta VIP, Cabina DJ Interactiva, Live Buzzer, QR Hunter y Reacciones Live.
+- **Rutas:** `/e/:slug/play`, `/e/:slug/play/:activityId`, `/e/:slug/ranking`, `/e/:slug/dj`, `/admin/events/:eventId/play`, `/admin/events/:eventId/play/:activityId`, `/admin/events/:eventId/play/ranking`.
+
+### Fase 6 (Pendiente): Pantalla Gigante en Tiempo Real y Director Avanzado de Eventos
+- Ruta `/screen/:slug` en vivo y sincronización visual avanzada.
 
 ---
 
