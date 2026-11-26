@@ -22,3 +22,4 @@
 2. **Portal de Invitados (`/e/:slug*`):** Mobile-first, botones táctiles grandes, adaptado a los tokens de cada evento.
 3. **Administración (`/admin*`):** Estructurado, eficiente, con navegación superior clara y `noindex`.
 4. **Control Center & Pantalla Gigante (`/admin/events/:id/live`, `/screen/:slug`):** Operación audiovisual en modo oscuro profesional (`#0B0E11`) y proyección limpia 16:9.
+5. **Showroom Editorial (`/demo`, `/demo/:demoSlug`):** Tres celebraciones completas con identidad propia independiente de la marca corporativa, navegación móvil integrada y selector de etapas (`Antes`, `Durante`, `Después`).

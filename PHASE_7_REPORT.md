@@ -37,7 +37,16 @@ Se rediseñó la identidad visual, arquitectura comercial y rendimiento de **AUR
   - `crmAndOrdersIsolated: true`, `anonDiscountIgnored: true` (`quoteCode: AUR-CC5CC1`).
 - **Navegador en vivo (`http://localhost:5173`, `1440×900` y `390×844`):**
   - Homepage editorial, Cotizador (`AUR-69B632`), `/privacidad`, `/terminos` y `/admin/commercial` (4 pestañas) verificados con **0 errores de consola** y **0 peticiones >= 400**.
-- **Capturas de evidencia:** Guardadas en `qa_evidence_phase7/`.
+- **Capturas de evidencia:** Guardadas en `qa_evidence_phase7/` y `qa_evidence_showroom/`.
+
+---
+
+## 5. Reestructuración del Showroom (`/demo`) e Invitaciones Completas
+- **Showroom Editorial (`DemoHubPage.tsx`):** Catálogo de 3 eventos completos con identidad diferenciada:
+  - `/demo/boda-valeria-alejandro` (Boda Luxury Classic · Valeria & Alejandro)
+  - `/demo/xv-isabella` (XV Años Royal Emerald · Los XV de Isabella)
+  - `/demo/cumpleanos-golden-night` (Cumpleaños VIP Golden Night · Mateo Valencia)
+- **Portal Integral (`DemoEventPortalPage.tsx`) y Pantalla Demo (`DemoBigScreenPage.tsx`):** Navegación móvil integrada (`Invitación`, `Confirmación`, `Mi Mesa`, `Fotografías`, `Dedicatorias`, `Juegos`, `Cabina DJ`, `Ranking`, `En Vivo`), selector de etapas (`Antes`, `Durante`, `Después`), recorrido guiado opcional de 8 pasos, sesión aislada por visitante en `sessionStorage`/`localStorage` con sincronización `BroadcastChannel` hacia `/demo/:demoSlug/screen`, límite de 5 fotos por sesión y botón de reinicio.
 
 ---
 

@@ -1,0 +1,985 @@
+import { useEffect, useMemo, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import QRCode from 'qrcode';
+import {
+  ArrowLeft,
+  BellRing,
+  BookHeart,
+  Camera,
+  CheckCircle2,
+  Compass,
+  Disc3,
+  ExternalLink,
+  Flame,
+  Gamepad2,
+  Gift,
+  Grid3X3,
+  Heart,
+  HelpCircle,
+  Home,
+  MapPin,
+  MessageCircle,
+  MonitorPlay,
+  PartyPopper,
+  RotateCcw,
+  Sparkles,
+  ThumbsUp,
+  Trophy,
+  Tv,
+} from 'lucide-react';
+import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
+import { SignatureCanvas } from '@/features/memories/components/SignatureCanvas';
+import { processMemoryPhoto } from '@/features/memories/utils/mediaProcessor';
+import {
+  DEMO_EVENTS,
+  type DemoSlug,
+  type DemoStage,
+} from '@/features/demo/demoEventsData';
+import {
+  loadDemoSession,
+  resetDemoSession,
+  saveDemoSession,
+  type DemoLiveSceneKey,
+  type DemoSessionState,
+} from '@/features/demo/demoSessionStore';
+import { usePageSeo } from '@/lib/seo';
+
+type PortalSection =
+  | 'invitation'
+  | 'rsvp'
+  | 'table'
+  | 'photos'
+  | 'messages'
+  | 'play'
+  | 'dj'
+  | 'ranking'
+  | 'live';
+
+const GUIDED_TOUR_STEPS: Array<{
+  title: string;
+  body: string;
+  target: PortalSection;
+  stage: DemoStage;
+}> = [
+  { title: '1. Invitación Editorial', body: 'Así reciben tus invitados la invitación personalizada con portada, cuenta regresiva, mapa y cronograma.', target: 'invitation', stage: 'before' },
+  { title: '2. Confirmación RSVP', body: 'Confirman su asistencia, eligen acompañantes dentro de su cupo autorizado y registran alergias.', target: 'rsvp', stage: 'before' },
+  { title: '3. Mi Mesa y Pase QR', body: 'Consultan su mesa asignada y obtienen su código QR individual para recepción.', target: 'table', stage: 'before' },
+  { title: '4. Fotografías Colaborativas', body: 'Suben recuerdos desde su celular sin instalar aplicaciones (en esta demo puedes subir hasta 5 fotos de prueba).', target: 'photos', stage: 'during' },
+  { title: '5. Juegos AUREVIA PLAY', body: 'Participan en Trivia Live, Bingo 3×3, Ruleta VIP, Live Buzzer y QR Hunter acumulando puntos.', target: 'play', stage: 'during' },
+  { title: '6. Cabina DJ Interactiva', body: 'Proponen canciones y votan por los duelos musicales de la noche.', target: 'dj', stage: 'during' },
+  { title: '7. Pantalla Gigante Sincronizada', body: 'Abre la Pantalla Gigante en otra pestaña y observa cómo reacciona en vivo a tus acciones.', target: 'live', stage: 'during' },
+  { title: '8. Dedicatorias y Recuerdos', body: 'Al finalizar el evento, los invitados dejan firmas manuscritas y conservan el álbum.', target: 'messages', stage: 'after' },
+];
+
+export function DemoEventPortalPage() {
+  const { demoSlug = 'boda-valeria-alejandro' } = useParams<{ demoSlug: string }>();
+  const def = DEMO_EVENTS[(demoSlug as DemoSlug) in DEMO_EVENTS ? (demoSlug as DemoSlug) : 'boda-valeria-alejandro'];
+
+  usePageSeo({
+    title: `${def.headline} · Demo Interactiva`,
+    description: `Explora la demostración completa de ${def.categoryLabel}`,
+    canonicalPath: `/demo/${def.slug}`,
+  });
+
+  const [section, setSection] = useState<PortalSection>('invitation');
+  const [stage, setStage] = useState<DemoStage>('before');
+  const [session, setSession] = useState<DemoSessionState>(() => loadDemoSession(def.slug));
+  const [tourIndex, setTourIndex] = useState<number | null>(null);
+  const [qrPassUrl, setQrPassUrl] = useState('');
+  const [songTitle, setSongTitle] = useState('');
+  const [songArtist, setSongArtist] = useState('');
+  const [msgAuthor, setMsgAuthor] = useState('');
+  const [msgText, setMsgText] = useState('');
+  const [msgSig, setMsgSig] = useState('');
+  const [photoFeedback, setPhotoFeedback] = useState<string | null>(null);
+  const photoInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    setSession(loadDemoSession(def.slug));
+    setSection('invitation');
+    setStage('before');
+  }, [def.slug]);
+
+  useEffect(() => {
+    void QRCode.toDataURL(
+      `${window.location.origin}/demo/${def.slug}?pass=${def.exampleGuest.passCode}`,
+      { width: 260, margin: 2, color: { dark: '#193B32', light: '#FAF8F3' } },
+    ).then(setQrPassUrl);
+  }, [def.slug, def.exampleGuest.passCode]);
+
+  const updateSession = (updater: (prev: DemoSessionState) => DemoSessionState) => {
+    setSession((prev) => {
+      const next = updater(prev);
+      saveDemoSession(def.slug, next);
+      return next;
+    });
+  };
+
+  const handleReset = () => {
+    const fresh = resetDemoSession(def.slug);
+    setSession(fresh);
+    setPhotoFeedback('Sesión de demostración restaurada a los datos de ejemplo.');
+  };
+
+  const handlePhotoUpload = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    const uploadedByVisitor = session.photos.filter((p) => !p.isExample).length;
+    if (uploadedByVisitor >= 5) {
+      setPhotoFeedback('Límite de demostración alcanzado (máx. 5 fotos por sesión).');
+      return;
+    }
+    try {
+      const processed = await processMemoryPhoto(file, 1200);
+      const reader = new FileReader();
+      reader.onload = () => {
+        const dataUrl = String(reader.result || '');
+        updateSession((prev) => ({
+          ...prev,
+          photos: [
+            {
+              id: `up-${Date.now()}`,
+              title: 'Foto subida en demo',
+              author: prev.participantName,
+              tableName: `Mesa ${def.exampleGuest.tableNumber}`,
+              dataUrl,
+              isExample: false,
+            },
+            ...prev.photos,
+          ],
+        }));
+        setPhotoFeedback('Fotografía optimizada y agregada a tu sesión demo.');
+      };
+      reader.readAsDataURL(processed.thumbFile);
+    } catch (err) {
+      setPhotoFeedback(err instanceof Error ? err.message : 'Formato no compatible.');
+    }
+  };
+
+  const theme = def.config.theme;
+  const isDark = def.templateId === 'golden_night';
+
+  const navItems: Array<{ id: PortalSection; label: string; icon: typeof Home; stageHint: DemoStage[] }> = [
+    { id: 'invitation', label: 'Invitación', icon: Home, stageHint: ['before', 'during', 'after'] },
+    { id: 'rsvp', label: 'Confirmación', icon: CheckCircle2, stageHint: ['before'] },
+    { id: 'table', label: 'Mi Mesa', icon: MapPin, stageHint: ['before', 'during'] },
+    { id: 'photos', label: 'Fotografías', icon: Camera, stageHint: ['during', 'after'] },
+    { id: 'messages', label: 'Dedicatorias', icon: BookHeart, stageHint: ['during', 'after'] },
+    { id: 'play', label: 'Juegos', icon: Gamepad2, stageHint: ['during'] },
+    { id: 'dj', label: 'Cabina DJ', icon: Disc3, stageHint: ['during'] },
+    { id: 'ranking', label: 'Ranking', icon: Trophy, stageHint: ['during', 'after'] },
+    { id: 'live', label: 'En Vivo', icon: Tv, stageHint: ['during'] },
+  ];
+
+  const quoteLink = useMemo(() => {
+    const pkgMap: Record<string, string> = {
+      essential: 'essential',
+      memories: 'memories',
+      experience: 'experience',
+      signature: 'signature',
+    };
+    return `/?template=${def.templateId}&pkg=${pkgMap[def.recommendedPackageCode]}#cotizador`;
+  }, [def.templateId, def.recommendedPackageCode]);
+
+  const whatsappDemoUrl = `https://wa.me/573000000000?text=${encodeURIComponent(
+    `Hola, probé la demo "${def.headline}" (${def.categoryLabel}) y quiero cotizar una experiencia similar para mi evento.`,
+  )}`;
+
+  const handleStageSwitch = (nextStage: DemoStage) => {
+    setStage(nextStage);
+    if (nextStage === 'before') setSection('invitation');
+    if (nextStage === 'during') setSection('play');
+    if (nextStage === 'after') setSection('photos');
+  };
+
+  return (
+    <div className="min-h-screen pb-20" style={{ backgroundColor: theme.backgroundColor, color: theme.textColor }}>
+      {/* Barra superior exclusiva del modo demo (aislada) */}
+      <div className="border-b border-black/10 bg-[#193B32] px-3 py-2 text-[#FAF8F3]">
+        <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-[11px]">
+          <div className="flex items-center gap-2">
+            <Link to="/demo" className="inline-flex items-center gap-1 font-semibold text-[#B99A61] hover:text-white">
+              <ArrowLeft className="h-3.5 w-3.5" />
+              Showroom
+            </Link>
+            <span className="text-white/30">|</span>
+            <span className="rounded-full bg-white/10 px-2 py-0.5 font-medium">
+              Modo Demo Aislado
+            </span>
+          </div>
+
+          {/* Selector de etapas */}
+          <div className="flex items-center gap-1 rounded-full bg-black/30 p-0.5">
+            {(
+              [
+                { id: 'before', label: 'Antes' },
+                { id: 'during', label: 'Durante' },
+                { id: 'after', label: 'Después' },
+              ] as const
+            ).map((st) => (
+              <button
+                key={st.id}
+                type="button"
+                onClick={() => handleStageSwitch(st.id)}
+                className={`rounded-full px-2.5 py-1 font-semibold transition ${
+                  stage === st.id ? 'bg-[#B99A61] text-[#193B32]' : 'text-white/75 hover:text-white'
+                }`}
+              >
+                {st.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setTourIndex(0);
+                setStage(GUIDED_TOUR_STEPS[0].stage);
+                setSection(GUIDED_TOUR_STEPS[0].target);
+              }}
+              className="inline-flex items-center gap-1 rounded-full border border-[#B99A61]/50 px-2.5 py-1 text-[#B99A61] hover:bg-[#B99A61]/10"
+            >
+              <HelpCircle className="h-3 w-3" />
+              Recorrido
+            </button>
+            <button
+              type="button"
+              onClick={handleReset}
+              className="inline-flex items-center gap-1 rounded-full border border-white/20 px-2.5 py-1 text-white/85 hover:bg-white/10"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Reiniciar
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Identidad dinámica del evento (sin fijar marca AUREVIA) */}
+      <header
+        className="px-4 py-5 text-center"
+        style={{
+          backgroundColor: isDark ? '#161922' : theme.primaryColor,
+          color: '#FAF8F3',
+        }}
+      >
+        <div className="mx-auto max-w-4xl">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.28em]" style={{ color: theme.accentColor }}>
+            {def.config.monogram} · {def.dateLabel}
+          </p>
+          <h1 className="mt-1 font-serif text-3xl font-semibold sm:text-4xl">{def.headline}</h1>
+          <div className="mt-2 flex flex-wrap items-center justify-center gap-3 text-[11px] text-white/80">
+            <span>Invitado ejemplo: <strong>{session.participantName}</strong></span>
+            <span>·</span>
+            <span>Mesa #{def.exampleGuest.tableNumber} ({def.exampleGuest.tableName})</span>
+            <span>·</span>
+            <span className="font-mono font-bold" style={{ color: theme.accentColor }}>
+              {session.myPoints} pts
+            </span>
+          </div>
+        </div>
+      </header>
+
+      {/* Navegación móvil integrada del evento */}
+      <nav className="sticky top-0 z-30 border-b border-black/10 bg-white/95 px-2 py-2 text-[#202320] backdrop-blur-md">
+        <div className="mx-auto flex max-w-5xl gap-1.5 overflow-x-auto">
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            const active = section === item.id;
+            const isStageMatch = item.stageHint.includes(stage);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSection(item.id)}
+                className={`flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition ${
+                  active
+                    ? 'bg-[#193B32] text-[#FAF8F3]'
+                    : isStageMatch
+                      ? 'bg-[#EDE5D8]/70 text-[#193B32] hover:bg-[#EDE5D8]'
+                      : 'text-[#585E58] hover:bg-gray-100'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* Recorrido guiado opcional */}
+      {tourIndex !== null && (
+        <div className="mx-auto mt-4 max-w-3xl px-4">
+          <div className="flex flex-col justify-between gap-3 rounded-2xl border border-[#B99A61] bg-[#193B32] p-4 text-[#FAF8F3] shadow-lg sm:flex-row sm:items-center">
+            <div className="space-y-1">
+              <p className="text-[10px] font-bold uppercase tracking-widest text-[#B99A61]">
+                Recorrido Guiado ({tourIndex + 1} / {GUIDED_TOUR_STEPS.length})
+              </p>
+              <h2 className="font-serif text-lg font-bold">{GUIDED_TOUR_STEPS[tourIndex].title}</h2>
+              <p className="text-xs text-white/80">{GUIDED_TOUR_STEPS[tourIndex].body}</p>
+            </div>
+            <div className="flex shrink-0 gap-2">
+              <button
+                type="button"
+                onClick={() => setTourIndex(null)}
+                className="rounded-full border border-white/25 px-3 py-1.5 text-xs text-white/85"
+              >
+                Omitir
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const nextIdx = tourIndex + 1;
+                  if (nextIdx >= GUIDED_TOUR_STEPS.length) {
+                    setTourIndex(null);
+                    return;
+                  }
+                  setTourIndex(nextIdx);
+                  setStage(GUIDED_TOUR_STEPS[nextIdx].stage);
+                  setSection(GUIDED_TOUR_STEPS[nextIdx].target);
+                }}
+                className="rounded-full bg-[#B99A61] px-4 py-1.5 text-xs font-bold text-[#193B32]"
+              >
+                {tourIndex + 1 >= GUIDED_TOUR_STEPS.length ? 'Finalizar' : 'Siguiente →'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Contenido por sección */}
+      <main className="mx-auto max-w-4xl px-4 py-6">
+        {section === 'invitation' && (
+          <div className="space-y-6">
+            <UniversalInvitationRenderer
+              config={def.config}
+              signedUrls={{}}
+              viewportMode="desktop"
+            />
+          </div>
+        )}
+
+        {section === 'rsvp' && (
+          <div className="rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320] shadow-sm sm:p-8">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#826735]">
+              Confirmación de Asistencia (Ejemplo Interactivo)
+            </p>
+            <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+              {def.exampleGuest.groupName}
+            </h2>
+            <p className="mt-1 text-xs text-[#585E58]">
+              Cupo autorizado: <strong>{def.exampleGuest.authorizedQuota} personas</strong>. Selecciona quiénes asistirán:
+            </p>
+
+            <div className="mt-5 space-y-2">
+              {def.exampleGuest.members.map((member) => {
+                const checked = session.attendingMembers.includes(member);
+                return (
+                  <label
+                    key={member}
+                    className="flex cursor-pointer items-center justify-between rounded-xl border border-[#EDE5D8] bg-[#FAF8F3] px-4 py-3 text-sm"
+                  >
+                    <span className="font-medium">{member}</span>
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() =>
+                        updateSession((prev) => ({
+                          ...prev,
+                          attendingMembers: checked
+                            ? prev.attendingMembers.filter((m) => m !== member)
+                            : [...prev.attendingMembers, member],
+                        }))
+                      }
+                    />
+                  </label>
+                );
+              })}
+            </div>
+
+            <input
+              type="text"
+              value={session.dietaryNote}
+              onChange={(e) => updateSession((prev) => ({ ...prev, dietaryNote: e.target.value }))}
+              placeholder="Notas alimentarias o alergias (opcional)"
+              className="mt-4 w-full rounded-xl border border-[#EDE5D8] px-3.5 py-2.5 text-sm"
+            />
+
+            <div className="mt-5 flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={() => updateSession((prev) => ({ ...prev, rsvpStatus: 'confirmed' }))}
+                className="rounded-full bg-[#193B32] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-white"
+              >
+                Confirmar Asistencia ({session.attendingMembers.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => updateSession((prev) => ({ ...prev, rsvpStatus: 'declined' }))}
+                className="rounded-full border border-[#EDE5D8] px-5 py-2.5 text-xs font-semibold text-[#585E58]"
+              >
+                No podré asistir
+              </button>
+            </div>
+
+            {session.rsvpStatus !== 'pending' && (
+              <div className="mt-4 rounded-xl bg-[#EDE5D8]/60 p-3.5 text-xs font-semibold text-[#193B32]">
+                {session.rsvpStatus === 'confirmed'
+                  ? `¡Asistencia confirmada para ${session.attendingMembers.length} invitado(s)! Tu pase QR ya está listo en "Mi Mesa".`
+                  : 'Registramos que no podrás acompañarnos en esta ocasión.'}
+              </div>
+            )}
+          </div>
+        )}
+
+        {section === 'table' && (
+          <div className="rounded-3xl border border-[#EDE5D8] bg-white p-6 text-center text-[#202320] shadow-sm sm:p-8">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#826735]">
+              Buscador de Mesa &amp; Pase Digital
+            </p>
+            <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+              Mesa #{def.exampleGuest.tableNumber} · {def.exampleGuest.tableName}
+            </h2>
+            <p className="mt-1 text-xs text-[#585E58]">
+              Grupo: {def.exampleGuest.groupName} · Código de pase: <strong>{def.exampleGuest.passCode}</strong>
+            </p>
+            {qrPassUrl && (
+              <div className="mx-auto mt-5 w-fit rounded-2xl border border-[#EDE5D8] bg-[#FAF8F3] p-4">
+                <img src={qrPassUrl} alt="Pase QR Demo" className="h-44 w-44" />
+              </div>
+            )}
+          </div>
+        )}
+
+        {section === 'photos' && (
+          <div className="space-y-5 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320] shadow-sm">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
+                  Galería Colaborativa
+                </h2>
+                <p className="text-xs text-[#585E58]">
+                  Sube una fotografía de prueba en tu sesión aislada (máximo 5 por visitante).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => photoInputRef.current?.click()}
+                className="inline-flex items-center gap-2 rounded-full bg-[#193B32] px-5 py-2.5 text-xs font-semibold text-white"
+              >
+                <Camera className="h-4 w-4" />
+                Subir Foto Demo
+              </button>
+              <input
+                ref={photoInputRef}
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handlePhotoUpload}
+                className="hidden"
+              />
+            </div>
+
+            {photoFeedback && (
+              <p className="rounded-xl bg-[#EDE5D8]/60 px-3.5 py-2 text-xs font-semibold text-[#193B32]">
+                {photoFeedback}
+              </p>
+            )}
+
+            <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
+              {session.photos.map((p) => (
+                <div key={p.id} className="overflow-hidden rounded-2xl border border-[#EDE5D8] bg-[#FAF8F3]">
+                  <img src={p.dataUrl} alt={p.title} className="aspect-[4/3] w-full object-cover" />
+                  <div className="p-3 text-xs">
+                    <p className="font-semibold text-[#193B32]">{p.title}</p>
+                    <p className="text-[#585E58]">{p.author} · {p.tableName}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {section === 'messages' && (
+          <div className="space-y-5 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320] shadow-sm">
+            <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
+              Libro de Dedicatorias &amp; Firmas
+            </h2>
+
+            <form
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                if (!msgText.trim()) return;
+                updateSession((prev) => ({
+                  ...prev,
+                  messages: [
+                    {
+                      id: `msg-${Date.now()}`,
+                      author: msgAuthor.trim() || prev.participantName,
+                      text: msgText.trim(),
+                      isExample: false,
+                      createdAt: 'Tu dedicatoria demo',
+                    },
+                    ...prev.messages,
+                  ],
+                }));
+                setMsgText('');
+              }}
+              className="space-y-3 rounded-2xl bg-[#FAF8F3] p-4"
+            >
+              <input
+                type="text"
+                value={msgAuthor}
+                onChange={(e) => setMsgAuthor(e.target.value)}
+                placeholder="Tu nombre (opcional)"
+                className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2 text-sm"
+              />
+              <textarea
+                required
+                rows={3}
+                value={msgText}
+                onChange={(e) => setMsgText(e.target.value)}
+                placeholder="Escribe tus buenos deseos..."
+                className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2 text-sm"
+              />
+              <SignatureCanvas onChange={setMsgSig} />
+              {msgSig && <p className="text-[11px] text-[#193B32]">Firma capturada correctamente.</p>}
+              <button
+                type="submit"
+                className="rounded-full bg-[#193B32] px-6 py-2.5 text-xs font-semibold uppercase tracking-wider text-white"
+              >
+                Publicar Dedicatoria Demo
+              </button>
+            </form>
+
+            <div className="space-y-3">
+              {session.messages.map((m) => (
+                <div key={m.id} className="rounded-2xl border border-[#EDE5D8] bg-[#FAF8F3] p-4">
+                  <p className="font-serif text-lg italic text-[#193B32]">“{m.text}”</p>
+                  <p className="mt-1 text-xs font-semibold text-[#826735]">
+                    — {m.author} · {m.createdAt}
+                  </p>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {section === 'play' && (
+          <div className="space-y-5 text-[#202320]">
+            {/* Reacciones Live */}
+            <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5">
+              <p className="text-xs font-bold uppercase tracking-wider text-[#193B32]">Reacciones en Vivo</p>
+              <div className="mt-3 grid grid-cols-4 gap-2">
+                {(
+                  [
+                    { k: 'heart', label: 'Amor', icon: Heart },
+                    { k: 'clap', label: 'Aplausos', icon: ThumbsUp },
+                    { k: 'party', label: 'Fiesta', icon: PartyPopper },
+                    { k: 'star', label: 'Estrella', icon: Sparkles },
+                  ] as const
+                ).map((r) => {
+                  const Icon = r.icon;
+                  return (
+                    <button
+                      key={r.k}
+                      type="button"
+                      onClick={() =>
+                        updateSession((prev) => ({
+                          ...prev,
+                          reactions: { ...prev.reactions, [r.k]: prev.reactions[r.k] + 1 },
+                        }))
+                      }
+                      className="flex flex-col items-center gap-1 rounded-2xl bg-[#FAF8F3] py-3 text-xs font-semibold hover:bg-[#EDE5D8]"
+                    >
+                      <Icon className="h-5 w-5 text-[#193B32]" />
+                      <span>{r.label}</span>
+                      <span className="font-mono font-bold">{session.reactions[r.k]}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Trivia Personalizada */}
+            <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5 space-y-4">
+              <h3 className="font-serif text-2xl font-semibold text-[#193B32]">Trivia Live</h3>
+              {def.trivia.map((q) => {
+                const chosen = session.triviaAnswers[q.id];
+                return (
+                  <div key={q.id} className="rounded-2xl bg-[#FAF8F3] p-4">
+                    <p className="font-semibold text-sm text-[#193B32]">
+                      {q.question} <span className="text-xs text-[#826735]">(+{q.points} pts)</span>
+                    </p>
+                    <div className="mt-2.5 grid gap-2 sm:grid-cols-2">
+                      {q.options.map((opt, idx) => {
+                        const isPicked = chosen === idx;
+                        const isRight = chosen !== undefined && idx === q.correctIndex;
+                        return (
+                          <button
+                            key={opt}
+                            type="button"
+                            disabled={chosen !== undefined}
+                            onClick={() =>
+                              updateSession((prev) => ({
+                                ...prev,
+                                triviaAnswers: { ...prev.triviaAnswers, [q.id]: idx },
+                                myPoints:
+                                  prev.myPoints + (idx === q.correctIndex ? q.points : 0),
+                              }))
+                            }
+                            className={`rounded-xl border px-3 py-2 text-left text-xs font-medium ${
+                              isRight
+                                ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
+                                : isPicked
+                                  ? 'border-rose-400 bg-rose-50 text-rose-900'
+                                  : 'border-[#EDE5D8] bg-white'
+                            }`}
+                          >
+                            {opt}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Bingo 3x3 */}
+            <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5">
+              <div className="flex items-center justify-between">
+                <h3 className="flex items-center gap-2 font-serif text-2xl font-semibold text-[#193B32]">
+                  <Grid3X3 className="h-5 w-5 text-[#B99A61]" />
+                  Bingo Fotográfico 3×3
+                </h3>
+                <span className="text-xs font-bold text-[#826735]">
+                  {session.bingoCompletedIds.length} / 9
+                </span>
+              </div>
+              <div className="mt-3 grid grid-cols-3 gap-2">
+                {def.bingoMissions.map((mission, idx) => {
+                  const mid = `b-${idx}`;
+                  const done = session.bingoCompletedIds.includes(mid);
+                  return (
+                    <button
+                      key={mid}
+                      type="button"
+                      onClick={() => {
+                        if (done) return;
+                        updateSession((prev) => ({
+                          ...prev,
+                          bingoCompletedIds: [...prev.bingoCompletedIds, mid],
+                          myPoints: prev.myPoints + 50,
+                        }));
+                      }}
+                      className={`min-h-[76px] rounded-xl border p-2 text-center text-[11px] font-semibold ${
+                        done
+                          ? 'border-emerald-500 bg-emerald-50 text-emerald-900'
+                          : 'border-[#EDE5D8] bg-[#FAF8F3]'
+                      }`}
+                    >
+                      {mission}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Ruleta VIP + Live Buzzer + QR Hunter */}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5 space-y-3">
+                <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#193B32]">
+                  <Gift className="h-5 w-5 text-[#B99A61]" />
+                  Ruleta VIP (Sorteo)
+                </h3>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const prize = def.rafflePrizes[Math.floor(Math.random() * def.rafflePrizes.length)];
+                    const candidates = [session.participantName, ...def.tables.map((t) => t.name)];
+                    const winner = candidates[Math.floor(Math.random() * candidates.length)];
+                    updateSession((prev) => ({
+                      ...prev,
+                      lastRaffleWinner: { prize, winner },
+                      liveScene: 'raffle',
+                    }));
+                  }}
+                  className="w-full rounded-full bg-[#193B32] py-2.5 text-xs font-semibold text-white"
+                >
+                  Girar Ruleta Demo
+                </button>
+                {session.lastRaffleWinner && (
+                  <p className="rounded-xl bg-[#FAF8F3] p-3 text-xs font-semibold text-[#193B32]">
+                    Ganador: <strong>{session.lastRaffleWinner.winner}</strong> ({session.lastRaffleWinner.prize})
+                  </p>
+                )}
+              </div>
+
+              <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5 space-y-3">
+                <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#193B32]">
+                  <BellRing className="h-5 w-5 text-[#B99A61]" />
+                  Live Buzzer
+                </h3>
+                <button
+                  type="button"
+                  onClick={() =>
+                    updateSession((prev) => ({
+                      ...prev,
+                      buzzerPressedAt: new Date().toLocaleTimeString(),
+                      myPoints: prev.buzzerPressedAt ? prev.myPoints : prev.myPoints + 40,
+                    }))
+                  }
+                  className="w-full rounded-full bg-[#B99A61] py-2.5 text-xs font-bold text-[#193B32]"
+                >
+                  {session.buzzerPressedAt ? `¡Pulsado a las ${session.buzzerPressedAt}!` : '¡PULSAR AHORA! (+40 pts)'}
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5 space-y-3">
+              <h3 className="flex items-center gap-2 font-serif text-xl font-semibold text-[#193B32]">
+                <Compass className="h-5 w-5 text-[#B99A61]" />
+                QR Hunter · Estaciones
+              </h3>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {def.qrStations.map((st) => {
+                  const claimed = session.qrClaimedIds.includes(st.id);
+                  return (
+                    <button
+                      key={st.id}
+                      type="button"
+                      disabled={claimed}
+                      onClick={() =>
+                        updateSession((prev) => ({
+                          ...prev,
+                          qrClaimedIds: [...prev.qrClaimedIds, st.id],
+                          myPoints: prev.myPoints + st.points,
+                        }))
+                      }
+                      className={`rounded-xl border p-3 text-left text-xs ${
+                        claimed ? 'border-emerald-400 bg-emerald-50' : 'border-[#EDE5D8] bg-[#FAF8F3]'
+                      }`}
+                    >
+                      <p className="font-bold text-[#193B32]">#{st.order} · {st.title}</p>
+                      <p className="text-[11px] text-[#585E58]">{st.clue}</p>
+                      <p className="mt-1 font-mono font-bold text-[#826735]">
+                        {claimed ? 'Reclamada ✓' : `Simular escaneo (+${st.points} pts)`}
+                      </p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {section === 'dj' && (
+          <div className="space-y-4 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320]">
+            <h2 className="font-serif text-3xl font-semibold text-[#193B32]">Cabina DJ Interactiva</h2>
+            <form
+              onSubmit={(e: FormEvent) => {
+                e.preventDefault();
+                if (!songTitle.trim() || !songArtist.trim()) return;
+                updateSession((prev) => ({
+                  ...prev,
+                  songs: [
+                    {
+                      id: `s-${Date.now()}`,
+                      title: songTitle.trim(),
+                      artist: songArtist.trim(),
+                      votes: 1,
+                      status: 'approved',
+                    },
+                    ...prev.songs,
+                  ],
+                }));
+                setSongTitle('');
+                setSongArtist('');
+              }}
+              className="grid gap-2 sm:grid-cols-3"
+            >
+              <input
+                type="text"
+                required
+                value={songTitle}
+                onChange={(e) => setSongTitle(e.target.value)}
+                placeholder="Canción"
+                className="rounded-xl border border-[#EDE5D8] px-3 py-2 text-xs"
+              />
+              <input
+                type="text"
+                required
+                value={songArtist}
+                onChange={(e) => setSongArtist(e.target.value)}
+                placeholder="Artista"
+                className="rounded-xl border border-[#EDE5D8] px-3 py-2 text-xs"
+              />
+              <button
+                type="submit"
+                className="rounded-xl bg-[#193B32] px-4 py-2 text-xs font-semibold text-white"
+              >
+                Solicitar Canción
+              </button>
+            </form>
+
+            <div className="space-y-2">
+              {[...session.songs]
+                .sort((a, b) => b.votes - a.votes)
+                .map((s) => {
+                  const voted = session.votedSongIds.includes(s.id);
+                  return (
+                    <div
+                      key={s.id}
+                      className="flex items-center justify-between rounded-xl bg-[#FAF8F3] px-4 py-3 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-[#193B32]">
+                          {s.title} — {s.artist}{' '}
+                          {s.duelTag && (
+                            <span className="ml-1 rounded bg-[#EDE5D8] px-2 py-0.5 text-[10px]">
+                              {s.duelTag}
+                            </span>
+                          )}
+                        </p>
+                        <p className="text-[11px] text-[#585E58]">Estado: {s.status}</p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          updateSession((prev) => ({
+                            ...prev,
+                            votedSongIds: voted
+                              ? prev.votedSongIds.filter((x) => x !== s.id)
+                              : [...prev.votedSongIds, s.id],
+                            songs: prev.songs.map((row) =>
+                              row.id === s.id
+                                ? { ...row, votes: row.votes + (voted ? -1 : 1) }
+                                : row,
+                            ),
+                          }))
+                        }
+                        className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 font-bold ${
+                          voted ? 'bg-[#193B32] text-white' : 'border border-[#EDE5D8] bg-white'
+                        }`}
+                      >
+                        <Flame className="h-3.5 w-3.5 text-[#B99A61]" />
+                        {s.votes}
+                      </button>
+                    </div>
+                  );
+                })}
+            </div>
+          </div>
+        )}
+
+        {section === 'ranking' && (
+          <div className="space-y-4 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320]">
+            <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
+              Clasificación por Mesas e Individual
+            </h2>
+            <div className="space-y-2">
+              {def.tables.map((t, i) => (
+                <div
+                  key={t.id}
+                  className="flex items-center justify-between rounded-xl bg-[#FAF8F3] px-4 py-3 text-xs"
+                >
+                  <span className="font-bold text-[#193B32]">
+                    #{i + 1} · {t.name} ({t.membersCount} participantes)
+                  </span>
+                  <span className="font-mono font-bold">
+                    {t.basePoints + (i === 2 ? session.myPoints : 0)} pts
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {section === 'live' && (
+          <div className="space-y-4 rounded-3xl border border-[#EDE5D8] bg-[#193B32] p-6 text-[#FAF8F3]">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#B99A61]">
+                  Sincronización con Pantalla Gigante Demo
+                </p>
+                <h2 className="mt-1 font-serif text-2xl font-bold">
+                  Proyecta en otra pestaña y cambia la escena aquí
+                </h2>
+              </div>
+              <Link
+                to={`/demo/${def.slug}/screen`}
+                target="_blank"
+                className="inline-flex items-center gap-2 rounded-full bg-[#B99A61] px-5 py-2.5 text-xs font-bold text-[#193B32]"
+              >
+                <MonitorPlay className="h-4 w-4" />
+                Abrir Pantalla Gigante Demo
+                <ExternalLink className="h-3.5 w-3.5" />
+              </Link>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+              {(
+                [
+                  { k: 'welcome', l: 'Bienvenida' },
+                  { k: 'photo_mosaic', l: 'Mosaico de Fotos' },
+                  { k: 'guest_messages', l: 'Dedicatorias' },
+                  { k: 'trivia', l: 'Trivia en Vivo' },
+                  { k: 'leaderboard', l: 'Ranking Mesas' },
+                  { k: 'raffle', l: 'Ruleta VIP' },
+                  { k: 'dj_poll', l: 'Cabina DJ' },
+                  { k: 'countdown', l: 'Hora Loca (3m)' },
+                  { k: 'qr_display', l: 'Escena QR' },
+                ] as Array<{ k: DemoLiveSceneKey; l: string }>
+              ).map((item) => (
+                <button
+                  key={item.k}
+                  type="button"
+                  onClick={() =>
+                    updateSession((prev) => ({
+                      ...prev,
+                      liveScene: item.k,
+                      countdownEndsAt: item.k === 'countdown' ? Date.now() + 180_000 : prev.countdownEndsAt,
+                    }))
+                  }
+                  className={`rounded-xl px-3 py-2.5 text-xs font-semibold transition ${
+                    session.liveScene === item.k
+                      ? 'bg-[#B99A61] text-[#193B32] font-bold'
+                      : 'bg-white/10 text-white hover:bg-white/20'
+                  }`}
+                >
+                  {item.l}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Llamado comercial discreto */}
+        <section className="mt-10 rounded-3xl border border-[#EDE5D8] bg-[#FAF8F3] p-6 text-center text-[#202320]">
+          <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#826735]">
+            ¿Te gustaría esta experiencia en tu celebración?
+          </p>
+          <div className="mt-4 flex flex-wrap justify-center gap-3">
+            <Link
+              to={quoteLink}
+              className="rounded-full bg-[#193B32] px-5 py-2.5 text-xs font-semibold text-[#FAF8F3]"
+            >
+              Cotizar esta experiencia
+            </Link>
+            <a
+              href={whatsappDemoUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#193B32]/30 bg-white px-5 py-2.5 text-xs font-semibold text-[#193B32]"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              Contactar por WhatsApp
+            </a>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}

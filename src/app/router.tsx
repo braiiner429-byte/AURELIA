@@ -28,6 +28,16 @@ const DemoInvitationViewPage = lazy(() =>
     default: m.DemoInvitationViewPage,
   })),
 );
+const DemoEventPortalPage = lazy(() =>
+  import('@/features/demo/DemoEventPortalPage').then((m) => ({
+    default: m.DemoEventPortalPage,
+  })),
+);
+const DemoBigScreenPage = lazy(() =>
+  import('@/features/demo/DemoBigScreenPage').then((m) => ({
+    default: m.DemoBigScreenPage,
+  })),
+);
 const PublicEventGatePage = lazy(() =>
   import('@/features/public/PublicEventGatePage').then((m) => ({ default: m.PublicEventGatePage })),
 );
@@ -153,6 +163,22 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <DemoInvitationViewPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/:demoSlug',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/:demoSlug/screen',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage />
       </RouteLoader>
     ),
   },

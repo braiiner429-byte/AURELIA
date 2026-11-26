@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { jsPDF } from 'jspdf';
 import {
@@ -124,6 +124,9 @@ export function HomePage() {
     queryFn: listCommercialAddons,
   });
 
+  const [searchParams] = useSearchParams();
+  const pkgParam = searchParams.get('pkg');
+
   const packages = packagesQuery.data ?? [];
   const addons = addonsQuery.data ?? [];
 
@@ -144,10 +147,13 @@ export function HomePage() {
 
   useEffect(() => {
     if (!selectedPkgId && packages.length > 0) {
-      const preferred = packages.find((p) => p.code === 'experience') ?? packages[0];
+      const preferred =
+        (pkgParam ? packages.find((p) => p.code === pkgParam) : undefined) ??
+        packages.find((p) => p.code === 'experience') ??
+        packages[0];
       setSelectedPkgId(preferred.id);
     }
-  }, [packages, selectedPkgId]);
+  }, [packages, selectedPkgId, pkgParam]);
 
   const activePkg = packages.find((p) => p.id === selectedPkgId);
   const addonsSum = addons
