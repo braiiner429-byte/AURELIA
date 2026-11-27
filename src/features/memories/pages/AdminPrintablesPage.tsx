@@ -13,6 +13,7 @@ import { resolveInvitationConfig } from '@/types/template.types';
 type PrintableFormat = 'table_tent' | 'welcome_poster' | 'digital_screen';
 
 const COMMERCIAL_SLOGANS = [
+  'CAPTURA. COMPARTE. CELEBRA.',
   'Comparte los mejores momentos',
   'Escanea, captura y comparte',
   'Ayúdanos a construir nuestros recuerdos',
@@ -56,12 +57,14 @@ export function AdminPrintablesPage() {
     }
   }, [tables, selectedTableNumber]);
 
+  const [qrTargetMode, setQrTargetMode] = useState<'memories' | 'camera'>('camera');
+
   const targetUrl = useMemo(() => {
     if (!event) return '';
     const base = window.location.origin;
-    const path = `/e/${event.slug}/memories`;
+    const path = qrTargetMode === 'camera' ? `/${event.slug}/camara` : `/e/${event.slug}/memories`;
     return qrScope === 'table' ? `${base}${path}?mesa=${selectedTableNumber}` : `${base}${path}`;
-  }, [event, qrScope, selectedTableNumber]);
+  }, [event, qrScope, selectedTableNumber, qrTargetMode]);
 
   // Renderizado Canvas de alta resolución preservando zona de silencio y contraste QR
   useEffect(() => {
@@ -360,6 +363,18 @@ export function AdminPrintablesPage() {
                   {s}
                 </option>
               ))}
+            </select>
+          </div>
+
+          <div>
+            <label className="block text-xs font-medium text-graphite/80">Destino del Código QR</label>
+            <select
+              value={qrTargetMode}
+              onChange={(e) => setQrTargetMode(e.target.value as 'camera' | 'memories')}
+              className="mt-1 w-full rounded-xl border border-graphite/15 bg-ivory-soft px-3 py-2 text-xs"
+            >
+              <option value="camera">Directo a Cabina Fotográfica (/{event?.slug}/camara)</option>
+              <option value="memories">Portal de Subida y Galería (/e/{event?.slug}/memories)</option>
             </select>
           </div>
 

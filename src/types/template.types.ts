@@ -150,6 +150,36 @@ export const linkSettingsSchema = z.object({
 
 export type LinkSettingsConfig = z.infer<typeof linkSettingsSchema>;
 
+export const photoFrameSchema = z.object({
+  id: z.string(),
+  name: z.string().max(80),
+  format: z.enum(['vertical_9_16', 'portrait_3_4', 'square_1_1', 'landscape_4_3', 'landscape_16_9']),
+  width: z.number(),
+  height: z.number(),
+  storagePath: z.string().nullable().default(null),
+  presetStyle: z.enum(['wedding_ivory', 'xv_emerald', 'birthday_gold', 'minimal_gold']).optional(),
+  order: z.number().default(1),
+  active: z.boolean().default(true),
+  safeArea: z
+    .object({
+      topPct: z.number().default(6),
+      rightPct: z.number().default(6),
+      bottomPct: z.number().default(16),
+      leftPct: z.number().default(6),
+    })
+    .default({ topPct: 6, rightPct: 6, bottomPct: 16, leftPct: 6 }),
+  editableText: z.string().max(120).default(''),
+  version: z.number().default(1),
+});
+
+export const photoLiveSettingsSchema = z.object({
+  enabled: z.boolean().default(true),
+  maxResolutionPx: z.number().min(1200).max(2560).default(1920),
+  allowFileFallback: z.boolean().default(true),
+  allowDownloads: z.boolean().default(true),
+  frames: z.array(photoFrameSchema).max(20).default([]),
+});
+
 export type IdentityConfig = z.infer<typeof identityConfigSchema>;
 export type MotionConfig = z.infer<typeof motionConfigSchema>;
 export type AudioConfig = z.infer<typeof audioConfigSchema>;
@@ -209,6 +239,7 @@ export const invitationConfigSchema = z.object({
   audio: audioConfigSchema.optional(),
   sectionOverrides: z.record(sectionOverrideSchema).optional(),
   linkSettings: linkSettingsSchema.optional(),
+  photoLive: photoLiveSettingsSchema.optional(),
 });
 
 export type InvitationConfig = z.infer<typeof invitationConfigSchema>;

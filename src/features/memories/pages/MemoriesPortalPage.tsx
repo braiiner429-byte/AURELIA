@@ -15,6 +15,7 @@ import {
   fetchMemoriesPortalContext,
   uploadProcessedMemoryPhoto,
 } from '@/features/memories/api/memoriesApi';
+import { resolveSignedUrlsForPaths } from '@/features/events/api/eventsApi';
 import {
   formatBytes,
   processMemoryPhoto,
@@ -22,8 +23,10 @@ import {
 } from '@/features/memories/utils/mediaProcessor';
 import { CollaborativeGallerySection } from '@/features/memories/components/CollaborativeGallerySection';
 import { GuestbookSection } from '@/features/memories/components/GuestbookSection';
+import { PhotoBoothExperience } from '@/features/photo-live/components/PhotoBoothExperience';
+import type { PhotoFrameDefinition } from '@/features/photo-live/types';
 
-export type MemoriesPortalTab = 'upload' | 'gallery' | 'messages';
+export type MemoriesPortalTab = 'camera' | 'upload' | 'gallery' | 'messages';
 
 interface MemoriesPortalPageProps {
   initialTab?: MemoriesPortalTab;
@@ -84,6 +87,20 @@ export function MemoriesPortalPage({ initialTab = 'upload' }: MemoriesPortalPage
       setParticipantName(ctx.group.group_name);
     }
   }, [ctx?.group?.group_name, participantName]);
+
+  const [signedFrameUrls, setSignedFrameUrls] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    const pub = (ctx?.event?.published_config ?? {}) as {
+      photoLive?: { frames?: Array<{ storagePath?: string | null }> };
+    };
+    const paths = (pub.photoLive?.frames ?? [])
+      .map((f) => f.storagePath)
+      .filter((p): p is string => Boolean(p));
+    if (paths.length > 0) {
+      void resolveSignedUrlsForPaths(paths).then(setSignedFrameUrls);
+    }
+  }, [ctx?.event?.published_config]);
 
   const themeColors = useMemo(() => {
     const pub = (ctx?.event?.published_config ?? {}) as {
@@ -315,7 +332,19 @@ export function MemoriesPortalPage({ initialTab = 'upload' }: MemoriesPortalPage
 
       {/* Navegación móvil de pestañas */}
       <nav className="sticky top-0 z-30 border-b border-graphite/10 bg-white/95 px-2.5 py-2.5 backdrop-blur-md">
-        <div className="mx-auto flex max-w-3xl gap-1.5">
+        <div className="mx-auto flex max-w-3xl gap-1.5 overflow-x-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab('camera')}
+            className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full px-2.5 py-2 text-[11px] font-semibold transition sm:text-xs ${
+              activeTab === 'camera'
+                ? 'bg-emeraldDeep text-ivory shadow-sm'
+                : 'bg-ivory-soft text-graphite/75 hover:text-emeraldDeep'
+            }`}
+          >
+            <Camera className="h-3.5 w-3.5 shrink-0" />
+            <span>Cabina</span>
+          </button>
           <button
             type="button"
             onClick={() => setActiveTab('upload')}
@@ -357,6 +386,65 @@ export function MemoriesPortalPage({ initialTab = 'upload' }: MemoriesPortalPage
 
       {/* Contenido Principal */}
       <main className="mx-auto max-w-3xl px-4 py-6">
+        {activeTab === 'camera' && (
+          <div className="rounded-3xl border border-graphite/10 bg-white p-5 shadow-sm sm:p-6">
+            {!settings.gallery_enabled || !ctx.is_open || ctx.is_album_expired ? (
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-900">
+                La cabina fotográfica no se encuentra abierta en este momento.
+              </div>
+            ) : (
+              (() => {
+                const pub = (event.published_config ?? {}) as {
+                  honorees?: string;
+                  eventType?: string;
+                  photoLive?: {
+                    frames?: PhotoFrameDefinition[];
+                    allowDownloads?: boolean;
+                  };
+                };
+                return (
+                  <PhotoBoothExperience
+                    slug={slug}
+                    eventType={pub.eventType || 'wedding'}
+                    honorees={pub.honorees || event.title}
+                    theme={{
+                      primaryColor: themeColors.primary,
+                      accentColor: themeColors.secondary,
+                    }}
+                    customFrames={pub.photoLive?.frames}
+                    signedFrameUrls={signedFrameUrls}
+                    allowDownloads={pub.photoLive?.allowDownloads ?? settings.allow_guest_downloads}
+                    moderationRequired={settings.moderation_required}
+                    onUploadReadyPhoto={async (composed, caption) => {
+                      await uploadProcessedMemoryPhoto({
+                        slug,
+                        processed: {
+                          originalFile: composed.finalFile,
+                          thumbFile: composed.thumbFile,
+                          previewUrl: composed.previewUrl,
+                          width: composed.width,
+                          height: composed.height,
+                          thumbWidth: composed.thumbWidth,
+                          thumbHeight: composed.thumbHeight,
+                          sha256: composed.sha256,
+                          wasHeicConverted: false,
+                        },
+                        participantName: participantName || 'Invitado',
+                        caption,
+                        consentAccepted: true,
+                        tableId: ctx.table?.id ?? null,
+                        invitationGroupId: ctx.group?.id ?? null,
+                      });
+                      await queryClient.invalidateQueries({ queryKey: ['memories-portal', slug] });
+                      await queryClient.invalidateQueries({ queryKey: ['memories-gallery', slug] });
+                    }}
+                  />
+                );
+              })()
+            )}
+          </div>
+        )}
+
         {activeTab === 'upload' && (
           <div className="space-y-5">
             {!settings.gallery_enabled || !ctx.is_open || ctx.is_album_expired ? (

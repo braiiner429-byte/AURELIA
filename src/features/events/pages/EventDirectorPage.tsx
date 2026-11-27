@@ -114,6 +114,7 @@ export function EventDirectorPage() {
       resolved.logoPath,
       resolved.audio?.customTrackPath,
       resolved.linkSettings?.ogImagePath,
+      ...(resolved.photoLive?.frames.map((f) => f.storagePath) ?? []),
       ...resolved.galleryPhotos.map((g) => g.storagePath),
     ];
     void resolveSignedUrlsForPaths(paths).then((urls) => setSignedUrls(urls));

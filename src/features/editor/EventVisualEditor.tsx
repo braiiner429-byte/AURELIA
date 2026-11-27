@@ -24,6 +24,7 @@ import {
 } from '@/features/editor/CreativeStudioPanels';
 import { LinkStudioPanel } from '@/features/editor/LinkStudioPanel';
 import { MediaLibraryModal } from '@/features/editor/MediaLibraryModal';
+import { PhotoFrameEditor } from '@/features/photo-live/components/PhotoFrameEditor';
 import type { EnabledModules } from '@/types/event.types';
 import {
   deletePrivateAssetByPath,
@@ -59,6 +60,7 @@ type EditorSubTab =
   | 'template'
   | 'motion'
   | 'audio'
+  | 'photo_live'
   | 'links'
   | 'location'
   | 'schedule'
@@ -234,6 +236,7 @@ export function EventVisualEditor({
                 { id: 'template', label: 'Estilo & Colores' },
                 { id: 'motion', label: 'Apertura & Movimiento' },
                 { id: 'audio', label: 'Música & Sonido' },
+                { id: 'photo_live', label: 'Cabina & Marcos' },
                 { id: 'links', label: 'Enlaces & QR' },
                 { id: 'media', label: 'Fotos & Recursos' },
                 { id: 'location', label: 'Lugar & Regalos' },
@@ -911,6 +914,16 @@ export function EventVisualEditor({
               signedUrls={signedUrls}
               onSignedUrlAdded={onSignedUrlAdded}
               onChange={onChange}
+            />
+          )}
+
+          {/* SUBTAB: PHOTO LIVE & MARCOS */}
+          {subTab === 'photo_live' && (
+            <PhotoFrameEditor
+              eventId={eventId}
+              config={config}
+              onChange={onChange}
+              onSignedUrlAdded={onSignedUrlAdded}
             />
           )}
 

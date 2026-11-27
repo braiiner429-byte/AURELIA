@@ -422,6 +422,14 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/e/:slug/camara',
+    element: (
+      <RouteLoader>
+        <MemoriesPortalPage initialTab="camera" />
+      </RouteLoader>
+    ),
+  },
+  {
     path: '/e/:slug/gallery',
     element: (
       <RouteLoader>
@@ -507,6 +515,22 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <MemoriesPortalPage initialTab="upload" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/camara',
+    element: (
+      <RouteLoader>
+        <MemoriesPortalPage initialTab="camera" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/cabina',
+    element: (
+      <RouteLoader>
+        <MemoriesPortalPage initialTab="camera" />
       </RouteLoader>
     ),
   },

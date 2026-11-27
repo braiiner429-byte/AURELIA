@@ -145,6 +145,15 @@ export function buildEventDistributionLinks(
       enabled: Boolean(enabledModules.tables),
     },
     {
+      id: 'camera',
+      label: 'Cabina Fotográfica (Photo Live)',
+      ctaLabel: 'Tomar fotografías con marco',
+      description: 'Cámara en vivo con marcos personalizados del evento para compartir al instante.',
+      path: `/${cleanSlug}/camara`,
+      defaultWhatsappMessage: `CAPTURA. COMPARTE. CELEBRA.\nEscanea o abre este enlace para tomarte fotos con los marcos de ${honorees}:\n${base}/camara`,
+      enabled: Boolean(enabledModules.gallery),
+    },
+    {
       id: 'photos',
       label: 'Fotografías Colaborativas',
       ctaLabel: 'Comparte tus fotografías',

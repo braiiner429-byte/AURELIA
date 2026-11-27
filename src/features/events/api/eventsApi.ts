@@ -326,6 +326,36 @@ export async function uploadPrivateOgImage(
   };
 }
 
+export async function uploadPrivatePhotoFrame(
+  eventId: string,
+  file: File,
+): Promise<{ storagePath: string; signedUrl: string | null }> {
+  if (file.type !== 'image/png') {
+    throw new Error('El marco debe ser un archivo PNG transparente.');
+  }
+  if (file.size <= 0 || file.size > 5 * 1024 * 1024) {
+    throw new Error('El marco PNG debe pesar máximo 5 MB.');
+  }
+  const supabase = getSupabaseClient();
+  const storagePath = `${eventId}/photo_frames/${crypto.randomUUID()}.png`;
+  const { error: uploadError } = await supabase.storage
+    .from(PRIVATE_STORAGE_BUCKET)
+    .upload(storagePath, file, {
+      contentType: 'image/png',
+      upsert: false,
+    });
+  if (uploadError) throw uploadError;
+
+  const { data: signedData } = await supabase.storage
+    .from(PRIVATE_STORAGE_BUCKET)
+    .createSignedUrl(storagePath, 3600);
+
+  return {
+    storagePath,
+    signedUrl: signedData?.signedUrl ?? null,
+  };
+}
+
 export async function uploadPrivateAudioAsset(
   eventId: string,
   file: File,

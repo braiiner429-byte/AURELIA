@@ -36,6 +36,7 @@ import {
 } from '@/components/cinematic/LightingEffects';
 import { EffectsToggleButton } from '@/components/cinematic/RevealOnScroll';
 import { DemoIntroSequence } from '@/features/demo/DemoIntroSequence';
+import { PhotoBoothExperience } from '@/features/photo-live/components/PhotoBoothExperience';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { SignatureCanvas } from '@/features/memories/components/SignatureCanvas';
 import { processMemoryPhoto } from '@/features/memories/utils/mediaProcessor';
@@ -562,6 +563,42 @@ export function DemoEventPortalPage({
                 {photoFeedback}
               </p>
             )}
+
+            <PhotoBoothExperience
+              slug={def.slug}
+              eventType={def.config.eventType}
+              honorees={def.config.honorees}
+              theme={{
+                primaryColor: theme.primaryColor,
+                accentColor: theme.accentColor,
+              }}
+              moderationRequired={false}
+              onUploadReadyPhoto={async (composed, caption) => {
+                const uploadedByVisitor = session.photos.filter((p) => !p.isExample).length;
+                if (uploadedByVisitor >= 5) {
+                  throw new Error('Límite de demostración alcanzado (máx. 5 fotos por sesión).');
+                }
+                const dataUrl = await new Promise<string>((resolve) => {
+                  const reader = new FileReader();
+                  reader.onload = () => resolve(String(reader.result || ''));
+                  reader.readAsDataURL(composed.thumbFile);
+                });
+                updateSession((prev) => ({
+                  ...prev,
+                  photos: [
+                    {
+                      id: `booth-${Date.now()}`,
+                      title: caption.trim() || 'Foto desde Cabina Photo Live',
+                      author: prev.participantName,
+                      tableName: `Mesa ${def.exampleGuest.tableNumber}`,
+                      dataUrl,
+                      isExample: false,
+                    },
+                    ...prev.photos,
+                  ],
+                }));
+              }}
+            />
 
             <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3">
               {session.photos.map((p) => (
