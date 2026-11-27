@@ -586,28 +586,28 @@ export function HomePage() {
                       SIN DESCARGAS. SIN COMPLICACIONES.
                     </p>
                     <h2 className="mt-3 font-serif text-2xl font-semibold leading-snug text-white sm:text-3xl">
-                      Tus invitados disfrutan, participan y crean recuerdos.
+                      Una celebración donde todos pueden participar.
                     </h2>
                     <p className="mt-3 text-xs leading-relaxed text-[#EDE5D8]/90">
-                      Desde un enlace o código QR, tus invitados podrán confirmar su asistencia, compartir fotografías, participar en juegos y elegir sus canciones favoritas. Fácil, rápido y sin instalar aplicaciones.
+                      Tus invitados podrán confirmar su asistencia, encontrar su mesa, compartir fotografías, participar en juegos y votar por sus canciones favoritas. Todo desde su celular.
                     </p>
                     <div className="mt-6 space-y-3 border-t border-white/15 pt-5 text-xs text-[#EDE5D8]">
                       <div className="flex items-center justify-between">
-                        <span>Antes del evento</span>
+                        <span>Antes de la celebración</span>
                         <span className="font-serif text-sm italic text-[#B99A61]">
-                          Invita y organiza.
+                          Invita y organiza
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span>Durante el evento</span>
+                        <span>Durante la celebración</span>
                         <span className="font-serif text-sm italic text-[#B99A61]">
-                          Conecta y diviértete.
+                          Comparte y disfruta
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span>Después del evento</span>
+                        <span>Después de la celebración</span>
                         <span className="font-serif text-sm italic text-[#B99A61]">
-                          Conserva tus recuerdos.
+                          Revive tus recuerdos
                         </span>
                       </div>
                     </div>
