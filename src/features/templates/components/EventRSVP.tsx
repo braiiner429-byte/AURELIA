@@ -11,7 +11,7 @@ import {
   Trash2,
   UserCheck,
 } from 'lucide-react';
-import { submitGuestRsvp } from '@/features/guests/api/guestsApi';
+import { submitGuestRsvp, submitGuestRsvpDetails } from '@/features/guests/api/guestsApi';
 import type { GuestInvitationContext, RsvpOverallStatus } from '@/types/rsvp.types';
 import type { InvitationConfig } from '@/types/template.types';
 
@@ -45,6 +45,11 @@ export function EventRSVP({
     Array<{ full_name: string; is_minor: boolean; dietary_notes: string }>
   >([]);
   const [dietarySummary, setDietarySummary] = useState('');
+  const [allergies, setAllergies] = useState('');
+  const [dietaryRestrictions, setDietaryRestrictions] = useState('');
+  const [specialMenu, setSpecialMenu] = useState('');
+  const [accessibilityNeeds, setAccessibilityNeeds] = useState('');
+  const [observations, setObservations] = useState('');
   const [guestMessage, setGuestMessage] = useState('');
   const [dataConsent, setDataConsent] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -68,6 +73,11 @@ export function EventRSVP({
         : guestContext.members.map((m) => m.id),
     );
     setDietarySummary(guestContext.rsvp?.dietary_summary ?? '');
+    setAllergies(guestContext.rsvp?.allergies ?? '');
+    setDietaryRestrictions(guestContext.rsvp?.dietary_restrictions ?? '');
+    setSpecialMenu(guestContext.rsvp?.special_menu ?? '');
+    setAccessibilityNeeds(guestContext.rsvp?.accessibility_needs ?? '');
+    setObservations(guestContext.rsvp?.observations ?? '');
     setGuestMessage(guestContext.rsvp?.guest_message ?? '');
     setDataConsent(Boolean(guestContext.rsvp?.data_consent_accepted));
     setNewCompanions([]);
@@ -184,11 +194,32 @@ export function EventRSVP({
         decision,
         attendingMemberIds: decision === 'confirmed' ? selectedIds : [],
         newCompanions: decision === 'confirmed' ? newCompanions : [],
-        dietarySummary,
+        dietarySummary: dietarySummary || dietaryRestrictions || allergies,
         guestMessage,
         dataConsent,
       });
-      onRsvpUpdated?.(updated);
+      await submitGuestRsvpDetails({
+        slug: slug!,
+        token: guestToken!,
+        allergies,
+        dietaryRestrictions,
+        specialMenu,
+        accessibilityNeeds,
+        observations,
+      }).catch(() => undefined);
+      onRsvpUpdated?.({
+        ...updated,
+        rsvp: updated.rsvp
+          ? {
+              ...updated.rsvp,
+              allergies,
+              dietary_restrictions: dietaryRestrictions,
+              special_menu: specialMenu,
+              accessibility_needs: accessibilityNeeds,
+              observations,
+            }
+          : null,
+      });
       setNewCompanions([]);
       setSubmitMsg({
         tone: 'ok',
@@ -399,19 +430,95 @@ export function EventRSVP({
                 </div>
               ))}
 
-              <div>
-                <label className="mb-1 block text-[11px] font-bold uppercase tracking-wider opacity-80">
-                  Restricciones Alimentarias (Opcional)
-                </label>
-                <input
-                  type="text"
-                  disabled={guestContext.deadline_passed}
-                  value={dietarySummary}
-                  onChange={(e) => setDietarySummary(e.target.value)}
-                  placeholder="Ej. Vegetariano, sin gluten, alergia a frutos secos"
-                  className="w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs text-graphite"
-                />
-              </div>
+              {(() => {
+                const rf = config.rsvpFields ?? {
+                  allergies: true,
+                  dietaryRestrictions: true,
+                  specialMenu: true,
+                  accessibilityNeeds: true,
+                  observations: true,
+                };
+                return (
+                  <div className="space-y-3 rounded-xl border border-black/10 bg-black/[0.02] p-3">
+                    <p className="text-[10px] font-bold uppercase tracking-wider opacity-70">
+                      Preferencias y Cuidados Especiales (Uso privado del anfitrión)
+                    </p>
+                    {rf.allergies && (
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold opacity-80">Alergias</label>
+                        <input
+                          type="text"
+                          disabled={guestContext.deadline_passed}
+                          value={allergies}
+                          onChange={(e) => setAllergies(e.target.value)}
+                          placeholder="Ej. Frutos secos, mariscos, lácteos"
+                          className="w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs text-graphite"
+                        />
+                      </div>
+                    )}
+                    {rf.dietaryRestrictions && (
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold opacity-80">
+                          Restricciones alimentarias
+                        </label>
+                        <input
+                          type="text"
+                          disabled={guestContext.deadline_passed}
+                          value={dietaryRestrictions}
+                          onChange={(e) => setDietaryRestrictions(e.target.value)}
+                          placeholder="Ej. Sin gluten, sin azúcar, sin cerdo"
+                          className="w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs text-graphite"
+                        />
+                      </div>
+                    )}
+                    {rf.specialMenu && (
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold opacity-80">Menú especial</label>
+                        <select
+                          disabled={guestContext.deadline_passed}
+                          value={specialMenu}
+                          onChange={(e) => setSpecialMenu(e.target.value)}
+                          className="w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs text-graphite"
+                        >
+                          <option value="">Menú estándar del evento</option>
+                          <option value="Vegetariano">Vegetariano</option>
+                          <option value="Vegano">Vegano</option>
+                          <option value="Infantil">Menú Infantil</option>
+                          <option value="Sin Gluten / Celíaco">Sin Gluten / Celíaco</option>
+                        </select>
+                      </div>
+                    )}
+                    {rf.accessibilityNeeds && (
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold opacity-80">
+                          Necesidades de accesibilidad
+                        </label>
+                        <input
+                          type="text"
+                          disabled={guestContext.deadline_passed}
+                          value={accessibilityNeeds}
+                          onChange={(e) => setAccessibilityNeeds(e.target.value)}
+                          placeholder="Ej. Silla de ruedas, ubicación cercana, apoyo visual"
+                          className="w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs text-graphite"
+                        />
+                      </div>
+                    )}
+                    {rf.observations && (
+                      <div>
+                        <label className="mb-1 block text-[11px] font-semibold opacity-80">Observaciones</label>
+                        <input
+                          type="text"
+                          disabled={guestContext.deadline_passed}
+                          value={observations}
+                          onChange={(e) => setObservations(e.target.value)}
+                          placeholder="Cualquier indicación adicional para los anfitriones"
+                          className="w-full rounded-xl border border-black/15 bg-white px-3 py-2 text-xs text-graphite"
+                        />
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
             </div>
           )}
 

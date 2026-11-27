@@ -3,6 +3,7 @@ import { DEMO_EVENTS, type DemoGuestMessage, type DemoPhotoItem, type DemoSlug, 
 export type DemoLiveSceneKey =
   | 'welcome'
   | 'photo_mosaic'
+  | 'audiovisual_mural'
   | 'guest_messages'
   | 'trivia'
   | 'leaderboard'

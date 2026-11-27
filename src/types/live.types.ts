@@ -5,6 +5,7 @@ export type SceneType =
   | 'welcome'
   | 'photo_slideshow'
   | 'photo_mosaic'
+  | 'audiovisual_mural'
   | 'trivia'
   | 'leaderboard'
   | 'raffle'
@@ -18,6 +19,11 @@ export type SceneType =
   | 'black_screen'
   | 'closing';
 
+export type AudiovisualMuralLayout =
+  | 'split_mosaic_featured'
+  | 'spotlight_dedications'
+  | 'party_dashboard';
+
 export type SceneTransition = 'fade' | 'slide' | 'zoom' | 'none';
 
 export const SCENE_TYPE_META: Record<
@@ -27,6 +33,7 @@ export const SCENE_TYPE_META: Record<
   welcome: { label: 'Bienvenida', category: 'branding', description: 'Portada institucional del evento.' },
   photo_slideshow: { label: 'Presentación de Fotos', category: 'memories', description: 'Carrusel automático de fotos aprobadas.' },
   photo_mosaic: { label: 'Mosaico Fotográfico', category: 'memories', description: 'Grilla dinámica de recuerdos aprobados.' },
+  audiovisual_mural: { label: 'Mural Audiovisual', category: 'memories', description: 'Escena combinada: mosaico, foto destacada, dedicatorias, QR y ranking.' },
   guest_messages: { label: 'Libro de Dedicatorias', category: 'memories', description: 'Mensajes y firmas digitales aprobadas.' },
   trivia: { label: 'Trivia Live', category: 'play', description: 'Pregunta activa, opciones, reloj y respuesta al cierre.' },
   leaderboard: { label: 'Ranking & Batalla', category: 'play', description: 'Clasificación en vivo individual y por mesas.' },
@@ -46,6 +53,7 @@ export const liveSceneSchema = z.object({
     'welcome',
     'photo_slideshow',
     'photo_mosaic',
+    'audiovisual_mural',
     'trivia',
     'leaderboard',
     'raffle',

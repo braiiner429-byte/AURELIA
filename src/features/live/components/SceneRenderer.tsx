@@ -61,11 +61,16 @@ export function SceneRenderer({
 
   // Precarga selectiva de fotos visibles / próximas (no descarga el álbum completo)
   useEffect(() => {
-    if (!scene || !['photo_slideshow', 'photo_mosaic', 'media'].includes(scene.scene_type)) return;
+    if (!scene || !['photo_slideshow', 'photo_mosaic', 'audiovisual_mural', 'media'].includes(scene.scene_type)) return;
     if (photos.length === 0) return;
     const pathsToLoad =
-      scene.scene_type === 'photo_mosaic'
-        ? photos.slice(0, 8).map((p) => p.thumb_path || p.original_path)
+      scene.scene_type === 'photo_mosaic' || scene.scene_type === 'audiovisual_mural'
+        ? Array.from(
+            new Set([
+              ...photos.slice(0, 6).map((p) => p.thumb_path || p.original_path),
+              photos[slideIdx % photos.length]?.original_path,
+            ].filter(Boolean)),
+          )
         : [
             photos[slideIdx % photos.length]?.original_path,
             photos[(slideIdx + 1) % photos.length]?.original_path,
@@ -76,38 +81,43 @@ export function SceneRenderer({
     );
   }, [scene?.scene_type, slideIdx, photos.length]);
 
-  // Avance automático en slideshow y mensajes
+  // Avance automático en slideshow, mensajes y mural audiovisual
   useEffect(() => {
-    if (scene?.scene_type === 'photo_slideshow' && photos.length > 1) {
+    if ((scene?.scene_type === 'photo_slideshow' || scene?.scene_type === 'audiovisual_mural') && photos.length > 1) {
       const intervalSec = Number(payload.intervalSeconds ?? 6);
       const t = window.setInterval(() => setSlideIdx((i) => (i + 1) % photos.length), intervalSec * 1000);
       return () => window.clearInterval(t);
     }
-    if (scene?.scene_type === 'guest_messages' && messages.length > 1) {
+  }, [scene?.scene_type, photos.length, payload.intervalSeconds]);
+
+  useEffect(() => {
+    if ((scene?.scene_type === 'guest_messages' || scene?.scene_type === 'audiovisual_mural') && messages.length > 1) {
       const intervalSec = Number(payload.intervalSeconds ?? 8);
       const t = window.setInterval(() => setMsgIdx((i) => (i + 1) % messages.length), intervalSec * 1000);
       return () => window.clearInterval(t);
     }
-  }, [scene?.scene_type, photos.length, messages.length, payload.intervalSeconds]);
+  }, [scene?.scene_type, messages.length, payload.intervalSeconds]);
 
-  // Generación de QR en alta resolución para escena qr_display
+  // Generación de QR en alta resolución para escena qr_display y audiovisual_mural
   useEffect(() => {
-    if (scene?.scene_type !== 'qr_display' || !event?.slug) return;
-    const target = String(payload.qrTarget ?? 'memories');
+    if ((scene?.scene_type !== 'qr_display' && scene?.scene_type !== 'audiovisual_mural') || !event?.slug) return;
+    const target = String(payload.qrTarget ?? (scene.scene_type === 'audiovisual_mural' ? 'camera' : 'memories'));
     const path =
-      target === 'play'
-        ? `/e/${event.slug}/play`
-        : target === 'dj'
-          ? `/e/${event.slug}/dj`
-          : target === 'messages'
-            ? `/e/${event.slug}/messages`
-            : target === 'welcome'
-              ? `/e/${event.slug}`
-              : `/e/${event.slug}/memories`;
+      target === 'camera'
+        ? `/${event.slug}/camara`
+        : target === 'play'
+          ? `/e/${event.slug}/play`
+          : target === 'dj'
+            ? `/e/${event.slug}/dj`
+            : target === 'messages'
+              ? `/e/${event.slug}/messages`
+              : target === 'welcome'
+                ? `/e/${event.slug}`
+                : `/e/${event.slug}/memories`;
     const fullUrl = `${window.location.origin}${path}`;
     void QRCode.toDataURL(fullUrl, {
       width: compact ? 220 : 520,
-      margin: 3,
+      margin: 2,
       color: { dark: '#14261F', light: '#FAF7F2' },
     }).then(setQrDataUrl);
   }, [scene?.scene_type, payload.qrTarget, event?.slug, compact]);
@@ -116,7 +126,7 @@ export function SceneRenderer({
   const rankingQuery = useQuery({
     queryKey: ['screen', 'ranking', event?.slug],
     queryFn: () => fetchEventRankings(event!.slug),
-    enabled: Boolean(event?.slug && scene && ['leaderboard', 'winner'].includes(scene.scene_type)),
+    enabled: Boolean(event?.slug && scene && ['leaderboard', 'winner', 'audiovisual_mural'].includes(scene.scene_type)),
     refetchInterval: 8000,
   });
 
@@ -429,6 +439,107 @@ export function SceneRenderer({
             ) : (
               <p className={subClass}>Esperando el siguiente giro de la Ruleta VIP...</p>
             )}
+          </div>
+        )}
+
+        {scene?.scene_type === 'audiovisual_mural' && (
+          <div className="grid w-full max-w-6xl gap-4 md:grid-cols-12 items-stretch text-left animate-fade-in">
+            {/* Columna Izquierda: Foto destacada + Mosaico */}
+            <div className="md:col-span-7 flex flex-col gap-3">
+              {photos.length > 0 ? (
+                <div className="relative overflow-hidden rounded-3xl border border-[#C5A059]/45 bg-black/40 aspect-video shadow-2xl">
+                  {(() => {
+                    const p = photos[slideIdx % photos.length];
+                    const url = photoUrls[p.original_path] || photoUrls[p.thumb_path];
+                    return url ? (
+                      <>
+                        <img
+                          src={url}
+                          alt={p.caption || p.participant_name}
+                          className="h-full w-full object-cover transition-all duration-700"
+                        />
+                        <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4">
+                          <p className="text-xs font-bold uppercase tracking-widest text-[#C5A059]">
+                            Fotografía Destacada · {p.participant_name}
+                          </p>
+                          {p.caption && <p className="text-sm text-white/90">{p.caption}</p>}
+                        </div>
+                      </>
+                    ) : null;
+                  })()}
+                </div>
+              ) : (
+                <div className="flex aspect-video items-center justify-center rounded-3xl border border-white/10 bg-black/30 text-xs text-white/60">
+                  Esperando fotografías aprobadas...
+                </div>
+              )}
+
+              {photos.length > 1 && (
+                <div className="grid grid-cols-4 gap-2">
+                  {photos.slice(0, 4).map((p) => {
+                    const thumb = photoUrls[p.thumb_path || p.original_path];
+                    return (
+                      <div key={p.id} className="aspect-square overflow-hidden rounded-xl border border-[#C5A059]/30 bg-black/30">
+                        {thumb && <img src={thumb} alt={p.participant_name} className="h-full w-full object-cover" />}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
+            {/* Columna Derecha: Dedicatoria + Ranking + QR e instrucciones */}
+            <div className="md:col-span-5 flex flex-col justify-between gap-3">
+              <div className="rounded-3xl border border-[#C5A059]/35 bg-black/35 p-5">
+                <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#C5A059]">
+                  Dedicatorias en Vivo
+                </p>
+                {messages.length > 0 ? (
+                  <div className="mt-2">
+                    <p className={compact ? 'text-xs italic text-white/90' : 'font-serif text-xl italic text-white'}>
+                      "{messages[msgIdx % messages.length].message_text}"
+                    </p>
+                    <p className="mt-2 text-xs font-bold text-[#C5A059]">
+                      — {messages[msgIdx % messages.length].author_name}
+                    </p>
+                  </div>
+                ) : (
+                  <p className="mt-2 text-xs text-white/60">Escanea el QR para dejar una dedicatoria.</p>
+                )}
+              </div>
+
+              {Boolean(payload.showRanking ?? true) && (rankingQuery.data?.teams?.length ?? 0) > 0 && (
+                <div className="rounded-3xl border border-[#C5A059]/30 bg-black/35 p-4">
+                  <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#C5A059]">
+                    Top Mesas
+                  </p>
+                  <div className="mt-2 space-y-1.5">
+                    {(rankingQuery.data?.teams ?? []).slice(0, 3).map((r, i) => (
+                      <div key={r.team_id} className="flex items-center justify-between text-xs">
+                        <span className="font-semibold text-white">#{i + 1} {r.team_name}</span>
+                        <span className="font-mono font-bold text-[#C5A059]">{r.total_points} pts</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="flex items-center gap-3 rounded-3xl border border-[#C5A059]/40 bg-black/40 p-4">
+                {qrDataUrl && (
+                  <img
+                    src={qrDataUrl}
+                    alt="QR Participación"
+                    className={compact ? 'h-16 w-16 rounded-xl bg-white p-1' : 'h-24 w-24 rounded-2xl bg-white p-1.5'}
+                  />
+                )}
+                <div>
+                  <p className="text-xs font-bold text-[#F3DFA2]">¡Participa desde tu celular!</p>
+                  <p className="mt-1 text-[11px] text-white/75">
+                    Escanea el código QR para tomar fotos con marco, dejar mensajes de voz o dedicatorias.
+                  </p>
+                </div>
+              </div>
+            </div>
           </div>
         )}
 

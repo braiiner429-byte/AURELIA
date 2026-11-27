@@ -24,6 +24,9 @@ import { EventLocation } from './EventLocation';
 import { EventMessage } from './EventMessage';
 import { EventRSVP } from './EventRSVP';
 import { EventSchedule } from './EventSchedule';
+import { EventAssistantWidget, type AssistantModuleTarget } from './EventAssistantWidget';
+import { IntegratedExperiencesHub } from './IntegratedExperiencesHub';
+import { InvitationBottomNav, type IntegratedNavSection } from './InvitationBottomNav';
 
 interface UniversalInvitationRendererProps {
   config: InvitationConfig;
@@ -72,6 +75,20 @@ export function UniversalInvitationRenderer({
   });
 
   const [audioPlaying, setAudioPlaying] = useState(false);
+  const [activeIntegratedSection, setActiveIntegratedSection] = useState<IntegratedNavSection>('home');
+
+  const handleSelectIntegratedSection = (section: IntegratedNavSection | AssistantModuleTarget) => {
+    setActiveIntegratedSection(section);
+    if (section === 'home') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      return;
+    }
+    if (section === 'rsvp' || section === 'table') {
+      document.getElementById('aurevia-rsvp-section')?.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    document.getElementById('aurevia-integrated-experiences')?.scrollIntoView({ behavior: 'smooth' });
+  };
 
   useEffect(() => {
     if (forceShowIntro && introType !== 'none') {
@@ -311,7 +328,34 @@ export function UniversalInvitationRenderer({
         )}
 
         {effectiveSections.filter((s) => s.enabled).map((s, idx) => renderSection(s.id, idx))}
+
+        {slug && !isDraftPreview && (
+          <IntegratedExperiencesHub
+            slug={slug}
+            config={config}
+            guestContext={guestContext}
+            activeSection={activeIntegratedSection}
+            onSelectSection={handleSelectIntegratedSection}
+          />
+        )}
       </div>
+
+      {!introVisible && !isDraftPreview && (
+        <>
+          <EventAssistantWidget
+            config={config}
+            hasBottomNav={Boolean(slug && config.navigation?.enabled !== false)}
+            onNavigateModule={(target) => handleSelectIntegratedSection(target)}
+          />
+          {slug && (
+            <InvitationBottomNav
+              activeSection={activeIntegratedSection}
+              onSelectSection={handleSelectIntegratedSection}
+              navigation={config.navigation}
+            />
+          )}
+        </>
+      )}
     </div>
   );
 }

@@ -47,6 +47,7 @@ import {
 } from '@/features/live/api/liveApi';
 import { SceneRenderer } from '@/features/live/components/SceneRenderer';
 import { useLiveRealtime } from '@/features/live/hooks/useLiveRealtime';
+import { listAdminVoiceMessages } from '@/features/voice-memories/api/voiceMemoriesApi';
 import { SCENE_TYPE_META, type LiveScene, type SceneType } from '@/types/live.types';
 
 export function AdminLiveControlCenterPage() {
@@ -124,6 +125,28 @@ export function AdminLiveControlCenterPage() {
     queryFn: () => listLiveAuditLogs(eventId),
     enabled: Boolean(eventId) && activeSubTab === 'logs',
   });
+
+  const voiceQuery = useQuery({
+    queryKey: ['admin', 'live', eventId, 'voices'],
+    queryFn: () => listAdminVoiceMessages(eventId),
+    enabled: Boolean(eventId),
+  });
+  const [playingVoiceId, setPlayingVoiceId] = useState<string | null>(null);
+  const [operatorAudioEl, setOperatorAudioEl] = useState<HTMLAudioElement | null>(null);
+
+  const toggleOperatorVoice = (id: string, url?: string | null) => {
+    if (!url) return;
+    if (playingVoiceId === id && operatorAudioEl) {
+      operatorAudioEl.pause();
+      setPlayingVoiceId(null);
+      return;
+    }
+    if (operatorAudioEl) operatorAudioEl.pause();
+    const el = new Audio(url);
+    el.onended = () => setPlayingVoiceId(null);
+    setOperatorAudioEl(el);
+    void el.play().then(() => setPlayingVoiceId(id)).catch(() => setPlayingVoiceId(null));
+  };
 
   const refreshAll = () => {
     void queryClient.invalidateQueries({ queryKey: ['admin', 'live', eventId] });
@@ -511,6 +534,67 @@ export function AdminLiveControlCenterPage() {
         {/* TAB 1: BIBLIOTECA DE ESCENAS & ANUNCIOS */}
         {activeSubTab === 'scenes' && (
           <div className="space-y-5">
+            {/* Acceso rápido para crear Mural Audiovisual Combinado */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#C5A059]/30 bg-[#141920] p-4">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-wider text-[#C5A059]">
+                  Mural Audiovisual Combinado + Voz Controlada
+                </p>
+                <p className="text-[11px] text-white/70">
+                  Muestra simultáneamente foto destacada, mosaico, dedicatorias, QR y top mesas. Los mensajes de voz aprobados solo suenan si el operador pulsa reproducir.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await createLiveScene({
+                      eventId,
+                      sceneType: 'audiovisual_mural',
+                      title: 'Mural Audiovisual Combinado',
+                      configJson: { showRanking: true, qrTarget: 'camera' },
+                    });
+                    await queryClient.invalidateQueries({ queryKey: ['admin', 'live', eventId, 'scenes'] });
+                    setBanner('Escena Mural Audiovisual agregada a la biblioteca.');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#C5A059] px-3.5 py-2 text-xs font-bold text-[#14261F]"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Crear Mural Audiovisual
+                </button>
+              </div>
+              {(() => {
+                const approvedVoices = (voiceQuery.data?.items ?? []).filter(
+                  (v) => v.moderation_status === 'approved' && v.signedUrl,
+                );
+                if (approvedVoices.length === 0) return null;
+                return (
+                  <div className="mt-3 w-full border-t border-white/10 pt-3">
+                    <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-white/60">
+                      Mensajes de Voz Aprobados (Reproducción manual exclusiva del operador)
+                    </p>
+                    <div className="flex flex-wrap gap-2">
+                      {approvedVoices.slice(0, 6).map((v) => (
+                        <button
+                          key={v.id}
+                          type="button"
+                          onClick={() => toggleOperatorVoice(v.id, v.signedUrl)}
+                          className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-semibold ${
+                            playingVoiceId === v.id
+                              ? 'border-emerald-400 bg-emerald-500/20 text-emerald-200'
+                              : 'border-white/15 bg-white/5 text-white/85 hover:bg-white/10'
+                          }`}
+                        >
+                          {playingVoiceId === v.id ? <Square className="h-3 w-3" /> : <Play className="h-3 w-3" />}
+                          <span>{v.author_name} ({v.duration_seconds}s)</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
               {scenes.map((sc) => {
                 const isPrev = previewScene?.id === sc.id;

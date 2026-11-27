@@ -25,6 +25,7 @@ import {
 import { LinkStudioPanel } from '@/features/editor/LinkStudioPanel';
 import { MediaLibraryModal } from '@/features/editor/MediaLibraryModal';
 import { PhotoFrameEditor } from '@/features/photo-live/components/PhotoFrameEditor';
+import { AssistantAndRsvpEditor } from '@/features/editor/AssistantAndRsvpEditor';
 import type { EnabledModules } from '@/types/event.types';
 import {
   deletePrivateAssetByPath,
@@ -61,6 +62,7 @@ type EditorSubTab =
   | 'motion'
   | 'audio'
   | 'photo_live'
+  | 'assistant_rsvp'
   | 'links'
   | 'location'
   | 'schedule'
@@ -237,6 +239,7 @@ export function EventVisualEditor({
                 { id: 'motion', label: 'Apertura & Movimiento' },
                 { id: 'audio', label: 'Música & Sonido' },
                 { id: 'photo_live', label: 'Cabina & Marcos' },
+                { id: 'assistant_rsvp', label: 'Asistente & RSVP' },
                 { id: 'links', label: 'Enlaces & QR' },
                 { id: 'media', label: 'Fotos & Recursos' },
                 { id: 'location', label: 'Lugar & Regalos' },
@@ -925,6 +928,11 @@ export function EventVisualEditor({
               onChange={onChange}
               onSignedUrlAdded={onSignedUrlAdded}
             />
+          )}
+
+          {/* SUBTAB: ASISTENTE, NAVEGACIÓN Y RSVP */}
+          {subTab === 'assistant_rsvp' && (
+            <AssistantAndRsvpEditor config={config} onChange={onChange} />
           )}
 
           {/* SUBTAB: LINK STUDIO */}

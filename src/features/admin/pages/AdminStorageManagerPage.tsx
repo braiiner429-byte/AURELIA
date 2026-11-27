@@ -25,6 +25,8 @@ interface StorageOverviewRow {
   status: string;
   used_bytes: number;
   media_count: number;
+  voice_count: number;
+  voice_bytes: number;
   approved_count: number;
   pending_count: number;
   rejected_count: number;
@@ -77,6 +79,8 @@ export function AdminStorageManagerPage() {
             status: ev.status,
             used_bytes: u.used_bytes ?? 0,
             media_count: u.media_count ?? 0,
+            voice_count: u.voice_count ?? 0,
+            voice_bytes: u.voice_bytes ?? 0,
             approved_count: u.approved_count ?? 0,
             pending_count: u.pending_count ?? 0,
             rejected_count: u.rejected_count ?? 0,
@@ -260,7 +264,10 @@ export function AdminStorageManagerPage() {
                       <td className="py-3 pr-3">
                         <Badge tone="emerald">{row.approved_count} apr</Badge>{' '}
                         <Badge tone="amber">{row.pending_count} pend</Badge>{' '}
-                        <Badge tone="rose">{row.rejected_count} rech</Badge>
+                        <Badge tone="rose">{row.rejected_count} rech</Badge>{' '}
+                        {row.voice_count > 0 && (
+                          <Badge tone="champagne">{row.voice_count} audios ({formatMb(row.voice_bytes)})</Badge>
+                        )}
                       </td>
                       <td className="py-3 pr-3 text-graphite-muted">
                         {row.album_expires_at

@@ -19,6 +19,7 @@ import {
   Home,
   MapPin,
   MessageCircle,
+  Mic,
   MonitorPlay,
   PartyPopper,
   RotateCcw,
@@ -37,6 +38,9 @@ import {
 import { EffectsToggleButton } from '@/components/cinematic/RevealOnScroll';
 import { DemoIntroSequence } from '@/features/demo/DemoIntroSequence';
 import { PhotoBoothExperience } from '@/features/photo-live/components/PhotoBoothExperience';
+import { VoiceMemoriesSection } from '@/features/voice-memories/components/VoiceMemoriesSection';
+import { EventAssistantWidget } from '@/features/templates/components/EventAssistantWidget';
+import { InvitationBottomNav, type IntegratedNavSection } from '@/features/templates/components/InvitationBottomNav';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { SignatureCanvas } from '@/features/memories/components/SignatureCanvas';
 import { processMemoryPhoto } from '@/features/memories/utils/mediaProcessor';
@@ -60,6 +64,7 @@ type PortalSection =
   | 'table'
   | 'photos'
   | 'messages'
+  | 'voice'
   | 'play'
   | 'dj'
   | 'ranking'
@@ -193,6 +198,7 @@ export function DemoEventPortalPage({
     { id: 'table', label: 'Mi Mesa y Pase', icon: MapPin, stageHint: ['before', 'during'] },
     { id: 'photos', label: 'Fotografías', icon: Camera, stageHint: ['during', 'after'] },
     { id: 'messages', label: 'Dedicatorias', icon: BookHeart, stageHint: ['during', 'after'] },
+    { id: 'voice', label: 'Mensajes de Voz', icon: Mic, stageHint: ['during', 'after'] },
     { id: 'play', label: 'Juegos', icon: Gamepad2, stageHint: ['during'] },
     { id: 'dj', label: 'Cabina Musical', icon: Disc3, stageHint: ['during'] },
     { id: 'ranking', label: 'Tabla de Puntos', icon: Trophy, stageHint: ['during', 'after'] },
@@ -473,13 +479,35 @@ export function DemoEventPortalPage({
               })}
             </div>
 
-            <input
-              type="text"
-              value={session.dietaryNote}
-              onChange={(e) => updateSession((prev) => ({ ...prev, dietaryNote: e.target.value }))}
-              placeholder="Notas alimentarias o alergias (opcional)"
-              className="mt-4 w-full rounded-xl border border-[#EDE5D8] px-3.5 py-2.5 text-sm"
-            />
+            <div className="mt-4 grid gap-3 sm:grid-cols-2">
+              <input
+                type="text"
+                value={session.dietaryNote}
+                onChange={(e) => updateSession((prev) => ({ ...prev, dietaryNote: e.target.value }))}
+                placeholder="Alergias o restricciones alimentarias (opcional)"
+                className="w-full rounded-xl border border-[#EDE5D8] px-3.5 py-2.5 text-sm"
+              />
+              <select
+                defaultValue=""
+                className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
+              >
+                <option value="">Menú estándar del evento</option>
+                <option value="Vegetariano">Menú Vegetariano</option>
+                <option value="Vegano">Menú Vegano</option>
+                <option value="Infantil">Menú Infantil</option>
+                <option value="Sin Gluten">Sin Gluten / Celíaco</option>
+              </select>
+              <input
+                type="text"
+                placeholder="Necesidades de accesibilidad (opcional)"
+                className="w-full rounded-xl border border-[#EDE5D8] px-3.5 py-2.5 text-sm"
+              />
+              <input
+                type="text"
+                placeholder="Observaciones adicionales (opcional)"
+                className="w-full rounded-xl border border-[#EDE5D8] px-3.5 py-2.5 text-sm"
+              />
+            </div>
 
             <div className="mt-5 flex flex-wrap gap-3">
               <button
@@ -1169,6 +1197,7 @@ export function DemoEventPortalPage({
                 [
                   { k: 'welcome', l: 'Bienvenida' },
                   { k: 'photo_mosaic', l: 'Mosaico de Fotos' },
+                  { k: 'audiovisual_mural', l: 'Mural Audiovisual' },
                   { k: 'guest_messages', l: 'Dedicatorias' },
                   { k: 'trivia', l: 'Preguntas en Vivo' },
                   { k: 'leaderboard', l: 'Tabla de Puntos' },
@@ -1201,6 +1230,15 @@ export function DemoEventPortalPage({
           </div>
         )}
 
+        {section === 'voice' && (
+          <VoiceMemoriesSection
+            demoMode
+            honorees={def.config.honorees}
+            defaultAuthorName={session.participantName}
+            maxDurationSeconds={60}
+          />
+        )}
+
         {/* Llamado comercial discreto */}
         <section className="mt-10 rounded-3xl border border-[#EDE5D8] bg-[#FAF8F3] p-6 text-center text-[#202320]">
           <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#826735]">
@@ -1225,6 +1263,65 @@ export function DemoEventPortalPage({
           </div>
         </section>
       </main>
+
+      <EventAssistantWidget
+        config={def.config}
+        hasBottomNav
+        onNavigateModule={(target) => {
+          const map: Record<string, PortalSection> = {
+            rsvp: 'rsvp',
+            table: 'table',
+            photos: 'photos',
+            camera: 'photos',
+            games: 'play',
+            dj: 'dj',
+            voice: 'voice',
+            messages: 'messages',
+          };
+          setSection(map[target] ?? 'invitation');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
+
+      <InvitationBottomNav
+        activeSection={
+          (section === 'invitation'
+            ? 'home'
+            : section === 'play'
+              ? 'games'
+              : section === 'photos'
+                ? 'photos'
+                : section) as IntegratedNavSection
+        }
+        navigation={{
+          enabled: true,
+          stage,
+          modules: {
+            photos: true,
+            camera: true,
+            games: true,
+            messages: true,
+            voice: true,
+            table: true,
+            dj: true,
+          },
+        }}
+        onSelectSection={(nav) => {
+          const map: Record<IntegratedNavSection, PortalSection> = {
+            home: 'invitation',
+            photos: 'photos',
+            camera: 'photos',
+            games: 'play',
+            messages: 'messages',
+            voice: 'voice',
+            table: 'table',
+            dj: 'dj',
+            rsvp: 'rsvp',
+          };
+          setSection(map[nav] ?? 'invitation');
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
+      />
         </>
       )}
     </div>

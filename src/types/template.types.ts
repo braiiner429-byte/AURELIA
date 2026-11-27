@@ -180,9 +180,67 @@ export const photoLiveSettingsSchema = z.object({
   frames: z.array(photoFrameSchema).max(20).default([]),
 });
 
+export const rsvpFieldsConfigSchema = z.object({
+  allergies: z.boolean().default(true),
+  dietaryRestrictions: z.boolean().default(true),
+  specialMenu: z.boolean().default(true),
+  accessibilityNeeds: z.boolean().default(true),
+  observations: z.boolean().default(true),
+});
+
+export const assistantFaqItemSchema = z.object({
+  id: z.string(),
+  label: z.string().trim().min(1).max(40),
+  question: z.string().trim().min(1).max(160),
+  answer: z.string().trim().max(500),
+});
+
+export const assistantConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  title: z.string().trim().max(80).default('Asistente del Evento'),
+  welcomeMessage: z
+    .string()
+    .trim()
+    .max(260)
+    .default('¡Hola! Selecciona una consulta rápida para ver la información oficial del evento.'),
+  customFaqs: z.array(assistantFaqItemSchema).max(12).default([]),
+});
+
+export const navigationConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  stage: z.enum(['before', 'during', 'after']).default('during'),
+  modules: z
+    .object({
+      photos: z.boolean().default(true),
+      camera: z.boolean().default(true),
+      games: z.boolean().default(true),
+      messages: z.boolean().default(true),
+      voice: z.boolean().default(true),
+      table: z.boolean().default(true),
+      dj: z.boolean().default(true),
+    })
+    .default({
+      photos: true,
+      camera: true,
+      games: true,
+      messages: true,
+      voice: true,
+      table: true,
+      dj: true,
+    }),
+});
+
+export const voiceMemoriesConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  maxDurationSeconds: z.number().int().min(10).max(300).default(60),
+});
+
 export type IdentityConfig = z.infer<typeof identityConfigSchema>;
 export type MotionConfig = z.infer<typeof motionConfigSchema>;
 export type AudioConfig = z.infer<typeof audioConfigSchema>;
+export type RsvpFieldsConfig = z.infer<typeof rsvpFieldsConfigSchema>;
+export type AssistantConfig = z.infer<typeof assistantConfigSchema>;
+export type NavigationConfig = z.infer<typeof navigationConfigSchema>;
 
 export const invitationConfigSchema = z.object({
   templateId: z.enum(['luxury_classic', 'royal_emerald', 'golden_night']),
@@ -240,6 +298,10 @@ export const invitationConfigSchema = z.object({
   sectionOverrides: z.record(sectionOverrideSchema).optional(),
   linkSettings: linkSettingsSchema.optional(),
   photoLive: photoLiveSettingsSchema.optional(),
+  rsvpFields: rsvpFieldsConfigSchema.optional(),
+  assistant: assistantConfigSchema.optional(),
+  navigation: navigationConfigSchema.optional(),
+  voiceMemories: voiceMemoriesConfigSchema.optional(),
 });
 
 export type InvitationConfig = z.infer<typeof invitationConfigSchema>;

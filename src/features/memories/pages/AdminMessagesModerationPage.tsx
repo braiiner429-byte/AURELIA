@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Download, FileText, Sparkles, Trash2, X } from 'lucide-react';
+import { Check, Download, FileText, Mic, Sparkles, Trash2, X } from 'lucide-react';
 import { jsPDF } from 'jspdf';
 import { AdminLayout } from '@/components/layout/AdminLayout';
 import { getEventById } from '@/features/events/api/eventsApi';
 import { listAdminMessages, moderateGuestMessage } from '@/features/memories/api/memoriesApi';
+import { VoiceModerationPanel } from '@/features/voice-memories/components/VoiceModerationPanel';
 import type { GuestMessageRecord, ModerationStatus } from '@/types/memories.types';
 
 export function AdminMessagesModerationPage() {
@@ -24,6 +25,7 @@ export function AdminMessagesModerationPage() {
     enabled: Boolean(eventId),
   });
 
+  const [sectionMode, setSectionMode] = useState<'written' | 'voice'>('written');
   const [tab, setTab] = useState<'all' | ModerationStatus>('pending');
 
   const modMutation = useMutation({
@@ -152,6 +154,36 @@ export function AdminMessagesModerationPage() {
           </button>
         </div>
       </div>
+      <div className="mb-5 flex gap-2 border-b border-graphite/10 pb-3">
+        <button
+          type="button"
+          onClick={() => setSectionMode('written')}
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
+            sectionMode === 'written'
+              ? 'bg-emeraldDeep text-ivory'
+              : 'border border-graphite/15 bg-white text-graphite'
+          }`}
+        >
+          <FileText className="h-3.5 w-3.5" />
+          Dedicatorias Escritas ({allMessages.length})
+        </button>
+        <button
+          type="button"
+          onClick={() => setSectionMode('voice')}
+          className={`inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition ${
+            sectionMode === 'voice'
+              ? 'bg-emeraldDeep text-ivory'
+              : 'border border-graphite/15 bg-white text-graphite'
+          }`}
+        >
+          <Mic className="h-3.5 w-3.5" />
+          Mensajes de Voz (Voice Memories)
+        </button>
+      </div>
+
+      {sectionMode === 'voice' ? (
+        <VoiceModerationPanel eventId={eventId} eventSlug={eventQuery.data?.slug ?? eventId} />
+      ) : (
       <div className="space-y-4">
         <div className="flex flex-wrap gap-2">
           {(
@@ -260,6 +292,7 @@ export function AdminMessagesModerationPage() {
           </div>
         )}
       </div>
+      )}
     </AdminLayout>
   );
 }

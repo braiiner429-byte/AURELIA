@@ -6,6 +6,12 @@ export type EventMediaSettingsRecord = {
   event_id: string;
   gallery_enabled: boolean;
   guestbook_enabled: boolean;
+  voice_enabled?: boolean;
+  voice_max_duration_seconds?: number;
+  voice_moderation_required?: boolean;
+  host_welcome_audio_path?: string;
+  host_welcome_audio_mime?: string;
+  host_welcome_audio_duration?: number;
   memories_open_at: string | null;
   memories_close_at: string | null;
   album_expires_at: string | null;
@@ -30,7 +36,30 @@ export type EventStorageUsageRecord = {
   approved_count: number;
   pending_count: number;
   rejected_count: number;
+  voice_bytes?: number;
+  voice_count?: number;
   updated_at: string;
+};
+
+export type VoiceMessageRecord = {
+  id: string;
+  event_id?: string;
+  author_name: string;
+  storage_path: string;
+  mime_type: string;
+  duration_seconds: number;
+  file_size_bytes?: number;
+  moderation_status?: ModerationStatus;
+  is_featured: boolean;
+  created_at: string;
+  signedUrl?: string | null;
+};
+
+export type HostWelcomeAudio = {
+  storage_path: string;
+  mime_type: string;
+  duration_seconds: number;
+  signedUrl?: string | null;
 };
 
 export type MediaRecord = {

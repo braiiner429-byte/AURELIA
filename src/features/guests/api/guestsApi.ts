@@ -419,3 +419,26 @@ export async function submitGuestRsvp(params: {
   if (error) throw error;
   return data as GuestInvitationContext;
 }
+
+export async function submitGuestRsvpDetails(params: {
+  slug: string;
+  token: string;
+  allergies?: string;
+  dietaryRestrictions?: string;
+  specialMenu?: string;
+  accessibilityNeeds?: string;
+  observations?: string;
+}): Promise<void> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const supabase = getSupabaseClient() as any;
+  const { error } = await supabase.rpc('submit_guest_rsvp_details', {
+    p_slug: params.slug,
+    p_token: params.token,
+    p_allergies: params.allergies ?? '',
+    p_dietary_restrictions: params.dietaryRestrictions ?? '',
+    p_special_menu: params.specialMenu ?? '',
+    p_accessibility_needs: params.accessibilityNeeds ?? '',
+    p_observations: params.observations ?? '',
+  });
+  if (error) throw error;
+}

@@ -57,6 +57,11 @@ export type RsvpResponseRecord = {
   confirmed_count: number;
   dietary_summary: string;
   guest_message: string;
+  allergies?: string;
+  dietary_restrictions?: string;
+  special_menu?: string;
+  accessibility_needs?: string;
+  observations?: string;
   data_consent_accepted: boolean;
   data_consent_at: string | null;
   submitted_by_user_id: string | null;
@@ -143,6 +148,11 @@ export type GuestInvitationContext = {
     confirmed_count: number;
     dietary_summary: string;
     guest_message: string;
+    allergies?: string;
+    dietary_restrictions?: string;
+    special_menu?: string;
+    accessibility_needs?: string;
+    observations?: string;
     data_consent_accepted: boolean;
     updated_at: string;
   } | null;

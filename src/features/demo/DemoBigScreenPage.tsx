@@ -26,6 +26,7 @@ import {
 const SCENE_BUTTONS: Array<{ key: DemoLiveSceneKey; label: string }> = [
   { key: 'welcome', label: 'Bienvenida' },
   { key: 'photo_mosaic', label: 'Mosaico de Fotos' },
+  { key: 'audiovisual_mural', label: 'Mural Audiovisual' },
   { key: 'guest_messages', label: 'Dedicatorias' },
   { key: 'trivia', label: 'Preguntas en Vivo' },
   { key: 'leaderboard', label: 'Tabla de Puntos' },
@@ -109,7 +110,9 @@ export function DemoBigScreenPage({
   };
 
   const theme = def.config.theme;
-  const sortedTables = [...def.tables].sort((a, b) => b.basePoints - a.basePoints);
+  const getTableTotal = (t: (typeof def.tables)[number]) =>
+    t.basePoints + (t.id === def.tables[2]?.id ? state.myPoints : 0);
+  const sortedTables = [...def.tables].sort((a, b) => getTableTotal(b) - getTableTotal(a));
 
   return (
     <div
@@ -303,6 +306,64 @@ export function DemoBigScreenPage({
           </div>
         )}
 
+        {state.liveScene === 'audiovisual_mural' && (
+          <div className="grid w-full max-w-6xl gap-4 md:grid-cols-12 items-stretch text-left">
+            <div className="md:col-span-7 flex flex-col gap-3">
+              {state.photos[0] && (
+                <div className="relative overflow-hidden rounded-3xl border bg-black/40 aspect-video shadow-2xl" style={{ borderColor: theme.accentColor }}>
+                  <img src={state.photos[0].dataUrl} alt={state.photos[0].title} className="h-full w-full object-cover" />
+                  <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/40 to-transparent p-4">
+                    <p className="text-xs font-bold uppercase tracking-widest" style={{ color: theme.accentColor }}>
+                      Fotografía Destacada · {state.photos[0].author}
+                    </p>
+                    <p className="text-sm text-white/90">{state.photos[0].title}</p>
+                  </div>
+                </div>
+              )}
+              <div className="grid grid-cols-3 gap-2">
+                {state.photos.slice(0, 3).map((p) => (
+                  <div key={p.id} className="aspect-video overflow-hidden rounded-xl border border-white/15 bg-black/30">
+                    <img src={p.dataUrl} alt={p.title} className="h-full w-full object-cover" />
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="md:col-span-5 flex flex-col justify-between gap-3">
+              {state.messages[0] && (
+                <div className="rounded-3xl border border-white/15 bg-black/40 p-5">
+                  <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.accentColor }}>
+                    Dedicatorias en Vivo
+                  </p>
+                  <p className="mt-2 font-serif text-xl italic text-white">“{state.messages[0].text}”</p>
+                  <p className="mt-2 text-xs font-bold" style={{ color: theme.accentColor }}>
+                    — {state.messages[0].author}
+                  </p>
+                </div>
+              )}
+              <div className="rounded-3xl border border-white/15 bg-black/40 p-4">
+                <p className="text-[10px] font-bold uppercase tracking-widest" style={{ color: theme.accentColor }}>
+                  Top Mesas
+                </p>
+                <div className="mt-2 space-y-1.5">
+                  {sortedTables.slice(0, 3).map((t, i) => (
+                    <div key={t.id} className="flex items-center justify-between text-xs font-semibold">
+                      <span>#{i + 1} · {t.name}</span>
+                      <span className="font-mono" style={{ color: theme.accentColor }}>{getTableTotal(t)} pts</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div className="flex items-center gap-3 rounded-3xl border border-white/15 bg-black/40 p-4">
+                {qrUrl && <img src={qrUrl} alt="QR Demo" className="h-20 w-20 rounded-xl bg-[#FAF8F3] p-1" />}
+                <div>
+                  <p className="text-xs font-bold" style={{ color: theme.accentColor }}>Escanea y Participa</p>
+                  <p className="mt-1 text-[11px] text-white/75">Toma fotos con marcos, deja tu mensaje de voz y juega en vivo.</p>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
         {state.liveScene === 'qr_display' && (
           <div className="flex flex-col items-center gap-4">
             {qrUrl && (
@@ -318,7 +379,7 @@ export function DemoBigScreenPage({
       </div>
 
       {/* Selector rápido de escenas (controles limitados de demostración) */}
-      <div className="flex flex-wrap items-center justify-center gap-2 border-t border-white/10 pt-4">
+      <div className="flex flex-wrap items-center justify-center gap-2 border-t border-white/10 pt-4 pb-8">
         {SCENE_BUTTONS.map((btn) => (
           <button
             key={btn.key}
