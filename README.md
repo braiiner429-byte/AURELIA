@@ -4,6 +4,10 @@
 
 ---
 
+## Documentación de Estado y Flujo de Trabajo
+- **Auditoría general y hoja de ruta:** Ver [AUREVIA_MASTER_STATUS.md](./AUREVIA_MASTER_STATUS.md)
+- **Flujo de desarrollo local, GitHub y Netlify Personal:** Ver [DEVELOPMENT_WORKFLOW.md](./DEVELOPMENT_WORKFLOW.md)
+
 ## 1. Stack Tecnológico
 
 - **Frontend:** React 18 + TypeScript + Vite 5

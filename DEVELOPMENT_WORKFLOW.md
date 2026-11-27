@@ -52,4 +52,5 @@ Los siguientes commits locales en `feat/aurevia-photo-live` (agrupados en el tag
 
 1. `ff20bfc` — Corrección de rutas de imágenes de portada en `commercialCatalog.ts` (`/images/editorial/demo-*.jpg`) y visibilidad inmediata de tarjetas en `DemoHubPage.tsx` (`/experiencias`).
 2. `3f2b507` — Configuración LAN en `vite.config.ts` y `package.json` (`dev:lan` y `preview:lan`) para pruebas en celular e iPad.
-3. Commit actual — `DEVELOPMENT_WORKFLOW.md` y reglas permanentes en `.gemini/rules/aurevia-workflow.md`.
+3. `09f7859` — `DEVELOPMENT_WORKFLOW.md` y reglas permanentes en `.gemini/rules/aurevia-workflow.md`.
+4. Commit de auditoría — `AUREVIA_MASTER_STATUS.md`, `SESSION_STATUS.md` y enlaces en `README.md`.
