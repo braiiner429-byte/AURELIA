@@ -113,6 +113,7 @@ export function EventDirectorPage() {
       resolved.heroPhotoPath,
       resolved.logoPath,
       resolved.audio?.customTrackPath,
+      resolved.linkSettings?.ogImagePath,
       ...resolved.galleryPhotos.map((g) => g.storagePath),
     ];
     void resolveSignedUrlsForPaths(paths).then((urls) => setSignedUrls(urls));
@@ -466,6 +467,7 @@ export function EventDirectorPage() {
             setIsDirty(true);
           }}
           signedUrls={signedUrls}
+          enabledModules={ev.enabled_modules}
           onSignedUrlAdded={(path, url) =>
             setSignedUrls((prev) => ({ ...prev, [path]: url }))
           }

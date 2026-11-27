@@ -75,7 +75,7 @@ export function EventRSVP({
 
   useEffect(() => {
     if (!slug || !guestToken || !guestContext) return;
-    const passUrl = `${window.location.origin}/e/${slug}?t=${guestToken}`;
+    const passUrl = `${window.location.origin}/${slug}?t=${guestToken}`;
     QRCode.toDataURL(passUrl, {
       width: 240,
       margin: 1,
@@ -88,6 +88,7 @@ export function EventRSVP({
   if (tokenError) {
     return (
       <section
+        id="aurevia-rsvp-section"
         className={`mx-4 my-4 rounded-2xl border p-6 text-center shadow-sm anim-${config.animationStyle}`}
         style={{
           backgroundColor: 'var(--ev-surface)',
@@ -111,6 +112,7 @@ export function EventRSVP({
   if (!guestContext || !guestToken || !slug) {
     return (
       <section
+        id="aurevia-rsvp-section"
         className={`mx-4 my-4 rounded-2xl border p-6 text-center shadow-sm anim-${config.animationStyle}`}
         style={{
           backgroundColor: 'var(--ev-surface)',
@@ -214,6 +216,7 @@ export function EventRSVP({
     <div className="space-y-4">
       {/* BLOQUE RSVP */}
       <section
+        id="aurevia-rsvp-section"
         className={`mx-4 my-4 rounded-2xl border p-6 shadow-sm anim-${config.animationStyle}`}
         style={{
           backgroundColor: 'var(--ev-surface)',
@@ -475,6 +478,7 @@ export function EventRSVP({
 
       {/* BUSCADOR PRIVADO DE MESAS + PASE QR DE RECEPCIÓN */}
       <section
+        id="aurevia-rsvp-section"
         className={`mx-4 my-4 rounded-2xl border p-6 shadow-sm anim-${config.animationStyle}`}
         style={{
           backgroundColor: 'var(--ev-surface)',

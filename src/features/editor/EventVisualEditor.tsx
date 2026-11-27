@@ -22,7 +22,9 @@ import {
   ReusableDesignsPanel,
   UniversalStylePanel,
 } from '@/features/editor/CreativeStudioPanels';
+import { LinkStudioPanel } from '@/features/editor/LinkStudioPanel';
 import { MediaLibraryModal } from '@/features/editor/MediaLibraryModal';
+import type { EnabledModules } from '@/types/event.types';
 import {
   deletePrivateAssetByPath,
   listEventAssetsWithSignedUrls,
@@ -49,6 +51,7 @@ interface EventVisualEditorProps {
   signedUrls: Record<string, string>;
   onSignedUrlAdded: (path: string, url: string) => void;
   onSignedUrlRemoved: (path: string) => void;
+  enabledModules?: EnabledModules;
 }
 
 type EditorSubTab =
@@ -56,6 +59,7 @@ type EditorSubTab =
   | 'template'
   | 'motion'
   | 'audio'
+  | 'links'
   | 'location'
   | 'schedule'
   | 'media'
@@ -81,6 +85,14 @@ export function EventVisualEditor({
   signedUrls,
   onSignedUrlAdded,
   onSignedUrlRemoved,
+  enabledModules = {
+    rsvp: true,
+    tables: true,
+    gallery: true,
+    guestbook: true,
+    big_screen: true,
+    games: true,
+  },
 }: EventVisualEditorProps) {
   const [subTab, setSubTab] = useState<EditorSubTab>('identity');
   const [viewportMode, setViewportMode] = useState<'mobile' | 'tablet' | 'desktop'>('mobile');
@@ -222,6 +234,7 @@ export function EventVisualEditor({
                 { id: 'template', label: 'Estilo & Colores' },
                 { id: 'motion', label: 'Apertura & Movimiento' },
                 { id: 'audio', label: 'Música & Sonido' },
+                { id: 'links', label: 'Enlaces & QR' },
                 { id: 'media', label: 'Fotos & Recursos' },
                 { id: 'location', label: 'Lugar & Regalos' },
                 { id: 'schedule', label: 'Cronograma' },
@@ -898,6 +911,21 @@ export function EventVisualEditor({
               signedUrls={signedUrls}
               onSignedUrlAdded={onSignedUrlAdded}
               onChange={onChange}
+            />
+          )}
+
+          {/* SUBTAB: LINK STUDIO */}
+          {subTab === 'links' && (
+            <LinkStudioPanel
+              eventId={eventId}
+              userId={userId}
+              slug={slug}
+              onSlugChange={onSlugChange}
+              config={config}
+              onChange={onChange}
+              enabledModules={enabledModules}
+              signedUrls={signedUrls}
+              onSignedUrlAdded={onSignedUrlAdded}
             />
           )}
 

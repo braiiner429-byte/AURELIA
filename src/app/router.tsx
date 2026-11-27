@@ -421,5 +421,94 @@ export const router = createBrowserRouter([
       </RouteLoader>
     ),
   },
+  /* ── Rutas amigables cortas (Premium Links) ── */
+  {
+    path: '/:slug',
+    element: (
+      <RouteLoader>
+        <PublicEventGatePage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/confirmar',
+    element: (
+      <RouteLoader>
+        <PublicEventGatePage initialFocus="rsvp" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/mesa',
+    element: (
+      <RouteLoader>
+        <PublicEventGatePage initialFocus="table" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/fotos',
+    element: (
+      <RouteLoader>
+        <MemoriesPortalPage initialTab="upload" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/galeria',
+    element: (
+      <RouteLoader>
+        <MemoriesPortalPage initialTab="gallery" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/recuerdos',
+    element: (
+      <RouteLoader>
+        <MemoriesPortalPage initialTab="messages" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/dedicatorias',
+    element: (
+      <RouteLoader>
+        <MemoriesPortalPage initialTab="messages" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/juegos',
+    element: (
+      <RouteLoader>
+        <PlayPortalPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/musica',
+    element: (
+      <RouteLoader>
+        <PlayPortalPage forceDjMode />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/ranking',
+    element: (
+      <RouteLoader>
+        <EventRankingPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/:slug/pantalla',
+    element: (
+      <RouteLoader>
+        <BigScreenPage />
+      </RouteLoader>
+    ),
+  },
   { path: '*', element: <Navigate to="/" replace /> },
 ]);

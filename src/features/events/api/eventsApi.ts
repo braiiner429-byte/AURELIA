@@ -285,6 +285,47 @@ const ALLOWED_AUDIO_MIMES = ['audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/wav'
 const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 
+export async function checkSlugAvailability(
+  slug: string,
+  excludeEventId?: string,
+): Promise<{ available: boolean }> {
+  const supabase = getSupabaseClient();
+  let query = supabase.from('events').select('id').eq('slug', slug).limit(1);
+  if (excludeEventId) {
+    query = query.neq('id', excludeEventId);
+  }
+  const { data, error } = await query;
+  if (error) throw error;
+  return { available: (data ?? []).length === 0 };
+}
+
+export async function uploadPrivateOgImage(
+  eventId: string,
+  blob: Blob,
+): Promise<{ storagePath: string; signedUrl: string | null }> {
+  if (blob.size <= 0 || blob.size > MAX_ASSET_BYTES) {
+    throw new Error('La portada Open Graph excede el tamaño permitido.');
+  }
+  const supabase = getSupabaseClient();
+  const storagePath = `${eventId}/og_share/${crypto.randomUUID()}.jpg`;
+  const { error: uploadError } = await supabase.storage
+    .from(PRIVATE_STORAGE_BUCKET)
+    .upload(storagePath, blob, {
+      contentType: 'image/jpeg',
+      upsert: false,
+    });
+  if (uploadError) throw uploadError;
+
+  const { data: signedData } = await supabase.storage
+    .from(PRIVATE_STORAGE_BUCKET)
+    .createSignedUrl(storagePath, 3600);
+
+  return {
+    storagePath,
+    signedUrl: signedData?.signedUrl ?? null,
+  };
+}
+
 export async function uploadPrivateAudioAsset(
   eventId: string,
   file: File,

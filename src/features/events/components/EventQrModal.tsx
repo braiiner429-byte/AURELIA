@@ -3,6 +3,7 @@ import QRCode from 'qrcode';
 import { Check, Copy, Download, QrCode, X } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { getPublicOrigin } from '@/lib/publicLinks';
 
 interface EventQrModalProps {
   title: string;
@@ -19,7 +20,7 @@ export function EventQrModal({
   subtitle,
   onClose,
 }: EventQrModalProps) {
-  const publicUrl = customUrl ?? `${window.location.origin}/e/${slug}`;
+  const publicUrl = customUrl ?? `${getPublicOrigin()}/${slug}`;
   const [pngUrl, setPngUrl] = useState<string>('');
   const [svgMarkup, setSvgMarkup] = useState<string>('');
   const [copied, setCopied] = useState(false);

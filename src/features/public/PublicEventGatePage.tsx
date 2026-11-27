@@ -16,11 +16,24 @@ import { usePageSeo } from '@/lib/seo';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import { resolveInvitationConfig } from '@/types/template.types';
 
-export function PublicEventGatePage() {
+export function PublicEventGatePage({
+  initialFocus,
+}: {
+  initialFocus?: 'rsvp' | 'table';
+} = {}) {
   usePageSeo({ title: 'Invitación Privada · AUREVIA', noindex: true });
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const tokenParam = searchParams.get('t');
+
+  useEffect(() => {
+    if (!initialFocus) return;
+    const timer = window.setTimeout(() => {
+      const targetId = initialFocus === 'rsvp' ? 'aurevia-rsvp-section' : 'aurevia-rsvp-section';
+      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+    }, 500);
+    return () => window.clearTimeout(timer);
+  }, [initialFocus]);
 
   const [payload, setPayload] = useState<GuestEventPayload | null>(null);
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});

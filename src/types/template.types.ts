@@ -138,6 +138,18 @@ export const sectionOverrideSchema = z.object({
   presentationStyle: z.enum(['default', 'editorial', 'card']).default('default'),
 });
 
+export const linkSettingsSchema = z.object({
+  previousSlugs: z.array(z.string()).max(15).default([]),
+  ogTitle: z.string().trim().max(120).default(''),
+  ogDescription: z.string().trim().max(260).default(''),
+  ogImagePath: z.string().nullable().default(null),
+  ogShowDate: z.boolean().default(true),
+  ogIsPrivateGeneric: z.boolean().default(false),
+  whatsappMessages: z.record(z.string().max(600)).default({}),
+});
+
+export type LinkSettingsConfig = z.infer<typeof linkSettingsSchema>;
+
 export type IdentityConfig = z.infer<typeof identityConfigSchema>;
 export type MotionConfig = z.infer<typeof motionConfigSchema>;
 export type AudioConfig = z.infer<typeof audioConfigSchema>;
@@ -196,6 +208,7 @@ export const invitationConfigSchema = z.object({
   motion: motionConfigSchema.optional(),
   audio: audioConfigSchema.optional(),
   sectionOverrides: z.record(sectionOverrideSchema).optional(),
+  linkSettings: linkSettingsSchema.optional(),
 });
 
 export type InvitationConfig = z.infer<typeof invitationConfigSchema>;
@@ -397,6 +410,7 @@ export function createDefaultInvitationConfig(
     motion: overrides?.motion ?? motionConfigSchema.parse({}),
     audio: overrides?.audio ?? audioConfigSchema.parse({}),
     sectionOverrides: overrides?.sectionOverrides ?? {},
+    linkSettings: overrides?.linkSettings ?? linkSettingsSchema.parse({}),
   };
 }
 
@@ -475,6 +489,10 @@ export function resolveInvitationConfig(
     audio: {
       ...base.audio,
       ...(rawConfig.audio as object | undefined),
+    },
+    linkSettings: {
+      ...base.linkSettings,
+      ...(rawConfig.linkSettings as object | undefined),
     },
   });
 

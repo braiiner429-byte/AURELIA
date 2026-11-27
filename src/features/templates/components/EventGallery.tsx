@@ -73,21 +73,28 @@ export function EventGallery({ config, signedUrls, slug, guestToken }: EventGall
       )}
 
       {slug && (
-        <div className="mt-5 flex flex-wrap items-center justify-center gap-2 border-t border-champagne/25 pt-4">
+        <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5 border-t border-champagne/25 pt-4">
           <Link
-            to={`/e/${slug}/memories${guestToken ? `?t=${guestToken}` : ''}`}
-            className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-sm"
+            to={`/${slug}/fotos${guestToken ? `?t=${guestToken}` : ''}`}
+            className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold tracking-wide text-white shadow-sm transition hover:opacity-90"
             style={{ backgroundColor: 'var(--ev-primary)' }}
           >
             <Camera className="h-3.5 w-3.5" />
-            Compartir Fotos (Memories)
+            Comparte tus fotografías
           </Link>
           <Link
-            to={`/e/${slug}/messages${guestToken ? `?t=${guestToken}` : ''}`}
-            className="inline-flex items-center gap-1.5 rounded-full border px-4 py-2 text-xs font-semibold"
+            to={`/${slug}/recuerdos${guestToken ? `?t=${guestToken}` : ''}`}
+            className="inline-flex items-center gap-1.5 rounded-full border px-5 py-2.5 text-xs font-semibold transition hover:opacity-85"
             style={{ borderColor: 'var(--ev-accent)', color: 'var(--ev-primary)' }}
           >
-            Libro de Dedicatorias
+            Revive nuestros mejores momentos
+          </Link>
+          <Link
+            to={`/${slug}/juegos${guestToken ? `?t=${guestToken}` : ''}`}
+            className="inline-flex items-center gap-1.5 rounded-full border px-5 py-2.5 text-xs font-semibold transition hover:opacity-85"
+            style={{ borderColor: 'var(--ev-accent)', color: 'var(--ev-primary)' }}
+          >
+            Participa en los juegos
           </Link>
         </div>
       )}
