@@ -11,7 +11,9 @@ import {
   SoftParallax,
 } from '@/components/cinematic/LightingEffects';
 import { EffectsToggleButton, RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
+import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
 import { DEMO_EVENTS_LIST } from '@/features/demo/demoEventsData';
+import { formatCop } from '@/features/commercial/api/commercialApi';
 import { getPublicOrigin } from '@/lib/publicLinks';
 import { usePageSeo } from '@/lib/seo';
 
@@ -42,6 +44,9 @@ export function DemoHubPage() {
   });
 
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const [occasionFilter, setOccasionFilter] = useState<
+    'all' | 'bodas' | 'xv' | 'cumpleanos' | 'aniversarios' | 'galas'
+  >('all');
   const origin = getPublicOrigin();
 
   const handleShare = async (key: string, title: string, path: string) => {
@@ -130,95 +135,186 @@ export function DemoHubPage() {
         </div>
       </section>
 
-      {/* Catálogo organizado por tipo de producto */}
+      {/* Catálogo organizado por Paquete y por Estilo de Celebración */}
       <main className="mx-auto max-w-6xl space-y-16 px-5 py-16">
-        {/* SECCIÓN 1: INVITACIONES DIGITALES (PLAN INVITA $49.900) */}
+        {/* SECCIÓN 1: EXPERIENCIAS POR PAQUETE */}
         <section className="space-y-6">
           <div className="border-b border-[#EDE5D8] pb-4">
             <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#826735]">
-              INVITACIONES DIGITALES
+              EXPERIENCIAS POR PAQUETE
             </p>
             <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-              Plan Invita · $49.900 COP
+              Prueba exactamente lo que incluye cada plan
             </h2>
             <p className="mt-1 text-xs text-[#585E58]">
-              Invitación digital personalizada con apertura animada, música, cuenta regresiva, ubicaciones, cronograma, vestuario, regalos y confirmación de asistencia.
+              Cada demostración refleja únicamente las funciones autorizadas de su paquete, para que experimentes antes de elegir.
             </p>
           </div>
 
-          <RevealOnScroll variant="fade-up" durationMs={750}>
-            <article className="grid overflow-hidden rounded-[2.25rem] border border-[#D4AF37]/45 bg-[#0B0B0D] text-[#FAF6EE] shadow-luxury lg:grid-cols-12">
-              <div className="relative overflow-hidden lg:col-span-5">
-                <img
-                  src="/images/demo/xv-glam-portrait.jpg"
-                  alt="Mis XV Años — Isabella · Aurevia XV Glam"
-                  className="h-full min-h-[280px] w-full object-cover object-top"
-                />
-                <span className="absolute bottom-4 left-4 rounded-full bg-black/65 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E7C873] backdrop-blur-md">
-                  Plan Invita · $49.900 COP
-                </span>
-              </div>
-              <div className="flex flex-col justify-between p-7 sm:p-10 lg:col-span-7">
-                <div>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#D4AF37]">
-                    Aurevia XV Glam · Estética Editorial Dorada
-                  </p>
-                  <h3 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">
-                    Mis XV años — Isabella
-                  </h3>
-                  <p className="mt-3 text-sm leading-relaxed text-[#FAF6EE]/80">
-                    Sobre Art Deco con sello XV, melodía de bienvenida, padres y padrinos, cuenta regresiva, ceremonia y recepción independientes, cronograma, vestuario, regalos y confirmación RSVP.
-                  </p>
-                  <div className="mt-5 flex flex-wrap gap-2 text-[11px]">
-                    {[
-                      'Apertura con Sello XV',
-                      'Música de Bienvenida',
-                      'Cuenta Regresiva',
-                      'Ceremonia y Recepción',
-                      'Confirmación RSVP',
-                    ].map((tag) => (
-                      <span key={tag} className="rounded-full border border-[#D4AF37]/35 px-3 py-1 text-[#E7C873]">
-                        {tag}
+          <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
+            {(['essential', 'memories', 'experience', 'signature'] as PlanCode[]).map((code) => {
+              const plan = RESTRUCTURED_PLANS[code];
+              return (
+                <article
+                  key={code}
+                  className={`flex flex-col justify-between overflow-hidden rounded-3xl border p-5 transition hover:-translate-y-1 ${
+                    plan.recommended
+                      ? 'border-[#193B32] bg-[#193B32] text-[#FAF8F3] shadow-luxury'
+                      : 'border-[#EDE5D8] bg-white text-[#202320] shadow-sm'
+                  }`}
+                >
+                  <div>
+                    <div className="relative mb-4 h-36 overflow-hidden rounded-2xl">
+                      <img
+                        src={plan.coverImageUrl}
+                        alt={plan.demoEventLabel}
+                        className="h-full w-full object-cover object-top"
+                      />
+                      <span className="absolute bottom-2 left-2 rounded-full bg-black/65 px-2.5 py-0.5 text-[10px] font-bold text-[#E7C873]">
+                        {plan.demoStyleName}
                       </span>
-                    ))}
+                    </div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-[11px] font-bold uppercase tracking-widest text-[#B99A61]">
+                        Plan {plan.displayName}
+                      </span>
+                      {plan.recommended && (
+                        <span className="rounded-full bg-[#B99A61] px-2 py-0.5 text-[10px] font-bold text-[#193B32]">
+                          Recomendado
+                        </span>
+                      )}
+                    </div>
+                    <p className="mt-1 font-serif text-2xl font-bold">{formatCop(plan.priceCop)}</p>
+                    <p className="mt-1 text-xs font-semibold opacity-90">{plan.demoEventLabel}</p>
+                    <p className="mt-1.5 text-[11px] leading-relaxed opacity-80">
+                      {plan.commercialDescription}
+                    </p>
                   </div>
-                </div>
 
-                <div className="mt-7 flex flex-wrap gap-3">
-                  <Link
-                    to="/demo/invita/xv-glam"
-                    className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[#0B0B0D] transition hover:bg-[#E7C873]"
-                  >
-                    Ver invitación de ejemplo
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={() => void handleShare('xv-glam', 'Mis XV años — Isabella · Aurevia XV Glam', '/demo/invita/xv-glam')}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/25 px-5 py-3 text-xs font-semibold text-white hover:bg-white/10"
-                  >
-                    {copiedSlug === 'xv-glam' ? <Check className="h-3.5 w-3.5 text-[#E7C873]" /> : <Share2 className="h-3.5 w-3.5 text-[#E7C873]" />}
-                    {copiedSlug === 'xv-glam' ? 'Enlace copiado' : 'Compartir ejemplo'}
-                  </button>
-                </div>
-              </div>
-            </article>
-          </RevealOnScroll>
+                  <div className="mt-5 space-y-2">
+                    <Link
+                      to={plan.demoPath}
+                      className={`block rounded-full py-2.5 text-center text-xs font-bold transition ${
+                        plan.recommended
+                          ? 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]'
+                          : 'bg-[#193B32] text-[#FAF8F3] hover:bg-[#235044]'
+                      }`}
+                    >
+                      Probar Plan {plan.displayName}
+                    </Link>
+                    {plan.demoScreenPath && (
+                      <Link
+                        to={plan.demoScreenPath}
+                        target="_blank"
+                        className="block rounded-full border border-[#B99A61]/50 py-2 text-center text-[11px] font-semibold text-[#826735] hover:bg-[#FAF8F3]"
+                      >
+                        Abrir Pantalla Gigante
+                      </Link>
+                    )}
+                  </div>
+                </article>
+              );
+            })}
+          </div>
         </section>
 
-        {/* SECCIÓN 2: EXPERIENCIAS INTERACTIVAS (PLANES SUPERIORES) */}
-        <section className="space-y-10">
-          <div className="border-b border-[#EDE5D8] pb-4">
-            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#826735]">
-              EXPERIENCIAS INTERACTIVAS
-            </p>
-            <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-              Planes Recuerda, Celebra e Impresiona
-            </h2>
-            <p className="mt-1 text-xs text-[#585E58]">
-              Celebraciones completas con galería en vivo, cabina fotográfica, mensajes de voz, juegos, cabina DJ y pantalla gigante.
-            </p>
+        {/* SECCIÓN 2: ESTILOS PARA TU CELEBRACIÓN (CON FILTRO POR OCASIÓN) */}
+        <section className="space-y-8">
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-[#EDE5D8] pb-4">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#826735]">
+                ESTILOS PARA TU CELEBRACIÓN
+              </p>
+              <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+                Elige la estética que mejor refleja tu historia
+              </h2>
+              <p className="mt-1 text-xs text-[#585E58]">
+                Cualquier estilo visual puede combinarse con el plan que elijas (Invita, Recuerda, Celebra o Impresiona).
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-1.5">
+              {(
+                [
+                  { id: 'all', label: 'Todos' },
+                  { id: 'bodas', label: 'Bodas' },
+                  { id: 'xv', label: 'XV años' },
+                  { id: 'cumpleanos', label: 'Cumpleaños' },
+                  { id: 'aniversarios', label: 'Aniversarios' },
+                  { id: 'galas', label: 'Galas' },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setOccasionFilter(f.id)}
+                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                    occasionFilter === f.id
+                      ? 'bg-[#193B32] text-[#FAF8F3]'
+                      : 'border border-[#EDE5D8] bg-white text-[#585E58] hover:text-[#193B32]'
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
           </div>
-        {DEMO_EVENTS_LIST.map((ev, index) => (
+
+          {(occasionFilter === 'all' || occasionFilter === 'xv' || occasionFilter === 'galas') && (
+            <RevealOnScroll variant="fade-up" durationMs={750}>
+              <article className="grid overflow-hidden rounded-[2.25rem] border border-[#D4AF37]/45 bg-[#0B0B0D] text-[#FAF6EE] shadow-luxury lg:grid-cols-12">
+                <div className="relative overflow-hidden lg:col-span-5">
+                  <img
+                    src="/images/demo/xv-glam-portrait.jpg"
+                    alt="Mis XV Años — Isabella · Aurevia XV Glam"
+                    className="h-full min-h-[280px] w-full object-cover object-top"
+                  />
+                  <span className="absolute bottom-4 left-4 rounded-full bg-black/65 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E7C873] backdrop-blur-md">
+                    Demuestra: Plan Invita · $49.900 COP
+                  </span>
+                </div>
+                <div className="flex flex-col justify-between p-7 sm:p-10 lg:col-span-7">
+                  <div>
+                    <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#D4AF37]">
+                      XV Glam · Negro Cálido, Marfil y Dorado Champaña
+                    </p>
+                    <h3 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">
+                      Los XV de Isabella (Plan Invita)
+                    </h3>
+                    <p className="mt-3 text-sm leading-relaxed text-[#FAF6EE]/80">
+                      Sobre Art Deco con sello XV, melodía de bienvenida, padres y padrinos, cuenta regresiva, ceremonia y recepción independientes, cronograma, vestuario, regalos y confirmación RSVP.
+                    </p>
+                  </div>
+                  <div className="mt-7 flex flex-wrap gap-3">
+                    <Link
+                      to="/demo/invita"
+                      className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[#0B0B0D] transition hover:bg-[#E7C873]"
+                    >
+                      Ver invitación de ejemplo
+                    </Link>
+                    <button
+                      type="button"
+                      onClick={() => void handleShare('xv-glam', 'Aurevia Invita — Una invitación que enamora', '/demo/invita')}
+                      className="inline-flex items-center gap-2 rounded-full border border-white/25 px-5 py-3 text-xs font-semibold text-white hover:bg-white/10"
+                    >
+                      {copiedSlug === 'xv-glam' ? <Check className="h-3.5 w-3.5 text-[#E7C873]" /> : <Share2 className="h-3.5 w-3.5 text-[#E7C873]" />}
+                      {copiedSlug === 'xv-glam' ? 'Enlace copiado' : 'Compartir ejemplo'}
+                    </button>
+                  </div>
+                </div>
+              </article>
+            </RevealOnScroll>
+          )}
+
+        {DEMO_EVENTS_LIST.filter((ev) => {
+          if (occasionFilter === 'all') return true;
+          if (occasionFilter === 'bodas') return ev.slug === 'boda-valeria-alejandro';
+          if (occasionFilter === 'xv') return ev.slug === 'xv-isabella';
+          if (occasionFilter === 'cumpleanos' || occasionFilter === 'aniversarios')
+            return ev.slug === 'cumpleanos-golden-night';
+          if (occasionFilter === 'galas') return true;
+          return true;
+        }).map((ev, index) => (
           <RevealOnScroll
             key={ev.slug}
             variant={index % 2 === 0 ? 'slide-left' : 'slide-right'}

@@ -222,10 +222,50 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/demo/invita',
+    element: (
+      <RouteLoader>
+        <DemoInvitaXvGlamPage />
+      </RouteLoader>
+    ),
+  },
+  {
     path: '/demo/invita/xv-glam',
     element: (
       <RouteLoader>
         <DemoInvitaXvGlamPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/recuerda',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="boda-valeria-alejandro" planCode="memories" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/celebra',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="xv-isabella" planCode="experience" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/impresiona',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="cumpleanos-golden-night" planCode="signature" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/impresiona/pantalla',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="cumpleanos-golden-night" />
       </RouteLoader>
     ),
   },

@@ -41,6 +41,8 @@ import {
   type PlanCode,
 } from '@/features/commercial/commercialCatalog';
 import { CustomExperienceBuilder } from '@/features/commercial/components/CustomExperienceBuilder';
+import { CommercialAdvisorSection } from '@/features/commercial/components/CommercialAdvisorSection';
+import { PlansShowcaseSection } from '@/features/commercial/components/PlansShowcaseSection';
 import {
   createVerifiedQuote,
   formatCop,
@@ -828,140 +830,16 @@ export function HomePage() {
       </section>
 
       {/* Paquetes Comerciales (Precios desde Base de Datos) */}
-      <section id="paquetes" className="mx-auto max-w-6xl px-5 py-20">
-        <RevealOnScroll variant="fade-up">
-          <div className="mx-auto max-w-2xl text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-              Planes y Precios en Colombia
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
-              Elige el plan ideal para tu celebración
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
-              Pago único por evento, sin mensualidades ocultas. Todos los planes incluyen acompañamiento para dejar tu evento listo.
-            </p>
-          </div>
-        </RevealOnScroll>
+      <section id="paquetes" className="mx-auto max-w-6xl px-5 py-20 space-y-14">
+        <PlansShowcaseSection
+          packages={packages}
+          onSelectPackageForQuote={(id) => setSelectedPkgId(id)}
+        />
 
-        <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
-          {packages.map((pkg, idx) => {
-            const plan = resolveDisplayPlan(pkg);
-            const isHighlighted = plan.recommended;
-            return (
-              <RevealOnScroll key={pkg.id} variant="fade-up" delayMs={idx * 80}>
-                <div
-                  className={`flex h-full flex-col justify-between rounded-3xl border p-6 transition duration-300 hover:-translate-y-1 ${
-                    isHighlighted
-                      ? 'border-[#193B32] bg-[#193B32] text-[#FAF8F3] shadow-luxury'
-                      : 'border-[#EDE5D8] bg-white text-[#202320] hover:border-[#B99A61]/60'
-                  }`}
-                >
-                  <div>
-                    <div className="flex items-center justify-between gap-2">
-                      <p
-                        className={`text-[11px] font-semibold uppercase tracking-[0.2em] ${
-                          isHighlighted ? 'text-[#B99A61]' : 'text-[#826735]'
-                        }`}
-                      >
-                        {plan.name}
-                      </p>
-                      {isHighlighted && (
-                        <span className="rounded-full bg-[#B99A61] px-2.5 py-0.5 text-[10px] font-bold text-[#193B32]">
-                          Recomendado
-                        </span>
-                      )}
-                    </div>
-                    <p className="mt-3 font-serif text-4xl font-semibold">
-                      {formatCop(plan.priceCop)}
-                    </p>
-                    <p
-                      className={`mt-2 text-xs leading-relaxed ${
-                        isHighlighted ? 'text-[#EDE5D8]' : 'text-[#585E58]'
-                      }`}
-                    >
-                      {plan.tagline}
-                    </p>
-
-                    {/* Límites claros y verificables */}
-                    <div
-                      className={`mt-4 space-y-1 rounded-2xl p-3 text-[11px] ${
-                        isHighlighted ? 'bg-white/10 text-[#FAF8F3]' : 'bg-[#FAF8F3] text-[#202320]'
-                      }`}
-                    >
-                      <p>
-                        <strong>Capacidad:</strong> Hasta {plan.maxGuests} invitados
-                      </p>
-                      <p>
-                        <strong>Espacio:</strong> {plan.storageLabel}
-                      </p>
-                      <p>
-                        <strong>Galería:</strong>{' '}
-                        {plan.galleryDays > 0
-                          ? `${plan.galleryDays} días tras el evento`
-                          : `${plan.validityDays} días de invitación`}
-                      </p>
-                      <p>
-                        <strong>Entrega:</strong> {plan.deliveryHours} · {plan.adjustmentRounds} rondas de ajustes
-                      </p>
-                    </div>
-
-                    <ul className="mt-5 space-y-2.5 text-xs leading-relaxed">
-                      {plan.features.map((feat) => (
-                        <li key={feat} className="flex items-start gap-2">
-                          <Check
-                            className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
-                              isHighlighted ? 'text-[#B99A61]' : 'text-[#193B32]'
-                            }`}
-                          />
-                          <span>{feat}</span>
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-
-                  <div className="mt-7 space-y-2">
-                    {plan.idealFor && (
-                      <p
-                        className={`mb-2 text-[11px] leading-relaxed ${
-                          isHighlighted ? 'text-[#EDE5D8]/80' : 'text-[#585E58]'
-                        }`}
-                      >
-                        {plan.idealFor}
-                      </p>
-                    )}
-                    <a
-                      href="#cotizador"
-                      onClick={() => setSelectedPkgId(pkg.id)}
-                      className={`block rounded-full py-2.5 text-center text-xs font-semibold uppercase tracking-wider transition ${
-                        isHighlighted
-                          ? 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]'
-                          : 'bg-[#193B32] text-[#FAF8F3] hover:bg-[#235044]'
-                      }`}
-                    >
-                      Solicitar cotización
-                    </a>
-                    <Link
-                      to={
-                        plan.name.toLowerCase() === 'invita' || pkg.code === 'essential' || pkg.code === 'invita'
-                          ? '/demo/invita/xv-glam'
-                          : '/experiencias'
-                      }
-                      className={`block rounded-full border py-2 text-center text-[11px] font-semibold transition ${
-                        isHighlighted
-                          ? 'border-white/25 text-[#FAF8F3] hover:bg-white/10'
-                          : 'border-[#EDE5D8] text-[#193B32] hover:bg-[#FAF8F3]'
-                      }`}
-                    >
-                      {plan.name.toLowerCase() === 'invita' || pkg.code === 'essential' || pkg.code === 'invita'
-                        ? 'Ver invitación de ejemplo'
-                        : 'Probar demostración'}
-                    </Link>
-                  </div>
-                </div>
-              </RevealOnScroll>
-            );
-          })}
-        </div>
+        <CommercialAdvisorSection
+          packages={packages}
+          onSelectPackageForQuote={(id) => setSelectedPkgId(id)}
+        />
 
         {/* Tabla Comparativa de Funcionalidades */}
         <div className="mt-14 overflow-hidden rounded-3xl border border-[#EDE5D8] bg-white shadow-sm">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, RotateCcw, Sparkles } from 'lucide-react';
+import { RESTRUCTURED_PLANS } from '@/features/commercial/commercialCatalog';
 import { XvGlamInvitationView } from '@/features/templates/components/XvGlamInvitationView';
 import { usePageSeo } from '@/lib/seo';
 import { createDefaultInvitationConfig, type InvitationConfig } from '@/types/template.types';
@@ -108,12 +109,12 @@ const XV_GLAM_DEMO_CONFIG: InvitationConfig = createDefaultInvitationConfig('xv_
 });
 
 export function DemoInvitaXvGlamPage() {
+  const plan = RESTRUCTURED_PLANS.essential;
   usePageSeo({
-    title: 'Mis XV Años · Isabella (XV Glam) — Plan Aurevia Invita',
-    description:
-      'Invitación digital editorial XV Glam del plan Aurevia Invita ($49.900 COP): apertura con sello, música, cuenta regresiva, ubicaciones y confirmación RSVP.',
-    canonicalPath: '/demo/invita/xv-glam',
-    ogImage: '/images/demo/xv-glam-portrait.jpg',
+    title: plan.ogTitle,
+    description: plan.ogDescription,
+    canonicalPath: '/demo/invita',
+    ogImage: plan.coverImageUrl,
   });
 
   const [replayKey, setReplayKey] = useState(0);

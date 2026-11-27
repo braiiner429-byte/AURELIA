@@ -56,6 +56,8 @@ import {
   type DemoLiveSceneKey,
   type DemoSessionState,
 } from '@/features/demo/demoSessionStore';
+import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
+import { TEMPLATE_PRESETS, type TemplateId } from '@/types/template.types';
 import { usePageSeo } from '@/lib/seo';
 
 type PortalSection =
@@ -88,18 +90,34 @@ const GUIDED_TOUR_STEPS: Array<{
 
 export function DemoEventPortalPage({
   forcedSlug,
+  planCode,
 }: {
   forcedSlug?: DemoSlug;
+  planCode?: PlanCode;
 } = {}) {
   const { demoSlug = 'boda-valeria-alejandro' } = useParams<{ demoSlug: string }>();
   const resolvedSlug = forcedSlug ?? demoSlug;
   const def = DEMO_EVENTS[(resolvedSlug as DemoSlug) in DEMO_EVENTS ? (resolvedSlug as DemoSlug) : 'boda-valeria-alejandro'];
+  const activePlan = planCode ? RESTRUCTURED_PLANS[planCode] : null;
+  const perms = activePlan?.permissions ?? RESTRUCTURED_PLANS.signature.permissions;
 
   usePageSeo({
-    title: `${def.headline} · Demo Interactiva`,
-    description: `Explora la demostración completa de ${def.categoryLabel}`,
-    canonicalPath: `/demo/${def.slug}`,
+    title: activePlan ? activePlan.ogTitle : `${def.headline} · Demo Interactiva`,
+    description: activePlan ? activePlan.ogDescription : `Explora la demostración completa de ${def.categoryLabel}`,
+    canonicalPath: activePlan ? activePlan.demoPath : `/demo/${def.slug}`,
+    ogImage: activePlan ? activePlan.coverImageUrl : def.coverPhotoUrl,
   });
+
+  const [styleOverride, setStyleOverride] = useState<TemplateId | 'default'>('default');
+  const effectiveConfig = useMemo(() => {
+    if (styleOverride === 'default') return def.config;
+    const preset = TEMPLATE_PRESETS[styleOverride];
+    return {
+      ...def.config,
+      templateId: styleOverride,
+      theme: { ...preset.theme },
+    };
+  }, [def.config, styleOverride]);
 
   const [section, setSection] = useState<PortalSection>('invitation');
   const [stage, setStage] = useState<DemoStage>('before');
@@ -192,18 +210,18 @@ export function DemoEventPortalPage({
         ? 'quinceanera'
         : 'golden_night';
 
-  const navItems: Array<{ id: PortalSection; label: string; icon: typeof Home; stageHint: DemoStage[] }> = [
-    { id: 'invitation', label: 'Invitación', icon: Home, stageHint: ['before', 'during', 'after'] },
-    { id: 'rsvp', label: 'Confirmar Asistencia', icon: CheckCircle2, stageHint: ['before'] },
-    { id: 'table', label: 'Mi Mesa y Pase', icon: MapPin, stageHint: ['before', 'during'] },
-    { id: 'photos', label: 'Fotografías', icon: Camera, stageHint: ['during', 'after'] },
-    { id: 'messages', label: 'Dedicatorias', icon: BookHeart, stageHint: ['during', 'after'] },
-    { id: 'voice', label: 'Mensajes de Voz', icon: Mic, stageHint: ['during', 'after'] },
-    { id: 'play', label: 'Juegos', icon: Gamepad2, stageHint: ['during'] },
-    { id: 'dj', label: 'Cabina Musical', icon: Disc3, stageHint: ['during'] },
-    { id: 'ranking', label: 'Tabla de Puntos', icon: Trophy, stageHint: ['during', 'after'] },
-    { id: 'live', label: 'Pantalla Gigante', icon: Tv, stageHint: ['during'] },
-  ];
+  const navItems: Array<{ id: PortalSection; label: string; icon: typeof Home; stageHint: DemoStage[]; enabled: boolean }> = [
+    { id: 'invitation' as const, label: 'Invitación', icon: Home, stageHint: ['before', 'during', 'after'] as DemoStage[], enabled: true },
+    { id: 'rsvp' as const, label: 'Confirmar Asistencia', icon: CheckCircle2, stageHint: ['before'] as DemoStage[], enabled: perms.rsvp },
+    { id: 'table' as const, label: 'Mi Mesa y Pase', icon: MapPin, stageHint: ['before', 'during'] as DemoStage[], enabled: perms.tables },
+    { id: 'photos' as const, label: 'Fotografías', icon: Camera, stageHint: ['during', 'after'] as DemoStage[], enabled: perms.liveGallery || perms.photoBooth },
+    { id: 'messages' as const, label: 'Dedicatorias', icon: BookHeart, stageHint: ['during', 'after'] as DemoStage[], enabled: perms.guestbook },
+    { id: 'voice' as const, label: 'Mensajes de Voz', icon: Mic, stageHint: ['during', 'after'] as DemoStage[], enabled: perms.voiceMemories },
+    { id: 'play' as const, label: 'Juegos', icon: Gamepad2, stageHint: ['during'] as DemoStage[], enabled: perms.games },
+    { id: 'dj' as const, label: 'Cabina Musical', icon: Disc3, stageHint: ['during'] as DemoStage[], enabled: perms.djBooth },
+    { id: 'ranking' as const, label: 'Tabla de Puntos', icon: Trophy, stageHint: ['during', 'after'] as DemoStage[], enabled: perms.games },
+    { id: 'live' as const, label: 'Pantalla Gigante', icon: Tv, stageHint: ['during'] as DemoStage[], enabled: perms.bigScreen },
+  ].filter((item) => item.enabled);
 
   const quoteLink = useMemo(() => {
     const pkgMap: Record<string, string> = {
@@ -222,7 +240,7 @@ export function DemoEventPortalPage({
   const handleStageSwitch = (nextStage: DemoStage) => {
     setStage(nextStage);
     if (nextStage === 'before') setSection('invitation');
-    if (nextStage === 'during') setSection('play');
+    if (nextStage === 'during') setSection(perms.games ? 'play' : 'photos');
     if (nextStage === 'after') setSection('photos');
   };
 
@@ -238,8 +256,20 @@ export function DemoEventPortalPage({
             </Link>
             <span className="text-white/30">|</span>
             <span className="rounded-full bg-white/10 px-2 py-0.5 font-medium">
-              Modo de Prueba Interactivo
+              {activePlan ? `Plan ${activePlan.displayName} · ${activePlan.priceCop.toLocaleString('es-CO')} COP` : 'Modo de Prueba Interactivo'}
             </span>
+            <select
+              aria-label="Cambiar estilo visual"
+              value={styleOverride}
+              onChange={(e) => setStyleOverride(e.target.value as TemplateId | 'default')}
+              className="rounded-full border border-white/20 bg-black/30 px-2.5 py-0.5 text-[10px] font-semibold text-[#F3DFA2]"
+            >
+              <option value="default">Estilo: {activePlan?.demoStyleName ?? 'Original'}</option>
+              <option value="xv_glam">Estilo: XV Glam</option>
+              <option value="luxury_classic">Estilo: Romantic Cinema</option>
+              <option value="royal_emerald">Estilo: Royal Fantasy</option>
+              <option value="golden_night">Estilo: Golden Night</option>
+            </select>
           </div>
 
           {/* Selector de etapas */}
@@ -434,7 +464,7 @@ export function DemoEventPortalPage({
               <strong className="text-[#193B32]">Cómo explorar este ejemplo:</strong> Desliza hacia abajo para ver la invitación completa (portada, cuenta regresiva, mapa, horario y vestimenta). Luego usa las pestañas de arriba para probar la confirmación de asistencia, la mesa con código QR, el álbum de fotos, los juegos y la pantalla gigante.
             </div>
             <UniversalInvitationRenderer
-              config={def.config}
+              config={effectiveConfig}
               signedUrls={{}}
               viewportMode="desktop"
             />
@@ -536,7 +566,7 @@ export function DemoEventPortalPage({
           </div>
         )}
 
-        {section === 'table' && (
+        {section === 'table' && perms.tables && (
           <div className="rounded-3xl border border-[#EDE5D8] bg-white p-6 text-center text-[#202320] shadow-sm sm:p-8">
             <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#826735]">
               Mi Mesa y Pase de Entrada con Código QR
@@ -558,7 +588,7 @@ export function DemoEventPortalPage({
           </div>
         )}
 
-        {section === 'photos' && (
+        {section === 'photos' && (perms.liveGallery || perms.photoBooth) && (
           <div className="space-y-5 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320] shadow-sm">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -642,7 +672,7 @@ export function DemoEventPortalPage({
           </div>
         )}
 
-        {section === 'messages' && (
+        {section === 'messages' && perms.guestbook && (
           <div className="space-y-5 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320] shadow-sm">
             <div>
               <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
@@ -712,7 +742,7 @@ export function DemoEventPortalPage({
           </div>
         )}
 
-        {section === 'play' && (
+        {section === 'play' && perms.games && (
           <div className="space-y-5 text-[#202320]">
             {/* Reacciones Live */}
             <div className="rounded-3xl border border-[#EDE5D8] bg-white p-5">
@@ -982,7 +1012,7 @@ export function DemoEventPortalPage({
           </div>
         )}
 
-        {section === 'dj' && (
+        {section === 'dj' && perms.djBooth && (
           <div className="space-y-4 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320]">
             <div>
               <h2 className="font-serif text-3xl font-semibold text-[#193B32]">Cabina Musical Interactiva</h2>
@@ -1099,7 +1129,7 @@ export function DemoEventPortalPage({
           </div>
         )}
 
-        {section === 'ranking' && (
+        {section === 'ranking' && perms.games && (
           <div className="space-y-5 rounded-3xl border border-[#EDE5D8] bg-white p-6 text-[#202320]">
             <div>
               <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
@@ -1167,7 +1197,7 @@ export function DemoEventPortalPage({
           </div>
         )}
 
-        {section === 'live' && (
+        {section === 'live' && perms.bigScreen && (
           <div className="space-y-4 rounded-3xl border border-[#EDE5D8] bg-[#193B32] p-6 text-[#FAF8F3]">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
@@ -1178,11 +1208,11 @@ export function DemoEventPortalPage({
                   Abre la pantalla en otra pestaña y cambia lo que se proyecta
                 </h2>
                 <p className="mt-1 text-xs text-white/80">
-                  Así se controla el televisor o proyector del salón. Elige una escena abajo y mírala cambiar al instante en la otra pestaña.
+                  1. Abre la invitación desde tu celular · 2. Abre la pantalla gigante en otro dispositivo · 3. Participa en las actividades · 4. Observa cómo se refleja al instante.
                 </p>
               </div>
               <Link
-                to={`/demo/${def.slug}/screen`}
+                to={planCode === 'signature' ? '/demo/impresiona/pantalla' : `/demo/${def.slug}/screen`}
                 target="_blank"
                 className="inline-flex items-center gap-2 rounded-full bg-[#B99A61] px-5 py-2.5 text-xs font-bold text-[#193B32]"
               >
@@ -1230,7 +1260,7 @@ export function DemoEventPortalPage({
           </div>
         )}
 
-        {section === 'voice' && (
+        {section === 'voice' && perms.voiceMemories && (
           <VoiceMemoriesSection
             demoMode
             honorees={def.config.honorees}
@@ -1297,13 +1327,13 @@ export function DemoEventPortalPage({
           enabled: true,
           stage,
           modules: {
-            photos: true,
-            camera: true,
-            games: true,
-            messages: true,
-            voice: true,
-            table: true,
-            dj: true,
+            photos: perms.liveGallery,
+            camera: perms.photoBooth,
+            games: perms.games,
+            messages: perms.guestbook,
+            voice: perms.voiceMemories,
+            table: perms.tables,
+            dj: perms.djBooth,
           },
         }}
         onSelectSection={(nav) => {
