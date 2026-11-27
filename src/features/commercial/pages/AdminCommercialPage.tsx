@@ -9,8 +9,18 @@ import {
   Package,
   Plus,
   ShieldCheck,
+  Tag,
   Users,
 } from 'lucide-react';
+import {
+  loadConfigurableServices,
+  loadPromotions,
+  RESTRUCTURED_PLANS,
+  saveConfigurableServices,
+  savePromotions,
+  type CommercialPromotion,
+  type PlanCode,
+} from '@/features/commercial/commercialCatalog';
 import { AdminLayout } from '@/components/layout/AdminLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -48,8 +58,16 @@ const CUSTOMER_STATUSES: CustomerStatus[] = [
 export function AdminCommercialPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<'packages' | 'crm' | 'orders' | 'costs'>('packages');
+  const [tab, setTab] = useState<'packages' | 'services_promos' | 'crm' | 'orders' | 'costs'>('packages');
   const [banner, setBanner] = useState<string | null>(null);
+  const [servicesList, setServicesList] = useState(() => loadConfigurableServices());
+  const [promosList, setPromosList] = useState<CommercialPromotion[]>(() => loadPromotions());
+  const [newPromoCode, setNewPromoCode] = useState('');
+  const [newPromoTitle, setNewPromoTitle] = useState('');
+  const [newPromoPct, setNewPromoPct] = useState(10);
+  const [newPromoValidUntil, setNewPromoValidUntil] = useState('');
+  const [newPromoMaxUses, setNewPromoMaxUses] = useState(20);
+  const [newPromoBenefit, setNewPromoBenefit] = useState('');
 
   // CRM form
   const [cName, setCName] = useState('');
@@ -168,6 +186,7 @@ export function AdminCommercialPage() {
         <div className="flex flex-wrap gap-2">
           {[
             { id: 'packages', label: 'Paquetes y Precios', icon: Package },
+            { id: 'services_promos', label: 'Servicios y Promociones', icon: Tag },
             { id: 'crm', label: 'CRM Clientes', icon: Users },
             { id: 'orders', label: 'Pedidos, Pagos & Activación', icon: CreditCard },
             { id: 'costs', label: 'Almacenamiento y Márgenes', icon: HardDrive },
@@ -230,6 +249,21 @@ export function AdminCommercialPage() {
                     variant="outline"
                     size="sm"
                     onClick={() => {
+                      const nextName = window.prompt(
+                        `Nuevo nombre para el paquete ${pkg.name}:`,
+                        pkg.name,
+                      );
+                      if (nextName && nextName.trim().length >= 2) {
+                        pkgMutation.mutate({ id: pkg.id, patch: { name: nextName.trim() } });
+                      }
+                    }}
+                  >
+                    Editar Nombre
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
                       const next = window.prompt(
                         `Nuevo precio en COP para ${pkg.name}:`,
                         String(pkg.price_cop),
@@ -241,6 +275,27 @@ export function AdminCommercialPage() {
                   >
                     Editar Precio
                   </Button>
+                  {RESTRUCTURED_PLANS[pkg.code as PlanCode] && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        const spec = RESTRUCTURED_PLANS[pkg.code as PlanCode];
+                        pkgMutation.mutate({
+                          id: pkg.id,
+                          patch: {
+                            name: spec.displayName,
+                            price_cop: spec.priceCop,
+                            max_guests: spec.maxGuests,
+                            storage_quota_bytes: spec.storageBytes,
+                            validity_days: spec.invitationValidityDays,
+                          },
+                        });
+                      }}
+                    >
+                      Aplicar {RESTRUCTURED_PLANS[pkg.code as PlanCode].displayName} ({formatCop(RESTRUCTURED_PLANS[pkg.code as PlanCode].priceCop)})
+                    </Button>
+                  )}
                   <Button
                     variant="ghost"
                     size="sm"
@@ -253,6 +308,172 @@ export function AdminCommercialPage() {
                 </div>
               </Card>
             ))}
+          </div>
+        )}
+
+        {/* TAB: SERVICIOS INDEPENDIENTES Y PROMOCIONES */}
+        {tab === 'services_promos' && (
+          <div className="space-y-6">
+            <Card className="p-5 space-y-4">
+              <h2 className="font-serif text-xl font-bold text-emeraldDeep">
+                Servicios Independientes (Precios configurables)
+              </h2>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {servicesList.map((srv) => (
+                  <div
+                    key={srv.id}
+                    className="flex items-center justify-between rounded-xl border border-sand bg-ivory-soft p-3 text-xs"
+                  >
+                    <div>
+                      <p className="font-bold text-emeraldDeep">{srv.name}</p>
+                      <p className="font-mono text-champagne-dark">{formatCop(srv.priceCop)}</p>
+                    </div>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        const next = window.prompt(`Precio COP para ${srv.name}:`, String(srv.priceCop));
+                        if (next && Number.isFinite(Number(next))) {
+                          const updated = servicesList.map((x) =>
+                            x.id === srv.id ? { ...x, priceCop: Number(next) } : x,
+                          );
+                          setServicesList(updated);
+                          saveConfigurableServices(updated);
+                          setBanner(`Precio actualizado para ${srv.name}.`);
+                        }
+                      }}
+                    >
+                      Editar
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            </Card>
+
+            <Card className="p-5 space-y-4">
+              <div>
+                <h2 className="font-serif text-xl font-bold text-emeraldDeep">
+                  Promociones y Códigos Promocionales
+                </h2>
+                <p className="text-xs text-graphite-muted">
+                  Las promociones se crean desactivadas y solo aplican cuando el administrador las autoriza manualmente.
+                </p>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-5">
+                <Input
+                  label="Código"
+                  value={newPromoCode}
+                  onChange={(e) => setNewPromoCode(e.target.value.toUpperCase())}
+                  placeholder="LANZAMIENTO10"
+                />
+                <Input
+                  label="Título"
+                  value={newPromoTitle}
+                  onChange={(e) => setNewPromoTitle(e.target.value)}
+                  placeholder="Descuento lanzamiento"
+                />
+                <Input
+                  label="Descuento %"
+                  type="number"
+                  min={1}
+                  max={60}
+                  value={String(newPromoPct)}
+                  onChange={(e) => setNewPromoPct(Number(e.target.value))}
+                />
+                <Input
+                  label="Vigencia hasta"
+                  type="date"
+                  value={newPromoValidUntil}
+                  onChange={(e) => setNewPromoValidUntil(e.target.value)}
+                />
+                <Input
+                  label="Límite usos"
+                  type="number"
+                  min={1}
+                  value={String(newPromoMaxUses)}
+                  onChange={(e) => setNewPromoMaxUses(Number(e.target.value))}
+                />
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                <input
+                  type="text"
+                  value={newPromoBenefit}
+                  onChange={(e) => setNewPromoBenefit(e.target.value)}
+                  placeholder="Beneficio adicional opcional (ej. +15 días de galería)"
+                  className="flex-1 rounded-xl border border-sand px-3 py-2 text-xs"
+                />
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    if (!newPromoCode.trim()) return;
+                    const item: CommercialPromotion = {
+                      id: `promo-${Date.now()}`,
+                      code: newPromoCode.trim().toUpperCase(),
+                      title: newPromoTitle.trim() || newPromoCode.trim(),
+                      discountType: 'percent',
+                      discountValue: newPromoPct,
+                      validFrom: new Date().toISOString().slice(0, 10),
+                      validUntil: newPromoValidUntil,
+                      maxUses: newPromoMaxUses,
+                      currentUses: 0,
+                      extraBenefit: newPromoBenefit.trim(),
+                      authorized: false,
+                    };
+                    const next = [item, ...promosList];
+                    setPromosList(next);
+                    savePromotions(next);
+                    setNewPromoCode('');
+                    setNewPromoTitle('');
+                    setNewPromoBenefit('');
+                    setBanner('Promoción creada (pendiente de autorización).');
+                  }}
+                >
+                  <Plus className="mr-1 h-3.5 w-3.5" />
+                  Crear Promoción
+                </Button>
+              </div>
+
+              {promosList.length > 0 && (
+                <div className="space-y-2 pt-2">
+                  {promosList.map((p) => (
+                    <div
+                      key={p.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-sand bg-ivory-soft p-3 text-xs"
+                    >
+                      <div>
+                        <p className="font-bold text-emeraldDeep">
+                          {p.code} — {p.title} (-{p.discountValue}%)
+                        </p>
+                        <p className="text-[11px] text-graphite-muted">
+                          Hasta: {p.validUntil || 'Sin fecha límite'} · Límite: {p.maxUses} usos ·{' '}
+                          {p.authorized ? 'AUTORIZADA' : 'Pendiente de autorización'}
+                        </p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant={p.authorized ? 'outline' : 'primary'}
+                        onClick={() => {
+                          const next = promosList.map((x) =>
+                            x.id === p.id ? { ...x, authorized: !x.authorized } : x,
+                          );
+                          setPromosList(next);
+                          savePromotions(next);
+                          setBanner(
+                            !p.authorized
+                              ? `Promoción ${p.code} autorizada.`
+                              : `Promoción ${p.code} desautorizada.`,
+                          );
+                        }}
+                      >
+                        {p.authorized ? 'Revocar autorización' : 'Autorizar promoción'}
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
           </div>
         )}
 
@@ -534,6 +755,37 @@ export function AdminCommercialPage() {
                 </p>
               </Card>
             </div>
+
+            <Card className="p-5">
+              <h2 className="flex items-center gap-2 font-serif text-xl font-bold text-emeraldDeep">
+                <Briefcase className="h-5 w-5 text-champagne-dark" />
+                Análisis de Rentabilidad Estimada por Paquete
+              </h2>
+              <p className="mt-1 text-xs text-graphite-muted">
+                Estimación conservadora por evento considerando almacenamiento en Supabase, ancho de banda de galería/realtime y tiempo operativo de preparación (sin hardware ni operador presencial).
+              </p>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
+                {[
+                  { name: 'Invita', price: 49900, estCost: 14000 },
+                  { name: 'Recuerda', price: 119900, estCost: 26000 },
+                  { name: 'Celebra', price: 199900, estCost: 39000 },
+                  { name: 'Impresiona', price: 349900, estCost: 68000 },
+                ].map((row) => {
+                  const margin = row.price - row.estCost;
+                  const pct = Math.round((margin / row.price) * 100);
+                  return (
+                    <div key={row.name} className="rounded-xl border border-sand bg-ivory-soft p-3.5">
+                      <p className="font-bold text-emeraldDeep">{row.name}</p>
+                      <p className="mt-1">Precio: <strong className="font-mono">{formatCop(row.price)}</strong></p>
+                      <p>Costo est.: <strong className="font-mono">{formatCop(row.estCost)}</strong></p>
+                      <p className="mt-1 font-semibold text-emerald-800">
+                        Margen: {formatCop(margin)} ({pct}%)
+                      </p>
+                    </div>
+                  );
+                })}
+              </div>
+            </Card>
 
             <Card className="p-5">
               <h2 className="flex items-center gap-2 font-serif text-xl font-bold text-emeraldDeep">

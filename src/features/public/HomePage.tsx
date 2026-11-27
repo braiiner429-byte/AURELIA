@@ -35,6 +35,13 @@ import {
   type ShowcaseVisualKey,
 } from '@/components/cinematic/ServiceShowcaseVisuals';
 import {
+  COMMERCIAL_EXCLUSIONS,
+  COMPARISON_ROWS,
+  RESTRUCTURED_PLANS,
+  type PlanCode,
+} from '@/features/commercial/commercialCatalog';
+import { CustomExperienceBuilder } from '@/features/commercial/components/CustomExperienceBuilder';
+import {
   createVerifiedQuote,
   formatCop,
   listCommercialAddons,
@@ -231,55 +238,6 @@ const DEMO_HIGHLIGHTS = [
   },
 ];
 
-const PACKAGE_COPY_BY_CODE: Record<
-  string,
-  {
-    tagline: string;
-    idealFor: string;
-    features: string[];
-  }
-> = {
-  essential: {
-    tagline: 'Tu invitación digital elegante y la lista de confirmados bajo control.',
-    idealFor: 'Ideal para reuniones íntimas o ceremonias donde lo principal es invitar y confirmar.',
-    features: [
-      'Invitación digital personalizada con tu historia, fotos, horario y mapa en Google Maps o Waze.',
-      'Enlaces personalizados por familia para confirmar asistencia y alergias desde WhatsApp.',
-      'Organización de mesas y pase de entrada con código QR para recepción.',
-    ],
-  },
-  memories: {
-    tagline: 'Invitación completa más el álbum de fotos y libro de dedicatorias de tus invitados.',
-    idealFor: 'Ideal para bodas y XV años que quieren reunir las fotos de todos los celulares.',
-    features: [
-      'Todo lo incluido en el plan Essential.',
-      'Álbum colaborativo con códigos QR por mesa para subir fotos sin instalar aplicaciones.',
-      'Libro digital de dedicatorias con firma en pantalla y revisión previa del anfitrión.',
-      'Descarga completa de todas las fotografías y mensajes en un archivo comprimido.',
-    ],
-  },
-  experience: {
-    tagline: 'Suma juegos interactivos, concursos por mesas y cabina musical a tu celebración.',
-    idealFor: 'Ideal para fiestas dinámicas donde quieres que todas las mesas participen y se diviertan.',
-    features: [
-      'Todo lo incluido en el plan Memories.',
-      'Preguntas personalizadas sobre los homenajeados, bingo fotográfico y ruleta de premios.',
-      'Botón rápido de concursos, búsqueda de códigos QR y competencia de puntos por mesas.',
-      'Cabina musical para que tus invitados propongan canciones y voten por sus favoritas.',
-    ],
-  },
-  signature: {
-    tagline: 'La experiencia completa con proyección en vivo para la pantalla gigante del salón.',
-    idealFor: 'Ideal para recepciones en salón con televisor, proyector o pantalla LED.',
-    features: [
-      'Todo lo incluido en el plan Experience.',
-      'Pantalla gigante sincronizada con mosaico de fotos, dedicatorias y tabla de puntos.',
-      'Ruleta de sorteos y conteo regresivo de hora loca proyectados en vivo.',
-      'Panel de control sencillo para el organizador y vista auxiliar para el DJ.',
-    ],
-  },
-};
-
 function formatStorageLabel(bytes: number): string {
   if (bytes >= 1073741824) {
     const gb = bytes / 1073741824;
@@ -371,6 +329,11 @@ export function HomePage() {
   const [guestCount, setGuestCount] = useState(120);
   const [contactName, setContactName] = useState('');
   const [contactPhone, setContactPhone] = useState('');
+  const [appliedPromo, setAppliedPromo] = useState<{
+    code: string;
+    discountCop: number;
+    extraBenefit: string;
+  } | null>(null);
   const [quoteResult, setQuoteResult] = useState<{
     quoteCode: string;
     packageName: string;
@@ -390,10 +353,39 @@ export function HomePage() {
   }, [packages, selectedPkgId, pkgParam]);
 
   const activePkg = packages.find((p) => p.id === selectedPkgId);
+  const resolveDisplayPlan = (pkg: CommercialPackage) => {
+    const spec = RESTRUCTURED_PLANS[pkg.code as PlanCode];
+    const isLegacyName = ['essential', 'memories', 'experience', 'signature'].includes(
+      pkg.name.toLowerCase(),
+    );
+    return {
+      name: spec && isLegacyName ? spec.displayName : pkg.name,
+      priceCop: spec && isLegacyName ? spec.priceCop : pkg.price_cop,
+      tagline: spec?.tagline ?? pkg.tagline,
+      idealFor: spec?.idealFor ?? '',
+      maxGuests: spec && isLegacyName ? spec.maxGuests : pkg.max_guests,
+      storageLabel: spec
+        ? spec.storageGb >= 1
+          ? `${spec.storageGb} GB para fotos`
+          : 'Fotos de portada'
+        : formatStorageLabel(pkg.storage_quota_bytes),
+      galleryDays: spec?.galleryDaysAfterEvent ?? 0,
+      validityDays: spec?.invitationValidityDays ?? pkg.validity_days,
+      deliveryHours: spec?.deliveryHours ?? '24 a 48 horas hábiles',
+      adjustmentRounds: spec?.adjustmentRounds ?? 2,
+      features: spec?.features ?? pkg.features ?? [],
+      recommended: pkg.code === 'experience',
+    };
+  };
+
   const addonsSum = addons
     .filter((a) => selectedAddons.includes(a.id))
     .reduce((acc, a) => acc + a.price_cop, 0);
-  const estimatedTotal = (activePkg?.price_cop ?? 0) + addonsSum;
+  const activePlanDisplay = activePkg ? resolveDisplayPlan(activePkg) : null;
+  const estimatedTotal = Math.max(
+    0,
+    (activePlanDisplay?.priceCop ?? 0) + addonsSum - (appliedPromo?.discountCop ?? 0),
+  );
 
   const toggleAddon = (id: string) => {
     setSelectedAddons((prev) =>
@@ -415,6 +407,7 @@ export function HomePage() {
         guestCount,
         contactName,
         contactPhone,
+        discountCop: appliedPromo?.discountCop ?? 0,
       });
       setQuoteResult({
         quoteCode: res.quote.quote_code,
@@ -463,15 +456,6 @@ export function HomePage() {
     ? `Hola AUREVIA, generé la cotización ${quoteResult.quoteCode} para mi evento (${eventType}, ${guestCount} invitados) con el paquete ${quoteResult.packageName} por ${formatCop(quoteResult.totalCop)}. Quisiera confirmar disponibilidad.`
     : `Hola AUREVIA, me interesa conocer más sobre las invitaciones y experiencias para mi celebración.`;
   const whatsappUrl = `https://wa.me/573000000000?text=${encodeURIComponent(whatsappText)}`;
-
-  const getPackageDetails = (pkg: CommercialPackage) => {
-    const mapped = PACKAGE_COPY_BY_CODE[pkg.code];
-    return {
-      tagline: mapped?.tagline ?? pkg.tagline,
-      idealFor: mapped?.idealFor ?? '',
-      features: mapped?.features ?? pkg.features ?? [],
-    };
-  };
 
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-[#202320]">
@@ -861,8 +845,8 @@ export function HomePage() {
 
         <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
           {packages.map((pkg, idx) => {
-            const isHighlighted = pkg.code === 'experience';
-            const details = getPackageDetails(pkg);
+            const plan = resolveDisplayPlan(pkg);
+            const isHighlighted = plan.recommended;
             return (
               <RevealOnScroll key={pkg.id} variant="fade-up" delayMs={idx * 80}>
                 <div
@@ -879,23 +863,23 @@ export function HomePage() {
                           isHighlighted ? 'text-[#B99A61]' : 'text-[#826735]'
                         }`}
                       >
-                        {pkg.name}
+                        {plan.name}
                       </p>
                       {isHighlighted && (
                         <span className="rounded-full bg-[#B99A61] px-2.5 py-0.5 text-[10px] font-bold text-[#193B32]">
-                          Más elegido
+                          Recomendado
                         </span>
                       )}
                     </div>
                     <p className="mt-3 font-serif text-4xl font-semibold">
-                      {formatCop(pkg.price_cop)}
+                      {formatCop(plan.priceCop)}
                     </p>
                     <p
                       className={`mt-2 text-xs leading-relaxed ${
                         isHighlighted ? 'text-[#EDE5D8]' : 'text-[#585E58]'
                       }`}
                     >
-                      {details.tagline}
+                      {plan.tagline}
                     </p>
 
                     {/* Límites claros y verificables */}
@@ -905,18 +889,24 @@ export function HomePage() {
                       }`}
                     >
                       <p>
-                        <strong>Capacidad:</strong> Hasta {pkg.max_guests} invitados
+                        <strong>Capacidad:</strong> Hasta {plan.maxGuests} invitados
                       </p>
                       <p>
-                        <strong>Espacio:</strong> {formatStorageLabel(pkg.storage_quota_bytes)}
+                        <strong>Espacio:</strong> {plan.storageLabel}
                       </p>
                       <p>
-                        <strong>Vigencia:</strong> {pkg.validity_days} días de acceso
+                        <strong>Galería:</strong>{' '}
+                        {plan.galleryDays > 0
+                          ? `${plan.galleryDays} días tras el evento`
+                          : `${plan.validityDays} días de invitación`}
+                      </p>
+                      <p>
+                        <strong>Entrega:</strong> {plan.deliveryHours} · {plan.adjustmentRounds} rondas de ajustes
                       </p>
                     </div>
 
                     <ul className="mt-5 space-y-2.5 text-xs leading-relaxed">
-                      {details.features.map((feat) => (
+                      {plan.features.map((feat) => (
                         <li key={feat} className="flex items-start gap-2">
                           <Check
                             className={`mt-0.5 h-3.5 w-3.5 shrink-0 ${
@@ -929,14 +919,14 @@ export function HomePage() {
                     </ul>
                   </div>
 
-                  <div className="mt-7">
-                    {details.idealFor && (
+                  <div className="mt-7 space-y-2">
+                    {plan.idealFor && (
                       <p
-                        className={`mb-3 text-[11px] leading-relaxed ${
+                        className={`mb-2 text-[11px] leading-relaxed ${
                           isHighlighted ? 'text-[#EDE5D8]/80' : 'text-[#585E58]'
                         }`}
                       >
-                        {details.idealFor}
+                        {plan.idealFor}
                       </p>
                     )}
                     <a
@@ -945,16 +935,78 @@ export function HomePage() {
                       className={`block rounded-full py-2.5 text-center text-xs font-semibold uppercase tracking-wider transition ${
                         isHighlighted
                           ? 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]'
-                          : 'bg-[#EDE5D8] text-[#193B32] hover:bg-[#193B32] hover:text-[#FAF8F3]'
+                          : 'bg-[#193B32] text-[#FAF8F3] hover:bg-[#235044]'
                       }`}
                     >
-                      Cotizar plan {pkg.name}
+                      Solicitar cotización
                     </a>
+                    <Link
+                      to="/experiencias"
+                      className={`block rounded-full border py-2 text-center text-[11px] font-semibold transition ${
+                        isHighlighted
+                          ? 'border-white/25 text-[#FAF8F3] hover:bg-white/10'
+                          : 'border-[#EDE5D8] text-[#193B32] hover:bg-[#FAF8F3]'
+                      }`}
+                    >
+                      Probar demostración
+                    </Link>
                   </div>
                 </div>
               </RevealOnScroll>
             );
           })}
+        </div>
+
+        {/* Tabla Comparativa de Funcionalidades */}
+        <div className="mt-14 overflow-hidden rounded-3xl border border-[#EDE5D8] bg-white shadow-sm">
+          <div className="border-b border-[#EDE5D8] bg-[#FAF8F3] px-6 py-4">
+            <h3 className="font-serif text-2xl font-semibold text-[#193B32]">
+              Comparación detallada de funcionalidades
+            </h3>
+          </div>
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[640px] text-left text-xs">
+              <thead>
+                <tr className="border-b border-[#EDE5D8] bg-[#FDFCF9] text-[11px] uppercase tracking-wider text-[#826735]">
+                  <th className="px-5 py-3.5 font-semibold">Beneficio o capacidad</th>
+                  <th className="px-4 py-3.5 font-semibold">Invita</th>
+                  <th className="px-4 py-3.5 font-semibold">Recuerda</th>
+                  <th className="px-4 py-3.5 font-bold text-[#193B32]">Celebra (Recomendado)</th>
+                  <th className="px-4 py-3.5 font-semibold">Impresiona</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[#EDE5D8]">
+                {COMPARISON_ROWS.map((row) => (
+                  <tr key={row.label} className="hover:bg-[#FAF8F3]/60">
+                    <td className="px-5 py-3 font-medium text-[#202320]">{row.label}</td>
+                    <td className="px-4 py-3 text-[#585E58]">{row.invita}</td>
+                    <td className="px-4 py-3 text-[#585E58]">{row.recuerda}</td>
+                    <td className="bg-[#193B32]/5 px-4 py-3 font-semibold text-[#193B32]">{row.celebra}</td>
+                    <td className="px-4 py-3 text-[#585E58]">{row.impresiona}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="border-t border-[#EDE5D8] bg-[#FAF8F3] px-6 py-4 text-[11px] text-[#585E58]">
+            <p className="font-semibold text-[#193B32]">Condiciones comerciales claras:</p>
+            <ul className="mt-1 list-disc space-y-0.5 pl-4">
+              {COMMERCIAL_EXCLUSIONS.map((exc) => (
+                <li key={exc}>{exc}</li>
+              ))}
+            </ul>
+          </div>
+        </div>
+
+        {/* Crea tu propia experiencia (Servicios Independientes) */}
+        <div className="mt-12">
+          <CustomExperienceBuilder
+            onSelectRecommendedPackage={(code) => {
+              const target = packages.find((p) => p.code === code);
+              if (target) setSelectedPkgId(target.id);
+            }}
+            onPromoApplied={setAppliedPromo}
+          />
         </div>
 
         <p className="mt-6 text-center text-xs text-[#585E58]">
@@ -1006,11 +1058,14 @@ export function HomePage() {
                     onChange={(e) => setSelectedPkgId(e.target.value)}
                     className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
                   >
-                    {packages.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} — {formatCop(p.price_cop)}
-                      </option>
-                    ))}
+                    {packages.map((p) => {
+                      const dp = resolveDisplayPlan(p);
+                      return (
+                        <option key={p.id} value={p.id}>
+                          {dp.name} — {formatCop(dp.priceCop)}
+                        </option>
+                      );
+                    })}
                   </select>
                 </div>
 
