@@ -12,10 +12,12 @@ import {
   Gamepad2,
   Heart,
   MailOpen,
+  Menu,
   MessageCircle,
   MonitorPlay,
   Sparkles,
   Users,
+  X,
 } from 'lucide-react';
 import { AureviaLogo } from '@/components/ui/AureviaLogo';
 import { AmbientAudioControl } from '@/components/cinematic/AmbientAudioControl';
@@ -301,6 +303,7 @@ const FAQS = [
 ];
 
 export function HomePage() {
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   usePageSeo({
     title: 'AUREVIA — Tu celebración comienza con una invitación y termina con recuerdos inolvidables',
     description:
@@ -503,8 +506,35 @@ export function HomePage() {
             >
               Ingresar a mi Evento
             </Link>
+            <button
+              type="button"
+              onClick={() => setMobileMenuOpen((v) => !v)}
+              aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
+              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#193B32]/20 text-[#193B32] lg:hidden"
+            >
+              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+            </button>
           </div>
         </div>
+
+        {mobileMenuOpen && (
+          <div className="border-t border-[#EDE5D8] bg-[#FAF8F3] px-5 py-4 lg:hidden">
+            <nav className="flex flex-col gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#193B32]">
+              <a href="#servicios" onClick={() => setMobileMenuOpen(false)}>Servicios</a>
+              <a href="#como-funciona" onClick={() => setMobileMenuOpen(false)}>Cómo funciona</a>
+              <a href="#paquetes" onClick={() => setMobileMenuOpen(false)}>Planes y Precios</a>
+              <a href="#cotizador" onClick={() => setMobileMenuOpen(false)}>Cotizar</a>
+              <a href="#preguntas" onClick={() => setMobileMenuOpen(false)}>Preguntas</a>
+              <Link
+                to="/experiencias"
+                onClick={() => setMobileMenuOpen(false)}
+                className="inline-block rounded-full border border-[#193B32]/25 px-4 py-2 text-center"
+              >
+                Ver Ejemplos
+              </Link>
+            </nav>
+          </div>
+        )}
       </header>
 
       {/* Portada Publicitaria Cinematográfica */}

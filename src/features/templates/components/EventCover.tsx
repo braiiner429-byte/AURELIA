@@ -7,7 +7,12 @@ interface EventCoverProps {
 }
 
 export function EventCover({ config, signedUrls }: EventCoverProps) {
-  const heroUrl = config.heroPhotoPath ? signedUrls[config.heroPhotoPath] : undefined;
+  const heroUrl = config.heroPhotoPath
+    ? signedUrls[config.heroPhotoPath] ||
+      (config.heroPhotoPath.startsWith('/') || config.heroPhotoPath.startsWith('http')
+        ? config.heroPhotoPath
+        : undefined)
+    : undefined;
   const logoUrl = config.logoPath ? signedUrls[config.logoPath] : undefined;
 
   const formattedDate = config.eventDate
