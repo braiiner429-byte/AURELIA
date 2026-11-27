@@ -261,7 +261,6 @@ export function DemoHubPage() {
           </div>
 
           {(occasionFilter === 'all' || occasionFilter === 'xv' || occasionFilter === 'galas') && (
-            <RevealOnScroll variant="fade-up" durationMs={750}>
               <article className="grid overflow-hidden rounded-[2.25rem] border border-[#D4AF37]/45 bg-[#0B0B0D] text-[#FAF6EE] shadow-luxury lg:grid-cols-12">
                 <div className="relative overflow-hidden lg:col-span-5">
                   <img
@@ -303,7 +302,6 @@ export function DemoHubPage() {
                   </div>
                 </div>
               </article>
-            </RevealOnScroll>
           )}
 
         {DEMO_EVENTS_LIST.filter((ev) => {
