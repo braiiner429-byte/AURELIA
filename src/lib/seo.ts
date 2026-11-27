@@ -4,6 +4,7 @@ interface PageSeoOptions {
   title: string;
   description?: string;
   canonicalPath?: string;
+  ogImage?: string;
   noindex?: boolean;
 }
 
@@ -11,6 +12,7 @@ export function usePageSeo({
   title,
   description,
   canonicalPath,
+  ogImage,
   noindex = false,
 }: PageSeoOptions) {
   useEffect(() => {
@@ -24,6 +26,16 @@ export function usePageSeo({
         document.head.appendChild(meta);
       }
       meta.setAttribute('content', description);
+    }
+
+    if (ogImage) {
+      let ogMeta = document.querySelector('meta[property="og:image"]');
+      if (!ogMeta) {
+        ogMeta = document.createElement('meta');
+        ogMeta.setAttribute('property', 'og:image');
+        document.head.appendChild(ogMeta);
+      }
+      ogMeta.setAttribute('content', ogImage.startsWith('http') ? ogImage : `${window.location.origin}${ogImage}`);
     }
 
     let robots = document.querySelector('meta[name="robots"]');

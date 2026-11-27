@@ -27,6 +27,7 @@ import { EventSchedule } from './EventSchedule';
 import { EventAssistantWidget, type AssistantModuleTarget } from './EventAssistantWidget';
 import { IntegratedExperiencesHub } from './IntegratedExperiencesHub';
 import { InvitationBottomNav, type IntegratedNavSection } from './InvitationBottomNav';
+import { XvGlamInvitationView } from './XvGlamInvitationView';
 
 interface UniversalInvitationRendererProps {
   config: InvitationConfig;
@@ -56,6 +57,23 @@ export function UniversalInvitationRenderer({
   forceShowIntro = false,
   onIntroDismissed,
 }: UniversalInvitationRendererProps) {
+  if (config.templateId === 'xv_glam') {
+    return (
+      <XvGlamInvitationView
+        config={config}
+        signedUrls={signedUrls}
+        slug={slug}
+        guestToken={guestToken}
+        guestContext={guestContext}
+        tokenError={tokenError}
+        onRsvpUpdated={onRsvpUpdated}
+        isDraftPreview={isDraftPreview}
+        forceShowIntro={forceShowIntro}
+        onIntroDismissed={onIntroDismissed}
+      />
+    );
+  }
+
   const motion = config.motion;
   const audio = config.audio;
   const introType = motion?.introType ?? 'none';

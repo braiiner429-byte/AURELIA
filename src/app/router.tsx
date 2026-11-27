@@ -38,6 +38,11 @@ const DemoBigScreenPage = lazy(() =>
     default: m.DemoBigScreenPage,
   })),
 );
+const DemoInvitaXvGlamPage = lazy(() =>
+  import('@/features/demo/DemoInvitaXvGlamPage').then((m) => ({
+    default: m.DemoInvitaXvGlamPage,
+  })),
+);
 const PublicEventGatePage = lazy(() =>
   import('@/features/public/PublicEventGatePage').then((m) => ({ default: m.PublicEventGatePage })),
 );
@@ -213,6 +218,14 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <DemoBigScreenPage forcedSlug="cumpleanos-golden-night" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/invita/xv-glam',
+    element: (
+      <RouteLoader>
+        <DemoInvitaXvGlamPage />
       </RouteLoader>
     ),
   },

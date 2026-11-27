@@ -391,7 +391,7 @@ export function EventVisualEditor({
                   Seleccionar Plantilla Base
                 </p>
                 <div className="grid gap-3 sm:grid-cols-3">
-                  {(['luxury_classic', 'royal_emerald', 'golden_night'] as const).map((tid) => {
+                  {(['luxury_classic', 'royal_emerald', 'golden_night', 'xv_glam'] as const).map((tid) => {
                     const preset = TEMPLATE_PRESETS[tid];
                     const active = config.templateId === tid;
                     return (

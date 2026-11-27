@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { EventRecord, EventType } from './event.types';
 
-export type TemplateId = 'luxury_classic' | 'royal_emerald' | 'golden_night';
+export type TemplateId = 'luxury_classic' | 'royal_emerald' | 'golden_night' | 'xv_glam';
 export type AnimationStyle = 'none' | 'subtle_fade' | 'editorial_reveal' | 'gold_shimmer';
 export type SectionId =
   | 'cover'
@@ -242,8 +242,41 @@ export type RsvpFieldsConfig = z.infer<typeof rsvpFieldsConfigSchema>;
 export type AssistantConfig = z.infer<typeof assistantConfigSchema>;
 export type NavigationConfig = z.infer<typeof navigationConfigSchema>;
 
+export const familySectionSchema = z.object({
+  enabled: z.boolean().default(true),
+  parentsTitle: z.string().trim().max(60).default('Mis Padres'),
+  parentsNames: z.string().trim().max(180).default(''),
+  godparentsTitle: z.string().trim().max(60).default('Mis Padrinos'),
+  godparentsNames: z.string().trim().max(180).default(''),
+});
+
+export const ceremonyLocationSchema = z.object({
+  enabled: z.boolean().default(false),
+  title: z.string().trim().max(80).default('Ceremonia Religiosa'),
+  timeLabel: z.string().trim().max(60).default('5:30 PM'),
+  venueName: z.string().trim().max(160).default(''),
+  address: z.string().trim().max(240).default(''),
+  googleMapsUrl: safeUrlSchema.default(''),
+  wazeUrl: safeUrlSchema.default(''),
+});
+
+export const bankTransferSchema = z.object({
+  enabled: z.boolean().default(false),
+  showEnvelopeRain: z.boolean().default(true),
+  bankName: z.string().trim().max(80).default(''),
+  accountHolder: z.string().trim().max(120).default(''),
+  accountTypeAndNumber: z.string().trim().max(120).default(''),
+  note: z.string().trim().max(220).default(''),
+});
+
+export const closingSectionSchema = z.object({
+  title: z.string().trim().max(80).default('Te Espero'),
+  message: z.string().trim().max(300).default('Será un honor compartir contigo esta noche inolvidable.'),
+  photoPath: z.string().nullable().default(null),
+});
+
 export const invitationConfigSchema = z.object({
-  templateId: z.enum(['luxury_classic', 'royal_emerald', 'golden_night']),
+  templateId: z.enum(['luxury_classic', 'royal_emerald', 'golden_night', 'xv_glam']),
   honorees: z.string().trim().min(2, 'Ingresa el nombre de los homenajeados').max(120),
   title: z.string().trim().min(2, 'Ingresa el título del evento').max(140),
   subtitle: z.string().trim().max(160).default(''),
@@ -265,6 +298,7 @@ export const invitationConfigSchema = z.object({
     title: z.string().trim().max(120).default('Etiqueta Formal'),
     description: z.string().trim().max(300).default(''),
     paletteNotes: z.string().trim().max(220).default(''),
+    recommendedColors: z.array(z.string()).max(6).optional(),
   }),
   giftInfo: z.object({
     title: z.string().trim().max(120).default('Mesa de Regalos / Lluvia de Sobres'),
@@ -302,6 +336,10 @@ export const invitationConfigSchema = z.object({
   assistant: assistantConfigSchema.optional(),
   navigation: navigationConfigSchema.optional(),
   voiceMemories: voiceMemoriesConfigSchema.optional(),
+  familySection: familySectionSchema.optional(),
+  ceremonyLocation: ceremonyLocationSchema.optional(),
+  bankTransfer: bankTransferSchema.optional(),
+  closingSection: closingSectionSchema.optional(),
 });
 
 export type InvitationConfig = z.infer<typeof invitationConfigSchema>;
@@ -443,6 +481,40 @@ export const TEMPLATE_PRESETS: Record<TemplateId, TemplatePresetDefinition> = {
         'No se requiere obsequio material; el verdadero regalo es compartir la pista y la copa en alto.',
     },
   },
+  xv_glam: {
+    id: 'xv_glam',
+    name: 'Aurevia XV Glam',
+    occasion: 'XV Años (Plan Invita)',
+    description: 'Negro cálido Art Deco, dorado champaña metálico, marfil y elegancia editorial.',
+    suggestedEventType: 'quinceanera',
+    hasBotanicalAccents: false,
+    isDarkTheme: true,
+    theme: {
+      primaryColor: '#D4AF37',
+      secondaryColor: '#C5A059',
+      accentColor: '#E7C873',
+      backgroundColor: '#0B0B0D',
+      surfaceColor: '#131317',
+      textColor: '#FAF6EE',
+      fontHeading: 'Cinzel',
+      fontBody: 'Montserrat',
+    },
+    defaultCopy: {
+      title: 'Mis XV Años',
+      subtitle: 'Una Noche Dorada e Inolvidable',
+      honorees: 'Isabella Restrepo',
+      monogram: 'XV · I',
+      welcomeTitle: 'El Comienzo de un Nuevo Capítulo',
+      welcomeBody:
+        'Con inmensa alegría te invito a celebrar conmigo una noche de gala, luces cálidas y recuerdos eternos.',
+      dressCodeTitle: 'Etiqueta Formal / Gala',
+      dressCodeDescription:
+        'Vestido largo de noche o traje formal oscuro. Con cariño, reservamos el dorado champaña para la quinceañera.',
+      giftTitle: 'Un Detalle con Cariño',
+      giftDescription:
+        'Tu compañía es mi mayor regalo. Si deseas tener un detalle adicional, contaremos con lluvia de sobres en la recepción.',
+    },
+  },
 };
 
 export function createDefaultInvitationConfig(
@@ -504,6 +576,10 @@ export function createDefaultInvitationConfig(
     audio: overrides?.audio ?? audioConfigSchema.parse({}),
     sectionOverrides: overrides?.sectionOverrides ?? {},
     linkSettings: overrides?.linkSettings ?? linkSettingsSchema.parse({}),
+    familySection: overrides?.familySection,
+    ceremonyLocation: overrides?.ceremonyLocation,
+    bankTransfer: overrides?.bankTransfer,
+    closingSection: overrides?.closingSection,
   };
 }
 

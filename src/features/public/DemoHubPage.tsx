@@ -130,8 +130,94 @@ export function DemoHubPage() {
         </div>
       </section>
 
-      {/* Catálogo de 3 Eventos Completos */}
-      <main className="mx-auto max-w-6xl space-y-12 px-5 py-16">
+      {/* Catálogo organizado por tipo de producto */}
+      <main className="mx-auto max-w-6xl space-y-16 px-5 py-16">
+        {/* SECCIÓN 1: INVITACIONES DIGITALES (PLAN INVITA $49.900) */}
+        <section className="space-y-6">
+          <div className="border-b border-[#EDE5D8] pb-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#826735]">
+              INVITACIONES DIGITALES
+            </p>
+            <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+              Plan Invita · $49.900 COP
+            </h2>
+            <p className="mt-1 text-xs text-[#585E58]">
+              Invitación digital personalizada con apertura animada, música, cuenta regresiva, ubicaciones, cronograma, vestuario, regalos y confirmación de asistencia.
+            </p>
+          </div>
+
+          <RevealOnScroll variant="fade-up" durationMs={750}>
+            <article className="grid overflow-hidden rounded-[2.25rem] border border-[#D4AF37]/45 bg-[#0B0B0D] text-[#FAF6EE] shadow-luxury lg:grid-cols-12">
+              <div className="relative overflow-hidden lg:col-span-5">
+                <img
+                  src="/images/demo/xv-glam-portrait.jpg"
+                  alt="Mis XV Años — Isabella · Aurevia XV Glam"
+                  className="h-full min-h-[280px] w-full object-cover object-top"
+                />
+                <span className="absolute bottom-4 left-4 rounded-full bg-black/65 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E7C873] backdrop-blur-md">
+                  Plan Invita · $49.900 COP
+                </span>
+              </div>
+              <div className="flex flex-col justify-between p-7 sm:p-10 lg:col-span-7">
+                <div>
+                  <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#D4AF37]">
+                    Aurevia XV Glam · Estética Editorial Dorada
+                  </p>
+                  <h3 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">
+                    Mis XV años — Isabella
+                  </h3>
+                  <p className="mt-3 text-sm leading-relaxed text-[#FAF6EE]/80">
+                    Sobre Art Deco con sello XV, melodía de bienvenida, padres y padrinos, cuenta regresiva, ceremonia y recepción independientes, cronograma, vestuario, regalos y confirmación RSVP.
+                  </p>
+                  <div className="mt-5 flex flex-wrap gap-2 text-[11px]">
+                    {[
+                      'Apertura con Sello XV',
+                      'Música de Bienvenida',
+                      'Cuenta Regresiva',
+                      'Ceremonia y Recepción',
+                      'Confirmación RSVP',
+                    ].map((tag) => (
+                      <span key={tag} className="rounded-full border border-[#D4AF37]/35 px-3 py-1 text-[#E7C873]">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="mt-7 flex flex-wrap gap-3">
+                  <Link
+                    to="/demo/invita/xv-glam"
+                    className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[#0B0B0D] transition hover:bg-[#E7C873]"
+                  >
+                    Ver invitación de ejemplo
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={() => void handleShare('xv-glam', 'Mis XV años — Isabella · Aurevia XV Glam', '/demo/invita/xv-glam')}
+                    className="inline-flex items-center gap-2 rounded-full border border-white/25 px-5 py-3 text-xs font-semibold text-white hover:bg-white/10"
+                  >
+                    {copiedSlug === 'xv-glam' ? <Check className="h-3.5 w-3.5 text-[#E7C873]" /> : <Share2 className="h-3.5 w-3.5 text-[#E7C873]" />}
+                    {copiedSlug === 'xv-glam' ? 'Enlace copiado' : 'Compartir ejemplo'}
+                  </button>
+                </div>
+              </div>
+            </article>
+          </RevealOnScroll>
+        </section>
+
+        {/* SECCIÓN 2: EXPERIENCIAS INTERACTIVAS (PLANES SUPERIORES) */}
+        <section className="space-y-10">
+          <div className="border-b border-[#EDE5D8] pb-4">
+            <p className="text-[11px] font-bold uppercase tracking-[0.26em] text-[#826735]">
+              EXPERIENCIAS INTERACTIVAS
+            </p>
+            <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+              Planes Recuerda, Celebra e Impresiona
+            </h2>
+            <p className="mt-1 text-xs text-[#585E58]">
+              Celebraciones completas con galería en vivo, cabina fotográfica, mensajes de voz, juegos, cabina DJ y pantalla gigante.
+            </p>
+          </div>
         {DEMO_EVENTS_LIST.map((ev, index) => (
           <RevealOnScroll
             key={ev.slug}
@@ -250,6 +336,7 @@ export function DemoHubPage() {
             </MetallicShine>
           </RevealOnScroll>
         ))}
+        </section>
 
         {/* Bloque de contacto comercial */}
         <section className="rounded-[2rem] border border-[#EDE5D8] bg-[#193B32] p-8 text-center text-[#FAF8F3] shadow-luxury sm:p-10">

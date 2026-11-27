@@ -941,14 +941,20 @@ export function HomePage() {
                       Solicitar cotización
                     </a>
                     <Link
-                      to="/experiencias"
+                      to={
+                        plan.name.toLowerCase() === 'invita' || pkg.code === 'essential' || pkg.code === 'invita'
+                          ? '/demo/invita/xv-glam'
+                          : '/experiencias'
+                      }
                       className={`block rounded-full border py-2 text-center text-[11px] font-semibold transition ${
                         isHighlighted
                           ? 'border-white/25 text-[#FAF8F3] hover:bg-white/10'
                           : 'border-[#EDE5D8] text-[#193B32] hover:bg-[#FAF8F3]'
                       }`}
                     >
-                      Probar demostración
+                      {plan.name.toLowerCase() === 'invita' || pkg.code === 'essential' || pkg.code === 'invita'
+                        ? 'Ver invitación de ejemplo'
+                        : 'Probar demostración'}
                     </Link>
                   </div>
                 </div>

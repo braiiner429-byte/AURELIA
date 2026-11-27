@@ -47,7 +47,7 @@ export type EventRecord = {
   venue_address: string;
   maps_url: string;
   dress_code: string;
-  template_id: 'luxury_classic' | 'royal_emerald' | 'golden_night';
+  template_id: 'luxury_classic' | 'royal_emerald' | 'golden_night' | 'xv_glam';
   theme_config: ThemeConfig;
   enabled_modules: EnabledModules;
   draft_config: Record<string, unknown>;
