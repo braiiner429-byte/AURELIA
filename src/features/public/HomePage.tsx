@@ -583,31 +583,31 @@ export function HomePage() {
                 <MetallicShine className="group rounded-[2rem]">
                   <div className="rounded-[2rem] border border-[#B99A61]/40 bg-[#0F251F]/80 p-7 text-[#FAF8F3] shadow-2xl backdrop-blur-md sm:p-8">
                     <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#B99A61]">
-                      Todo desde el celular, sin instalar apps
+                      SIN DESCARGAS. SIN COMPLICACIONES.
                     </p>
                     <h2 className="mt-3 font-serif text-2xl font-semibold leading-snug text-white sm:text-3xl">
-                      Diseñado para que cualquier invitado lo use en segundos.
+                      Tus invitados disfrutan, participan y crean recuerdos.
                     </h2>
                     <p className="mt-3 text-xs leading-relaxed text-[#EDE5D8]/90">
-                      Desde el abuelo que confirma su asistencia por WhatsApp hasta los amigos que suben fotos y votan canciones en la fiesta.
+                      Desde un enlace o código QR, tus invitados podrán confirmar su asistencia, compartir fotografías, participar en juegos y elegir sus canciones favoritas. Fácil, rápido y sin instalar aplicaciones.
                     </p>
                     <div className="mt-6 space-y-3 border-t border-white/15 pt-5 text-xs text-[#EDE5D8]">
                       <div className="flex items-center justify-between">
-                        <span>Bodas</span>
+                        <span>Antes del evento</span>
                         <span className="font-serif text-sm italic text-[#B99A61]">
-                          Clásica Marfil y Oro
+                          Invita y organiza.
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span>Mis XV Años</span>
+                        <span>Durante el evento</span>
                         <span className="font-serif text-sm italic text-[#B99A61]">
-                          Esmeralda Real
+                          Conecta y diviértete.
                         </span>
                       </div>
                       <div className="flex items-center justify-between">
-                        <span>Cumpleaños y Galas</span>
+                        <span>Después del evento</span>
                         <span className="font-serif text-sm italic text-[#B99A61]">
-                          Noche Dorada
+                          Conserva tus recuerdos.
                         </span>
                       </div>
                     </div>
