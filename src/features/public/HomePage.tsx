@@ -4,19 +4,11 @@ import { useQuery } from '@tanstack/react-query';
 import { jsPDF } from 'jspdf';
 import {
   ArrowRight,
-  Camera,
-  Check,
   ChevronDown,
-  Disc3,
   FileDown,
-  Gamepad2,
-  Heart,
-  MailOpen,
   Menu,
   MessageCircle,
-  MonitorPlay,
   Sparkles,
-  Users,
   X,
 } from 'lucide-react';
 import { AureviaLogo } from '@/components/ui/AureviaLogo';
@@ -24,26 +16,17 @@ import { AmbientAudioControl } from '@/components/cinematic/AmbientAudioControl'
 import {
   AmbientGlow,
   CinematicLight,
-  CrystalLight,
   GoldenBokeh,
   GoldenDust,
   MetallicShine,
-  SilkMotion,
   SoftParallax,
 } from '@/components/cinematic/LightingEffects';
 import { EffectsToggleButton, RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
 import {
-  ServiceShowcaseVisual,
-  type ShowcaseVisualKey,
-} from '@/components/cinematic/ServiceShowcaseVisuals';
-import {
-  COMMERCIAL_EXCLUSIONS,
-  COMPARISON_ROWS,
   RESTRUCTURED_PLANS,
   type PlanCode,
 } from '@/features/commercial/commercialCatalog';
 import { CustomExperienceBuilder } from '@/features/commercial/components/CustomExperienceBuilder';
-import { CommercialAdvisorSection } from '@/features/commercial/components/CommercialAdvisorSection';
 import { PlansShowcaseSection } from '@/features/commercial/components/PlansShowcaseSection';
 import {
   createVerifiedQuote,
@@ -53,194 +36,6 @@ import {
   type CommercialPackage,
 } from '@/features/commercial/api/commercialApi';
 import { usePageSeo } from '@/lib/seo';
-
-const PRODUCTS: Array<{
-  name: string;
-  title: string;
-  visualKey: ShowcaseVisualKey;
-  icon: typeof MailOpen;
-  eventFit: string;
-  example: string;
-  points: string[];
-}> = [
-  {
-    name: 'Aurevia Invite',
-    title: 'Tu invitación digital personalizada.',
-    visualKey: 'invite',
-    icon: MailOpen,
-    eventFit: 'Bodas, XV años, cumpleaños y aniversarios',
-    example:
-      'Tus invitados reciben un enlace elegante por WhatsApp, ven las fotos de los homenajeados, el horario y abren Google Maps o Waze para llegar sin perderse.',
-    points: [
-      'Estilos exclusivos para boda, XV años o fiesta de gala.',
-      'Cuenta regresiva al gran día, mapa directo e itinerario completo.',
-      'Indicaciones de vestimenta y lluvia de sobres sin instalar aplicaciones.',
-    ],
-  },
-  {
-    name: 'Aurevia Guest',
-    title: 'Organiza a tus invitados sin complicaciones.',
-    visualKey: 'guest',
-    icon: Users,
-    eventFit: 'Celebraciones con lista de invitados y mesas asignadas',
-    example:
-      'Imagina que en tu boda cada familia puede confirmar su asistencia desde WhatsApp y tú puedes consultar todas las respuestas desde un único lugar.',
-    points: [
-      'Cada familia confirma quiénes asisten y anota alergias o dieta especial.',
-      'Organiza las mesas con claridad y evita llamadas de última hora.',
-      'Pase de entrada con código QR para recibir rápido en la puerta.',
-    ],
-  },
-  {
-    name: 'Aurevia Memories',
-    title: 'Todos tus recuerdos en un solo lugar.',
-    visualKey: 'memories',
-    icon: Camera,
-    eventFit: 'Familias que quieren guardar cada momento de la fiesta',
-    example:
-      'Imagina que durante los XV años de tu hija todos los invitados pueden compartir las fotografías que toman con sus celulares. Al finalizar la celebración podrás encontrar esos recuerdos reunidos en una sola galería.',
-    points: [
-      'Los invitados escanean el código QR de su mesa y suben fotos sin crear cuentas.',
-      'Libro de dedicatorias donde escriben sus buenos deseos y firman en pantalla.',
-      'Tú decides qué fotos se muestran y descargas todo el álbum cuando quieras.',
-    ],
-  },
-  {
-    name: 'Aurevia Play',
-    title: 'Diversión para todos tus invitados.',
-    visualKey: 'play',
-    icon: Gamepad2,
-    eventFit: 'Recepciones alegres donde todas las mesas participan',
-    example:
-      'Imagina una fiesta donde cada mesa compite por puntos, participa en concursos y vota por sus canciones favoritas.',
-    points: [
-      'Preguntas sobre los homenajeados, bingo de fotos, ruleta de premios y concursos.',
-      'Búsqueda de códigos QR escondidos en el salón para sumar puntos por mesa.',
-      'Cabina musical para que tus invitados pidan canciones y voten por ellas.',
-    ],
-  },
-  {
-    name: 'Aurevia Live',
-    title: 'Lleva la celebración a la pantalla gigante.',
-    visualKey: 'live',
-    icon: MonitorPlay,
-    eventFit: 'Salones con televisor, proyector o pantalla LED',
-    example:
-      'Durante la cena y el baile, la pantalla del salón cobra vida mostrando las fotos recién tomadas, las dedicatorias, los puntajes de cada mesa y la ruleta de sorteos.',
-    points: [
-      'Proyecta fotos aprobadas, mensajes de cariño y tabla de puntos en tiempo real.',
-      'Cuenta regresiva en pantalla para anunciar la hora loca o el brindis.',
-      'Control sencillo desde un computador o tableta, con vista especial para el DJ.',
-    ],
-  },
-];
-
-const EXTRA_EXPERIENCES: Array<{
-  badge: string;
-  title: string;
-  description: string;
-  visualKey: ShowcaseVisualKey;
-  icon: typeof Disc3;
-}> = [
-  {
-    badge: 'Cabina Musical',
-    title: 'Tus invitados eligen el ritmo de la noche.',
-    description:
-      'Desde su celular proponen canciones y votan por sus favoritas. El DJ ve el ranking en vivo para mantener la pista llena.',
-    visualKey: 'dj',
-    icon: Disc3,
-  },
-  {
-    badge: 'Recuerdos Digitales',
-    title: 'Un álbum privado con fotos y dedicatorias firmadas.',
-    description:
-      'Cada fotografía y mensaje de cariño queda guardado en un álbum elegante para revivir la celebración en familia.',
-    visualKey: 'album',
-    icon: Heart,
-  },
-];
-
-const HOW_IT_WORKS_STEPS = [
-  {
-    step: '01',
-    title: 'Cuéntanos cómo será tu evento.',
-    description:
-      'Eliges el tipo de celebración, la fecha aproximada y los servicios que quieres incluir. En minutos obtienes una cotización clara en pesos colombianos.',
-    image: '/images/steps/step-1-cuentanos.jpg',
-    alt: 'Pareja planeando los detalles de su celebración en una mesa luminosa',
-  },
-  {
-    step: '02',
-    title: 'Personalizamos tu experiencia.',
-    description:
-      'Adaptamos tu invitación con tus fotografías, colores, horario, ubicación, lista de invitados y actividades para que refleje el estilo de tu fiesta.',
-    image: '/images/steps/step-2-personalizamos.jpg',
-    alt: 'Invitación digital elegante junto a detalles botánicos y cinta champaña',
-  },
-  {
-    step: '03',
-    title: 'Comparte tu invitación.',
-    description:
-      'Envías el enlace personalizado por WhatsApp a cada familia o invitado. Ellos confirman su asistencia en segundos desde su celular, sin descargar nada.',
-    image: '/images/steps/step-3-comparte.jpg',
-    alt: 'Madre e hija compartiendo la invitación digital desde su celular',
-  },
-  {
-    step: '04',
-    title: 'Disfruta tu celebración.',
-    description:
-      'El día de la fiesta tus invitados ubican su mesa, suben fotos, participan en juegos por puntos, piden música y ven los mejores momentos en pantalla.',
-    image: '/images/steps/step-4-disfruta.jpg',
-    alt: 'Invitados celebrando y tomando fotografías en una cena con velas',
-  },
-  {
-    step: '05',
-    title: 'Conserva tus recuerdos.',
-    description:
-      'Al terminar el evento encuentras reunidas todas las fotografías y dedicatorias en un álbum privado, listo para ver en familia y descargar completo.',
-    image: '/images/steps/step-5-conserva.jpg',
-    alt: 'Pareja disfrutando de los recuerdos fotográficos de su evento en casa',
-  },
-];
-
-const DEMO_HIGHLIGHTS = [
-  {
-    slug: 'boda-valeria-alejandro',
-    shortPath: '/boda',
-    category: 'Boda · Romantic Cinema',
-    title: 'Valeria & Alejandro',
-    cover: '/images/editorial/demo-wedding-cover.jpg',
-    description:
-      'Prueba la apertura con sobre sellado, confirma tu asistencia en familia, consulta tu mesa y sube fotos de la ceremonia.',
-    cta: 'Vive la experiencia de una boda',
-    bg: 'bg-[#FAF8F3] text-[#202320] border-[#EDE5D8]',
-    btn: 'bg-[#193B32] text-[#FAF8F3] hover:bg-[#235044]',
-  },
-  {
-    slug: 'xv-isabella',
-    shortPath: '/xv',
-    category: 'Mis XV Años · Royal Fantasy',
-    title: 'Los XV de Isabella',
-    cover: '/images/editorial/demo-xv-cover.jpg',
-    description:
-      'Vive la revelación esmeralda, responde preguntas sobre la quinceañera, juega bingo fotográfico y gira la ruleta de premios.',
-    cta: 'Descubre unos XV años diferentes',
-    bg: 'bg-[#193B32] text-[#FAF8F3] border-[#193B32]',
-    btn: 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]',
-  },
-  {
-    slug: 'cumpleanos-golden-night',
-    shortPath: '/cumpleanos',
-    category: 'Cumpleaños & Gala · Golden Night',
-    title: 'Golden Night · 40 Años',
-    cover: '/images/editorial/demo-birthday-cover.jpg',
-    description:
-      'Explora una fiesta nocturna en grafito y oro con competencia por mesas, pedidos de canciones y pantalla gigante en vivo.',
-    cta: 'Explora una celebración de cumpleaños',
-    bg: 'bg-[#161922] text-[#FAF8F3] border-[#2C3140]',
-    btn: 'bg-[#D4AF37] text-[#0C0E12] hover:bg-[#FAF8F3]',
-  },
-];
 
 function formatStorageLabel(bytes: number): string {
   if (bytes >= 1073741824) {
@@ -472,14 +267,11 @@ export function HomePage() {
           </Link>
 
           <nav className="hidden items-center gap-6 text-xs font-semibold uppercase tracking-[0.14em] text-[#585E58] lg:flex">
-            <a href="#servicios" className="transition hover:text-[#193B32]">
-              Servicios
-            </a>
-            <a href="#como-funciona" className="transition hover:text-[#193B32]">
-              Cómo funciona
-            </a>
             <a href="#paquetes" className="transition hover:text-[#193B32]">
               Planes y Precios
+            </a>
+            <a href="#servicios-personalizados" className="transition hover:text-[#193B32]">
+              Servicios a Medida
             </a>
             <a href="#cotizador" className="transition hover:text-[#193B32]">
               Cotizar
@@ -520,9 +312,8 @@ export function HomePage() {
         {mobileMenuOpen && (
           <div className="border-t border-[#EDE5D8] bg-[#FAF8F3] px-5 py-4 lg:hidden">
             <nav className="flex flex-col gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#193B32]">
-              <a href="#servicios" onClick={() => setMobileMenuOpen(false)}>Servicios</a>
-              <a href="#como-funciona" onClick={() => setMobileMenuOpen(false)}>Cómo funciona</a>
               <a href="#paquetes" onClick={() => setMobileMenuOpen(false)}>Planes y Precios</a>
+              <a href="#servicios-personalizados" onClick={() => setMobileMenuOpen(false)}>Servicios a Medida</a>
               <a href="#cotizador" onClick={() => setMobileMenuOpen(false)}>Cotizar</a>
               <a href="#preguntas" onClick={() => setMobileMenuOpen(false)}>Preguntas</a>
               <Link
@@ -573,10 +364,10 @@ export function HomePage() {
 
               <div className="anim-subtle_fade flex flex-wrap items-center gap-3 pt-2">
                 <a
-                  href="#como-funciona"
+                  href="#paquetes"
                   className="inline-flex items-center gap-2 rounded-full bg-[#B99A61] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.14em] text-[#193B32] shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-[#FAF8F3]"
                 >
-                  Descubre cómo funciona
+                  Ver planes y precios
                   <ArrowRight className="h-4 w-4" />
                 </a>
                 <Link
@@ -635,230 +426,6 @@ export function HomePage() {
         </div>
       </section>
 
-      {/* Publicidad de los Servicios — Composiciones Editoriales Alternadas */}
-      <section id="servicios" className="relative overflow-hidden border-b border-[#EDE5D8] bg-[#FDFCF9] py-20">
-        <SilkMotion tone="ivory" />
-
-        <div className="relative z-10 mx-auto max-w-6xl px-5">
-          <RevealOnScroll variant="fade-up">
-            <div className="max-w-2xl">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-                Nuestros Servicios
-              </p>
-              <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
-                Todo lo que puedes incluir en tu celebración
-              </h2>
-              <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
-                Elige solo la invitación o combina confirmación de asistencia, álbum de fotos, juegos y pantalla gigante según lo que sueñes para tu fiesta.
-              </p>
-            </div>
-          </RevealOnScroll>
-
-          <div className="mt-14 space-y-12">
-            {PRODUCTS.map((prod, idx) => {
-              const Icon = prod.icon;
-              const reverse = idx % 2 === 1;
-              return (
-                <RevealOnScroll
-                  key={prod.name}
-                  variant={reverse ? 'slide-right' : 'slide-left'}
-                  durationMs={750}
-                >
-                  <article className="grid items-center gap-8 rounded-[2rem] border border-[#EDE5D8] bg-white p-6 shadow-luxury transition duration-500 hover:border-[#B99A61]/60 sm:p-8 lg:grid-cols-12">
-                    <div className={`space-y-4 lg:col-span-6 ${reverse ? 'lg:order-2' : ''}`}>
-                      <div className="flex items-center gap-3">
-                        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EDE5D8]/70 text-[#193B32]">
-                          <Icon className="h-5 w-5" strokeWidth={1.6} />
-                        </span>
-                        <span className="rounded-full bg-[#EDE5D8] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#193B32]">
-                          {prod.name}
-                        </span>
-                      </div>
-
-                      <h3 className="font-serif text-3xl font-semibold leading-snug text-[#193B32]">
-                        {prod.title}
-                      </h3>
-
-                      <p className="rounded-2xl border border-[#EDE5D8] bg-[#FAF8F3] p-4 text-xs leading-relaxed text-[#585E58]">
-                        {prod.example}
-                      </p>
-
-                      <ul className="space-y-2 text-xs leading-relaxed text-[#585E58]">
-                        {prod.points.map((pt) => (
-                          <li key={pt} className="flex items-start gap-2">
-                            <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#193B32]" />
-                            <span>{pt}</span>
-                          </li>
-                        ))}
-                      </ul>
-
-                      <p className="border-t border-[#EDE5D8] pt-3 text-[11px] text-[#585E58]">
-                        Ideal para: <strong className="text-[#202320]">{prod.eventFit}</strong>
-                      </p>
-                    </div>
-
-                    <div className={`lg:col-span-6 ${reverse ? 'lg:order-1' : ''}`}>
-                      <ServiceShowcaseVisual kind={prod.visualKey} />
-                    </div>
-                  </article>
-                </RevealOnScroll>
-              );
-            })}
-          </div>
-
-          {/* Experiencias complementarias: Cabina DJ y Recuerdos Digitales */}
-          <div className="mt-12 grid gap-8 md:grid-cols-2">
-            {EXTRA_EXPERIENCES.map((exp, idx) => {
-              const Icon = exp.icon;
-              return (
-                <RevealOnScroll
-                  key={exp.badge}
-                  variant="scale-subtle"
-                  delayMs={idx * 120}
-                >
-                  <div className="flex h-full flex-col justify-between gap-5 rounded-[2rem] border border-[#EDE5D8] bg-white p-6 shadow-luxury sm:p-7">
-                    <div>
-                      <div className="flex items-center justify-between">
-                        <span className="rounded-full bg-[#EDE5D8] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#193B32]">
-                          {exp.badge}
-                        </span>
-                        <Icon className="h-5 w-5 text-[#826735]" />
-                      </div>
-                      <h3 className="mt-3 font-serif text-2xl font-semibold text-[#193B32]">
-                        {exp.title}
-                      </h3>
-                      <p className="mt-2 text-xs leading-relaxed text-[#585E58]">
-                        {exp.description}
-                      </p>
-                    </div>
-                    <ServiceShowcaseVisual kind={exp.visualKey} />
-                  </div>
-                </RevealOnScroll>
-              );
-            })}
-          </div>
-        </div>
-      </section>
-
-      {/* Cómo Funciona — 5 Pasos Visuales */}
-      <section id="como-funciona" className="relative overflow-hidden mx-auto max-w-6xl px-5 py-20">
-        <RevealOnScroll variant="fade-up">
-          <div className="max-w-2xl">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-              Paso a Paso
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
-              Cómo funciona AUREVIA para tu evento
-            </h2>
-            <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
-              Te acompañamos desde la primera idea hasta el día después de la fiesta, para que tú solo te dediques a disfrutar con los tuyos.
-            </p>
-          </div>
-        </RevealOnScroll>
-
-        <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {HOW_IT_WORKS_STEPS.map((item, idx) => (
-            <RevealOnScroll
-              key={item.step}
-              variant={idx % 2 === 0 ? 'fade-up' : 'scale-subtle'}
-              delayMs={idx * 90}
-            >
-              <article className="group flex h-full flex-col overflow-hidden rounded-3xl border border-[#EDE5D8] bg-white shadow-sm transition duration-500 hover:-translate-y-1 hover:border-[#B99A61]/70 hover:shadow-luxury">
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#EDE5D8]">
-                  <img
-                    src={item.image}
-                    alt={item.alt}
-                    loading="lazy"
-                    className="h-full w-full object-cover transition-transform duration-1000 group-hover:scale-105"
-                  />
-                  <span className="absolute left-4 top-4 rounded-full bg-[#193B32]/90 px-3 py-1 font-serif text-xs font-semibold text-[#FAF8F3] backdrop-blur-sm">
-                    Paso {item.step}
-                  </span>
-                </div>
-                <div className="flex flex-1 flex-col p-6">
-                  <h3 className="font-serif text-xl font-semibold text-[#193B32]">
-                    {item.title}
-                  </h3>
-                  <p className="mt-2 text-xs leading-relaxed text-[#585E58]">
-                    {item.description}
-                  </p>
-                </div>
-              </article>
-            </RevealOnScroll>
-          ))}
-        </div>
-      </section>
-
-      {/* Demostraciones Interactivas */}
-      <section className="relative overflow-hidden border-y border-[#EDE5D8] bg-[#FDFCF9] py-20">
-        <CrystalLight />
-        <div className="relative z-10 mx-auto max-w-6xl px-5">
-          <RevealOnScroll variant="fade-up">
-            <div className="flex flex-wrap items-end justify-between gap-4">
-              <div className="max-w-2xl">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-                  Pruébalo Tú Mismo
-                </p>
-                <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
-                  Explora tres celebraciones reales de ejemplo
-                </h2>
-                <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
-                  Entra como si fueras un invitado: vive su apertura cinematográfica, confirma asistencia, sube una foto de prueba, juega en vivo y mira cómo reacciona la pantalla gigante.
-                </p>
-              </div>
-              <Link
-                to="/experiencias"
-                className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#193B32] underline hover:text-[#826735]"
-              >
-                Ver galería completa de ejemplos
-                <ArrowRight className="h-3.5 w-3.5" />
-              </Link>
-            </div>
-          </RevealOnScroll>
-
-          <div className="mt-10 grid gap-6 md:grid-cols-3">
-            {DEMO_HIGHLIGHTS.map((demo, idx) => (
-              <RevealOnScroll key={demo.slug} variant="curtain" delayMs={idx * 100}>
-                <MetallicShine className="group h-full rounded-3xl">
-                  <div
-                    className={`flex h-full flex-col justify-between overflow-hidden rounded-3xl border shadow-sm transition duration-500 hover:-translate-y-1 hover:shadow-luxury ${demo.bg}`}
-                  >
-                    <div>
-                      <div className="aspect-[4/3] overflow-hidden">
-                        <img
-                          src={demo.cover}
-                          alt={demo.title}
-                          loading="lazy"
-                          className="h-full w-full object-cover object-top transition-transform duration-1000 group-hover:scale-105"
-                        />
-                      </div>
-                      <div className="p-6 pb-2">
-                        <p className="text-[10px] font-bold uppercase tracking-[0.2em] opacity-75">
-                          {demo.category}
-                        </p>
-                        <h3 className="mt-2 font-serif text-2xl font-semibold">{demo.title}</h3>
-                        <p className="mt-3 text-xs leading-relaxed opacity-85">
-                          {demo.description}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="p-6 pt-4">
-                      <Link
-                        to={demo.shortPath}
-                        className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-center text-xs font-bold transition ${demo.btn}`}
-                      >
-                        {demo.cta}
-                        <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
-                    </div>
-                  </div>
-                </MetallicShine>
-              </RevealOnScroll>
-            ))}
-          </div>
-        </div>
-      </section>
-
       {/* Paquetes Comerciales (Precios desde Base de Datos) */}
       <section id="paquetes" className="mx-auto max-w-6xl px-5 py-20 space-y-14">
         <PlansShowcaseSection
@@ -866,54 +433,8 @@ export function HomePage() {
           onSelectPackageForQuote={(id) => setSelectedPkgId(id)}
         />
 
-        <CommercialAdvisorSection
-          packages={packages}
-          onSelectPackageForQuote={(id) => setSelectedPkgId(id)}
-        />
-
-        {/* Tabla Comparativa de Funcionalidades */}
-        <div className="mt-14 overflow-hidden rounded-3xl border border-[#EDE5D8] bg-white shadow-sm">
-          <div className="border-b border-[#EDE5D8] bg-[#FAF8F3] px-6 py-4">
-            <h3 className="font-serif text-2xl font-semibold text-[#193B32]">
-              Comparación detallada de funcionalidades
-            </h3>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[640px] text-left text-xs">
-              <thead>
-                <tr className="border-b border-[#EDE5D8] bg-[#FDFCF9] text-[11px] uppercase tracking-wider text-[#826735]">
-                  <th className="px-5 py-3.5 font-semibold">Beneficio o capacidad</th>
-                  <th className="px-4 py-3.5 font-semibold">Invita</th>
-                  <th className="px-4 py-3.5 font-semibold">Recuerda</th>
-                  <th className="px-4 py-3.5 font-bold text-[#193B32]">Celebra (Recomendado)</th>
-                  <th className="px-4 py-3.5 font-semibold">Impresiona</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#EDE5D8]">
-                {COMPARISON_ROWS.map((row) => (
-                  <tr key={row.label} className="hover:bg-[#FAF8F3]/60">
-                    <td className="px-5 py-3 font-medium text-[#202320]">{row.label}</td>
-                    <td className="px-4 py-3 text-[#585E58]">{row.invita}</td>
-                    <td className="px-4 py-3 text-[#585E58]">{row.recuerda}</td>
-                    <td className="bg-[#193B32]/5 px-4 py-3 font-semibold text-[#193B32]">{row.celebra}</td>
-                    <td className="px-4 py-3 text-[#585E58]">{row.impresiona}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-          <div className="border-t border-[#EDE5D8] bg-[#FAF8F3] px-6 py-4 text-[11px] text-[#585E58]">
-            <p className="font-semibold text-[#193B32]">Condiciones comerciales claras:</p>
-            <ul className="mt-1 list-disc space-y-0.5 pl-4">
-              {COMMERCIAL_EXCLUSIONS.map((exc) => (
-                <li key={exc}>{exc}</li>
-              ))}
-            </ul>
-          </div>
-        </div>
-
         {/* Crea tu propia experiencia (Servicios Independientes) */}
-        <div className="mt-12">
+        <div id="servicios-personalizados" className="pt-4">
           <CustomExperienceBuilder
             onSelectRecommendedPackage={(code) => {
               const target = packages.find((p) => p.code === code);
@@ -923,8 +444,8 @@ export function HomePage() {
           />
         </div>
 
-        <p className="mt-6 text-center text-xs text-[#585E58]">
-          ¿Tienes más invitados o necesitas más espacio para fotos? Puedes ampliar la capacidad fácilmente en el cotizador de abajo.
+        <p className="text-center text-xs text-[#585E58]">
+          ¿Tienes más invitados o necesitas más espacio? Puedes ampliar la capacidad fácilmente en el cotizador de abajo.
         </p>
       </section>
 
