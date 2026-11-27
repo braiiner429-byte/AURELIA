@@ -195,6 +195,7 @@ const HOW_IT_WORKS_STEPS = [
 const DEMO_HIGHLIGHTS = [
   {
     slug: 'boda-valeria-alejandro',
+    shortPath: '/boda',
     category: 'Boda · Romantic Cinema',
     title: 'Valeria & Alejandro',
     cover: '/images/editorial/demo-wedding-cover.jpg',
@@ -206,6 +207,7 @@ const DEMO_HIGHLIGHTS = [
   },
   {
     slug: 'xv-isabella',
+    shortPath: '/xv',
     category: 'Mis XV Años · Royal Fantasy',
     title: 'Los XV de Isabella',
     cover: '/images/editorial/demo-xv-cover.jpg',
@@ -217,6 +219,7 @@ const DEMO_HIGHLIGHTS = [
   },
   {
     slug: 'cumpleanos-golden-night',
+    shortPath: '/cumpleanos',
     category: 'Cumpleaños & Gala · Golden Night',
     title: 'Golden Night · 40 Años',
     cover: '/images/editorial/demo-birthday-cover.jpg',
@@ -503,7 +506,7 @@ export function HomePage() {
               <EffectsToggleButton />
             </div>
             <Link
-              to="/demo"
+              to="/experiencias"
               className="hidden rounded-full border border-[#193B32]/25 px-4 py-2 text-xs font-semibold text-[#193B32] transition hover:bg-[#EDE5D8]/60 sm:inline-block"
             >
               Ver Ejemplos
@@ -561,7 +564,7 @@ export function HomePage() {
                   <ArrowRight className="h-4 w-4" />
                 </a>
                 <Link
-                  to="/demo"
+                  to="/experiencias"
                   className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white backdrop-blur-sm transition duration-300 hover:-translate-y-0.5 hover:bg-white/20"
                 >
                   Ver ejemplos de eventos
@@ -788,7 +791,7 @@ export function HomePage() {
                 </p>
               </div>
               <Link
-                to="/demo"
+                to="/experiencias"
                 className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#193B32] underline hover:text-[#826735]"
               >
                 Ver galería completa de ejemplos
@@ -825,7 +828,7 @@ export function HomePage() {
                     </div>
                     <div className="p-6 pt-4">
                       <Link
-                        to={`/demo/${demo.slug}`}
+                        to={demo.shortPath}
                         className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-5 py-3 text-center text-xs font-bold transition ${demo.btn}`}
                       >
                         {demo.cta}

@@ -1,5 +1,6 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, ExternalLink, MonitorPlay, Sparkles } from 'lucide-react';
+import { ArrowRight, Check, ExternalLink, MessageCircle, MonitorPlay, Share2, Sparkles } from 'lucide-react';
 import { AureviaLogo } from '@/components/ui/AureviaLogo';
 import { AmbientAudioControl } from '@/components/cinematic/AmbientAudioControl';
 import {
@@ -11,12 +12,19 @@ import {
 } from '@/components/cinematic/LightingEffects';
 import { EffectsToggleButton, RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
 import { DEMO_EVENTS_LIST } from '@/features/demo/demoEventsData';
+import { getPublicOrigin } from '@/lib/publicLinks';
 import { usePageSeo } from '@/lib/seo';
 
 const DEMO_CTA_LABELS: Record<string, string> = {
   'boda-valeria-alejandro': 'Vive la experiencia de una boda',
   'xv-isabella': 'Descubre unos XV años diferentes',
   'cumpleanos-golden-night': 'Explora una celebración de cumpleaños',
+};
+
+const DEMO_SHORT_PATHS: Record<string, { invite: string; screen: string }> = {
+  'boda-valeria-alejandro': { invite: '/boda', screen: '/boda/pantalla' },
+  'xv-isabella': { invite: '/xv', screen: '/xv/pantalla' },
+  'cumpleanos-golden-night': { invite: '/cumpleanos', screen: '/cumpleanos/pantalla' },
 };
 
 const DEMO_MOOD_SUBTITLES: Record<string, string> = {
@@ -27,11 +35,33 @@ const DEMO_MOOD_SUBTITLES: Record<string, string> = {
 
 export function DemoHubPage() {
   usePageSeo({
-    title: 'Ejemplos de Celebraciones · AUREVIA',
+    title: 'Experiencias Digitales · AUREVIA',
     description:
       'Explora tres celebraciones digitales completas: Boda, Mis XV Años y Cumpleaños con confirmación de asistencia, álbum de fotos, juegos, música y pantalla gigante.',
-    canonicalPath: '/demo',
+    canonicalPath: '/experiencias',
   });
+
+  const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+  const origin = getPublicOrigin();
+
+  const handleShare = async (key: string, title: string, path: string) => {
+    const fullUrl = `${origin}${path}`;
+    if (navigator.share) {
+      try {
+        await navigator.share({ title, url: fullUrl });
+        return;
+      } catch {
+        // fallback to clipboard
+      }
+    }
+    await navigator.clipboard.writeText(fullUrl);
+    setCopiedSlug(key);
+    window.setTimeout(() => setCopiedSlug(null), 2200);
+  };
+
+  const whatsappCommercialUrl = `https://wa.me/573000000000?text=${encodeURIComponent(
+    `Hola AUREVIA, estuve explorando sus experiencias en ${origin}/experiencias y quiero cotizar para mi celebración.`,
+  )}`;
 
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-[#202320]">
@@ -78,6 +108,25 @@ export function DemoHubPage() {
           <p className="anim-subtle_fade mx-auto mt-4 max-w-2xl text-sm leading-relaxed text-[#EDE5D8]/90">
             Cada ejemplo es una celebración interactiva completa con su propia identidad audiovisual. Abre la invitación, confirma asistencia, consulta tu mesa, sube fotos de prueba, juega por puntos, pide música y observa la pantalla gigante en vivo.
           </p>
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => void handleShare('hub', 'Experiencias Digitales AUREVIA', '/experiencias')}
+              className="inline-flex items-center gap-2 rounded-full border border-[#B99A61]/50 bg-black/25 px-5 py-2.5 text-xs font-semibold text-[#FAF8F3] transition hover:bg-black/40"
+            >
+              {copiedSlug === 'hub' ? <Check className="h-3.5 w-3.5 text-[#B99A61]" /> : <Share2 className="h-3.5 w-3.5 text-[#B99A61]" />}
+              {copiedSlug === 'hub' ? 'Enlace copiado para compartir' : 'Compartir catálogo'}
+            </button>
+            <a
+              href={whatsappCommercialUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#B99A61] px-5 py-2.5 text-xs font-bold text-[#193B32] transition hover:bg-[#FAF8F3]"
+            >
+              <MessageCircle className="h-3.5 w-3.5" />
+              Hablar por WhatsApp
+            </a>
+          </div>
         </div>
       </section>
 
@@ -153,7 +202,7 @@ export function DemoHubPage() {
 
                   <div className="mt-8 flex flex-wrap items-center gap-3">
                     <Link
-                      to={`/demo/${ev.slug}`}
+                      to={DEMO_SHORT_PATHS[ev.slug]?.invite ?? `/demo/${ev.slug}`}
                       className="inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-xs font-bold uppercase tracking-wider shadow-md transition duration-300 hover:-translate-y-0.5 hover:shadow-lg"
                       style={{
                         backgroundColor: ev.cardAccent,
@@ -165,7 +214,7 @@ export function DemoHubPage() {
                     </Link>
 
                     <Link
-                      to={`/demo/${ev.slug}/screen`}
+                      to={DEMO_SHORT_PATHS[ev.slug]?.screen ?? `/demo/${ev.slug}/screen`}
                       target="_blank"
                       className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-5 py-3 text-xs font-semibold opacity-90 transition hover:opacity-100"
                     >
@@ -173,6 +222,21 @@ export function DemoHubPage() {
                       Ver Pantalla Gigante
                       <ExternalLink className="h-3 w-3" />
                     </Link>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        void handleShare(
+                          ev.slug,
+                          `${ev.headline} · AUREVIA`,
+                          DEMO_SHORT_PATHS[ev.slug]?.invite ?? `/demo/${ev.slug}`,
+                        )
+                      }
+                      className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-4 py-3 text-xs font-semibold opacity-85 transition hover:opacity-100"
+                    >
+                      {copiedSlug === ev.slug ? <Check className="h-3.5 w-3.5" /> : <Share2 className="h-3.5 w-3.5" />}
+                      {copiedSlug === ev.slug ? 'Copiado' : 'Compartir'}
+                    </button>
 
                     <Link
                       to={`/?template=${ev.templateId}&pkg=${ev.recommendedPackageCode}#cotizador`}
@@ -186,6 +250,37 @@ export function DemoHubPage() {
             </MetallicShine>
           </RevealOnScroll>
         ))}
+
+        {/* Bloque de contacto comercial */}
+        <section className="rounded-[2rem] border border-[#EDE5D8] bg-[#193B32] p-8 text-center text-[#FAF8F3] shadow-luxury sm:p-10">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#B99A61]">
+            Asesoría Personalizada en Colombia
+          </p>
+          <h2 className="mt-2 font-serif text-3xl font-semibold text-white sm:text-4xl">
+            ¿Listo para sorprender a tus invitados?
+          </h2>
+          <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-[#EDE5D8]/85">
+            Escríbenos por WhatsApp o calcula tu inversión en línea para apartar la fecha de tu celebración.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <a
+              href={whatsappCommercialUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-2 rounded-full bg-[#B99A61] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[#193B32] transition hover:bg-[#FAF8F3]"
+            >
+              <MessageCircle className="h-4 w-4" />
+              Contactar por WhatsApp
+            </a>
+            <Link
+              to="/#cotizador"
+              className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-6 py-3 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-white/20"
+            >
+              Calcular Cotización
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+        </section>
       </main>
     </div>
   );

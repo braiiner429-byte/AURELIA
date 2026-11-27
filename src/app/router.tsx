@@ -161,6 +161,62 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/experiencias',
+    element: (
+      <RouteLoader>
+        <DemoHubPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/boda',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="boda-valeria-alejandro" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/boda/pantalla',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="boda-valeria-alejandro" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/xv',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="xv-isabella" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/xv/pantalla',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="xv-isabella" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/cumpleanos',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="cumpleanos-golden-night" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/cumpleanos/pantalla',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="cumpleanos-golden-night" />
+      </RouteLoader>
+    ),
+  },
+  {
     path: '/demo',
     element: (
       <RouteLoader>

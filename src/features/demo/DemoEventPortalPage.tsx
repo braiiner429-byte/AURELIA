@@ -80,9 +80,14 @@ const GUIDED_TOUR_STEPS: Array<{
   { title: '8. Dedicatorias y Recuerdos', body: 'Al terminar la celebración, los invitados dejan mensajes con su firma y tú conservas todo el álbum.', target: 'messages', stage: 'after' },
 ];
 
-export function DemoEventPortalPage() {
+export function DemoEventPortalPage({
+  forcedSlug,
+}: {
+  forcedSlug?: DemoSlug;
+} = {}) {
   const { demoSlug = 'boda-valeria-alejandro' } = useParams<{ demoSlug: string }>();
-  const def = DEMO_EVENTS[(demoSlug as DemoSlug) in DEMO_EVENTS ? (demoSlug as DemoSlug) : 'boda-valeria-alejandro'];
+  const resolvedSlug = forcedSlug ?? demoSlug;
+  const def = DEMO_EVENTS[(resolvedSlug as DemoSlug) in DEMO_EVENTS ? (resolvedSlug as DemoSlug) : 'boda-valeria-alejandro'];
 
   usePageSeo({
     title: `${def.headline} · Demo Interactiva`,

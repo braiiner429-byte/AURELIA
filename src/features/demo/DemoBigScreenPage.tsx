@@ -35,9 +35,14 @@ const SCENE_BUTTONS: Array<{ key: DemoLiveSceneKey; label: string }> = [
   { key: 'qr_display', label: 'Código QR para Fotos' },
 ];
 
-export function DemoBigScreenPage() {
+export function DemoBigScreenPage({
+  forcedSlug,
+}: {
+  forcedSlug?: DemoSlug;
+} = {}) {
   const { demoSlug = 'boda-valeria-alejandro' } = useParams<{ demoSlug: string }>();
-  const def = DEMO_EVENTS[(demoSlug as DemoSlug) in DEMO_EVENTS ? (demoSlug as DemoSlug) : 'boda-valeria-alejandro'];
+  const resolvedSlug = forcedSlug ?? demoSlug;
+  const def = DEMO_EVENTS[(resolvedSlug as DemoSlug) in DEMO_EVENTS ? (resolvedSlug as DemoSlug) : 'boda-valeria-alejandro'];
   const [state, setState] = useState<DemoSessionState>(() => loadDemoSession(def.slug));
   const [qrUrl, setQrUrl] = useState('');
   const [countdownLeft, setCountdownLeft] = useState(180);
