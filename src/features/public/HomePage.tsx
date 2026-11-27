@@ -1,13 +1,10 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
-import { jsPDF } from 'jspdf';
 import {
   ArrowRight,
   ChevronDown,
-  FileDown,
   Menu,
-  MessageCircle,
   Sparkles,
   X,
 } from 'lucide-react';
@@ -16,35 +13,15 @@ import { AmbientAudioControl } from '@/components/cinematic/AmbientAudioControl'
 import {
   AmbientGlow,
   CinematicLight,
-  GoldenBokeh,
   GoldenDust,
   MetallicShine,
   SoftParallax,
 } from '@/components/cinematic/LightingEffects';
 import { EffectsToggleButton, RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
-import {
-  RESTRUCTURED_PLANS,
-  type PlanCode,
-} from '@/features/commercial/commercialCatalog';
 import { CustomExperienceBuilder } from '@/features/commercial/components/CustomExperienceBuilder';
 import { PlansShowcaseSection } from '@/features/commercial/components/PlansShowcaseSection';
-import {
-  createVerifiedQuote,
-  formatCop,
-  listCommercialAddons,
-  listCommercialPackages,
-  type CommercialPackage,
-} from '@/features/commercial/api/commercialApi';
+import { listCommercialPackages } from '@/features/commercial/api/commercialApi';
 import { usePageSeo } from '@/lib/seo';
-
-function formatStorageLabel(bytes: number): string {
-  if (bytes >= 1073741824) {
-    const gb = bytes / 1073741824;
-    return `${Number.isInteger(gb) ? gb : gb.toFixed(1)} GB para fotos y recuerdos`;
-  }
-  const mb = Math.round(bytes / 1048576);
-  return `${mb} MB de almacenamiento`;
-}
 
 const FAQS = [
   {
@@ -89,7 +66,7 @@ const FAQS = [
   },
   {
     q: '¿Cómo puedo contratar?',
-    a: 'Calcula tu propuesta en el cotizador de esta página, descarga tu resumen en PDF si lo deseas y envíanos un mensaje por WhatsApp. Confirmamos la disponibilidad de tu fecha y apartamos tu evento con un anticipo por transferencia bancaria, Nequi o Daviplata.',
+    a: 'Elige el paquete o los servicios a medida que prefieras en esta página y envíanos un mensaje por WhatsApp. Confirmamos la disponibilidad de tu fecha y apartamos tu evento con un anticipo por transferencia bancaria, Nequi o Daviplata.',
   },
   {
     q: '¿Cómo solicito soporte si necesito ayuda?',
@@ -111,150 +88,10 @@ export function HomePage() {
     queryFn: () => listCommercialPackages(false),
   });
 
-  const addonsQuery = useQuery({
-    queryKey: ['commercial', 'addons', 'public'],
-    queryFn: listCommercialAddons,
-  });
-
-  const [searchParams] = useSearchParams();
-  const pkgParam = searchParams.get('pkg');
-
   const packages = packagesQuery.data ?? [];
-  const addons = addonsQuery.data ?? [];
 
-  const [selectedPkgId, setSelectedPkgId] = useState('');
-  const [selectedAddons, setSelectedAddons] = useState<string[]>([]);
-  const [eventType, setEventType] = useState('wedding');
-  const [eventDate, setEventDate] = useState('');
-  const [guestCount, setGuestCount] = useState(120);
-  const [contactName, setContactName] = useState('');
-  const [contactPhone, setContactPhone] = useState('');
-  const [appliedPromo, setAppliedPromo] = useState<{
-    code: string;
-    discountCop: number;
-    extraBenefit: string;
-  } | null>(null);
-  const [quoteResult, setQuoteResult] = useState<{
-    quoteCode: string;
-    packageName: string;
-    totalCop: number;
-  } | null>(null);
-  const [quoteError, setQuoteError] = useState<string | null>(null);
-  const [submittingQuote, setSubmittingQuote] = useState(false);
-
-  useEffect(() => {
-    if (!selectedPkgId && packages.length > 0) {
-      const preferred =
-        (pkgParam ? packages.find((p) => p.code === pkgParam) : undefined) ??
-        packages.find((p) => p.code === 'experience') ??
-        packages[0];
-      setSelectedPkgId(preferred.id);
-    }
-  }, [packages, selectedPkgId, pkgParam]);
-
-  const activePkg = packages.find((p) => p.id === selectedPkgId);
-  const resolveDisplayPlan = (pkg: CommercialPackage) => {
-    const spec = RESTRUCTURED_PLANS[pkg.code as PlanCode];
-    const isLegacyName = ['essential', 'memories', 'experience', 'signature'].includes(
-      pkg.name.toLowerCase(),
-    );
-    return {
-      name: spec && isLegacyName ? spec.displayName : pkg.name,
-      priceCop: spec && isLegacyName ? spec.priceCop : pkg.price_cop,
-      tagline: spec?.tagline ?? pkg.tagline,
-      idealFor: spec?.idealFor ?? '',
-      maxGuests: spec && isLegacyName ? spec.maxGuests : pkg.max_guests,
-      storageLabel: spec
-        ? spec.storageGb >= 1
-          ? `${spec.storageGb} GB para fotos`
-          : 'Fotos de portada'
-        : formatStorageLabel(pkg.storage_quota_bytes),
-      galleryDays: spec?.galleryDaysAfterEvent ?? 0,
-      validityDays: spec?.invitationValidityDays ?? pkg.validity_days,
-      deliveryHours: spec?.deliveryHours ?? '24 a 48 horas hábiles',
-      adjustmentRounds: spec?.adjustmentRounds ?? 2,
-      features: spec?.features ?? pkg.features ?? [],
-      recommended: pkg.code === 'experience',
-    };
-  };
-
-  const addonsSum = addons
-    .filter((a) => selectedAddons.includes(a.id))
-    .reduce((acc, a) => acc + a.price_cop, 0);
-  const activePlanDisplay = activePkg ? resolveDisplayPlan(activePkg) : null;
-  const estimatedTotal = Math.max(
-    0,
-    (activePlanDisplay?.priceCop ?? 0) + addonsSum - (appliedPromo?.discountCop ?? 0),
-  );
-
-  const toggleAddon = (id: string) => {
-    setSelectedAddons((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id],
-    );
-  };
-
-  const handleQuoteSubmit = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!selectedPkgId) return;
-    setSubmittingQuote(true);
-    setQuoteError(null);
-    try {
-      const res = await createVerifiedQuote({
-        packageId: selectedPkgId,
-        addonIds: selectedAddons,
-        eventType,
-        eventDate: eventDate || null,
-        guestCount,
-        contactName,
-        contactPhone,
-        discountCop: appliedPromo?.discountCop ?? 0,
-      });
-      setQuoteResult({
-        quoteCode: res.quote.quote_code,
-        packageName: res.package_name,
-        totalCop: res.total_cop,
-      });
-    } catch (err) {
-      setQuoteError(
-        err instanceof Error ? err.message : 'No fue posible registrar la cotización.',
-      );
-    } finally {
-      setSubmittingQuote(false);
-    }
-  };
-
-  const downloadQuotePdf = () => {
-    if (!quoteResult) return;
-    const doc = new jsPDF();
-    doc.setFontSize(20);
-    doc.text('AUREVIA · Propuesta Comercial', 20, 24);
-    doc.setFontSize(11);
-    doc.text(`Código de Cotización: ${quoteResult.quoteCode}`, 20, 36);
-    doc.text(`Cliente: ${contactName || 'Por definir'}`, 20, 44);
-    doc.text(`Teléfono: ${contactPhone || 'Por definir'}`, 20, 52);
-    doc.text(`Tipo de evento: ${eventType} · Invitados estimados: ${guestCount}`, 20, 60);
-    doc.text(`Paquete seleccionado: ${quoteResult.packageName}`, 20, 72);
-    if (selectedAddons.length > 0) {
-      const names = addons
-        .filter((a) => selectedAddons.includes(a.id))
-        .map((a) => a.name)
-        .join(', ');
-      doc.text(`Servicios adicionales: ${names}`, 20, 80, { maxWidth: 170 });
-    }
-    doc.setFontSize(14);
-    doc.text(`Inversión Total: ${formatCop(quoteResult.totalCop)}`, 20, 102);
-    doc.setFontSize(9);
-    doc.text(
-      'Propuesta informativa sujeta a disponibilidad de fecha y confirmación de anticipo.',
-      20,
-      116,
-    );
-    doc.save(`Cotizacion-${quoteResult.quoteCode}.pdf`);
-  };
-
-  const whatsappText = quoteResult
-    ? `Hola AUREVIA, generé la cotización ${quoteResult.quoteCode} para mi evento (${eventType}, ${guestCount} invitados) con el paquete ${quoteResult.packageName} por ${formatCop(quoteResult.totalCop)}. Quisiera confirmar disponibilidad.`
-    : `Hola AUREVIA, me interesa conocer más sobre las invitaciones y experiencias para mi celebración.`;
+  const whatsappText =
+    'Hola AUREVIA, me interesa conocer más sobre las invitaciones y experiencias para mi celebración.';
   const whatsappUrl = `https://wa.me/573000000000?text=${encodeURIComponent(whatsappText)}`;
 
   return (
@@ -272,9 +109,6 @@ export function HomePage() {
             </a>
             <a href="#servicios-personalizados" className="transition hover:text-[#193B32]">
               Servicios a Medida
-            </a>
-            <a href="#cotizador" className="transition hover:text-[#193B32]">
-              Cotizar
             </a>
             <a href="#preguntas" className="transition hover:text-[#193B32]">
               Preguntas
@@ -314,7 +148,6 @@ export function HomePage() {
             <nav className="flex flex-col gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#193B32]">
               <a href="#paquetes" onClick={() => setMobileMenuOpen(false)}>Planes y Precios</a>
               <a href="#servicios-personalizados" onClick={() => setMobileMenuOpen(false)}>Servicios a Medida</a>
-              <a href="#cotizador" onClick={() => setMobileMenuOpen(false)}>Cotizar</a>
               <a href="#preguntas" onClick={() => setMobileMenuOpen(false)}>Preguntas</a>
               <Link
                 to="/experiencias"
@@ -428,219 +261,11 @@ export function HomePage() {
 
       {/* Paquetes Comerciales (Precios desde Base de Datos) */}
       <section id="paquetes" className="mx-auto max-w-6xl px-5 py-20 space-y-14">
-        <PlansShowcaseSection
-          packages={packages}
-          onSelectPackageForQuote={(id) => setSelectedPkgId(id)}
-        />
+        <PlansShowcaseSection packages={packages} />
 
         {/* Crea tu propia experiencia (Servicios Independientes) */}
         <div id="servicios-personalizados" className="pt-4">
-          <CustomExperienceBuilder
-            onSelectRecommendedPackage={(code) => {
-              const target = packages.find((p) => p.code === code);
-              if (target) setSelectedPkgId(target.id);
-            }}
-            onPromoApplied={setAppliedPromo}
-          />
-        </div>
-
-        <p className="text-center text-xs text-[#585E58]">
-          ¿Tienes más invitados o necesitas más espacio? Puedes ampliar la capacidad fácilmente en el cotizador de abajo.
-        </p>
-      </section>
-
-      {/* Cotizador Interactivo */}
-      <section id="cotizador" className="relative overflow-hidden border-y border-[#EDE5D8] bg-[#EDE5D8]/45 py-20">
-        <GoldenBokeh count={4} tone="warm" />
-        <div className="relative z-10 mx-auto max-w-4xl px-5">
-          <RevealOnScroll variant="scale-subtle">
-            <div className="rounded-[2rem] border border-[#EDE5D8] bg-[#FDFCF9] p-7 shadow-luxury sm:p-10">
-              <div className="text-center">
-                <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-                  Cotizador en Línea
-                </p>
-                <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32] sm:text-4xl">
-                  Calcula el valor para tu evento
-                </h2>
-                <p className="mx-auto mt-2 max-w-lg text-xs leading-relaxed text-[#585E58]">
-                  Selecciona tu celebración y recibe al instante tu propuesta en PDF lista para compartir por WhatsApp.
-                </p>
-              </div>
-
-              <form onSubmit={handleQuoteSubmit} className="mt-8 grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                    Tipo de celebración
-                  </label>
-                  <select
-                    value={eventType}
-                    onChange={(e) => setEventType(e.target.value)}
-                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                  >
-                    <option value="wedding">Boda</option>
-                    <option value="quinceanera">Mis XV Años</option>
-                    <option value="birthday_vip">Cumpleaños / Aniversario</option>
-                    <option value="corporate">Evento Empresarial</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                    Plan elegido
-                  </label>
-                  <select
-                    value={selectedPkgId}
-                    onChange={(e) => setSelectedPkgId(e.target.value)}
-                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                  >
-                    {packages.map((p) => {
-                      const dp = resolveDisplayPlan(p);
-                      return (
-                        <option key={p.id} value={p.id}>
-                          {dp.name} — {formatCop(dp.priceCop)}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                    Fecha aproximada del evento
-                  </label>
-                  <input
-                    type="date"
-                    value={eventDate}
-                    onChange={(e) => setEventDate(e.target.value)}
-                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                    ¿Cuántos invitados esperas?
-                  </label>
-                  <input
-                    type="number"
-                    min={10}
-                    max={2000}
-                    value={guestCount}
-                    onChange={(e) => setGuestCount(Number(e.target.value))}
-                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                    Tu nombre *
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={contactName}
-                    onChange={(e) => setContactName(e.target.value)}
-                    placeholder="Ej. Valeria Gómez"
-                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-semibold text-[#202320]">
-                    Tu número de WhatsApp *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    value={contactPhone}
-                    onChange={(e) => setContactPhone(e.target.value)}
-                    placeholder="Ej. +57 300 123 4567"
-                    className="w-full rounded-xl border border-[#EDE5D8] bg-white px-3.5 py-2.5 text-sm"
-                  />
-                </div>
-
-                {addons.length > 0 && (
-                  <div className="sm:col-span-2">
-                    <p className="mb-2 text-xs font-semibold text-[#202320]">
-                      Opciones adicionales (si las necesitas):
-                    </p>
-                    <div className="grid gap-2 sm:grid-cols-2">
-                      {addons.map((a) => {
-                        const active = selectedAddons.includes(a.id);
-                        return (
-                          <button
-                            key={a.id}
-                            type="button"
-                            onClick={() => toggleAddon(a.id)}
-                            className={`flex items-center justify-between gap-2 rounded-xl border px-3.5 py-2.5 text-left text-xs transition ${
-                              active
-                                ? 'border-[#193B32] bg-[#193B32]/5 font-semibold text-[#193B32]'
-                                : 'border-[#EDE5D8] bg-white text-[#585E58]'
-                            }`}
-                          >
-                            <span>{a.name}</span>
-                            <span className="shrink-0 font-mono font-bold">
-                              +{formatCop(a.price_cop)}
-                            </span>
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex flex-wrap items-center justify-between gap-4 border-t border-[#EDE5D8] pt-5 sm:col-span-2">
-                  <div>
-                    <p className="text-[11px] uppercase tracking-wider text-[#585E58]">
-                      Inversión Total Estimada
-                    </p>
-                    <p className="font-serif text-3xl font-semibold text-[#193B32]">
-                      {formatCop(estimatedTotal)}
-                    </p>
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submittingQuote}
-                    className="rounded-full bg-[#193B32] px-7 py-3 text-xs font-semibold uppercase tracking-wider text-[#FAF8F3] transition hover:-translate-y-0.5 hover:bg-[#235044] disabled:opacity-60"
-                  >
-                    {submittingQuote ? 'Calculando propuesta...' : 'Crear mi Cotización'}
-                  </button>
-                </div>
-              </form>
-
-              {quoteError && (
-                <p className="mt-4 text-xs font-semibold text-rose-700">{quoteError}</p>
-              )}
-
-              {quoteResult && (
-                <div className="mt-6 rounded-2xl border border-[#193B32]/25 bg-[#EDE5D8]/50 p-5">
-                  <p className="text-xs font-semibold text-[#193B32]">
-                    Propuesta lista: <strong>{quoteResult.quoteCode}</strong> · Total:{' '}
-                    <strong>{formatCop(quoteResult.totalCop)}</strong>
-                  </p>
-                  <div className="mt-3 flex flex-wrap gap-3">
-                    <button
-                      type="button"
-                      onClick={downloadQuotePdf}
-                      className="inline-flex items-center gap-1.5 rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3]"
-                    >
-                      <FileDown className="h-3.5 w-3.5" />
-                      Descargar Propuesta en PDF
-                    </button>
-                    <a
-                      href={whatsappUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-[#193B32] bg-white px-4 py-2 text-xs font-semibold text-[#193B32]"
-                    >
-                      <MessageCircle className="h-3.5 w-3.5" />
-                      Enviar por WhatsApp
-                    </a>
-                  </div>
-                </div>
-              )}
-            </div>
-          </RevealOnScroll>
+          <CustomExperienceBuilder />
         </div>
       </section>
 

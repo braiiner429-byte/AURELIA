@@ -11,7 +11,7 @@ import { formatCop } from '@/features/commercial/api/commercialApi';
 
 interface CustomExperienceBuilderProps {
   planPricesOverride?: Partial<Record<PlanCode, number>>;
-  onSelectRecommendedPackage: (code: PlanCode) => void;
+  onSelectRecommendedPackage?: (code: PlanCode) => void;
   onPromoApplied?: (promo: { code: string; discountCop: number; extraBenefit: string } | null) => void;
 }
 
@@ -186,8 +186,8 @@ export function CustomExperienceBuilder({
             </p>
           </div>
           <a
-            href="#cotizador"
-            onClick={() => onSelectRecommendedPackage(betterPlan.plan.code)}
+            href="#paquetes"
+            onClick={() => onSelectRecommendedPackage?.(betterPlan.plan.code)}
             className="rounded-full bg-[#B99A61] px-4 py-2 text-xs font-bold text-[#193B32] transition hover:bg-[#FAF8F3]"
           >
             Elegir paquete {betterPlan.plan.displayName}

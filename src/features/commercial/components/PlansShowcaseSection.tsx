@@ -173,7 +173,7 @@ function GuidedBenefitIllustration({ plan }: { plan: StructuredPlanSpec }) {
 
 interface PlansShowcaseSectionProps {
   packages: CommercialPackage[];
-  onSelectPackageForQuote: (packageId: string) => void;
+  onSelectPackageForQuote?: (packageId: string) => void;
 }
 
 export function PlansShowcaseSection({
@@ -290,8 +290,12 @@ export function PlansShowcaseSection({
                     Conocer todos los beneficios
                   </button>
                   <a
-                    href="#cotizador"
-                    onClick={() => onSelectPackageForQuote(pkgId)}
+                    href={`https://wa.me/573000000000?text=${encodeURIComponent(
+                      `Hola AUREVIA, quiero solicitar cotización del paquete ${spec.displayName}.`,
+                    )}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    onClick={() => onSelectPackageForQuote?.(pkgId)}
                     className="block pt-1 text-center text-[11px] font-semibold underline underline-offset-4 opacity-80 hover:opacity-100"
                   >
                     Solicitar cotización
@@ -360,8 +364,12 @@ export function PlansShowcaseSection({
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
               <a
-                href="#cotizador"
-                onClick={() => onSelectPackageForQuote(expanded.pkgId)}
+                href={`https://wa.me/573000000000?text=${encodeURIComponent(
+                  `Hola AUREVIA, quiero solicitar cotización del paquete ${expanded.spec.displayName}.`,
+                )}`}
+                target="_blank"
+                rel="noreferrer"
+                onClick={() => onSelectPackageForQuote?.(expanded.pkgId)}
                 className="inline-flex items-center gap-2 rounded-full border border-[#193B32]/30 bg-[#FAF8F3] px-5 py-3 text-xs font-semibold text-[#193B32] transition hover:bg-[#EDE5D8]"
               >
                 {expanded.spec.secondaryCtaLabel}
