@@ -31,6 +31,15 @@ interface EventGalleryProps {
   onExploreAll?: () => void;
 }
 
+function isLightHex(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 165;
+}
+
 export function EventGallery({
   config,
   signedUrls,
@@ -43,6 +52,7 @@ export function EventGallery({
   onExploreAll,
 }: EventGalleryProps) {
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
+  const primaryTextContrast = isLightHex(config.theme.primaryColor) ? '#101412' : '#FAF8F3';
 
   const configItems: EditorialGalleryItem[] = config.galleryPhotos
     .map((p) => ({
@@ -53,7 +63,13 @@ export function EventGallery({
     }))
     .filter((p) => Boolean(p.url));
 
-  const items = livePhotos && livePhotos.length > 0 ? [...livePhotos, ...configItems] : configItems;
+  const merged = livePhotos && livePhotos.length > 0 ? [...livePhotos, ...configItems] : configItems;
+  const seenIds = new Set<string>();
+  const items = merged.filter((item) => {
+    if (seenIds.has(item.id)) return false;
+    seenIds.add(item.id);
+    return true;
+  });
   const visibleItems = items.slice(0, 9);
   const selectedItem = selectedIndex !== null ? visibleItems[selectedIndex] : null;
 
@@ -112,8 +128,8 @@ export function EventGallery({
             <button
               type="button"
               onClick={onOpenCamera}
-              className="mt-4 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold tracking-wide text-[#FAF8F3] shadow-sm transition hover:opacity-90"
-              style={{ backgroundColor: 'var(--ev-primary)' }}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold tracking-wide shadow-sm transition hover:opacity-90"
+              style={{ backgroundColor: 'var(--ev-primary)', color: primaryTextContrast }}
             >
               <Camera className="h-3.5 w-3.5" />
               Compartir mi primer recuerdo
@@ -165,8 +181,8 @@ export function EventGallery({
           <button
             type="button"
             onClick={onOpenCamera}
-            className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold tracking-wide text-[#FAF8F3] shadow-sm transition hover:opacity-90"
-            style={{ backgroundColor: 'var(--ev-primary)' }}
+            className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold tracking-wide shadow-sm transition hover:opacity-90"
+            style={{ backgroundColor: 'var(--ev-primary)', color: primaryTextContrast }}
           >
             <Camera className="h-3.5 w-3.5" />
             Comparte tu momento
@@ -174,8 +190,8 @@ export function EventGallery({
         ) : slug ? (
           <Link
             to={`/${slug}/fotos${guestToken ? `?t=${guestToken}` : ''}`}
-            className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold tracking-wide text-[#FAF8F3] shadow-sm transition hover:opacity-90"
-            style={{ backgroundColor: 'var(--ev-primary)' }}
+            className="inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold tracking-wide shadow-sm transition hover:opacity-90"
+            style={{ backgroundColor: 'var(--ev-primary)', color: primaryTextContrast }}
           >
             <Camera className="h-3.5 w-3.5" />
             Comparte tu momento

@@ -2,6 +2,13 @@ import { z } from 'zod';
 import type { EventRecord, EventType } from './event.types';
 
 export type TemplateId = 'luxury_classic' | 'royal_emerald' | 'golden_night' | 'xv_glam';
+export type TemplateCategory =
+  | 'wedding'
+  | 'quinceanera'
+  | 'birthday_vip'
+  | 'baby_shower'
+  | 'graduation'
+  | 'corporate';
 export type AnimationStyle = 'none' | 'subtle_fade' | 'editorial_reveal' | 'gold_shimmer';
 export type SectionId =
   | 'cover'
@@ -283,6 +290,35 @@ export const closingSectionSchema = z.object({
   photoPath: z.string().nullable().default(null),
 });
 
+export const categoryMetaSchema = z.object({
+  babyName: z.string().max(100).optional(),
+  parentsNames: z.string().max(140).optional(),
+  activitiesNote: z.string().max(260).optional(),
+  graduateName: z.string().max(120).optional(),
+  degreeOrAchievement: z.string().max(140).optional(),
+  institutionName: z.string().max(140).optional(),
+  familyDedication: z.string().max(300).optional(),
+  companyName: z.string().max(140).optional(),
+  ctaLabel: z.string().max(60).optional(),
+  ctaUrl: z.string().max(240).optional(),
+  officialWebsite: z.string().max(240).optional(),
+  contactEmail: z.string().max(120).optional(),
+  materialsNote: z.string().max(240).optional(),
+  sponsors: z.array(z.string().max(80)).max(12).optional(),
+  speakers: z
+    .array(
+      z.object({
+        name: z.string().max(80),
+        role: z.string().max(100),
+        topic: z.string().max(140).optional(),
+      }),
+    )
+    .max(12)
+    .optional(),
+});
+
+export type CategoryMetaConfig = z.infer<typeof categoryMetaSchema>;
+
 export const invitationConfigSchema = z.object({
   templateId: z.enum(['luxury_classic', 'royal_emerald', 'golden_night', 'xv_glam']),
   honorees: z.string().trim().min(2, 'Ingresa el nombre de los homenajeados').max(120),
@@ -332,8 +368,21 @@ export const invitationConfigSchema = z.object({
       'modern_pearl',
       'burgundy_prestige',
       'botanical_essence',
+      'sweet_bloom',
+      'little_dream',
+      'modern_baby',
+      'golden_achievement',
+      'future_motion',
+      'academic_prestige',
+      'executive_black',
+      'business_pulse',
+      'modern_summit',
     ])
     .optional(),
+  templateCategory: z
+    .enum(['wedding', 'quinceanera', 'birthday_vip', 'baby_shower', 'graduation', 'corporate'])
+    .optional(),
+  categoryMeta: categoryMetaSchema.optional(),
   identity: identityConfigSchema.optional(),
   motion: motionConfigSchema.optional(),
   audio: audioConfigSchema.optional(),
@@ -579,6 +628,8 @@ export function createDefaultInvitationConfig(
         : templateId === 'golden_night'
           ? 'golden_night'
           : 'romantic_ivory'),
+    templateCategory: overrides?.templateCategory,
+    categoryMeta: overrides?.categoryMeta,
     identity: overrides?.identity ?? identityConfigSchema.parse({}),
     motion: overrides?.motion ?? motionConfigSchema.parse({}),
     audio: overrides?.audio ?? audioConfigSchema.parse({}),

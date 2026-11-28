@@ -298,25 +298,167 @@ export function EventVisualEditor({
                 />
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-semibold uppercase tracking-wider text-emeraldDeep">
-                    Tipo de Evento
+                    Categoría / Tipo de Evento
                   </label>
                   <select
-                    value={config.eventType}
-                    onChange={(e) =>
+                    value={config.templateCategory ?? config.eventType}
+                    onChange={(e) => {
+                      const val = e.target.value as NonNullable<InvitationConfig['templateCategory']>;
+                      const dbType =
+                        val === 'baby_shower' || val === 'graduation' ? 'other' : val;
                       onChange({
                         ...config,
-                        eventType: e.target.value as InvitationConfig['eventType'],
-                      })
-                    }
+                        templateCategory: val,
+                        eventType: dbType,
+                      });
+                    }}
                     className="w-full rounded-xl border border-champagne/40 bg-ivory-soft px-3 py-2.5 text-sm"
                   >
                     <option value="wedding">Boda</option>
                     <option value="quinceanera">XV Años</option>
                     <option value="birthday_vip">Cumpleaños VIP</option>
+                    <option value="baby_shower">Baby Shower</option>
+                    <option value="graduation">Graduación</option>
                     <option value="corporate">Corporativo</option>
-                    <option value="other">Otro</option>
                   </select>
                 </div>
+                {(config.templateCategory === 'baby_shower' ||
+                  config.templateCategory === 'graduation' ||
+                  config.templateCategory === 'corporate') && (
+                  <div className="space-y-3 rounded-2xl border border-champagne/35 bg-ivory-soft p-4 sm:col-span-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-emeraldDeep">
+                      Detalles Editables de Categoría
+                    </p>
+                    {config.templateCategory === 'baby_shower' && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Input
+                          label="Nombre del Bebé"
+                          value={config.categoryMeta?.babyName ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: { ...config.categoryMeta, babyName: e.target.value },
+                            })
+                          }
+                        />
+                        <Input
+                          label="Padres o Anfitriones"
+                          value={config.categoryMeta?.parentsNames ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: { ...config.categoryMeta, parentsNames: e.target.value },
+                            })
+                          }
+                        />
+                        <div className="sm:col-span-2">
+                          <Input
+                            label="Actividades del Baby Shower"
+                            value={config.categoryMeta?.activitiesNote ?? ''}
+                            onChange={(e) =>
+                              onChange({
+                                ...config,
+                                categoryMeta: { ...config.categoryMeta, activitiesNote: e.target.value },
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {config.templateCategory === 'graduation' && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Input
+                          label="Carrera o Logro"
+                          value={config.categoryMeta?.degreeOrAchievement ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: {
+                                ...config.categoryMeta,
+                                degreeOrAchievement: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                        <Input
+                          label="Institución"
+                          value={config.categoryMeta?.institutionName ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: {
+                                ...config.categoryMeta,
+                                institutionName: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                        <div className="sm:col-span-2">
+                          <Input
+                            label="Dedicatoria Familiar"
+                            value={config.categoryMeta?.familyDedication ?? ''}
+                            onChange={(e) =>
+                              onChange({
+                                ...config,
+                                categoryMeta: {
+                                  ...config.categoryMeta,
+                                  familyDedication: e.target.value,
+                                },
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {config.templateCategory === 'corporate' && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Input
+                          label="Empresa Organizadora"
+                          value={config.categoryMeta?.companyName ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: { ...config.categoryMeta, companyName: e.target.value },
+                            })
+                          }
+                        />
+                        <Input
+                          label="Texto del Botón Principal (CTA)"
+                          value={config.categoryMeta?.ctaLabel ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: { ...config.categoryMeta, ctaLabel: e.target.value },
+                            })
+                          }
+                        />
+                        <Input
+                          label="Correo de Contacto"
+                          value={config.categoryMeta?.contactEmail ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: { ...config.categoryMeta, contactEmail: e.target.value },
+                            })
+                          }
+                        />
+                        <Input
+                          label="Sitio Web Oficial"
+                          value={config.categoryMeta?.officialWebsite ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: {
+                                ...config.categoryMeta,
+                                officialWebsite: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
                 <Input
                   label="Fecha y Hora"
                   type="datetime-local"

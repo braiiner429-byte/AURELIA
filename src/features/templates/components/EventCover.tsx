@@ -10,6 +10,15 @@ interface EventCoverProps {
   onOpenGallery?: () => void;
 }
 
+function isLightHex(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (r * 299 + g * 587 + b * 114) / 1000 > 165;
+}
+
 export function EventCover({
   config,
   signedUrls,
@@ -17,6 +26,7 @@ export function EventCover({
   onOpenCamera,
   onOpenGallery,
 }: EventCoverProps) {
+  const buttonTextContrast = isLightHex(config.theme.primaryColor) ? '#101412' : '#FAF8F3';
   const heroUrl = config.heroPhotoPath
     ? signedUrls[config.heroPhotoPath] ||
       (config.heroPhotoPath.startsWith('/') || config.heroPhotoPath.startsWith('http')
@@ -152,8 +162,8 @@ export function EventCover({
             <button
               type="button"
               onClick={onOpenCamera}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF8F3] shadow-md transition hover:opacity-90"
-              style={{ backgroundColor: 'var(--ev-primary)' }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] shadow-md transition hover:opacity-90"
+              style={{ backgroundColor: 'var(--ev-primary)', color: buttonTextContrast }}
             >
               <Camera className="h-4 w-4" />
               Tomar una foto

@@ -14,7 +14,14 @@ import { Button } from '@/components/ui/Button';
 import { uploadPrivateAudioAsset } from '@/features/events/api/eventsApi';
 import { INTRO_CATALOG } from '@/features/templates/components/EventIntroOverlay';
 import { audioManager } from '@/lib/audioManager';
-import { UNIVERSAL_STYLE_LIST, type StylePresetId } from '@/lib/stylePresets';
+import {
+  getPresetsByCategory,
+  STYLE_CATEGORY_LABELS,
+  type StyleCategoryGroup,
+  type StylePresetId,
+  UNIVERSAL_STYLE_LIST,
+} from '@/lib/stylePresets';
+import { getShowcaseByPreset } from '@/features/templates/data/newCategoryTemplates';
 import type { InvitationConfig } from '@/types/template.types';
 
 /* ─────────────────────────────────────────────────────────────────────────────
@@ -35,13 +42,23 @@ export function UniversalStylePanel({
     backgroundPattern: 'solid',
   };
 
+  const [selectedCategory, setSelectedCategory] = useState<StyleCategoryGroup>(() => {
+    const current = UNIVERSAL_STYLE_LIST.find((p) => p.id === config.stylePresetId);
+    return current?.categoryGroup ?? 'baby_shower';
+  });
+
+  const categoryPresets = getPresetsByCategory(selectedCategory);
+
   const applyPreset = (presetId: StylePresetId) => {
     const preset = UNIVERSAL_STYLE_LIST.find((p) => p.id === presetId);
     if (!preset) return;
+    const showcase = getShowcaseByPreset(presetId);
     onChange({
       ...config,
       stylePresetId: preset.id,
       templateId: preset.baseTemplateId,
+      templateCategory: preset.templateCategory,
+      categoryMeta: config.categoryMeta ?? showcase?.config.categoryMeta,
       theme: { ...preset.theme },
       identity: { ...preset.identity },
       motion: {
@@ -70,13 +87,31 @@ export function UniversalStylePanel({
 
   return (
     <div className="space-y-6">
-      <div>
-        <p className="mb-2 flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emeraldDeep">
+      <div className="space-y-3">
+        <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-emeraldDeep">
           <Palette className="h-3.5 w-3.5 text-champagne-dark" />
-          Estilos Visuales Universales (8 Colecciones)
+          Estilos y Plantillas por Categoría ({UNIVERSAL_STYLE_LIST.length} Colecciones)
         </p>
+
+        <div className="flex flex-wrap gap-1.5">
+          {(['baby_shower', 'graduation', 'corporate', 'wedding_xv'] as const).map((group) => (
+            <button
+              key={group}
+              type="button"
+              onClick={() => setSelectedCategory(group)}
+              className={`rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition ${
+                selectedCategory === group
+                  ? 'bg-emeraldDeep text-ivory shadow-sm'
+                  : 'border border-champagne/35 bg-ivory-soft text-emeraldDeep hover:border-champagne'
+              }`}
+            >
+              {STYLE_CATEGORY_LABELS[group]}
+            </button>
+          ))}
+        </div>
+
         <div className="grid gap-2.5 sm:grid-cols-2">
-          {UNIVERSAL_STYLE_LIST.map((preset) => {
+          {categoryPresets.map((preset) => {
             const active = config.stylePresetId === preset.id;
             return (
               <button

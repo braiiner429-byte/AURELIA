@@ -13,6 +13,8 @@ import {
   type InvitationConfig,
   type TemplateId,
 } from '@/types/template.types';
+import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets';
+import { getShowcaseByPreset } from '@/features/templates/data/newCategoryTemplates';
 
 export interface EventAssetWithUrl extends EventAssetRecord {
   signedUrl: string | null;
@@ -69,16 +71,45 @@ export async function createEvent(
   themeConfig: ThemeConfig,
   enabledModules: EnabledModules,
   templateId: TemplateId = 'luxury_classic',
+  stylePresetId?: StylePresetId,
 ): Promise<EventRecord> {
   const supabase = getSupabaseClient();
   const isoDate = values.event_date ? new Date(values.event_date).toISOString() : null;
-  const initialDraft = createDefaultInvitationConfig(templateId, {
+  const preset = stylePresetId ? UNIVERSAL_STYLE_PRESETS[stylePresetId] : undefined;
+  const showcase = stylePresetId ? getShowcaseByPreset(stylePresetId) : undefined;
+  const effectiveTemplateId = preset?.baseTemplateId ?? templateId;
+  const initialDraft = createDefaultInvitationConfig(effectiveTemplateId, {
     title: values.title,
     subtitle: values.subtitle,
     honorees: values.title,
     eventType: values.event_type,
     eventDate: isoDate,
     timezone: values.timezone,
+    stylePresetId: preset?.id,
+    templateCategory: preset?.templateCategory,
+    categoryMeta: showcase?.config.categoryMeta,
+    theme: preset ? { ...preset.theme } : undefined,
+    identity: preset ? { ...preset.identity } : undefined,
+    motion: preset
+      ? {
+          introType: preset.recommendedMotion.introType,
+          introFirstVisitOnly: true,
+          introDurationMs: 2600,
+          introHeadline: values.title,
+          titleReveal: 'fade',
+          photoMotion: 'soft_zoom',
+          particlesEnabled: preset.recommendedMotion.particlesType !== 'none',
+          particlesType: preset.recommendedMotion.particlesType,
+          particlesDensity: 'medium',
+          lightingEffect: preset.recommendedMotion.lightingEffect,
+          lightingColor: preset.recommendedMotion.lightingColor,
+          lightingIntensity: 'soft',
+          sectionTransition: 'fade',
+          buttonAnimation: 'lift',
+          confettiEnabled: true,
+          parallaxEnabled: false,
+        }
+      : undefined,
     location: {
       venueName: values.venue_name,
       address: values.venue_address,

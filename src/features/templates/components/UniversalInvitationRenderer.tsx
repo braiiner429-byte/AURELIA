@@ -28,6 +28,7 @@ import { EventAssistantWidget, type AssistantModuleTarget } from './EventAssista
 import { IntegratedExperiencesHub } from './IntegratedExperiencesHub';
 import { InvitationBottomNav, type IntegratedNavSection } from './InvitationBottomNav';
 import { XvGlamInvitationView } from './XvGlamInvitationView';
+import { CategoryAtmosphereBackdrop, CategoryHighlightSection } from './CategoryDecorations';
 import { PhotoBoothExperience } from '@/features/photo-live/components/PhotoBoothExperience';
 import type { PhotoFrameDefinition } from '@/features/photo-live/types';
 import type { ComposedPhotoResult } from '@/features/photo-live/photoComposer';
@@ -234,7 +235,12 @@ export function UniversalInvitationRenderer({
         content = <EventCountdown config={config} />;
         break;
       case 'message':
-        content = <EventMessage config={config} />;
+        content = (
+          <>
+            <EventMessage config={config} />
+            <CategoryHighlightSection config={config} />
+          </>
+        );
         break;
       case 'location':
         content = <EventLocation config={config} />;
@@ -365,6 +371,7 @@ export function UniversalInvitationRenderer({
       )}
 
       <div className="relative z-10">
+        <CategoryAtmosphereBackdrop config={config} />
         {(config.templateId === 'royal_emerald' || config.identity?.ornamentStyle === 'botanical') && (
           <div
             className="pointer-events-none flex justify-between px-4 pt-3 opacity-50"

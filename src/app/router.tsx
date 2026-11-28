@@ -48,6 +48,11 @@ const DemoFrameStudioPage = lazy(() =>
     default: m.DemoFrameStudioPage,
   })),
 );
+const NewCategoriesShowroomPage = lazy(() =>
+  import('@/features/demo/NewCategoriesShowroomPage').then((m) => ({
+    default: m.NewCategoriesShowroomPage,
+  })),
+);
 const PublicEventGatePage = lazy(() =>
   import('@/features/public/PublicEventGatePage').then((m) => ({ default: m.PublicEventGatePage })),
 );
@@ -279,6 +284,38 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <DemoFrameStudioPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/templates/new-categories',
+    element: (
+      <RouteLoader>
+        <NewCategoriesShowroomPage defaultCategory="all" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/baby-shower',
+    element: (
+      <RouteLoader>
+        <NewCategoriesShowroomPage defaultCategory="baby_shower" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/graduacion',
+    element: (
+      <RouteLoader>
+        <NewCategoriesShowroomPage defaultCategory="graduation" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/corporativo',
+    element: (
+      <RouteLoader>
+        <NewCategoriesShowroomPage defaultCategory="corporate" />
       </RouteLoader>
     ),
   },
