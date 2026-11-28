@@ -29,6 +29,7 @@ import { IntegratedExperiencesHub } from './IntegratedExperiencesHub';
 import { InvitationBottomNav, type IntegratedNavSection } from './InvitationBottomNav';
 import { XvGlamInvitationView } from './XvGlamInvitationView';
 import { CategoryAtmosphereBackdrop, CategoryHighlightSection } from './CategoryDecorations';
+import { InvitationPlayV2Section } from '@/features/play-v2/components/InvitationPlayV2Section';
 import { PhotoBoothExperience } from '@/features/photo-live/components/PhotoBoothExperience';
 import type { PhotoFrameDefinition } from '@/features/photo-live/types';
 import type { ComposedPhotoResult } from '@/features/photo-live/photoComposer';
@@ -399,6 +400,18 @@ export function UniversalInvitationRenderer({
         )}
 
         {effectiveSections.filter((s) => s.enabled).map((s, idx) => renderSection(s.id, idx))}
+
+        {/* Sección Aurevia Play V2 integrada cuando el plan y evento lo habilitan (Sección 18) */}
+        {config.playV2?.enabled &&
+          !config.playV2?.standaloneMode &&
+          config.navigation?.modules?.games !== false && (
+            <InvitationPlayV2Section
+              slug={slug}
+              config={config}
+              guestContext={guestContext}
+              isDraftPreview={isDraftPreview}
+            />
+          )}
 
         {slug && !isDraftPreview && (
           <IntegratedExperiencesHub

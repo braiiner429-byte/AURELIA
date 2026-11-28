@@ -5,6 +5,7 @@
  * Vista Previa (preparación) y Programa en Emisión (ON AIR), más prevención de errores.
  */
 import { useMemo, useState } from 'react';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Camera,
   CheckCircle2,
@@ -29,6 +30,7 @@ import {
   XCircle,
 } from 'lucide-react';
 import type { StylePresetId } from '@/lib/stylePresets';
+import { useAuth } from '@/features/auth/AuthContext';
 import {
   createDefaultPlayV2Config,
   PLAY_V2_DEMO_PROFILES,
@@ -36,6 +38,7 @@ import {
   PLAY_V2_OFFICIAL_ORDER,
   type PlayV2MissionKey,
 } from '../types';
+import { useLocalEventBySlugOrId } from '../localEventStore';
 import { getParticipantGameProgress } from '../playV2LocalEngine';
 import { usePlayV2LocalSession } from '../usePlayV2LocalSession';
 import { resolvePlayV2Theme } from '../themeAdapter';
@@ -60,40 +63,84 @@ function formatElapsed(ms: number): string {
 }
 
 export function PlayV2ControlPage() {
-  const baseConfig = useMemo(() => createDefaultPlayV2Config('Isabella Restrepo'), []);
+  const { eventSlug } = useParams<{ eventSlug?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { isAdminAuthorized } = useAuth();
+
+  const isRealEventRoute = Boolean(eventSlug);
+  const localEvent = useLocalEventBySlugOrId(eventSlug);
+  const effectiveSlug = isRealEventRoute ? eventSlug! : 'xv-isabella';
+  const djTokenParam = searchParams.get('dj') ?? '';
+  const [djKeyInput, setDjKeyInput] = useState('');
+  const [controlBanner, setControlBanner] = useState<string | null>(null);
+
+  const baseConfig = useMemo(() => {
+    if (isRealEventRoute && localEvent?.config.playV2) {
+      return localEvent.config.playV2;
+    }
+    return createDefaultPlayV2Config('Isabella Restrepo');
+  }, [isRealEventRoute, localEvent?.config.playV2]);
+
   const session = usePlayV2LocalSession({
-    slug: 'xv-isabella',
-    eventTitle: 'XV de Isabella',
-    honorees: 'Isabella Restrepo',
-    eventDateLabel: 'Sábado · Noche de Gala',
+    slug: effectiveSlug,
+    eventTitle: isRealEventRoute
+      ? localEvent?.config.title || localEvent?.title || 'Celebración Aurevia'
+      : 'XV de Isabella',
+    honorees: isRealEventRoute
+      ? localEvent?.config.honorees || 'Anfitriones'
+      : 'Isabella Restrepo',
+    eventDateLabel: isRealEventRoute ? 'Operación Oficial' : 'Sábado · Noche de Gala',
     config: baseConfig,
   });
 
   const { state, effectiveElapsedMs, unlockStatus, leaderboard, podiumEvaluation } = session;
 
-  const activePresetId = (state.demoPresetId ?? 'royal_emerald') as StylePresetId;
-  const activeProfile =
-    PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.royal_emerald;
+  const activePresetId = (
+    isRealEventRoute
+      ? localEvent?.config.stylePresetId ?? 'romantic_ivory'
+      : state.demoPresetId ?? 'royal_emerald'
+  ) as StylePresetId;
 
-  const config = useMemo(
-    () => createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag),
-    [activeProfile.honorees, activeProfile.occasionTag],
-  );
+  const activeProfile = useMemo(() => {
+    if (isRealEventRoute && localEvent) {
+      const presetFallback =
+        PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.romantic_ivory;
+      return {
+        presetId: activePresetId,
+        label: localEvent.title,
+        occasionTag: localEvent.config.title || 'Celebración',
+        eventTitle: localEvent.config.honorees || localEvent.title,
+        honorees: localEvent.config.honorees || localEvent.title,
+        monogram: localEvent.config.monogram || presetFallback.monogram,
+        eventDateLabel: 'Cabina Autorizada',
+        heroImageUrl: presetFallback.heroImageUrl,
+      };
+    }
+    return PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.royal_emerald;
+  }, [activePresetId, isRealEventRoute, localEvent]);
 
-  const theme = useMemo(
-    () =>
-      resolvePlayV2Theme(
-        {
-          title: activeProfile.eventTitle,
-          honorees: activeProfile.honorees,
-          monogram: activeProfile.monogram,
-          stylePresetId: activePresetId,
-        },
-        config,
-        activePresetId,
-      ),
-    [activeProfile, activePresetId, config],
-  );
+  const config = useMemo(() => {
+    if (isRealEventRoute && localEvent?.config.playV2) {
+      return localEvent.config.playV2;
+    }
+    return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag);
+  }, [activeProfile.honorees, activeProfile.occasionTag, isRealEventRoute, localEvent?.config.playV2]);
+
+  const theme = useMemo(() => {
+    if (isRealEventRoute && localEvent) {
+      return resolvePlayV2Theme(localEvent.config, config, activePresetId);
+    }
+    return resolvePlayV2Theme(
+      {
+        title: activeProfile.eventTitle,
+        honorees: activeProfile.honorees,
+        monogram: activeProfile.monogram,
+        stylePresetId: activePresetId,
+      },
+      config,
+      activePresetId,
+    );
+  }, [activeProfile, activePresetId, config, isRealEventRoute, localEvent]);
 
   const [deck, setDeck] = useState<DirectorDeck>('program');
   // Controles Preview (preparar antes de emitir)
@@ -142,6 +189,76 @@ export function PlayV2ControlPage() {
         : state.status === 'closed'
           ? { label: 'CEREMONIA FINAL', color: theme.accentColor }
           : { label: 'LISTO EN CABINA', color: '#94A3B8' };
+
+  const expectedDjToken = localEvent?.config.playV2?.accessControl?.djToken;
+  const isDjAuthorized =
+    !isRealEventRoute ||
+    (djTokenParam
+      ? Boolean(expectedDjToken && djTokenParam === expectedDjToken)
+      : isAdminAuthorized);
+
+  if (isRealEventRoute && !localEvent) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0D1110] px-6 text-center text-[#F4F3EF]">
+        <ShieldAlert className="h-9 w-9 text-amber-400" />
+        <h1 className="mt-3 font-serif text-3xl font-semibold">Evento no encontrado</h1>
+        <p className="mt-2 max-w-sm text-xs text-stone-400">
+          El código de evento solicitado no existe en el registro activo.
+        </p>
+      </div>
+    );
+  }
+
+  if (!isDjAuthorized) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0D1110] px-6 text-[#F4F3EF]">
+        <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#141B19] p-8 text-center shadow-2xl">
+          <Lock className="mx-auto h-7 w-7" style={{ color: theme.accentColor }} />
+          <p
+            className="mt-3 text-[10px] font-bold uppercase tracking-[0.28em]"
+            style={{ color: theme.accentColor }}
+          >
+            Aurevia Play Control · Acceso Restringido
+          </p>
+          <h1 className="mt-2 font-serif text-3xl font-semibold">
+            Consola exclusiva de operador o DJ
+          </h1>
+          <p className="mt-2 text-xs leading-relaxed text-stone-400">
+            Ingresa el token operativo asignado para controlar únicamente la celebración{' '}
+            <strong className="text-white">{activeProfile.honorees}</strong>.
+          </p>
+          <div className="mt-6 space-y-3">
+            <input
+              type="password"
+              value={djKeyInput}
+              onChange={(e) => setDjKeyInput(e.target.value)}
+              placeholder="Token de operador (ej. dj_...)"
+              className="w-full rounded-2xl border border-white/20 bg-[#0D1110] px-4 py-3 text-sm text-white outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (djKeyInput.trim()) setSearchParams({ dj: djKeyInput.trim() });
+              }}
+              className="w-full rounded-full py-3 text-xs font-bold uppercase tracking-widest"
+              style={{
+                backgroundColor: theme.accentColor,
+                color: theme.accentButtonTextColor,
+              }}
+            >
+              Desbloquear Cabina
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const tvHref = isRealEventRoute
+    ? `/play/${effectiveSlug}/tv?tv=${localEvent?.config.playV2?.accessControl?.tvToken ?? ''}`
+    : '/demo/play/tv';
+  const guestHref = isRealEventRoute ? `/play/${effectiveSlug}` : '/demo/play';
+  const showDevSimulationDrawer = import.meta.env.DEV || !isRealEventRoute;
 
   return (
     <div
@@ -237,7 +354,11 @@ export function PlayV2ControlPage() {
             {state.status === 'idle' && (
               <button
                 type="button"
-                onClick={() => session.startPlayV2()}
+                onClick={() => {
+                  const res = session.startPlayV2();
+                  if (!res.ok && res.error) setControlBanner(res.error);
+                  else setControlBanner(null);
+                }}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-full px-5 py-2 text-xs font-bold uppercase tracking-[0.18em] transition hover:opacity-95"
                 style={{
                   backgroundColor: theme.accentColor,
@@ -275,6 +396,13 @@ export function PlayV2ControlPage() {
       </header>
 
       {/* ── CUERPO DE CABINA (OPTIMIZADO IPAD 768px & ESCRITORIO 1440px) ── */}
+      {controlBanner && (
+        <div className="mx-auto mt-4 max-w-7xl px-4 sm:px-6">
+          <div className="rounded-2xl border border-rose-500/40 bg-rose-950/60 px-4 py-3 text-xs font-semibold text-rose-200">
+            Inicio bloqueado por validación automática: {controlBanner}
+          </div>
+        </div>
+      )}
       <div className="mx-auto grid max-w-7xl gap-6 px-4 py-6 sm:px-6 lg:grid-cols-12">
         {/* COLUMNA PRINCIPAL DE OPERACIÓN (8 cols en desktop) */}
         <div className="space-y-5 lg:col-span-8">
@@ -379,7 +507,13 @@ export function PlayV2ControlPage() {
                           >
                             {meta.title}
                           </h3>
-                          <p className="mt-1 text-xs text-stone-400">{meta.maxSummary}</p>
+                          <p className="mt-1 text-xs text-stone-400">
+                            {gk === 'trivia'
+                              ? `${config.trivia.questions.length} preguntas · Racha creciente`
+                              : gk === 'dilemma'
+                                ? `${config.dilemma.items.length} dilemas · 500 pts por acierto`
+                                : meta.maxSummary}
+                          </p>
                         </div>
 
                         <div className="mt-4 flex gap-2">
@@ -962,7 +1096,7 @@ export function PlayV2ControlPage() {
                 </span>
               </div>
               <a
-                href="/demo/play/tv"
+                href={tvHref}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-[11px] font-semibold underline opacity-80 hover:opacity-100"
@@ -1003,46 +1137,73 @@ export function PlayV2ControlPage() {
           </div>
 
           {/* Selector de Identidad Visual Heredada de Studio */}
-          <div className="rounded-3xl border border-white/10 bg-[#141B19] p-5">
-            <div className="flex items-center gap-2">
-              <Palette className="h-4 w-4" style={{ color: theme.accentColor }} />
-              <span className="text-xs font-bold uppercase tracking-[0.18em]">
-                Identidad de Plantilla Activa
-              </span>
-            </div>
-            <p className="mt-1 text-[11px] text-stone-400">
-              Cambia la plantilla para comprobar cómo Invitado y TV heredan colores y tipografía al instante.
-            </p>
-            <div className="mt-3 grid grid-cols-1 gap-1.5">
-              {Object.values(PLAY_V2_DEMO_PROFILES).map((prof) => {
-                const selected = activePresetId === prof.presetId;
-                return (
-                  <button
-                    key={prof.presetId}
-                    type="button"
-                    onClick={() => session.setDemoPreset(prof.presetId)}
-                    className="flex items-center justify-between rounded-xl px-3.5 py-2 text-left text-xs transition"
-                    style={{
-                      backgroundColor: selected ? `${theme.accentColor}22` : '#0F1513',
-                      border: selected
-                        ? `1px solid ${theme.accentColor}`
-                        : '1px solid rgba(255,255,255,0.06)',
-                    }}
+          {isRealEventRoute ? (
+            <div className="rounded-3xl border border-white/10 bg-[#141B19] p-5">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <Palette className="h-4 w-4" style={{ color: theme.accentColor }} />
+                  <span className="text-xs font-bold uppercase tracking-[0.18em]">
+                    Identidad Sincronizada
+                  </span>
+                </div>
+                {localEvent && (
+                  <Link
+                    to={`/local/studio/${localEvent.id}`}
+                    className="text-[11px] font-semibold underline"
+                    style={{ color: theme.accentColor }}
                   >
-                    <span className="font-medium">{prof.label}</span>
-                    {selected && (
-                      <span
-                        className="text-[10px] font-bold uppercase"
-                        style={{ color: theme.accentColor }}
-                      >
-                        Activa
-                      </span>
-                    )}
-                  </button>
-                );
-              })}
+                    Abrir Studio
+                  </Link>
+                )}
+              </div>
+              <p className="mt-2 text-xs text-stone-300">
+                Plantilla activa: <strong>{theme.presetName}</strong> · Preguntas:{' '}
+                <strong>{config.trivia.questions.length}</strong> · Dilemas:{' '}
+                <strong>{config.dilemma.items.length}</strong>.
+              </p>
             </div>
-          </div>
+          ) : (
+            <div className="rounded-3xl border border-white/10 bg-[#141B19] p-5">
+              <div className="flex items-center gap-2">
+                <Palette className="h-4 w-4" style={{ color: theme.accentColor }} />
+                <span className="text-xs font-bold uppercase tracking-[0.18em]">
+                  Identidad de Plantilla Activa
+                </span>
+              </div>
+              <p className="mt-1 text-[11px] text-stone-400">
+                Cambia la plantilla para comprobar cómo Invitado y TV heredan colores y tipografía al instante.
+              </p>
+              <div className="mt-3 grid grid-cols-1 gap-1.5">
+                {Object.values(PLAY_V2_DEMO_PROFILES).map((prof) => {
+                  const selected = activePresetId === prof.presetId;
+                  return (
+                    <button
+                      key={prof.presetId}
+                      type="button"
+                      onClick={() => session.setDemoPreset(prof.presetId)}
+                      className="flex items-center justify-between rounded-xl px-3.5 py-2 text-left text-xs transition"
+                      style={{
+                        backgroundColor: selected ? `${theme.accentColor}22` : '#0F1513',
+                        border: selected
+                          ? `1px solid ${theme.accentColor}`
+                          : '1px solid rgba(255,255,255,0.06)',
+                      }}
+                    >
+                      <span className="font-medium">{prof.label}</span>
+                      {selected && (
+                        <span
+                          className="text-[10px] font-bold uppercase"
+                          style={{ color: theme.accentColor }}
+                        >
+                          Activa
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
 
           {/* Lista compacta de participantes conectados */}
           <div className="rounded-3xl border border-white/10 bg-[#141B19] p-5">
@@ -1054,7 +1215,7 @@ export function PlayV2ControlPage() {
                 </span>
               </div>
               <a
-                href="/demo/play"
+                href={guestHref}
                 target="_blank"
                 rel="noreferrer"
                 className="inline-flex items-center gap-1 text-[11px] font-semibold underline opacity-80"
@@ -1099,7 +1260,8 @@ export function PlayV2ControlPage() {
             </div>
           </div>
 
-          {/* CAJÓN AISLADO EXCLUSIVO DE SIMULACIÓN LOCAL (CLARAMENTE DIFERENCIADO) */}
+          {/* CAJÓN AISLADO EXCLUSIVO DE SIMULACIÓN LOCAL (OCULTO EN PRODUCCIÓN REAL — SECCIÓN 31) */}
+          {showDevSimulationDrawer && (
           <div className="rounded-3xl border border-amber-500/30 bg-amber-950/20 p-5">
             <button
               type="button"
@@ -1204,6 +1366,7 @@ export function PlayV2ControlPage() {
               </div>
             )}
           </div>
+          )}
         </aside>
       </div>
     </div>

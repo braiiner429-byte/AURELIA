@@ -68,6 +68,21 @@ const PlayV2TvPage = lazy(() =>
     default: m.PlayV2TvPage,
   })),
 );
+const ClientCelebrationPortalPage = lazy(() =>
+  import('@/features/play-v2/pages/ClientCelebrationPortalPage').then((m) => ({
+    default: m.ClientCelebrationPortalPage,
+  })),
+);
+const LocalStudioWorkspacePage = lazy(() =>
+  import('@/features/play-v2/pages/LocalStudioWorkspacePage').then((m) => ({
+    default: m.LocalStudioWorkspacePage,
+  })),
+);
+const LocalInvitationPage = lazy(() =>
+  import('@/features/play-v2/pages/LocalStudioWorkspacePage').then((m) => ({
+    default: m.LocalInvitationPage,
+  })),
+);
 const PublicEventGatePage = lazy(() =>
   import('@/features/public/PublicEventGatePage').then((m) => ({ default: m.PublicEventGatePage })),
 );
@@ -328,6 +343,63 @@ export const router = createBrowserRouter([
   },
   {
     path: '/demo/play/tv',
+    element: (
+      <RouteLoader>
+        <PlayV2TvPage />
+      </RouteLoader>
+    ),
+  },
+  /* ── Ecosistema Real Aurevia Play V2 & Entorno Local Aislado (Fases 1–12) ── */
+  {
+    path: '/local/studio',
+    element: (
+      <RouteLoader>
+        <LocalStudioWorkspacePage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/local/studio/:eventId',
+    element: (
+      <RouteLoader>
+        <LocalStudioWorkspacePage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/local/invitacion/:eventSlug',
+    element: (
+      <RouteLoader>
+        <LocalInvitationPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/mi-celebracion/:eventSlug',
+    element: (
+      <RouteLoader>
+        <ClientCelebrationPortalPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/play/:eventSlug',
+    element: (
+      <RouteLoader>
+        <PlayV2GuestPortal />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/play/:eventSlug/control',
+    element: (
+      <RouteLoader>
+        <PlayV2ControlPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/play/:eventSlug/tv',
     element: (
       <RouteLoader>
         <PlayV2TvPage />

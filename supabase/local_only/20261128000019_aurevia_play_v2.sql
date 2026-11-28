@@ -1,29 +1,46 @@
 -- ==============================================================================
 -- AUREVIA PLAY V2 — ESQUEMA LOCAL DE REFERENCIA (NO APLICAR A PRODUCCIÓN TODAVÍA)
 -- ==============================================================================
--- Principios de arquitectura y seguridad:
+-- Principios de arquitectura y seguridad (Secciones 27 y 28):
 -- 1. Aislamiento estricto por event_id y verificación de dueño (is_event_owner).
 -- 2. Reutilización de events, invitation_groups, event_tables y event_media.
 -- 3. Sin imágenes base64 en PostgreSQL: solo storage_path hacia Storage privado.
 -- 4. Respuestas correctas y frase secreta protegidas hasta la revelación (RPC).
 -- 5. Selección de desempate criptográfica en servidor (gen_random_bytes) persistida 1 sola vez.
 -- 6. Puntuación transaccional e idempotente por (participant_id, game_key, round_key).
+-- 7. Configuración competitiva congelada mientras status IN ('running', 'paused').
 -- ==============================================================================
 
 CREATE TABLE IF NOT EXISTS public.play_v2_sessions (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
     event_id UUID NOT NULL UNIQUE REFERENCES public.events(id) ON DELETE CASCADE,
+    preparation_status TEXT NOT NULL DEFAULT 'draft'
+        CHECK (preparation_status IN ('draft', 'pending_review', 'ready', 'in_celebration', 'finished')),
     status TEXT NOT NULL DEFAULT 'idle' CHECK (status IN ('idle', 'running', 'paused', 'closed')),
-    unlock_interval_minutes INTEGER NOT NULL DEFAULT 45 CHECK (unlock_interval_minutes BETWEEN 1 AND 180),
+    unlock_interval_minutes INTEGER NOT NULL DEFAULT 45 CHECK (unlock_interval_minutes BETWEEN 5 AND 180),
     started_at TIMESTAMPTZ,
     paused_at TIMESTAMPTZ,
     total_paused_ms BIGINT NOT NULL DEFAULT 0 CHECK (total_paused_ms >= 0),
     hora_loca_active BOOLEAN NOT NULL DEFAULT FALSE,
     hora_loca_started_at TIMESTAMPTZ,
     podium_frozen_at TIMESTAMPTZ,
-    config_snapshot JSONB NOT NULL DEFAULT '{}'::jsonb,
+    authoritative_config JSONB NOT NULL DEFAULT '{}'::jsonb,
+    public_projection JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS public.play_v2_access_tokens (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    event_id UUID NOT NULL REFERENCES public.events(id) ON DELETE CASCADE,
+    role_scope TEXT NOT NULL CHECK (role_scope IN ('client', 'dj', 'tv')),
+    token_hash TEXT NOT NULL,
+    client_editing_allowed BOOLEAN NOT NULL DEFAULT TRUE,
+    revoked_at TIMESTAMPTZ,
+    expires_at TIMESTAMPTZ,
+    created_by UUID REFERENCES auth.users(id) ON DELETE SET NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    UNIQUE (event_id, role_scope)
 );
 
 CREATE TABLE IF NOT EXISTS public.play_v2_participants (
@@ -84,13 +101,21 @@ CREATE TABLE IF NOT EXISTS public.play_v2_tiebreaks (
 );
 
 ALTER TABLE public.play_v2_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.play_v2_access_tokens ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.play_v2_participants ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.play_v2_submissions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.play_v2_photo_missions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.play_v2_tiebreaks ENABLE ROW LEVEL SECURITY;
 
+-- El dueño del evento gestiona las tablas autoritativas; invitados y TV solo leen
+-- proyecciones públicas a través de funciones SECURITY DEFINER sin acceso directo a authoritative_config.
 CREATE POLICY "Owner manage play_v2_sessions"
     ON public.play_v2_sessions FOR ALL TO authenticated
+    USING (public.is_event_owner(event_id))
+    WITH CHECK (public.is_event_owner(event_id));
+
+CREATE POLICY "Owner manage play_v2_access_tokens"
+    ON public.play_v2_access_tokens FOR ALL TO authenticated
     USING (public.is_event_owner(event_id))
     WITH CHECK (public.is_event_owner(event_id));
 
@@ -109,8 +134,22 @@ CREATE POLICY "Owner manage play_v2_tiebreaks"
     USING (public.is_event_owner(event_id))
     WITH CHECK (public.is_event_owner(event_id));
 
--- Nota de producción pendiente:
--- 1. Implementar RPC SECURITY DEFINER `play_v2_resolve_tiebreak(p_event_id UUID, p_rank INT)`
---    usando `get_byte(gen_random_bytes(4), 0) % cardinality(v_candidates)` para desempate atómico.
--- 2. Implementar Supabase Edge Function + pg_cron o worker programado para desbloqueos
---    automáticos independientes del navegador del organizador.
+-- Prevención de modificación competitiva durante celebración activa:
+CREATE OR REPLACE FUNCTION public.prevent_play_v2_competitive_edit_while_live()
+RETURNS TRIGGER
+LANGUAGE plpgsql
+AS $$
+BEGIN
+    IF OLD.status IN ('running', 'paused')
+       AND NEW.authoritative_config IS DISTINCT FROM OLD.authoritative_config THEN
+        RAISE EXCEPTION 'No se permite modificar preguntas, respuestas ni tiempos durante una partida activa.';
+    END IF;
+    RETURN NEW;
+END;
+$$;
+
+DROP TRIGGER IF EXISTS trg_prevent_play_v2_edit_live ON public.play_v2_sessions;
+CREATE TRIGGER trg_prevent_play_v2_edit_live
+    BEFORE UPDATE ON public.play_v2_sessions
+    FOR EACH ROW
+    EXECUTE FUNCTION public.prevent_play_v2_competitive_edit_while_live();

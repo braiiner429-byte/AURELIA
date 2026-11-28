@@ -136,11 +136,28 @@ export const PLAY_V2_DEMO_PROFILES: Record<string, PlayV2DemoProfile> = {
   },
 };
 
+export type PlayV2PreparationStatus =
+  | 'draft'
+  | 'pending_review'
+  | 'ready'
+  | 'in_celebration'
+  | 'finished';
+
+export type PlayV2MissionIconKey =
+  | 'crown'
+  | 'users'
+  | 'sparkles'
+  | 'party'
+  | 'heart'
+  | 'camera';
+
 export interface PlayV2TriviaQuestion {
   id: string;
   prompt: string;
   options: [string, string, string, string];
   correctIndex: 0 | 1 | 2 | 3;
+  /** Falso en preguntas nuevas o importadas hasta que el organizador/cliente marque explícitamente la respuesta oficial */
+  correctConfirmed?: boolean;
 }
 
 export interface PlayV2DilemmaItem {
@@ -151,6 +168,7 @@ export interface PlayV2DilemmaItem {
   optionBLabel: string;
   optionBPhotoUrl?: string;
   officialIndex: 0 | 1;
+  officialConfirmed?: boolean;
   explanation?: string;
 }
 
@@ -158,6 +176,9 @@ export interface PlayV2PhotoMission {
   key: PlayV2MissionKey;
   title: string;
   description: string;
+  guestInstructions?: string;
+  iconKey?: PlayV2MissionIconKey;
+  frameStyleId?: string;
   lockedUntilHoraLoca: boolean;
 }
 
@@ -165,6 +186,8 @@ export interface PlayV2PrizeTier {
   rank: 1 | 2 | 3;
   label: string;
   prizeTitle: string;
+  imageUrl?: string;
+  claimInstructions?: string;
 }
 
 export interface PlayV2VisualOverride {
@@ -184,9 +207,14 @@ export interface PlayV2VisualOverride {
 export const playV2ConfigSchema = z.object({
   enabled: z.boolean().default(true),
   standaloneMode: z.boolean().default(false),
+  preparationStatus: z
+    .enum(['draft', 'pending_review', 'ready', 'in_celebration', 'finished'])
+    .default('draft'),
   autoUnlockEnabled: z.boolean().default(true),
   unlockIntervalMinutes: z.coerce.number().int().min(1).max(180).default(45),
   scheduledStartIso: z.string().optional(),
+  scheduledCloseIso: z.string().optional(),
+  animationsEnabled: z.boolean().default(true),
   gameOrder: z
     .array(z.enum(['trivia', 'dilemma', 'four_moments', 'secret_message']))
     .length(4)
@@ -194,27 +222,31 @@ export const playV2ConfigSchema = z.object({
   trivia: z.object({
     questionSeconds: z.coerce.number().int().min(10).max(60).default(20),
     finalQuestionSeconds: z.coerce.number().int().min(15).max(90).default(30),
+    autoAdvance: z.boolean().default(true),
     allowTableMode: z.boolean().default(true),
     questions: z.array(
       z.object({
         id: z.string(),
-        prompt: z.string().min(3),
+        prompt: z.string(),
         options: z.tuple([z.string(), z.string(), z.string(), z.string()]),
         correctIndex: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+        correctConfirmed: z.boolean().optional(),
       }),
     ),
   }),
   dilemma: z.object({
     roundSeconds: z.coerce.number().int().min(10).max(45).default(15),
+    autoAdvance: z.boolean().default(true),
     items: z.array(
       z.object({
         id: z.string(),
-        prompt: z.string().min(3),
-        optionALabel: z.string().min(1),
+        prompt: z.string(),
+        optionALabel: z.string(),
         optionAPhotoUrl: z.string().optional(),
-        optionBLabel: z.string().min(1),
+        optionBLabel: z.string(),
         optionBPhotoUrl: z.string().optional(),
         officialIndex: z.union([z.literal(0), z.literal(1)]),
+        officialConfirmed: z.boolean().optional(),
         explanation: z.string().optional(),
       }),
     ),
@@ -223,19 +255,44 @@ export const playV2ConfigSchema = z.object({
     hasHoraLoca: z.boolean().default(true),
     equivalentTitle: z.string().default('Momento Sorpresa de Cierre'),
     allowedFrameIds: z.array(z.string()).default([]),
+    collageSettings: z
+      .object({
+        defaultFormat: z.enum(['square_1080', 'story_1080_1920']).default('story_1080_1920'),
+        showEventTitle: z.boolean().default(true),
+        showDate: z.boolean().default(true),
+        showMonogram: z.boolean().default(true),
+      })
+      .optional(),
     missions: z.array(
       z.object({
         key: z.enum(['protagonist', 'my_people', 'new_connection', 'hora_loca']),
         title: z.string(),
         description: z.string(),
+        guestInstructions: z.string().optional(),
+        iconKey: z
+          .enum(['crown', 'users', 'sparkles', 'party', 'heart', 'camera'])
+          .optional(),
+        frameStyleId: z.string().optional(),
         lockedUntilHoraLoca: z.boolean(),
       }),
     ),
   }),
   secretMessage: z.object({
-    phrase: z.string().min(5),
+    phrase: z.string(),
+    scrambledTokens: z
+      .array(
+        z.object({
+          id: z.string(),
+          word: z.string(),
+        }),
+      )
+      .optional(),
     signature: z.string().default('Con todo nuestro cariño'),
     durationSeconds: z.coerce.number().int().min(15).max(120).default(45),
+    cinematicStyle: z
+      .enum(['wax_envelope', 'royal_parchment', 'minimal_card'])
+      .default('wax_envelope'),
+    monogramOverride: z.string().optional(),
     soundEnabled: z.boolean().default(true),
   }),
   podiumPrizesCount: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(3),
@@ -244,9 +301,30 @@ export const playV2ConfigSchema = z.object({
       rank: z.union([z.literal(1), z.literal(2), z.literal(3)]),
       label: z.string(),
       prizeTitle: z.string(),
+      imageUrl: z.string().optional(),
+      claimInstructions: z.string().optional(),
     }),
   ),
   soundEffectsEnabled: z.boolean().default(true),
+  accessControl: z
+    .object({
+      clientToken: z.string().default('cl-aurevia-local'),
+      djToken: z.string().default('dj-aurevia-local'),
+      tvToken: z.string().default('tv-aurevia-local'),
+      clientEditingAllowed: z.boolean().default(true),
+      lastApprovedAtIso: z.string().optional(),
+      versionHistory: z
+        .array(
+          z.object({
+            version: z.number(),
+            savedAtIso: z.string(),
+            actor: z.enum(['studio', 'client']),
+            summary: z.string(),
+          }),
+        )
+        .default([]),
+    })
+    .optional(),
   visualOverride: z
     .object({
       useInvitationTheme: z.boolean().default(true),
@@ -384,12 +462,15 @@ export function createDefaultPlayV2Config(
   return {
     enabled: true,
     standaloneMode: false,
+    preparationStatus: 'draft',
     autoUnlockEnabled: true,
     unlockIntervalMinutes: 45,
+    animationsEnabled: true,
     gameOrder: ['trivia', 'dilemma', 'four_moments', 'secret_message'],
     trivia: {
       questionSeconds: 20,
       finalQuestionSeconds: 30,
+      autoAdvance: true,
       allowTableMode: true,
       questions: [
         {
@@ -397,54 +478,63 @@ export function createDefaultPlayV2Config(
           prompt: `¿Cuál es el color favorito de ${honorees} para esta gala?`,
           options: ['Verde esmeralda y oro', 'Azul neón', 'Rojo carmesí', 'Naranja coral'],
           correctIndex: 0,
+          correctConfirmed: true,
         },
         {
           id: 'tr-2',
           prompt: `¿Qué estilo musical no puede faltar en la fiesta de ${honorees}?`,
           options: ['Solo jazz clásico', 'Pop & Urbano bailable', 'Ópera barroca', 'Country'],
           correctIndex: 1,
+          correctConfirmed: true,
         },
         {
           id: 'tr-3',
           prompt: `¿Cuál fue la ciudad que más disfrutó conocer ${honorees}?`,
           options: ['Cartagena de Indias', 'Tokio', 'Reikiavik', 'El Cairo'],
           correctIndex: 0,
+          correctConfirmed: true,
         },
         {
           id: 'tr-4',
           prompt: `¿Qué actividad apasiona más a ${honorees} en su tiempo libre?`,
           options: ['Coleccionar relojes antiguos', 'Fotografía, diseño y música', 'Pesca en alta mar', 'Ajedrez extremo'],
           correctIndex: 1,
+          correctConfirmed: true,
         },
         {
           id: 'tr-5',
           prompt: `¿Cuál es el postre favorito de ${honorees}?`,
           options: ['Gelatina sin sabor', 'Milhojas artesanal con frutos rojos', 'Flan de café amargo', 'Fruta deshidratada'],
           correctIndex: 1,
+          correctConfirmed: true,
         },
         {
           id: 'tr-6',
           prompt: `¿Qué hora marca el inicio de la recepción en ${occasionLabel}?`,
           options: ['11:00 AM', '7:00 PM', '2:00 PM', '11:45 PM'],
           correctIndex: 1,
+          correctConfirmed: true,
         },
         {
           id: 'tr-7',
           prompt: `¿Con quién compartió ${honorees} su primer ensayo para esta noche?`,
           options: ['Con un instructor extranjero', 'Con sus padres y corte de honor', 'En solitario', 'Por videollamada'],
           correctIndex: 1,
+          correctConfirmed: true,
         },
         {
           id: 'tr-8',
           prompt: `¿Cuál es la palabra que mejor describe la personalidad de ${honorees}?`,
           options: ['Luminosa y creativa', 'Silenciosa y distante', 'Impulsiva', 'Estrictamente seria'],
           correctIndex: 0,
+          correctConfirmed: true,
         },
         {
           id: 'tr-9',
           prompt: `¿Qué detalle preparó la familia especialmente para los invitados?`,
           options: ['Un examen escrito', 'Estación fotográfica y recuerdos en vivo', 'Silencio absoluto', 'Prohibir fotos'],
           correctIndex: 1,
+          correctConfirmed: true,
         },
         {
           id: 'tr-10',
@@ -456,11 +546,13 @@ export function createDefaultPlayV2Config(
             'Hacer fila en la entrada',
           ],
           correctIndex: 1,
+          correctConfirmed: true,
         },
       ],
     },
     dilemma: {
       roundSeconds: 15,
+      autoAdvance: true,
       items: [
         {
           id: 'dl-1',
@@ -470,6 +562,7 @@ export function createDefaultPlayV2Config(
           optionBLabel: 'Papá & Mamá',
           optionBPhotoUrl: '/images/demo/xv-glam-gala.jpg',
           officialIndex: 1,
+          officialConfirmed: true,
           explanation: '¡Papá y mamá confesaron que traían pañuelos listos desde el ensayo!',
         },
         {
@@ -480,6 +573,7 @@ export function createDefaultPlayV2Config(
           optionBLabel: 'La Corte de Honor',
           optionBPhotoUrl: '/images/editorial/hero-celebration.jpg',
           officialIndex: 0,
+          officialConfirmed: true,
           explanation: 'Tiene una playlist preparada con meses de anticipación.',
         },
         {
@@ -488,6 +582,7 @@ export function createDefaultPlayV2Config(
           optionALabel: `${honorees}`,
           optionBLabel: 'Sus mejores amigas',
           officialIndex: 0,
+          officialConfirmed: true,
           explanation: 'Siempre busca capturar cada ángulo antes de empezar.',
         },
         {
@@ -496,6 +591,7 @@ export function createDefaultPlayV2Config(
           optionALabel: 'Los primos y amigos',
           optionBLabel: 'Los tíos de honor',
           officialIndex: 0,
+          officialConfirmed: true,
           explanation: 'Llevan toda la semana practicando el repertorio de baile.',
         },
         {
@@ -504,6 +600,7 @@ export function createDefaultPlayV2Config(
           optionALabel: 'Hora loca con luces y música',
           optionBLabel: 'Mesa de postres y café tranquilo',
           officialIndex: 0,
+          officialConfirmed: true,
           explanation: '¡La pista iluminada hasta el último minuto!',
         },
       ],
@@ -543,6 +640,7 @@ export function createDefaultPlayV2Config(
       phrase: 'Gracias por ser parte de nuestra felicidad',
       signature: `${honorees} y familia`,
       durationSeconds: 45,
+      cinematicStyle: 'wax_envelope',
       soundEnabled: true,
     },
     podiumPrizesCount: 3,

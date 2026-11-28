@@ -4,7 +4,7 @@
  * Exclusivamente local. No publicar en Netlify.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
   Award,
@@ -30,6 +30,7 @@ import {
   type PlayV2GameKey,
 } from '../types';
 import { getParticipantGameProgress } from '../playV2LocalEngine';
+import { projectPublicPlayConfig, useLocalEventBySlugOrId } from '../localEventStore';
 import { usePlayV2LocalSession } from '../usePlayV2LocalSession';
 import { resolvePlayV2Theme } from '../themeAdapter';
 import { playV2Sound } from '../soundEffects';
@@ -50,9 +51,6 @@ import {
 type GuestTab = 'inicio' | 'juegos' | 'ranking' | 'perfil';
 type EntryPhase = 'cover' | 'register';
 
-const COVER_SEEN_KEY = 'aurevia_play_v2_cover_seen_xv-isabella';
-const UNLOCK_CELEBRATED_KEY = 'aurevia_play_v2_celebrated_xv-isabella';
-
 function formatCountdown(ms: number): string {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));
   const mins = Math.floor(totalSec / 60);
@@ -61,45 +59,113 @@ function formatCountdown(ms: number): string {
 }
 
 export function PlayV2GuestPortal() {
+  const { eventSlug } = useParams<{ eventSlug?: string }>();
   const [searchParams] = useSearchParams();
   const urlPreset = searchParams.get('preset') as StylePresetId | null;
   const prefilledGuest = searchParams.get('guest');
   const prefilledTable = searchParams.get('table');
 
-  // Inicializar perfil base
-  const baseConfig = useMemo(() => createDefaultPlayV2Config('Isabella Restrepo'), []);
+  const isRealEventRoute = Boolean(eventSlug);
+  const localEvent = useLocalEventBySlugOrId(eventSlug);
+  const effectiveSlug = isRealEventRoute ? eventSlug! : 'xv-isabella';
+  const coverSeenKey = `aurevia_play_v2_cover_seen_${effectiveSlug}`;
+  const unlockCelebratedKey = `aurevia_play_v2_celebrated_${effectiveSlug}`;
+
+  // Inicializar perfil base (usa el evento real cuando existe :eventSlug, o demo comercial en /demo/play)
+  const baseConfig = useMemo(() => {
+    if (isRealEventRoute && localEvent?.config.playV2) {
+      return localEvent.config.playV2;
+    }
+    return createDefaultPlayV2Config('Isabella Restrepo');
+  }, [isRealEventRoute, localEvent?.config.playV2]);
+
+  const realDateLabel = useMemo(() => {
+    if (localEvent?.config.eventDate) {
+      return new Date(localEvent.config.eventDate).toLocaleDateString('es-CO', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+    }
+    return 'Noche de Celebración';
+  }, [localEvent?.config.eventDate]);
 
   const session = usePlayV2LocalSession({
-    slug: 'xv-isabella',
-    eventTitle: 'XV de Isabella',
-    honorees: 'Isabella Restrepo',
-    eventDateLabel: 'Sábado · Noche de Gala',
+    slug: effectiveSlug,
+    eventTitle: isRealEventRoute
+      ? localEvent?.config.title || localEvent?.title || 'Celebración Aurevia'
+      : 'XV de Isabella',
+    honorees: isRealEventRoute
+      ? localEvent?.config.honorees || 'Anfitriones'
+      : 'Isabella Restrepo',
+    eventDateLabel: isRealEventRoute ? realDateLabel : 'Sábado · Noche de Gala',
     config: baseConfig,
   });
 
   const { state, myParticipant, myProgress, unlockStatus, leaderboard, podiumEvaluation } = session;
 
-  // Sincronizar preset por URL si se solicita (?preset=golden_night, ?preset=romantic_ivory, etc.)
+  // Sincronizar preset por URL únicamente en ruta demo (/demo/play)
   useEffect(() => {
-    if (urlPreset && PLAY_V2_DEMO_PROFILES[urlPreset] && state.demoPresetId !== urlPreset) {
+    if (
+      !isRealEventRoute &&
+      urlPreset &&
+      PLAY_V2_DEMO_PROFILES[urlPreset] &&
+      state.demoPresetId !== urlPreset
+    ) {
       session.setDemoPreset(urlPreset);
     }
-  }, [urlPreset, state.demoPresetId, session]);
+  }, [isRealEventRoute, urlPreset, state.demoPresetId, session]);
 
-  const activePresetId = (urlPreset && PLAY_V2_DEMO_PROFILES[urlPreset]
-    ? urlPreset
-    : state.demoPresetId ?? 'royal_emerald') as StylePresetId;
+  const activePresetId = (
+    isRealEventRoute
+      ? localEvent?.config.stylePresetId ?? 'romantic_ivory'
+      : urlPreset && PLAY_V2_DEMO_PROFILES[urlPreset]
+        ? urlPreset
+        : state.demoPresetId ?? 'royal_emerald'
+  ) as StylePresetId;
 
-  const activeProfile =
-    PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.royal_emerald;
+  const activeProfile = useMemo(() => {
+    if (isRealEventRoute && localEvent) {
+      const presetFallback =
+        PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.romantic_ivory;
+      return {
+        presetId: activePresetId,
+        label: localEvent.title,
+        occasionTag: localEvent.config.playV2?.standaloneMode
+          ? 'Experiencia Interactiva'
+          : localEvent.config.title || 'Celebración Especial',
+        eventTitle: localEvent.config.title || localEvent.title,
+        honorees: localEvent.config.honorees || localEvent.title,
+        monogram: localEvent.config.monogram || presetFallback.monogram,
+        eventDateLabel: realDateLabel,
+        heroImageUrl: presetFallback.heroImageUrl,
+      };
+    }
+    return PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.royal_emerald;
+  }, [activePresetId, isRealEventRoute, localEvent, realDateLabel]);
 
-  // Adaptar dinámicamente las preguntas/textos al homenajeado del preset activo
+  // Configuración autoritativa vs Proyección pública con respuestas ocultas antes de revelar (Sección 28)
+  const authoritativeConfig = useMemo(() => {
+    if (isRealEventRoute && localEvent?.config.playV2) {
+      return localEvent.config.playV2;
+    }
+    return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag);
+  }, [activeProfile.honorees, activeProfile.occasionTag, isRealEventRoute, localEvent?.config.playV2]);
+
   const config = useMemo(
-    () => createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag),
-    [activeProfile.honorees, activeProfile.occasionTag],
+    () => projectPublicPlayConfig(authoritativeConfig, state),
+    [authoritativeConfig, state],
   );
 
   const theme = useMemo(() => {
+    if (isRealEventRoute && localEvent) {
+      const resolved = resolvePlayV2Theme(localEvent.config, config, activePresetId);
+      return {
+        ...resolved,
+        heroImageUrl: activeProfile.heroImageUrl,
+        occasionTag: activeProfile.occasionTag,
+      };
+    }
     const resolved = resolvePlayV2Theme(
       {
         title: activeProfile.eventTitle,
@@ -115,12 +181,12 @@ export function PlayV2GuestPortal() {
       heroImageUrl: activeProfile.heroImageUrl,
       occasionTag: activeProfile.occasionTag,
     };
-  }, [activeProfile, activePresetId, config]);
+  }, [activeProfile, activePresetId, config, isRealEventRoute, localEvent]);
 
   // Estado de portada / intro omitible
   const [entryPhase, setEntryPhase] = useState<EntryPhase>(() => {
     try {
-      return window.sessionStorage.getItem(COVER_SEEN_KEY) === '1' ? 'register' : 'cover';
+      return window.sessionStorage.getItem(coverSeenKey) === '1' ? 'register' : 'cover';
     } catch {
       return 'cover';
     }
@@ -149,7 +215,7 @@ export function PlayV2GuestPortal() {
   // Si la invitación ya trae ?guest=... autorizado, no volver a pedir datos al pulsar entrar
   const handleEnterFromCover = () => {
     try {
-      window.sessionStorage.setItem(COVER_SEEN_KEY, '1');
+      window.sessionStorage.setItem(coverSeenKey, '1');
     } catch {
       // ignore
     }
@@ -164,13 +230,13 @@ export function PlayV2GuestPortal() {
   useEffect(() => {
     if (!myParticipant || state.status !== 'running') return;
     try {
-      const raw = window.sessionStorage.getItem(UNLOCK_CELEBRATED_KEY);
+      const raw = window.sessionStorage.getItem(unlockCelebratedKey);
       const seen: PlayV2GameKey[] = raw ? JSON.parse(raw) : [];
       const newlyUnlocked = unlockStatus.unlocked.filter((g) => !seen.includes(g));
       if (newlyUnlocked.length > 0) {
         const latest = newlyUnlocked[newlyUnlocked.length - 1];
         const updatedSeen = Array.from(new Set([...seen, ...unlockStatus.unlocked]));
-        window.sessionStorage.setItem(UNLOCK_CELEBRATED_KEY, JSON.stringify(updatedSeen));
+        window.sessionStorage.setItem(unlockCelebratedKey, JSON.stringify(updatedSeen));
         // Mostrar transición breve solo si había visto antes el hub
         if (seen.length > 0) {
           setUnlockModalGame(latest);
@@ -182,7 +248,14 @@ export function PlayV2GuestPortal() {
     } catch {
       // ignore
     }
-  }, [unlockStatus.unlocked, myParticipant, state.status, soundMuted, config.soundEffectsEnabled]);
+  }, [
+    unlockStatus.unlocked,
+    myParticipant,
+    state.status,
+    soundMuted,
+    config.soundEffectsEnabled,
+    unlockCelebratedKey,
+  ]);
 
   // Cuando el organizador cambia el juego en emisión, actualizar vista activa
   useEffect(() => {
@@ -200,6 +273,31 @@ export function PlayV2GuestPortal() {
       setRegError(e instanceof Error ? e.message : 'Ingresa tu nombre para continuar.');
     }
   };
+
+  if (isRealEventRoute && (!localEvent || !localEvent.config.playV2?.enabled || !localEvent.enabledModules.games)) {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#0F1513] px-6 text-center text-[#FAF8F3]">
+        <Lock className="h-8 w-8 text-[#B99A61]" />
+        <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
+          Aurevia Play
+        </p>
+        <h1 className="mt-2 font-serif text-3xl font-semibold">
+          {!localEvent ? 'Celebración no encontrada' : 'Experiencia no habilitada'}
+        </h1>
+        <p className="mt-2 max-w-sm text-xs leading-relaxed text-white/70">
+          {!localEvent
+            ? 'Verifica el código QR o el enlace compartido por los anfitriones del evento.'
+            : 'Este módulo interactivo no se encuentra activo actualmente para esta celebración.'}
+        </p>
+        <Link
+          to="/"
+          className="mt-6 rounded-full border border-[#B99A61]/50 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#B99A61]"
+        >
+          Volver a Aurevia
+        </Link>
+      </div>
+    );
+  }
 
   /* ───────────────────────────────────────────────────────────────────────────
    * 1. PORTADA CINEMATOGRÁFICA (ENTRADA EXCLUSIVA CON INTRO BREVE OMITIBLE)
@@ -698,7 +796,7 @@ export function PlayV2GuestPortal() {
                     )}
                     {currentFeaturedGame === 'four_moments' && (
                       <PlayV2FourMomentsGame
-                        slug="xv-isabella"
+                        slug={effectiveSlug}
                         state={state}
                         config={config}
                         participant={myParticipant}

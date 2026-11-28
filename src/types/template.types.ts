@@ -641,6 +641,7 @@ export function createDefaultInvitationConfig(
     ceremonyLocation: overrides?.ceremonyLocation,
     bankTransfer: overrides?.bankTransfer,
     closingSection: overrides?.closingSection,
+    playV2: overrides?.playV2,
   };
 }
 

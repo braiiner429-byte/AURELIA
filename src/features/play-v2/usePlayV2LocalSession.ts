@@ -28,6 +28,7 @@ import type {
   PlayV2Participant,
 } from './types';
 import { PLAY_V2_DEMO_PROFILES, PLAY_V2_GAME_META, PLAY_V2_OFFICIAL_ORDER } from './types';
+import { validatePlayV2Configuration } from './playV2Validator';
 
 export function usePlayV2LocalSession(params: {
   slug: string;
@@ -171,7 +172,19 @@ export function usePlayV2LocalSession(params: {
   );
 
   // ── CONTROLES DEL ORGANIZADOR (PLAY CONTROL) ────────────────────────────────
-  const startPlayV2 = useCallback(() => {
+  const startPlayV2 = useCallback((): { ok: boolean; error?: string } => {
+    const report = validatePlayV2Configuration(config, state, slug);
+    if (report.criticalErrorsCount > 0) {
+      const firstIssue =
+        report.issues.find((i) => i.severity === 'error')?.message ??
+        'Completa las preguntas y respuestas oficiales antes de iniciar.';
+      commit((prev) => ({
+        ...prev,
+        lastAnnouncement: `Inicio bloqueado: ${firstIssue}`,
+      }));
+      return { ok: false, error: firstIssue };
+    }
+
     const firstGame = config.gameOrder?.[0] ?? PLAY_V2_OFFICIAL_ORDER[0];
     commit((prev) => ({
       ...prev,
@@ -186,7 +199,8 @@ export function usePlayV2LocalSession(params: {
           : prev.triviaCursor,
       lastAnnouncement: `¡Aurevia Play activado! Primer desafío: ${PLAY_V2_GAME_META[firstGame].title}`,
     }));
-  }, [commit, config.gameOrder]);
+    return { ok: true };
+  }, [commit, config, state, slug]);
 
   const pausePlayV2 = useCallback(() => {
     commit((prev) => {
@@ -215,7 +229,20 @@ export function usePlayV2LocalSession(params: {
   }, [commit]);
 
   const unlockGameManually = useCallback(
-    (gameKey: PlayV2GameKey) => {
+    (gameKey: PlayV2GameKey): { ok: boolean; error?: string } => {
+      if (state.status === 'idle') {
+        const report = validatePlayV2Configuration(config, state, slug);
+        if (report.criticalErrorsCount > 0) {
+          const firstIssue =
+            report.issues.find((i) => i.severity === 'error')?.message ??
+            'Completa las configuraciones críticas antes de emitir.';
+          commit((prev) => ({
+            ...prev,
+            lastAnnouncement: `Emisión bloqueada: ${firstIssue}`,
+          }));
+          return { ok: false, error: firstIssue };
+        }
+      }
       commit((prev) => {
         const nextManual = Array.from(new Set([...prev.manualUnlockedGames, gameKey]));
         return {
@@ -243,8 +270,9 @@ export function usePlayV2LocalSession(params: {
           lastAnnouncement: `¡Nuevo desafío desbloqueado: ${PLAY_V2_GAME_META[gameKey].title}!`,
         };
       });
+      return { ok: true };
     },
-    [commit],
+    [commit, config, state, slug],
   );
 
   const triggerHoraLoca = useCallback(() => {

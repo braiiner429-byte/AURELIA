@@ -5,9 +5,10 @@
  * punto focal dominante por escena, QR escaneable real y márgenes de seguridad.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, Crown, Lock, Sparkles } from 'lucide-react';
 import type { StylePresetId } from '@/lib/stylePresets';
+import { useAuth } from '@/features/auth/AuthContext';
 import {
   createDefaultPlayV2Config,
   PLAY_V2_DEMO_PROFILES,
@@ -15,6 +16,7 @@ import {
   PLAY_V2_OFFICIAL_ORDER,
   type PlayV2GameKey,
 } from '../types';
+import { projectPublicPlayConfig, useLocalEventBySlugOrId } from '../localEventStore';
 import {
   getParticipantGameProgress,
   TIEBREAK_ANNOUNCEMENT_TEXT,
@@ -42,39 +44,108 @@ type BroadcastScene =
   | 'podium';
 
 export function PlayV2TvPage() {
-  const [searchParams] = useSearchParams();
+  const { eventSlug } = useParams<{ eventSlug?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const { isAdminAuthorized } = useAuth();
   const urlPreset = searchParams.get('preset') as StylePresetId | null;
+  const tvTokenParam = searchParams.get('tv') ?? '';
+  const [tvKeyInput, setTvKeyInput] = useState('');
 
-  const baseConfig = useMemo(() => createDefaultPlayV2Config('Isabella Restrepo'), []);
+  const isRealEventRoute = Boolean(eventSlug);
+  const localEvent = useLocalEventBySlugOrId(eventSlug);
+  const effectiveSlug = isRealEventRoute ? eventSlug! : 'xv-isabella';
+
+  const realDateLabel = useMemo(() => {
+    if (localEvent?.config.eventDate) {
+      return new Date(localEvent.config.eventDate).toLocaleDateString('es-CO', {
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+      });
+    }
+    return 'Noche de Celebración';
+  }, [localEvent?.config.eventDate]);
+
+  const baseConfig = useMemo(() => {
+    if (isRealEventRoute && localEvent?.config.playV2) {
+      return localEvent.config.playV2;
+    }
+    return createDefaultPlayV2Config('Isabella Restrepo');
+  }, [isRealEventRoute, localEvent?.config.playV2]);
+
   const session = usePlayV2LocalSession({
-    slug: 'xv-isabella',
-    eventTitle: 'XV de Isabella',
-    honorees: 'Isabella Restrepo',
-    eventDateLabel: 'Sábado · Noche de Gala',
+    slug: effectiveSlug,
+    eventTitle: isRealEventRoute
+      ? localEvent?.config.title || localEvent?.title || 'Celebración Aurevia'
+      : 'XV de Isabella',
+    honorees: isRealEventRoute
+      ? localEvent?.config.honorees || 'Anfitriones'
+      : 'Isabella Restrepo',
+    eventDateLabel: isRealEventRoute ? realDateLabel : 'Sábado · Noche de Gala',
     config: baseConfig,
   });
 
   const { state, leaderboard, podiumEvaluation } = session;
 
   useEffect(() => {
-    if (urlPreset && PLAY_V2_DEMO_PROFILES[urlPreset] && state.demoPresetId !== urlPreset) {
+    if (
+      !isRealEventRoute &&
+      urlPreset &&
+      PLAY_V2_DEMO_PROFILES[urlPreset] &&
+      state.demoPresetId !== urlPreset
+    ) {
       session.setDemoPreset(urlPreset);
     }
-  }, [urlPreset, state.demoPresetId, session]);
+  }, [isRealEventRoute, urlPreset, state.demoPresetId, session]);
 
-  const activePresetId = (urlPreset && PLAY_V2_DEMO_PROFILES[urlPreset]
-    ? urlPreset
-    : state.demoPresetId ?? 'royal_emerald') as StylePresetId;
+  const activePresetId = (
+    isRealEventRoute
+      ? localEvent?.config.stylePresetId ?? 'romantic_ivory'
+      : urlPreset && PLAY_V2_DEMO_PROFILES[urlPreset]
+        ? urlPreset
+        : state.demoPresetId ?? 'royal_emerald'
+  ) as StylePresetId;
 
-  const activeProfile =
-    PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.royal_emerald;
+  const activeProfile = useMemo(() => {
+    if (isRealEventRoute && localEvent) {
+      const presetFallback =
+        PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.romantic_ivory;
+      return {
+        presetId: activePresetId,
+        label: localEvent.title,
+        occasionTag: localEvent.config.title || 'Celebración',
+        eventTitle: localEvent.config.title || localEvent.title,
+        honorees: localEvent.config.honorees || localEvent.title,
+        monogram: localEvent.config.monogram || presetFallback.monogram,
+        eventDateLabel: realDateLabel,
+        heroImageUrl: presetFallback.heroImageUrl,
+      };
+    }
+    return PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.royal_emerald;
+  }, [activePresetId, isRealEventRoute, localEvent, realDateLabel]);
 
+  const authoritativeConfig = useMemo(() => {
+    if (isRealEventRoute && localEvent?.config.playV2) {
+      return localEvent.config.playV2;
+    }
+    return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag);
+  }, [activeProfile.honorees, activeProfile.occasionTag, isRealEventRoute, localEvent?.config.playV2]);
+
+  // Proyección segura en pantalla gigante: nunca expone respuestas futuras ni frase secreta no revelada
   const config = useMemo(
-    () => createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag),
-    [activeProfile.honorees, activeProfile.occasionTag],
+    () => projectPublicPlayConfig(authoritativeConfig, state),
+    [authoritativeConfig, state],
   );
 
   const theme = useMemo(() => {
+    if (isRealEventRoute && localEvent) {
+      const resolved = resolvePlayV2Theme(localEvent.config, config, activePresetId);
+      return {
+        ...resolved,
+        heroImageUrl: activeProfile.heroImageUrl,
+        occasionTag: activeProfile.occasionTag,
+      };
+    }
     const resolved = resolvePlayV2Theme(
       {
         title: activeProfile.eventTitle,
@@ -90,7 +161,7 @@ export function PlayV2TvPage() {
       heroImageUrl: activeProfile.heroImageUrl,
       occasionTag: activeProfile.occasionTag,
     };
-  }, [activeProfile, activePresetId, config]);
+  }, [activeProfile, activePresetId, config, isRealEventRoute, localEvent]);
 
   const prevGameRef = useRef<PlayV2GameKey | null>(state.activeSpotlightGame);
   const prevHoraLocaRef = useRef<boolean>(state.horaLocaActive);
@@ -224,8 +295,73 @@ export function PlayV2TvPage() {
 
   const joinUrl =
     typeof window !== 'undefined'
-      ? `${window.location.origin}/demo/play${urlPreset ? `?preset=${urlPreset}` : ''}`
+      ? isRealEventRoute
+        ? `${window.location.origin}/play/${effectiveSlug}`
+        : `${window.location.origin}/demo/play${urlPreset ? `?preset=${urlPreset}` : ''}`
       : 'http://localhost:5173/demo/play';
+
+  const expectedTvToken = localEvent?.config.playV2?.accessControl?.tvToken;
+  const isTvAuthorized =
+    !isRealEventRoute ||
+    (tvTokenParam
+      ? Boolean(expectedTvToken && tvTokenParam === expectedTvToken)
+      : isAdminAuthorized);
+
+  if (isRealEventRoute && !localEvent) {
+    return (
+      <div className="flex h-screen w-screen items-center justify-center bg-[#0B0E0D] text-[#FAF8F3]">
+        <p className="font-serif text-3xl">Celebración no encontrada para proyección 16:9</p>
+      </div>
+    );
+  }
+
+  if (!isTvAuthorized) {
+    return (
+      <div
+        className="flex h-screen w-screen items-center justify-center px-8"
+        style={{ backgroundColor: theme.stageBg, color: theme.stageText }}
+      >
+        <div
+          className="w-full max-w-md rounded-3xl p-8 text-center"
+          style={{
+            backgroundColor: 'rgba(255,255,255,0.04)',
+            border: `1px solid ${theme.stageBorder}`,
+          }}
+        >
+          <Lock className="mx-auto h-8 w-8" style={{ color: theme.accentColor }} />
+          <p
+            className="mt-3 text-xs font-bold uppercase tracking-[0.3em]"
+            style={{ color: theme.accentColor }}
+          >
+            Play TV 16:9 · Acceso Vinculado
+          </p>
+          <h1 className="mt-2 text-3xl font-semibold" style={{ fontFamily: theme.fontEditorial }}>
+            Vincula esta pantalla al evento
+          </h1>
+          <input
+            type="password"
+            value={tvKeyInput}
+            onChange={(e) => setTvKeyInput(e.target.value)}
+            placeholder="Token de pantalla (tv_...)"
+            className="mt-5 w-full rounded-2xl border border-white/20 bg-black/30 px-4 py-3 text-sm text-white outline-none"
+          />
+          <button
+            type="button"
+            onClick={() => {
+              if (tvKeyInput.trim()) setSearchParams({ tv: tvKeyInput.trim() });
+            }}
+            className="mt-3 w-full rounded-full py-3 text-xs font-bold uppercase tracking-widest"
+            style={{
+              backgroundColor: theme.accentColor,
+              color: theme.accentButtonTextColor,
+            }}
+          >
+            Conectar Pantalla Gigante
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   // Etiqueta fiel al estado real (corrige bug donde quedaba "Espera" en el Podio)
   const liveBadge = state.podiumRevealed
@@ -924,7 +1060,13 @@ export function PlayV2TvPage() {
                   Descifra la carta dedicada desde tu teléfono
                 </h2>
                 <div className="mt-10 flex flex-wrap justify-center gap-3">
-                  {config.secretMessage.phrase.split(/\s+/).map((w, i) => (
+                  {Array.from({
+                    length: Math.max(
+                      2,
+                      config.secretMessage.scrambledTokens?.length ??
+                        config.secretMessage.phrase.split(/\s+/).filter(Boolean).length,
+                    ),
+                  }).map((_, i) => (
                     <span
                       key={i}
                       className="rounded-2xl px-6 py-4 text-2xl tracking-[0.3em]"
@@ -934,7 +1076,7 @@ export function PlayV2TvPage() {
                         color: theme.accentColor,
                       }}
                     >
-                      {'•'.repeat(Math.min(7, Math.max(3, w.length)))}
+                      •••••
                     </span>
                   ))}
                 </div>

@@ -230,8 +230,8 @@ export function EventVisualEditor({
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      {/* PANEL DE CONFIGURACIÓN (IZQUIERDA) */}
-      <div className="space-y-4 lg:col-span-7">
+      {/* PANEL DE CONFIGURACIÓN (SE EXPANDE A 12 COLUMNAS EN AUREVIA PLAY PARA NAVEGACIÓN LATERAL INTERNA) */}
+      <div className={`space-y-4 ${subTab === 'play_v2' ? 'lg:col-span-12' : 'lg:col-span-7'}`}>
         <Card className="p-4 sm:p-6">
           <div className="mb-5 flex gap-1.5 overflow-x-auto border-b border-champagne/25 pb-3">
             {(
@@ -1151,12 +1151,19 @@ export function EventVisualEditor({
 
           {/* SUBTAB: AUREVIA PLAY SIGNATURE EXPERIENCE */}
           {subTab === 'play_v2' && (
-            <PlayV2StudioPanel config={config} onChange={onChange} />
+            <PlayV2StudioPanel
+              config={config}
+              onChange={onChange}
+              mode="studio"
+              slug={slug}
+              enabledModules={enabledModules}
+            />
           )}
         </Card>
       </div>
 
-          {/* VISTA PREVIA EN TIEMPO REAL (DERECHA) */}
+      {/* VISTA PREVIA EN TIEMPO REAL DE INVITACIÓN (SE OCULTA EN PLAY V2 PORQUE TIENE SU PROPIO PREVIEW INTERNO) */}
+      {subTab !== 'play_v2' && (
       <div className="lg:col-span-5">
         <div className="sticky top-20 rounded-3xl border border-champagne/40 bg-white p-4 shadow-luxury">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-champagne/25 pb-2.5">
@@ -1237,6 +1244,7 @@ export function EventVisualEditor({
           </div>
         </div>
       </div>
+      )}
 
       <MediaLibraryModal
         open={mediaLibOpen}

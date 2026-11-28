@@ -1,232 +1,1023 @@
-import { useMemo } from 'react';
-import { ExternalLink, Palette, Sparkles } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  AlertCircle,
+  BookOpen,
+  CalendarClock,
+  CheckCircle2,
+  Crown,
+  Eye,
+  Gamepad2,
+  LayoutDashboard,
+  Lock,
+  Palette,
+  QrCode,
+  Save,
+  Settings2,
+  ShieldCheck,
+  Smartphone,
+  Sparkles,
+  Tablet,
+} from 'lucide-react';
+import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import type { CelebrationCategoryId } from '@/features/demo/experiencesCatalog';
+import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets';
+import type { EnabledModules } from '@/types/event.types';
 import type { InvitationConfig } from '@/types/template.types';
-import { createDefaultPlayV2Config, PLAY_V2_GAME_META, PLAY_V2_OFFICIAL_ORDER } from '../types';
+import { generateSecureAccessToken } from '../localEventStore';
+import {
+  PREPARATION_STATUS_LABELS,
+  validatePlayV2Configuration,
+  type PlayEditorSectionId,
+  type PlayGameEditorFocus,
+} from '../playV2Validator';
 import { resolvePlayV2Theme } from '../themeAdapter';
+import {
+  createDefaultPlayV2Config,
+  PLAY_V2_GAME_META,
+  type PlayV2Config,
+} from '../types';
+import { usePlayV2LocalSession } from '../usePlayV2LocalSession';
+import { PlayEditorBankAndImport } from './editor/PlayEditorBankAndImport';
+import {
+  PlayEditorDeliveryCenter,
+  PlayEditorScheduleSection,
+} from './editor/PlayEditorDeliveryAndSchedule';
+import { PlayEditorGamesHubAndEditors } from './editor/PlayEditorGamesHubAndEditors';
 import { SignatureMonogramCrest } from './SignaturePrimitives';
+
+const SPANISH_CATEGORY_NAMES: Record<CelebrationCategoryId, string> = {
+  wedding: 'Bodas',
+  quinceanera: 'XV Años',
+  birthday: 'Cumpleaños',
+  baby_shower: 'Baby Shower',
+  graduation: 'Graduaciones',
+  corporate: 'Corporativos',
+};
+
+function mapInvitationToBankCategory(config: InvitationConfig): CelebrationCategoryId {
+  const cat = config.templateCategory ?? config.eventType;
+  if (cat === 'wedding') return 'wedding';
+  if (cat === 'quinceanera') return 'quinceanera';
+  if (cat === 'baby_shower') return 'baby_shower';
+  if (cat === 'graduation') return 'graduation';
+  if (cat === 'corporate') return 'corporate';
+  return 'birthday';
+}
+
+export interface PlayV2StudioPanelProps {
+  config: InvitationConfig;
+  onChange: (next: InvitationConfig) => void;
+  mode?: 'studio' | 'client';
+  slug?: string;
+  isLocalEvent?: boolean;
+  enabledModules?: EnabledModules;
+  isDirty?: boolean;
+  onSaveDraft?: (nextConfig?: InvitationConfig, summary?: string) => void;
+  initialSection?: PlayEditorSectionId;
+}
 
 export function PlayV2StudioPanel({
   config,
   onChange,
-}: {
-  config: InvitationConfig;
-  onChange: (next: InvitationConfig) => void;
-}) {
-  const playConfig = useMemo(
-    () => config.playV2 ?? createDefaultPlayV2Config(config.honorees || 'Nuestros Homenajeados', config.title || 'Nuestra Celebración'),
-    [config.playV2, config.honorees, config.title],
-  );
+  mode = 'studio',
+  slug = 'valeria-alejandro',
+  isLocalEvent = false,
+  enabledModules,
+  isDirty = false,
+  onSaveDraft,
+  initialSection = 'overview',
+}: PlayV2StudioPanelProps) {
+  const isClient = mode === 'client';
+
+  const playConfig: PlayV2Config = useMemo(() => {
+    const base =
+      config.playV2 ??
+      createDefaultPlayV2Config(
+        config.honorees || 'Nuestros Protagonistas',
+        config.title || 'Nuestra Celebración',
+      );
+    if (!base.accessControl) {
+      return {
+        ...base,
+        accessControl: {
+          clientToken: generateSecureAccessToken('cl'),
+          djToken: generateSecureAccessToken('dj'),
+          tvToken: generateSecureAccessToken('tv'),
+          clientEditingAllowed: true,
+          versionHistory: [],
+        },
+      };
+    }
+    return base;
+  }, [config.honorees, config.playV2, config.title]);
 
   const resolvedTheme = useMemo(
     () => resolvePlayV2Theme(config, playConfig),
     [config, playConfig],
   );
 
-  const updatePlayConfig = (patch: Partial<typeof playConfig>) => {
+  // Sesión en vivo real del evento para consultar estado, bloquear edición durante celebración y sincronizar horarios
+  const liveSession = usePlayV2LocalSession({
+    slug,
+    eventTitle: config.title || 'Celebración Aurevia',
+    honorees: config.honorees || 'Anfitriones',
+    eventDateLabel: config.eventDate
+      ? new Date(config.eventDate).toLocaleDateString('es-CO', {
+          day: 'numeric',
+          month: 'long',
+          year: 'numeric',
+        })
+      : 'Noche de Celebración',
+    config: playConfig,
+  });
+
+  const validation = useMemo(
+    () => validatePlayV2Configuration(playConfig, liveSession.state, slug),
+    [liveSession.state, playConfig, slug],
+  );
+
+  const isCompetitiveLocked =
+    validation.effectiveStatus === 'in_celebration' ||
+    (isClient && playConfig.accessControl?.clientEditingAllowed === false);
+
+  const [section, setSection] = useState<PlayEditorSectionId>(initialSection);
+  const [gameFocus, setGameFocus] = useState<PlayGameEditorFocus>('hub');
+  const [selectedItemIdx, setSelectedItemIdx] = useState<number | undefined>(undefined);
+  const [bankKind, setBankKind] = useState<'trivia' | 'dilemma'>('trivia');
+  const [bankSubView, setBankSubView] = useState<'bank' | 'import'>('bank');
+  const [previewDevice, setPreviewDevice] = useState<'mobile' | 'ipad'>('mobile');
+  const [statusFeedback, setStatusFeedback] = useState<{
+    tone: 'ok' | 'warn';
+    text: string;
+  } | null>(null);
+
+  // Advertencia antes de cerrar pestaña si existen modificaciones sin guardar (Sección 16)
+  useEffect(() => {
+    if (!isDirty) return;
+    const handler = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', handler);
+    return () => window.removeEventListener('beforeunload', handler);
+  }, [isDirty]);
+
+  const updatePlayConfig = (patch: Partial<PlayV2Config>, competitiveChange = true) => {
+    let nextStatus = patch.preparationStatus ?? playConfig.preparationStatus;
+    // Sección 21: Una vez aprobada ("ready"), cualquier modificación competitiva del cliente requiere nueva revisión
+    if (
+      isClient &&
+      competitiveChange &&
+      playConfig.preparationStatus === 'ready' &&
+      !patch.preparationStatus
+    ) {
+      nextStatus = 'pending_review';
+    }
+    const nextPlay: PlayV2Config = {
+      ...playConfig,
+      ...patch,
+      preparationStatus: nextStatus,
+    };
     onChange({
       ...config,
-      playV2: {
-        ...playConfig,
-        ...patch,
-      },
+      playV2: nextPlay,
     });
   };
 
+  const handleConfirmPreparation = () => {
+    if (!validation.canMarkReady) {
+      setStatusFeedback({
+        tone: 'warn',
+        text:
+          validation.issues[0]?.message ??
+          'Revisa los elementos pendientes antes de confirmar la preparación.',
+      });
+      return;
+    }
+    const nextHistory = [
+      {
+        version: (playConfig.accessControl?.versionHistory?.length ?? 0) + 1,
+        savedAtIso: new Date().toISOString(),
+        actor: isClient ? ('client' as const) : ('studio' as const),
+        summary: isClient
+          ? 'Juegos completados por el cliente para revisión.'
+          : 'Configuración revisada y aprobada en Aurevia Studio.',
+      },
+      ...(playConfig.accessControl?.versionHistory ?? []).slice(0, 14),
+    ];
+
+    const targetStatus = isClient ? 'pending_review' : 'ready';
+    const nextConfig: InvitationConfig = {
+      ...config,
+      playV2: {
+        ...playConfig,
+        preparationStatus: targetStatus,
+        accessControl: {
+          clientToken: playConfig.accessControl?.clientToken ?? generateSecureAccessToken('cl'),
+          djToken: playConfig.accessControl?.djToken ?? generateSecureAccessToken('dj'),
+          tvToken: playConfig.accessControl?.tvToken ?? generateSecureAccessToken('tv'),
+          clientEditingAllowed: playConfig.accessControl?.clientEditingAllowed ?? true,
+          lastApprovedAtIso: !isClient
+            ? new Date().toISOString()
+            : playConfig.accessControl?.lastApprovedAtIso,
+          versionHistory: nextHistory,
+        },
+      },
+    };
+    onChange(nextConfig);
+    onSaveDraft?.(
+      nextConfig,
+      isClient ? 'Enviado para revisión de Aurevia' : 'Preparación confirmada en Studio',
+    );
+    setStatusFeedback({
+      tone: 'ok',
+      text: isClient
+        ? '¡Tus juegos han sido guardados! El equipo de Aurevia revisará y dejará todo listo para tu celebración.'
+        : 'Preparación confirmada. El evento se encuentra verificado y listo para celebrar.',
+    });
+  };
+
+  const navItems = useMemo(() => {
+    if (isClient) {
+      return [
+        { id: 'overview' as const, label: 'Estado de mis juegos', Icon: LayoutDashboard },
+        { id: 'games' as const, label: 'Personalizar juegos', Icon: Gamepad2 },
+        { id: 'bank' as const, label: 'Banco de ideas', Icon: BookOpen },
+        { id: 'prizes' as const, label: 'Premios del podio', Icon: Crown },
+        { id: 'preview' as const, label: 'Vista previa', Icon: Eye },
+      ];
+    }
+    return [
+      { id: 'overview' as const, label: '1. Resumen y preparación', Icon: LayoutDashboard },
+      { id: 'general' as const, label: '2. Configuración general', Icon: Settings2 },
+      { id: 'games' as const, label: '3. Preguntas y juegos', Icon: Gamepad2 },
+      { id: 'bank' as const, label: '4. Banco e importación', Icon: BookOpen },
+      { id: 'schedule' as const, label: '5. Horarios y desbloqueos', Icon: CalendarClock },
+      { id: 'prizes' as const, label: '6. Premios y podio', Icon: Crown },
+      { id: 'preview' as const, label: '7. Vista previa', Icon: Eye },
+      { id: 'delivery' as const, label: '8. Accesos y entrega', Icon: QrCode },
+    ];
+  }, [isClient]);
+
+  const statusMeta = PREPARATION_STATUS_LABELS[validation.effectiveStatus];
+  const origin =
+    typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
+  const djToken = playConfig.accessControl?.djToken || 'dj-aurevia-local';
+
   return (
-    <div className="space-y-6">
-      {/* Vista previa instantánea de herencia visual */}
+    <div className="space-y-5">
+      {/* ── CABECERA EJECUTIVA DE PREPARACIÓN Y ACCIONES PRINCIPALES ── */}
       <div
-        className="relative overflow-hidden rounded-3xl p-6"
+        className="relative overflow-hidden rounded-3xl p-5 sm:p-6"
         style={{
-          background: `linear-gradient(145deg, ${resolvedTheme.stageBg}, ${resolvedTheme.stageSecondaryBg})`,
-          color: resolvedTheme.stageText,
+          background: isClient
+            ? 'linear-gradient(145deg, #FAF8F3 0%, #F2ECE1 100%)'
+            : `linear-gradient(145deg, ${resolvedTheme.stageBg}, ${resolvedTheme.stageSecondaryBg})`,
+          color: isClient ? '#193B32' : resolvedTheme.stageText,
           border: `1.5px solid ${resolvedTheme.accentColor}`,
         }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-4">
+        <div className="flex flex-col justify-between gap-4 lg:flex-row lg:items-center">
           <div className="flex items-center gap-4">
             <SignatureMonogramCrest
               monogram={resolvedTheme.monogram}
               theme={resolvedTheme}
               size="sm"
-              onStage={true}
+              onStage={!isClient}
             />
             <div>
-              <p
-                className="text-[10px] font-bold uppercase tracking-[0.26em]"
-                style={{ color: resolvedTheme.accentColor }}
-              >
-                Aurevia Play · Signature Experience
-              </p>
-              <h3
-                className="mt-0.5 text-2xl font-semibold"
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className="text-[10px] font-bold uppercase tracking-[0.26em]"
+                  style={{ color: resolvedTheme.accentColor }}
+                >
+                  {isClient ? 'Mis Juegos · Personalización Privada' : 'Aurevia Play V2 · Studio'}
+                </span>
+                <span
+                  className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    isClient
+                      ? 'bg-[#193B32] text-[#FAF8F3]'
+                      : 'bg-emerald-500/20 text-emerald-400'
+                  }`}
+                >
+                  {statusMeta.label} · {validation.progressPercent}%
+                </span>
+              </div>
+              <h2
+                className="mt-1 text-2xl font-semibold sm:text-3xl"
                 style={{ fontFamily: resolvedTheme.fontEditorial }}
               >
-                Herencia automática: {resolvedTheme.presetName}
-              </h3>
-              <p className="text-xs opacity-75">
-                Colores, tipografía ({resolvedTheme.fontHeading}) y monograma sincronizados con tu plantilla activa.
+                {config.honorees || config.title || 'Celebración Aurevia'}
+              </h2>
+              <p className="text-xs opacity-80">
+                Plantilla activa: <strong>{resolvedTheme.presetName}</strong> ·{' '}
+                {playConfig.standaloneMode ? 'Modalidad Independiente' : 'Integrado con invitación'}
               </p>
             </div>
           </div>
 
-          <div className="flex gap-2">
-            <a
-              href="/demo/play"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider"
-              style={{
-                backgroundColor: resolvedTheme.accentColor,
-                color: resolvedTheme.accentButtonTextColor,
-              }}
+          <div className="flex flex-wrap items-center gap-2">
+            {onSaveDraft && (
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className={
+                  isClient
+                    ? ''
+                    : 'border-white/30 bg-white/10 text-white hover:bg-white/20'
+                }
+                onClick={() => {
+                  onSaveDraft(config, 'Borrador guardado manualmente');
+                  setStatusFeedback({
+                    tone: 'ok',
+                    text: 'Borrador guardado de forma segura.',
+                  });
+                }}
+              >
+                <Save className="h-3.5 w-3.5" />
+                Guardar borrador
+              </Button>
+            )}
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className={
+                isClient
+                  ? ''
+                  : 'border-white/30 bg-white/10 text-white hover:bg-white/20'
+              }
+              onClick={() => setSection('preview')}
             >
-              Demo Invitado
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
-            <a
-              href="/demo/play/tv"
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-xs font-semibold text-white"
+              <Eye className="h-3.5 w-3.5" />
+              Vista previa
+            </Button>
+
+            <Button
+              type="button"
+              variant="champagne"
+              size="sm"
+              disabled={isCompetitiveLocked}
+              onClick={handleConfirmPreparation}
             >
-              Pantalla 16:9
-              <ExternalLink className="h-3.5 w-3.5" />
-            </a>
+              <ShieldCheck className="h-3.5 w-3.5" />
+              {isClient
+                ? 'Enviar para revisión'
+                : playConfig.preparationStatus === 'pending_review'
+                  ? 'Aprobar cambios del cliente'
+                  : 'Confirmar preparación'}
+            </Button>
           </div>
         </div>
-      </div>
 
-      {/* Activación y reglas de desbloqueo */}
-      <div className="grid gap-4 rounded-2xl border border-champagne/35 bg-ivory-soft p-5 sm:grid-cols-2">
-        <label className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-sm font-medium">
-          <span>Habilitar Aurevia Play en este evento</span>
-          <input
-            type="checkbox"
-            checked={playConfig.enabled}
-            onChange={(e) => updatePlayConfig({ enabled: e.target.checked })}
-          />
-        </label>
-
-        <label className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-sm font-medium">
-          <span>Heredar identidad de la invitación</span>
-          <input
-            type="checkbox"
-            checked={playConfig.visualOverride?.useInvitationTheme !== false}
-            onChange={(e) =>
-              updatePlayConfig({
-                visualOverride: {
-                  ...playConfig.visualOverride,
-                  useInvitationTheme: e.target.checked,
-                },
-              })
-            }
-          />
-        </label>
-
-        <Input
-          label="Intervalo de desbloqueo (minutos)"
-          type="number"
-          min={5}
-          max={180}
-          value={String(playConfig.unlockIntervalMinutes)}
-          onChange={(e) =>
-            updatePlayConfig({
-              unlockIntervalMinutes: Math.max(5, Math.min(180, Number(e.target.value) || 45)),
-            })
-          }
-          hint="Predeterminado oficial: 45 minutos entre capítulos"
-        />
-
-        <label className="flex items-center justify-between gap-3 rounded-xl bg-white px-4 py-3 text-sm font-medium">
-          <span>¿El evento incluye Hora Loca?</span>
-          <input
-            type="checkbox"
-            checked={playConfig.fourMoments.hasHoraLoca}
-            onChange={(e) =>
-              updatePlayConfig({
-                fourMoments: {
-                  ...playConfig.fourMoments,
-                  hasHoraLoca: e.target.checked,
-                },
-              })
-            }
-          />
-        </label>
-      </div>
-
-      {/* Los 4 capítulos incluidos */}
-      <div className="rounded-2xl border border-champagne/30 bg-white p-5">
-        <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-emeraldDeep">
-          <Sparkles className="h-4 w-4 text-champagne" />
-          <span>Secuencia Oficial de Cuatro Desafíos</span>
-        </div>
-        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
-          {PLAY_V2_OFFICIAL_ORDER.map((gk) => (
-            <div
-              key={gk}
-              className="rounded-xl border border-champagne/25 bg-ivory-soft px-4 py-3"
-            >
-              <p className="text-[10px] font-bold uppercase tracking-wider text-champagne-dark">
-                {PLAY_V2_GAME_META[gk].code} · +{PLAY_V2_GAME_META[gk].defaultOffsetMinutes} min
-              </p>
-              <p className="font-serif text-lg font-semibold text-emeraldDeep">
-                {PLAY_V2_GAME_META[gk].title}
-              </p>
-              <p className="text-xs text-graphite-muted">{PLAY_V2_GAME_META[gk].maxSummary}</p>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      {/* Carta del Mensaje Secreto y Premios del Podio */}
-      <div className="grid gap-4 rounded-2xl border border-champagne/35 bg-ivory-soft p-5 sm:grid-cols-2">
-        <div className="sm:col-span-2">
-          <Input
-            label="Frase del Mensaje Secreto (Capítulo IV)"
-            value={playConfig.secretMessage.phrase}
-            onChange={(e) =>
-              updatePlayConfig({
-                secretMessage: {
-                  ...playConfig.secretMessage,
-                  phrase: e.target.value,
-                },
-              })
-            }
-          />
-        </div>
-        <Input
-          label="Firma de agradecimiento"
-          value={playConfig.secretMessage.signature}
-          onChange={(e) =>
-            updatePlayConfig({
-              secretMessage: {
-                ...playConfig.secretMessage,
-                signature: e.target.value,
-              },
-            })
-          }
-        />
-        <div className="flex items-end">
-          <p className="flex items-center gap-1.5 text-xs text-graphite-muted">
-            <Palette className="h-4 w-4 text-champagne" />
-            Los invitados verán la apertura de esta carta al finalizar el cuarto acto.
-          </p>
-        </div>
-
-        {playConfig.prizes.map((pr, idx) => (
-          <Input
-            key={pr.rank}
-            label={`Premio ${pr.rank}° Puesto`}
-            value={pr.prizeTitle}
-            onChange={(e) => {
-              const nextPrizes = [...playConfig.prizes];
-              nextPrizes[idx] = { ...pr, prizeTitle: e.target.value };
-              updatePlayConfig({ prizes: nextPrizes });
+        {/* Barra real de progreso */}
+        <div className="mt-4 h-1.5 w-full overflow-hidden rounded-full bg-black/15">
+          <div
+            className="h-full rounded-full transition-all duration-500"
+            style={{
+              width: `${validation.progressPercent}%`,
+              backgroundColor: resolvedTheme.accentColor,
             }}
           />
-        ))}
+        </div>
+      </div>
+
+      {/* Aviso de bloqueo competitivo durante partida en vivo (Sección 16 y 28) */}
+      {isCompetitiveLocked && (
+        <div className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
+          <Lock className="h-4 w-4 shrink-0 text-amber-700" />
+          <span>
+            {validation.effectiveStatus === 'in_celebration'
+              ? 'La celebración se encuentra activa en vivo: las preguntas, respuestas oficiales, tiempos competitivos y puntuaciones están congelados para proteger la equidad de la partida.'
+              : 'La edición por parte del cliente se encuentra cerrada por el organizador.'}
+          </span>
+        </div>
+      )}
+
+      {statusFeedback && (
+        <div
+          className={`rounded-2xl border px-4 py-3 text-xs font-semibold ${
+            statusFeedback.tone === 'ok'
+              ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
+              : 'border-amber-300 bg-amber-50 text-amber-900'
+          }`}
+        >
+          {statusFeedback.text}
+        </div>
+      )}
+
+      {/* ── DISPOSICIÓN CON NAVEGACIÓN LATERAL EN ESCRITORIO Y ADAPTABLE EN MÓVIL/IPAD ── */}
+      <div className="grid gap-6 lg:grid-cols-12">
+        {/* Navegación lateral interna (Sección 4) */}
+        <aside className="min-w-0 lg:col-span-3">
+          <nav className="play-no-scrollbar flex gap-1.5 overflow-x-auto rounded-3xl border border-champagne/35 bg-ivory-soft p-2 lg:flex-col">
+            {navItems.map(({ id, label, Icon }) => {
+              const active = section === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => {
+                    setSection(id);
+                    if (id === 'prizes') {
+                      setGameFocus('podium');
+                    } else if (id === 'games' && gameFocus === 'podium') {
+                      setGameFocus('hub');
+                    }
+                  }}
+                  className={`flex shrink-0 items-center gap-2.5 rounded-2xl px-3.5 py-2.5 text-left text-xs font-semibold transition ${
+                    active
+                      ? 'bg-emeraldDeep text-ivory shadow-sm'
+                      : 'text-graphite hover:bg-white hover:text-emeraldDeep'
+                  }`}
+                >
+                  <Icon className="h-4 w-4 shrink-0" />
+                  <span className="whitespace-nowrap lg:whitespace-normal">{label}</span>
+                </button>
+              );
+            })}
+          </nav>
+        </aside>
+
+        {/* Área central de edición */}
+        <div className="min-w-0 lg:col-span-9">
+          {/* ═════════════════════════════════════════════════════════════════
+           * 1. RESUMEN Y PREPARACIÓN (SECCIÓN 5)
+           * ═════════════════════════════════════════════════════════════════ */}
+          {section === 'overview' && (
+            <div className="space-y-5">
+              {/* Tarjetas de metadatos reales */}
+              <div className="grid gap-3 rounded-3xl border border-champagne/35 bg-white p-5 sm:grid-cols-2 xl:grid-cols-4">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-champagne-dark">
+                    Celebración y Plantilla
+                  </p>
+                  <p className="mt-1 font-serif text-lg font-semibold text-emeraldDeep">
+                    {resolvedTheme.presetName}
+                  </p>
+                  <p className="text-[11px] text-graphite-muted">
+                    Celebración: {SPANISH_CATEGORY_NAMES[mapInvitationToBankCategory(config)]}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-champagne-dark">
+                    Fecha y Hora Inicio
+                  </p>
+                  <p className="mt-1 font-serif text-lg font-semibold text-emeraldDeep">
+                    {config.eventDate
+                      ? new Date(config.eventDate).toLocaleDateString('es-CO', {
+                          day: '2-digit',
+                          month: 'short',
+                          year: 'numeric',
+                        })
+                      : 'Por definir'}
+                  </p>
+                  <p className="text-[11px] text-graphite-muted">
+                    Play:{' '}
+                    {playConfig.scheduledStartIso
+                      ? new Date(playConfig.scheduledStartIso).toLocaleTimeString('es-CO', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })
+                      : 'Activación manual'}
+                  </p>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-champagne-dark">
+                    Identidad Visual
+                  </p>
+                  <div className="mt-1.5 flex items-center gap-1.5">
+                    {[
+                      resolvedTheme.primaryColor,
+                      resolvedTheme.accentColor,
+                      resolvedTheme.backgroundColor,
+                    ].map((col, idx) => (
+                      <span
+                        key={idx}
+                        className="h-5 w-5 rounded-full border border-stone-300"
+                        style={{ backgroundColor: col }}
+                      />
+                    ))}
+                    <span className="ml-1 text-xs font-medium text-emeraldDeep">
+                      {playConfig.visualOverride?.useInvitationTheme !== false
+                        ? 'Heredada'
+                        : 'Personalizada'}
+                    </span>
+                  </div>
+                </div>
+
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-champagne-dark">
+                    Estado Aurevia Play
+                  </p>
+                  <p className="mt-1 font-serif text-lg font-semibold text-emeraldDeep">
+                    {playConfig.enabled ? statusMeta.label : 'Deshabilitado'}
+                  </p>
+                  <p className="text-[11px] text-graphite-muted">
+                    {validation.criticalErrorsCount === 0
+                      ? 'Sin bloqueos críticos'
+                      : `${validation.criticalErrorsCount} pendiente(s)`}
+                  </p>
+                </div>
+              </div>
+
+              {/* Lista interactiva de preparación de 7 puntos (Sección 5) */}
+              <div className="rounded-3xl border border-champagne/35 bg-white p-5">
+                <h3 className="font-serif text-xl font-semibold text-emeraldDeep">
+                  Lista de verificación real ({validation.progressPercent}%)
+                </h3>
+                <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
+                  {validation.checklist
+                    .filter((item) =>
+                      isClient ? item.id !== 'chk-schedule' && item.id !== 'chk-access' : true,
+                    )
+                    .map((item) => (
+                      <button
+                        key={item.id}
+                        type="button"
+                        onClick={() => {
+                          setSection(item.targetSection);
+                          if (item.targetGame) setGameFocus(item.targetGame);
+                        }}
+                        className="flex items-center justify-between gap-3 rounded-2xl border border-champagne/25 bg-ivory-soft/60 p-3.5 text-left transition hover:border-emeraldDeep"
+                      >
+                        <div className="flex items-center gap-3">
+                          {item.ready ? (
+                            <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" />
+                          ) : (
+                            <AlertCircle className="h-5 w-5 shrink-0 text-amber-600" />
+                          )}
+                          <div>
+                            <p className="text-xs font-bold text-emeraldDeep">{item.label}</p>
+                            <p className="text-[11px] text-graphite-muted">{item.detail}</p>
+                          </div>
+                        </div>
+                        <span className="text-[11px] font-bold text-champagne-dark">Abrir →</span>
+                      </button>
+                    ))}
+                </div>
+              </div>
+
+              {/* Mensajes concretos de validación con acceso directo (Sección 16) */}
+              {validation.issues.length > 0 && (
+                <div className="rounded-3xl border border-amber-300 bg-amber-50/60 p-5">
+                  <p className="text-xs font-bold uppercase tracking-wider text-amber-900">
+                    Elementos pendientes por revisar ({validation.issues.length})
+                  </p>
+                  <div className="mt-3 space-y-2">
+                    {validation.issues
+                      .filter((iss) =>
+                        isClient
+                          ? iss.targetSection !== 'schedule' && iss.targetSection !== 'delivery'
+                          : true,
+                      )
+                      .map((iss) => (
+                        <div
+                          key={iss.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-white px-3.5 py-2.5 text-xs shadow-sm"
+                        >
+                          <span
+                            className={
+                              iss.severity === 'error'
+                                ? 'font-semibold text-rose-800'
+                                : 'text-amber-900'
+                            }
+                          >
+                            • {iss.message}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSection(iss.targetSection);
+                              if (iss.targetGame) setGameFocus(iss.targetGame);
+                              if (iss.itemIndex !== undefined) setSelectedItemIdx(iss.itemIndex);
+                            }}
+                            className="rounded-full bg-emeraldDeep px-3 py-1 text-[11px] font-bold text-ivory"
+                          >
+                            Resolver ahora
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                </div>
+              )}
+
+              {/* Historial de revisiones cuando existe */}
+              {!isClient && (playConfig.accessControl?.versionHistory?.length ?? 0) > 0 && (
+                <div className="rounded-2xl border border-champagne/30 bg-ivory-soft p-4">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emeraldDeep">
+                    Historial reciente de configuración
+                  </p>
+                  <div className="mt-2 space-y-1 text-xs text-graphite-muted">
+                    {playConfig.accessControl?.versionHistory.slice(0, 4).map((vh) => (
+                      <div key={vh.version} className="flex justify-between">
+                        <span>
+                          <strong>v{vh.version}</strong> ({vh.actor === 'client' ? 'Cliente' : 'Studio'}
+                          ): {vh.summary}
+                        </span>
+                        <span className="font-mono text-[11px]">
+                          {new Date(vh.savedAtIso).toLocaleTimeString('es-CO', {
+                            hour: '2-digit',
+                            minute: '2-digit',
+                          })}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+           * 2. CONFIGURACIÓN GENERAL (SECCIÓN 6 — SOLO STUDIO)
+           * ═════════════════════════════════════════════════════════════════ */}
+          {section === 'general' && !isClient && (
+            <div className="space-y-5 rounded-3xl border border-champagne/35 bg-white p-5 sm:p-6">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-champagne-dark">
+                  Fase 1 · Configuración General
+                </p>
+                <h3 className="font-serif text-2xl font-semibold text-emeraldDeep">
+                  Modalidad, identidad visual y parámetros globales
+                </h3>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="flex items-center justify-between rounded-2xl border border-champagne/35 bg-ivory-soft px-4 py-3.5 text-xs font-semibold text-emeraldDeep">
+                  <span>Habilitar Aurevia Play en este evento</span>
+                  <input
+                    type="checkbox"
+                    checked={playConfig.enabled}
+                    onChange={(e) => updatePlayConfig({ enabled: e.target.checked }, false)}
+                  />
+                </label>
+
+                <label className="flex items-center justify-between rounded-2xl border border-champagne/35 bg-ivory-soft px-4 py-3.5 text-xs font-semibold text-emeraldDeep">
+                  <span>Modalidad independiente (sin invitación digital)</span>
+                  <input
+                    type="checkbox"
+                    checked={playConfig.standaloneMode}
+                    onChange={(e) => updatePlayConfig({ standaloneMode: e.target.checked }, false)}
+                  />
+                </label>
+
+                <label className="flex items-center justify-between rounded-2xl border border-champagne/35 bg-ivory-soft px-4 py-3.5 text-xs font-semibold text-emeraldDeep">
+                  <span>Heredar identidad visual de la invitación</span>
+                  <input
+                    type="checkbox"
+                    checked={playConfig.visualOverride?.useInvitationTheme !== false}
+                    onChange={(e) =>
+                      updatePlayConfig(
+                        {
+                          visualOverride: {
+                            ...playConfig.visualOverride,
+                            useInvitationTheme: e.target.checked,
+                          },
+                        },
+                        false,
+                      )
+                    }
+                  />
+                </label>
+
+                <label className="flex items-center justify-between rounded-2xl border border-champagne/35 bg-ivory-soft px-4 py-3.5 text-xs font-semibold text-emeraldDeep">
+                  <span>¿El evento incluye Hora Loca?</span>
+                  <input
+                    type="checkbox"
+                    checked={playConfig.fourMoments.hasHoraLoca}
+                    onChange={(e) =>
+                      updatePlayConfig({
+                        fourMoments: {
+                          ...playConfig.fourMoments,
+                          hasHoraLoca: e.target.checked,
+                        },
+                      })
+                    }
+                  />
+                </label>
+
+                <label className="flex items-center justify-between rounded-2xl border border-champagne/35 bg-ivory-soft px-4 py-3.5 text-xs font-semibold text-emeraldDeep">
+                  <span>Efectos de sonido ceremoniales</span>
+                  <input
+                    type="checkbox"
+                    checked={playConfig.soundEffectsEnabled}
+                    onChange={(e) =>
+                      updatePlayConfig({ soundEffectsEnabled: e.target.checked }, false)
+                    }
+                  />
+                </label>
+
+                <label className="flex items-center justify-between rounded-2xl border border-champagne/35 bg-ivory-soft px-4 py-3.5 text-xs font-semibold text-emeraldDeep">
+                  <span>Animaciones editoriales activas</span>
+                  <input
+                    type="checkbox"
+                    checked={playConfig.animationsEnabled !== false}
+                    onChange={(e) =>
+                      updatePlayConfig({ animationsEnabled: e.target.checked }, false)
+                    }
+                  />
+                </label>
+              </div>
+
+              {/* Personalización visual exclusiva cuando no hereda de la invitación */}
+              {playConfig.visualOverride?.useInvitationTheme === false && (
+                <div className="space-y-4 rounded-2xl border border-champagne bg-ivory-soft p-4">
+                  <div className="flex items-center gap-2 text-xs font-bold text-emeraldDeep">
+                    <Palette className="h-4 w-4 text-champagne-dark" />
+                    <span>Personalización visual exclusiva para Aurevia Play</span>
+                  </div>
+
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-graphite-muted">
+                        Estilo base Signature
+                      </label>
+                      <select
+                        value={
+                          playConfig.visualOverride?.stylePresetId ??
+                          config.stylePresetId ??
+                          'romantic_ivory'
+                        }
+                        onChange={(e) => {
+                          const pId = e.target.value as StylePresetId;
+                          const pr = UNIVERSAL_STYLE_PRESETS[pId];
+                          updatePlayConfig(
+                            {
+                              visualOverride: {
+                                useInvitationTheme: false,
+                                stylePresetId: pId,
+                                primaryColor: pr?.theme.primaryColor,
+                                accentColor: pr?.theme.accentColor,
+                                backgroundColor: pr?.theme.backgroundColor,
+                                surfaceColor: pr?.theme.surfaceColor,
+                                textColor: pr?.theme.textColor,
+                                monogram: playConfig.visualOverride?.monogram ?? config.monogram,
+                              },
+                            },
+                            false,
+                          );
+                        }}
+                        className="mt-1 w-full rounded-xl border border-champagne/40 bg-white px-3 py-2 text-xs"
+                      >
+                        {Object.values(UNIVERSAL_STYLE_PRESETS).map((preset) => (
+                          <option key={preset.id} value={preset.id}>
+                            {preset.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <Input
+                      label="Monograma exclusivo"
+                      value={playConfig.visualOverride?.monogram ?? config.monogram ?? ''}
+                      onChange={(e) =>
+                        updatePlayConfig(
+                          {
+                            visualOverride: {
+                              ...playConfig.visualOverride,
+                              useInvitationTheme: false,
+                              monogram: e.target.value,
+                            },
+                          },
+                          false,
+                        )
+                      }
+                    />
+
+                    <div>
+                      <label className="block text-[10px] font-bold uppercase text-graphite-muted">
+                        Color acento
+                      </label>
+                      <input
+                        type="color"
+                        value={
+                          playConfig.visualOverride?.accentColor ?? resolvedTheme.accentColor
+                        }
+                        onChange={(e) =>
+                          updatePlayConfig(
+                            {
+                              visualOverride: {
+                                ...playConfig.visualOverride,
+                                useInvitationTheme: false,
+                                accentColor: e.target.value,
+                              },
+                            },
+                            false,
+                          )
+                        }
+                        className="mt-1 h-10 w-full cursor-pointer rounded-xl border border-champagne/40 bg-white p-1"
+                      />
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid gap-4 border-t border-champagne/25 pt-4 sm:grid-cols-3">
+                <Input
+                  label="Hora de inicio programada"
+                  type="datetime-local"
+                  value={playConfig.scheduledStartIso ?? ''}
+                  onChange={(e) =>
+                    updatePlayConfig({ scheduledStartIso: e.target.value || undefined }, false)
+                  }
+                />
+                <Input
+                  label="Intervalo de desbloqueo (minutos)"
+                  type="number"
+                  min={5}
+                  max={180}
+                  disabled={isCompetitiveLocked}
+                  value={String(playConfig.unlockIntervalMinutes)}
+                  onChange={(e) =>
+                    updatePlayConfig({
+                      unlockIntervalMinutes: Math.max(
+                        5,
+                        Math.min(180, Number(e.target.value) || 45),
+                      ),
+                    })
+                  }
+                  hint="Predeterminado oficial: 45 min"
+                />
+                <Input
+                  label="Horario de cierre"
+                  type="datetime-local"
+                  value={playConfig.scheduledCloseIso ?? ''}
+                  onChange={(e) =>
+                    updatePlayConfig({ scheduledCloseIso: e.target.value || undefined }, false)
+                  }
+                />
+              </div>
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+           * 3 & 6. EDITOR DE PREGUNTAS, JUEGOS Y PREMIOS
+           * ═════════════════════════════════════════════════════════════════ */}
+          {(section === 'games' || section === 'prizes') && (
+            <PlayEditorGamesHubAndEditors
+              mode={mode}
+              focus={section === 'prizes' ? 'podium' : gameFocus}
+              onFocusChange={(nextFocus) => {
+                setGameFocus(nextFocus);
+                if (section === 'prizes' && nextFocus !== 'podium') {
+                  setSection('games');
+                }
+              }}
+              selectedItemIndex={selectedItemIdx}
+              invitationConfig={config}
+              playConfig={playConfig}
+              theme={resolvedTheme}
+              isCompetitiveLocked={isCompetitiveLocked}
+              onUpdatePlay={(patch) => updatePlayConfig(patch, true)}
+              onOpenBank={(k) => {
+                setBankKind(k);
+                setBankSubView('bank');
+                setSection('bank');
+              }}
+              onOpenImport={(k) => {
+                setBankKind(k);
+                setBankSubView('import');
+                setSection('bank');
+              }}
+            />
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+           * 4. BANCO DE PREGUNTAS E IMPORTACIÓN MASIVA
+           * ═════════════════════════════════════════════════════════════════ */}
+          {section === 'bank' && (
+            <PlayEditorBankAndImport
+              mode={mode}
+              defaultKind={bankKind}
+              defaultSubView={bankSubView}
+              defaultCategory={mapInvitationToBankCategory(config)}
+              playConfig={playConfig}
+              isCompetitiveLocked={isCompetitiveLocked}
+              onUpdatePlay={(patch) => updatePlayConfig(patch, true)}
+              onImportedGoToEditor={(k) => {
+                setGameFocus(k);
+                setSection('games');
+              }}
+            />
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+           * 5. HORARIOS Y DESBLOQUEOS
+           * ═════════════════════════════════════════════════════════════════ */}
+          {section === 'schedule' && !isClient && (
+            <PlayEditorScheduleSection
+              playConfig={playConfig}
+              isCompetitiveLocked={isCompetitiveLocked}
+              liveSessionStatus={liveSession.state.status}
+              nextUnlockLabel={
+                liveSession.unlockStatus.nextLocked
+                  ? PLAY_V2_GAME_META[liveSession.unlockStatus.nextLocked.game].title
+                  : 'Los 4 desafíos están desbloqueados'
+              }
+              onUpdatePlay={(patch) => updatePlayConfig(patch, false)}
+              onStartLive={() => liveSession.startPlayV2()}
+              onPauseLive={() => liveSession.pausePlayV2()}
+              onResumeLive={() => liveSession.resumePlayV2()}
+              onManualUnlockGame={(gk) => liveSession.unlockGameManually(gk)}
+              onTriggerHoraLoca={() => liveSession.triggerHoraLoca()}
+              onOpenPlayControl={() =>
+                window.open(`${origin}/play/${slug}/control?dj=${djToken}`, '_blank')
+              }
+            />
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+           * 7. VISTA PREVIA EN TIEMPO REAL DEL EVENTO
+           * ═════════════════════════════════════════════════════════════════ */}
+          {section === 'preview' && (
+            <div className="space-y-4 rounded-3xl border border-champagne/35 bg-white p-5">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-champagne-dark">
+                    Vista Previa Sincronizada
+                  </p>
+                  <h3 className="font-serif text-2xl font-semibold text-emeraldDeep">
+                    Experiencia real de invitados ({config.honorees || config.title})
+                  </h3>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  <div className="flex rounded-full bg-ivory-soft p-1">
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice('mobile')}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
+                        previewDevice === 'mobile'
+                          ? 'bg-emeraldDeep text-ivory'
+                          : 'text-graphite-muted'
+                      }`}
+                    >
+                      <Smartphone className="h-3.5 w-3.5" />
+                      Móvil 390px
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setPreviewDevice('ipad')}
+                      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold ${
+                        previewDevice === 'ipad'
+                          ? 'bg-emeraldDeep text-ivory'
+                          : 'text-graphite-muted'
+                      }`}
+                    >
+                      <Tablet className="h-3.5 w-3.5" />
+                      iPad 768px
+                    </button>
+                  </div>
+
+                  <a
+                    href={`${origin}/play/${slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-full bg-champagne px-4 py-2 text-xs font-bold text-stone-950"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Abrir en pestaña nueva
+                  </a>
+                </div>
+              </div>
+
+              <div className="flex justify-center rounded-3xl bg-[#111615] p-6">
+                <iframe
+                  title="Vista previa Aurevia Play"
+                  src={`${origin}/play/${slug}`}
+                  className={`rounded-[28px] border-4 border-stone-800 bg-black shadow-2xl transition-all ${
+                    previewDevice === 'mobile'
+                      ? 'h-[720px] w-[390px]'
+                      : 'h-[760px] w-full max-w-[768px]'
+                  }`}
+                />
+              </div>
+            </div>
+          )}
+
+          {/* ═════════════════════════════════════════════════════════════════
+           * 8. ACCESOS Y CENTRO DE ENTREGA COMERCIAL
+           * ═════════════════════════════════════════════════════════════════ */}
+          {section === 'delivery' && !isClient && (
+            <PlayEditorDeliveryCenter
+              slug={slug}
+              eventTitle={config.title}
+              honorees={config.honorees}
+              isLocalEvent={isLocalEvent}
+              enabledModules={enabledModules}
+              invitationConfig={config}
+              playConfig={playConfig}
+              validation={validation}
+              onUpdatePlay={(patch) => updatePlayConfig(patch, false)}
+            />
+          )}
+        </div>
       </div>
     </div>
   );

@@ -238,18 +238,22 @@ export function IntegratedExperiencesHub({
         <div className="grid gap-3 sm:grid-cols-3">
           {mods.games && (
             <Link
-              to={`/e/${slug}/play`}
+              to={config.playV2?.enabled ? `/play/${slug}` : `/e/${slug}/play`}
               className="flex flex-col justify-between rounded-2xl border border-[#C5A059]/35 bg-white p-4 shadow-sm transition hover:border-[#C5A059]"
             >
               <div>
                 <Gamepad2 className="h-6 w-6 text-[#14261F]" />
-                <h3 className="mt-2 font-serif text-lg font-bold text-[#14261F]">Juegos en Vivo</h3>
+                <h3 className="mt-2 font-serif text-lg font-bold text-[#14261F]">
+                  {config.playV2?.enabled ? 'Aurevia Play' : 'Juegos en Vivo'}
+                </h3>
                 <p className="mt-1 text-xs text-graphite/75">
-                  Trivia, Bingo Fotográfico, Ruleta VIP y Búsqueda QR.
+                  {config.playV2?.enabled
+                    ? 'Cuatro desafíos. Una celebración. Un campeón.'
+                    : 'Trivia, Bingo Fotográfico, Ruleta VIP y Búsqueda QR.'}
                 </p>
               </div>
               <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#14261F]">
-                Participar <ExternalLink className="h-3.5 w-3.5" />
+                Entrar a los juegos <ExternalLink className="h-3.5 w-3.5" />
               </span>
             </Link>
           )}

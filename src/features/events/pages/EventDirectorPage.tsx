@@ -43,6 +43,7 @@ import { EventQrModal } from '@/features/events/components/EventQrModal';
 import { GuestsManagerTab } from '@/features/guests/components/GuestsManagerTab';
 import { TablesManagerTab } from '@/features/tables/components/TablesManagerTab';
 import { CheckInTab } from '@/features/checkin/components/CheckInTab';
+import { PlayV2StudioPanel } from '@/features/play-v2/components/PlayV2StudioPanel';
 import {
   invitationConfigSchema,
   resolveInvitationConfig,
@@ -52,6 +53,7 @@ import type { EventAssetRecord } from '@/types/event.types';
 
 type DirectorTab =
   | 'editor'
+  | 'delivery'
   | 'guests'
   | 'tables'
   | 'checkin'
@@ -428,6 +430,7 @@ export function EventDirectorPage() {
         {(
           [
             { id: 'editor', label: 'Editor Visual & Plantillas' },
+            { id: 'delivery', label: 'Entrega del evento' },
             { id: 'guests', label: 'Invitados & RSVP' },
             { id: 'tables', label: 'Mesas' },
             { id: 'checkin', label: 'Check-in / Recepción' },
@@ -480,6 +483,25 @@ export function EventDirectorPage() {
             })
           }
         />
+      )}
+
+      {/* TAB: ENTREGA COMERCIAL DEL EVENTO (FASE 9 — SECCIÓN 24) */}
+      {activeTab === 'delivery' && (
+        <Card className="p-5 sm:p-7">
+          <PlayV2StudioPanel
+            config={draftConfig}
+            onChange={(next) => {
+              setDraftConfig(next);
+              setIsDirty(true);
+            }}
+            mode="studio"
+            slug={draftSlug}
+            enabledModules={ev.enabled_modules}
+            isDirty={isDirty}
+            onSaveDraft={() => saveDraftMutation.mutate()}
+            initialSection="delivery"
+          />
+        </Card>
       )}
 
       {/* TAB: INVITADOS & RSVP */}
