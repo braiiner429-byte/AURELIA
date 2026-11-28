@@ -1,0 +1,469 @@
+import { z } from 'zod';
+import type { StylePresetId } from '@/lib/stylePresets';
+
+export type PlayV2GameKey = 'trivia' | 'dilemma' | 'four_moments' | 'secret_message';
+
+export type PlayV2MissionKey = 'protagonist' | 'my_people' | 'new_connection' | 'hora_loca';
+
+export const PLAY_V2_OFFICIAL_ORDER: readonly PlayV2GameKey[] = [
+  'trivia',
+  'dilemma',
+  'four_moments',
+  'secret_message',
+] as const;
+
+export const PLAY_V2_GAME_META: Record<
+  PlayV2GameKey,
+  {
+    code: string;
+    title: string;
+    subtitle: string;
+    defaultOffsetMinutes: number;
+    maxSummary: string;
+  }
+> = {
+  trivia: {
+    code: 'JUEGO 01',
+    title: '¿Cuánto me conoces?',
+    subtitle: 'Rachas de aciertos y última pregunta con doble puntuación.',
+    defaultOffsetMinutes: 0,
+    maxSummary: '10 preguntas · Racha creciente',
+  },
+  dilemma: {
+    code: 'JUEGO 02',
+    title: 'El gran dilema',
+    subtitle: 'Predice la respuesta oficial con votación y revelación en suspenso.',
+    defaultOffsetMinutes: 45,
+    maxSummary: '500 pts por acierto',
+  },
+  four_moments: {
+    code: 'JUEGO 03',
+    title: 'Cuatro momentos',
+    subtitle: 'Captura las 4 misiones fotográficas y desbloquea tu collage oficial.',
+    defaultOffsetMinutes: 90,
+    maxSummary: 'Hasta 1.500 pts + Collage',
+  },
+  secret_message: {
+    code: 'JUEGO 04',
+    title: 'El mensaje secreto',
+    subtitle: 'Ordena la frase oculta antes de la revelación cinematográfica.',
+    defaultOffsetMinutes: 135,
+    maxSummary: '1.000 pts al descifrar',
+  },
+};
+
+export interface PlayV2TriviaQuestion {
+  id: string;
+  prompt: string;
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+}
+
+export interface PlayV2DilemmaItem {
+  id: string;
+  prompt: string;
+  optionALabel: string;
+  optionAPhotoUrl?: string;
+  optionBLabel: string;
+  optionBPhotoUrl?: string;
+  officialIndex: 0 | 1;
+  explanation?: string;
+}
+
+export interface PlayV2PhotoMission {
+  key: PlayV2MissionKey;
+  title: string;
+  description: string;
+  lockedUntilHoraLoca: boolean;
+}
+
+export interface PlayV2PrizeTier {
+  rank: 1 | 2 | 3;
+  label: string;
+  prizeTitle: string;
+}
+
+export interface PlayV2VisualOverride {
+  useInvitationTheme: boolean;
+  stylePresetId?: StylePresetId;
+  primaryColor?: string;
+  secondaryColor?: string;
+  accentColor?: string;
+  backgroundColor?: string;
+  surfaceColor?: string;
+  textColor?: string;
+  monogram?: string;
+  fontHeading?: string;
+  fontBody?: string;
+}
+
+export const playV2ConfigSchema = z.object({
+  enabled: z.boolean().default(true),
+  standaloneMode: z.boolean().default(false),
+  autoUnlockEnabled: z.boolean().default(true),
+  unlockIntervalMinutes: z.coerce.number().int().min(1).max(180).default(45),
+  scheduledStartIso: z.string().optional(),
+  gameOrder: z
+    .array(z.enum(['trivia', 'dilemma', 'four_moments', 'secret_message']))
+    .length(4)
+    .default(['trivia', 'dilemma', 'four_moments', 'secret_message']),
+  trivia: z.object({
+    questionSeconds: z.coerce.number().int().min(10).max(60).default(20),
+    finalQuestionSeconds: z.coerce.number().int().min(15).max(90).default(30),
+    allowTableMode: z.boolean().default(true),
+    questions: z.array(
+      z.object({
+        id: z.string(),
+        prompt: z.string().min(3),
+        options: z.tuple([z.string(), z.string(), z.string(), z.string()]),
+        correctIndex: z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+      }),
+    ),
+  }),
+  dilemma: z.object({
+    roundSeconds: z.coerce.number().int().min(10).max(45).default(15),
+    items: z.array(
+      z.object({
+        id: z.string(),
+        prompt: z.string().min(3),
+        optionALabel: z.string().min(1),
+        optionAPhotoUrl: z.string().optional(),
+        optionBLabel: z.string().min(1),
+        optionBPhotoUrl: z.string().optional(),
+        officialIndex: z.union([z.literal(0), z.literal(1)]),
+        explanation: z.string().optional(),
+      }),
+    ),
+  }),
+  fourMoments: z.object({
+    hasHoraLoca: z.boolean().default(true),
+    equivalentTitle: z.string().default('Momento Sorpresa de Cierre'),
+    allowedFrameIds: z.array(z.string()).default([]),
+    missions: z.array(
+      z.object({
+        key: z.enum(['protagonist', 'my_people', 'new_connection', 'hora_loca']),
+        title: z.string(),
+        description: z.string(),
+        lockedUntilHoraLoca: z.boolean(),
+      }),
+    ),
+  }),
+  secretMessage: z.object({
+    phrase: z.string().min(5),
+    signature: z.string().default('Con todo nuestro cariño'),
+    durationSeconds: z.coerce.number().int().min(15).max(120).default(45),
+    soundEnabled: z.boolean().default(true),
+  }),
+  podiumPrizesCount: z.union([z.literal(1), z.literal(2), z.literal(3)]).default(3),
+  prizes: z.array(
+    z.object({
+      rank: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+      label: z.string(),
+      prizeTitle: z.string(),
+    }),
+  ),
+  soundEffectsEnabled: z.boolean().default(true),
+  visualOverride: z
+    .object({
+      useInvitationTheme: z.boolean().default(true),
+      stylePresetId: z.string().optional(),
+      primaryColor: z.string().optional(),
+      secondaryColor: z.string().optional(),
+      accentColor: z.string().optional(),
+      backgroundColor: z.string().optional(),
+      surfaceColor: z.string().optional(),
+      textColor: z.string().optional(),
+      monogram: z.string().optional(),
+      fontHeading: z.string().optional(),
+      fontBody: z.string().optional(),
+    })
+    .optional(),
+});
+
+export type PlayV2Config = z.infer<typeof playV2ConfigSchema>;
+
+export interface PlayV2Participant {
+  id: string;
+  deviceNumber: number;
+  deviceCode: string;
+  displayName: string;
+  tableName?: string;
+  joinedAtMs: number;
+  triviaAnswers: Array<{
+    questionId: string;
+    selectedIndex: 0 | 1 | 2 | 3;
+    isCorrect: boolean;
+    streakAfter: number;
+    pointsAwarded: number;
+    answeredAtMs: number;
+  }>;
+  triviaStreak: number;
+  dilemmaVotes: Array<{
+    dilemmaId: string;
+    selectedIndex: 0 | 1;
+    isCorrect: boolean;
+    pointsAwarded: number;
+    votedAtMs: number;
+  }>;
+  moments: Partial<
+    Record<
+      PlayV2MissionKey,
+      {
+        missionKey: PlayV2MissionKey;
+        previewDataUrl: string;
+        frameName: string;
+        validationStatus: 'pending' | 'approved' | 'rejected';
+        uploadedAtMs: number;
+        validatedAtMs?: number;
+      }
+    >
+  >;
+  secretMessageAttempt: {
+    submittedWords: string[];
+    isSolved: boolean;
+    pointsAwarded: number;
+    submittedAtMs: number;
+  } | null;
+  totalPoints: number;
+}
+
+export interface PlayV2TiebreakRecord {
+  rank: 1 | 2 | 3;
+  tiedPoints: number;
+  candidateIds: string[];
+  winnerId: string;
+  resolvedAtMs: number;
+}
+
+export interface PlayV2PodiumEntry {
+  rank: 1 | 2 | 3;
+  participant: PlayV2Participant;
+  prizeTitle: string;
+  wonByTiebreak: boolean;
+}
+
+export interface PlayV2EngineState {
+  eventSlug: string;
+  eventTitle: string;
+  honorees: string;
+  eventDateLabel: string;
+  status: 'idle' | 'running' | 'paused' | 'closed';
+  startedAtMs: number | null;
+  pausedAtMs: number | null;
+  totalPausedMs: number;
+  /** En modo demo local acelera el reloj virtual (ej. 45 min en 18 segundos) */
+  localSpeedMultiplier: number;
+  simulatedBonusElapsedMs: number;
+  manualUnlockedGames: PlayV2GameKey[];
+  horaLocaActive: boolean;
+  horaLocaStartedAtMs: number | null;
+  activeSpotlightGame: PlayV2GameKey | null;
+  triviaCursor: {
+    questionIndex: number;
+    phase: 'idle' | 'open' | 'reveal' | 'finished';
+    openedAtMs: number | null;
+  };
+  dilemmaCursor: {
+    dilemmaIndex: number;
+    phase: 'idle' | 'voting' | 'percentages' | 'reveal' | 'finished';
+    openedAtMs: number | null;
+  };
+  secretMessagePhase: 'idle' | 'open' | 'revealed';
+  secretMessageOpenedAtMs: number | null;
+  podiumFrozenAtMs: number | null;
+  frozenEligibleRankingIds: string[];
+  tiebreaks: PlayV2TiebreakRecord[];
+  activeTiebreakDisplay: {
+    rank: 1 | 2 | 3;
+    tiedPoints: number;
+    candidateIds: string[];
+    winnerId: string;
+    step: 'announced' | 'spotlight' | 'resolved';
+  } | null;
+  podiumRevealed: boolean;
+  participants: Record<string, PlayV2Participant>;
+  nextDeviceNumber: number;
+  lastAnnouncement: string | null;
+  updatedAtMs: number;
+}
+
+export function createDefaultPlayV2Config(
+  honorees = 'Isabella Restrepo',
+  occasionLabel = 'Mis XV Años',
+): PlayV2Config {
+  return {
+    enabled: true,
+    standaloneMode: false,
+    autoUnlockEnabled: true,
+    unlockIntervalMinutes: 45,
+    gameOrder: ['trivia', 'dilemma', 'four_moments', 'secret_message'],
+    trivia: {
+      questionSeconds: 20,
+      finalQuestionSeconds: 30,
+      allowTableMode: true,
+      questions: [
+        {
+          id: 'tr-1',
+          prompt: `¿Cuál es el color favorito de ${honorees} para esta gala?`,
+          options: ['Verde esmeralda y oro', 'Azul neón', 'Rojo carmesí', 'Naranja coral'],
+          correctIndex: 0,
+        },
+        {
+          id: 'tr-2',
+          prompt: `¿Qué estilo musical no puede faltar en la fiesta de ${honorees}?`,
+          options: ['Solo jazz clásico', 'Pop & Urbano bailable', 'Ópera barroca', 'Country'],
+          correctIndex: 1,
+        },
+        {
+          id: 'tr-3',
+          prompt: `¿Cuál fue la ciudad que más disfrutó conocer ${honorees}?`,
+          options: ['Cartagena de Indias', 'Tokio', 'Reikiavik', 'El Cairo'],
+          correctIndex: 0,
+        },
+        {
+          id: 'tr-4',
+          prompt: `¿Qué actividad apasiona más a ${honorees} en su tiempo libre?`,
+          options: ['Coleccionar relojes antiguos', 'Fotografía, diseño y música', 'Pesca en alta mar', 'Ajedrez extremo'],
+          correctIndex: 1,
+        },
+        {
+          id: 'tr-5',
+          prompt: `¿Cuál es el postre favorito de ${honorees}?`,
+          options: ['Gelatina sin sabor', 'Milhojas artesanal con frutos rojos', 'Flan de café amargo', 'Fruta deshidratada'],
+          correctIndex: 1,
+        },
+        {
+          id: 'tr-6',
+          prompt: `¿Qué hora marca el inicio de la recepción en ${occasionLabel}?`,
+          options: ['11:00 AM', '7:00 PM', '2:00 PM', '11:45 PM'],
+          correctIndex: 1,
+        },
+        {
+          id: 'tr-7',
+          prompt: `¿Con quién compartió ${honorees} su primer ensayo para esta noche?`,
+          options: ['Con un instructor extranjero', 'Con sus padres y corte de honor', 'En solitario', 'Por videollamada'],
+          correctIndex: 1,
+        },
+        {
+          id: 'tr-8',
+          prompt: `¿Cuál es la palabra que mejor describe la personalidad de ${honorees}?`,
+          options: ['Luminosa y creativa', 'Silenciosa y distante', 'Impulsiva', 'Estrictamente seria'],
+          correctIndex: 0,
+        },
+        {
+          id: 'tr-9',
+          prompt: `¿Qué detalle preparó la familia especialmente para los invitados?`,
+          options: ['Un examen escrito', 'Estación fotográfica y recuerdos en vivo', 'Silencio absoluto', 'Prohibir fotos'],
+          correctIndex: 1,
+        },
+        {
+          id: 'tr-10',
+          prompt: `Pregunta Final (×2): ¿Cuál es el mayor deseo de ${honorees} esta noche?`,
+          options: [
+            'Que todos se vayan temprano',
+            'Celebrar, reír y guardar recuerdos inolvidables junto a su gente',
+            'No escuchar música',
+            'Hacer fila en la entrada',
+          ],
+          correctIndex: 1,
+        },
+      ],
+    },
+    dilemma: {
+      roundSeconds: 15,
+      items: [
+        {
+          id: 'dl-1',
+          prompt: '¿Quién es más probable que llore primero durante el brindis?',
+          optionALabel: `${honorees}`,
+          optionAPhotoUrl: '/images/editorial/demo-xv-cover.jpg',
+          optionBLabel: 'Papá & Mamá',
+          optionBPhotoUrl: '/images/editorial/demo-wedding-cover.jpg',
+          officialIndex: 1,
+          explanation: '¡Papá y mamá confesaron que traían pañuelos desde el ensayo!',
+        },
+        {
+          id: 'dl-2',
+          prompt: '¿Quién elige siempre la música en los viajes familiares?',
+          optionALabel: `${honorees}`,
+          optionAPhotoUrl: '/images/demo/xv-glam-portrait.jpg',
+          optionBLabel: 'La Corte de Honor',
+          optionBPhotoUrl: '/images/editorial/hero-celebration.jpg',
+          officialIndex: 0,
+          explanation: 'Tiene una playlist preparada con meses de anticipación.',
+        },
+        {
+          id: 'dl-3',
+          prompt: '¿Quién toma más fotografías en cada reunión?',
+          optionALabel: `${honorees}`,
+          optionBLabel: 'Sus mejores amigas',
+          officialIndex: 0,
+          explanation: 'Siempre busca capturar cada ángulo antes de empezar.',
+        },
+        {
+          id: 'dl-4',
+          prompt: '¿Quién abrirá la pista con el paso más atrevido en la hora loca?',
+          optionALabel: 'Los primos y amigos',
+          optionBLabel: 'Los tíos de honor',
+          officialIndex: 0,
+          explanation: 'Llevan toda la semana practicando el repertorio de baile.',
+        },
+        {
+          id: 'dl-5',
+          prompt: '¿Qué prefirió para cerrar la noche inolvidable?',
+          optionALabel: 'Hora loca con luces y música',
+          optionBLabel: 'Mesa de postres y café tranquilo',
+          officialIndex: 0,
+          explanation: '¡La pista iluminada hasta el último minuto!',
+        },
+      ],
+    },
+    fourMoments: {
+      hasHoraLoca: true,
+      equivalentTitle: 'Momento Sorpresa Final',
+      allowedFrameIds: [],
+      missions: [
+        {
+          key: 'protagonist',
+          title: 'Con el protagonista',
+          description: `Tómate una fotografía especial junto a ${honorees}.`,
+          lockedUntilHoraLoca: false,
+        },
+        {
+          key: 'my_people',
+          title: 'Mi gente',
+          description: 'Captura un recuerdo con tu familia, amigos o compañeros de mesa.',
+          lockedUntilHoraLoca: false,
+        },
+        {
+          key: 'new_connection',
+          title: 'Una nueva conexión',
+          description: 'Comparte una foto espontánea con alguien de otra mesa.',
+          lockedUntilHoraLoca: false,
+        },
+        {
+          key: 'hora_loca',
+          title: 'La hora loca',
+          description: '¡Desbloqueada al encenderse la hora loca! Captura la energía de la pista.',
+          lockedUntilHoraLoca: true,
+        },
+      ],
+    },
+    secretMessage: {
+      phrase: 'Gracias por ser parte de nuestra felicidad',
+      signature: `${honorees} y familia`,
+      durationSeconds: 45,
+      soundEnabled: true,
+    },
+    podiumPrizesCount: 3,
+    prizes: [
+      { rank: 1, label: '1° Lugar · Gran Campeón', prizeTitle: 'Experiencia Cena Gourmet para Dos' },
+      { rank: 2, label: '2° Lugar · Subcampeón', prizeTitle: 'Botella Reserva & Kit Aurevia' },
+      { rank: 3, label: '3° Lugar · Tercer Puesto', prizeTitle: 'Detalle Sorpresa de Gala' },
+    ],
+    soundEffectsEnabled: true,
+    visualOverride: {
+      useInvitationTheme: true,
+    },
+  };
+}

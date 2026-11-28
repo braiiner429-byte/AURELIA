@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { EventRecord, EventType } from './event.types';
+import { playV2ConfigSchema } from '@/features/play-v2/types';
 
 export type TemplateId = 'luxury_classic' | 'royal_emerald' | 'golden_night' | 'xv_glam';
 export type TemplateCategory =
@@ -397,6 +398,7 @@ export const invitationConfigSchema = z.object({
   ceremonyLocation: ceremonyLocationSchema.optional(),
   bankTransfer: bankTransferSchema.optional(),
   closingSection: closingSectionSchema.optional(),
+  playV2: playV2ConfigSchema.optional(),
 });
 
 export type InvitationConfig = z.infer<typeof invitationConfigSchema>;

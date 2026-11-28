@@ -53,6 +53,21 @@ const NewCategoriesShowroomPage = lazy(() =>
     default: m.NewCategoriesShowroomPage,
   })),
 );
+const PlayV2GuestPortal = lazy(() =>
+  import('@/features/play-v2/pages/PlayV2GuestPortal').then((m) => ({
+    default: m.PlayV2GuestPortal,
+  })),
+);
+const PlayV2ControlPage = lazy(() =>
+  import('@/features/play-v2/pages/PlayV2ControlPage').then((m) => ({
+    default: m.PlayV2ControlPage,
+  })),
+);
+const PlayV2TvPage = lazy(() =>
+  import('@/features/play-v2/pages/PlayV2TvPage').then((m) => ({
+    default: m.PlayV2TvPage,
+  })),
+);
 const PublicEventGatePage = lazy(() =>
   import('@/features/public/PublicEventGatePage').then((m) => ({ default: m.PublicEventGatePage })),
 );
@@ -292,6 +307,30 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <NewCategoriesShowroomPage defaultCategory="all" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/play',
+    element: (
+      <RouteLoader>
+        <PlayV2GuestPortal />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/play/control',
+    element: (
+      <RouteLoader>
+        <PlayV2ControlPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/play/tv',
+    element: (
+      <RouteLoader>
+        <PlayV2TvPage />
       </RouteLoader>
     ),
   },
