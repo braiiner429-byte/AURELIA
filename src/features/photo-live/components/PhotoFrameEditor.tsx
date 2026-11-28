@@ -13,9 +13,16 @@ import {
 } from 'lucide-react';
 import { uploadPrivatePhotoFrame } from '@/features/events/api/eventsApi';
 import {
+  listEventPhotoFrames,
+  listReusablePhotoFrames,
+  saveEventPhotoFrames,
+  saveReusablePhotoFrame,
+} from '@/features/photo-live/photoFramesApi';
+import {
   FRAME_FAMILY_META,
   getDefaultFramesForEvent,
 } from '@/features/photo-live/defaultFrames';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { validateTransparentPngFrame } from '@/features/photo-live/photoComposer';
 import { FrameOverlay } from '@/features/photo-live/components/FrameOverlay';
 import {
@@ -67,7 +74,31 @@ export function PhotoFrameEditor({
   const [uploadFormat, setUploadFormat] = useState<PhotoFormatId>('portrait_3_4');
   const [uploadName, setUploadName] = useState('');
   const [uploading, setUploading] = useState(false);
+  const [savingDb, setSavingDb] = useState(false);
+  const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
+  const [reusableFrames, setReusableFrames] = useState<PhotoFrameDefinition[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  const isRealEvent = isSupabaseConfigured && Boolean(eventId) && !eventId.startsWith('demo-');
+
+  useEffect(() => {
+    if (!isRealEvent) return;
+    let active = true;
+    void Promise.all([
+      listEventPhotoFrames(eventId).catch(() => []),
+      listReusablePhotoFrames().catch(() => []),
+    ]).then(([eventRows, reusableRows]) => {
+      if (!active) return;
+      setReusableFrames(reusableRows);
+      if (eventRows.length > 0 && settings.frames.length === 0) {
+        updateSettings({ frames: eventRows });
+        setSelectedFrameId(eventRows[0].id);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [eventId, isRealEvent]);
 
   const selectedFrame = frames.find((f) => f.id === selectedFrameId) ?? frames[0];
 
@@ -501,8 +532,96 @@ export function PhotoFrameEditor({
                   <Star className="h-3 w-3" />
                   Usar como predeterminado
                 </button>
+
+                {isRealEvent && (
+                  <button
+                    type="button"
+                    disabled={savingDb}
+                    onClick={async () => {
+                      setSavingDb(true);
+                      setSaveFeedback(null);
+                      try {
+                        const saved = await saveReusablePhotoFrame(selectedFrame);
+                        setReusableFrames((prev) => [saved, ...prev]);
+                        setSaveFeedback(`"${saved.name}" guardado en marcos reutilizables.`);
+                      } catch (err) {
+                        setError(err instanceof Error ? err.message : 'No se pudo guardar como reutilizable.');
+                      } finally {
+                        setSavingDb(false);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-emeraldDeep/25 px-3 py-1.5 text-[11px] font-semibold text-emeraldDeep hover:bg-ivory-soft"
+                  >
+                    <Copy className="h-3 w-3" />
+                    Guardar como reutilizable
+                  </button>
+                )}
               </div>
             </div>
+          )}
+
+          {isRealEvent && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-champagne/35 bg-white p-3.5 text-xs">
+              <div className="flex flex-wrap items-center gap-2">
+                {reusableFrames.length > 0 && (
+                  <select
+                    defaultValue=""
+                    onChange={(e) => {
+                      const picked = reusableFrames.find((r) => r.id === e.target.value);
+                      if (!picked) return;
+                      const imported: PhotoFrameDefinition = {
+                        ...picked,
+                        id: `frame-imp-${Date.now()}`,
+                        eventId,
+                        order: frames.length + 1,
+                        isDefault: false,
+                      };
+                      updateSettings({ frames: [...frames, imported] });
+                      setSelectedFrameId(imported.id);
+                      e.target.value = '';
+                    }}
+                    className="rounded-xl border border-champagne/35 bg-ivory-soft px-3 py-2 text-xs"
+                  >
+                    <option value="">Reutilizar marco de otro evento...</option>
+                    {reusableFrames.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.name} ({PHOTO_FORMATS[r.format].label})
+                      </option>
+                    ))}
+                  </select>
+                )}
+              </div>
+
+              <button
+                type="button"
+                disabled={savingDb}
+                onClick={async () => {
+                  setSavingDb(true);
+                  setSaveFeedback(null);
+                  setError(null);
+                  try {
+                    const persisted = await saveEventPhotoFrames(eventId, frames);
+                    updateSettings({ frames: persisted });
+                    if (persisted[0]) setSelectedFrameId(persisted[0].id);
+                    setSaveFeedback('Marcos guardados en PostgreSQL.');
+                  } catch (err) {
+                    setError(err instanceof Error ? err.message : 'Error al guardar marcos.');
+                  } finally {
+                    setSavingDb(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 rounded-full bg-emeraldDeep px-4 py-2 text-xs font-semibold text-ivory hover:bg-emeraldDeep/90 disabled:opacity-60"
+              >
+                <Check className="h-3.5 w-3.5" />
+                {savingDb ? 'Guardando...' : 'Guardar marcos en base de datos'}
+              </button>
+            </div>
+          )}
+
+          {saveFeedback && (
+            <p className="rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900">
+              {saveFeedback}
+            </p>
           )}
 
           {/* Cargar marco PNG transparente (Canva) */}

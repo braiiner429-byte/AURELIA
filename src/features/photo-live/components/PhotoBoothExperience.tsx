@@ -32,7 +32,12 @@ interface PhotoBoothExperienceProps {
   onClose?: () => void;
   onOpenGallery?: () => void;
   /** En eventos reales sube a Supabase Memories; en demos guarda en sesión aislada */
-  onUploadReadyPhoto: (composed: ComposedPhotoResult, caption: string) => Promise<void>;
+  onUploadReadyPhoto: (
+    composed: ComposedPhotoResult,
+    caption: string,
+    frame?: PhotoFrameDefinition,
+    onProgress?: (pct: number) => void,
+  ) => Promise<void>;
 }
 
 export function PhotoBoothExperience({
@@ -74,6 +79,10 @@ export function PhotoBoothExperience({
   const [wasFrontMirror, setWasFrontMirror] = useState(false);
   const [composed, setComposed] = useState<ComposedPhotoResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadStage, setUploadStage] = useState<
+    'idle' | 'preparing' | 'saving' | 'sent_pending' | 'published' | 'error'
+  >('idle');
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [offlineQueue, setOfflineQueue] = useState<PendingOfflinePhoto[]>([]);
 
@@ -119,25 +128,40 @@ export function PhotoBoothExperience({
 
   const handleCaptured = async (blob: Blob, mirror: boolean) => {
     setStatusMsg(null);
+    setUploadStage('preparing');
+    setUploadProgress(20);
     setRawBlob(blob);
     setWasFrontMirror(mirror);
     await runComposition(blob, selectedFrame, mirror);
+    setUploadStage('idle');
+    setUploadProgress(0);
   };
 
   const handleConfirmSend = async (caption: string) => {
     if (!composed) return;
     setSubmitting(true);
-    setStatusMsg(null);
+    setUploadStage('saving');
+    setUploadProgress(15);
+    setStatusMsg('Preparando fotografía y verificando almacenamiento...');
     try {
-      await onUploadReadyPhoto(composed, caption);
+      await onUploadReadyPhoto(composed, caption, selectedFrame, (pct) => {
+        setUploadProgress(pct);
+        if (pct >= 35 && pct < 100) {
+          setStatusMsg('Guardando fotografía en el álbum privado...');
+        }
+      });
       setComposed(null);
       setRawBlob(null);
+      setUploadProgress(100);
+      setUploadStage(moderationRequired ? 'sent_pending' : 'published');
       setStatusMsg(
         moderationRequired
           ? 'Enviada para aprobación de los anfitriones.'
           : 'Publicada en la galería del evento.',
       );
     } catch (err) {
+      setUploadStage('error');
+      setUploadProgress(0);
       const pending: PendingOfflinePhoto = {
         id: `off-${Date.now()}`,
         slug,
@@ -228,8 +252,22 @@ export function PhotoBoothExperience({
       </div>
 
       {statusMsg && (
-        <div className="rounded-2xl border border-[#D4AF37]/50 bg-black/50 px-4 py-2.5 text-center text-xs font-medium text-[#FAF8F3]">
-          {statusMsg}
+        <div
+          className={`space-y-2 rounded-2xl border px-4 py-2.5 text-center text-xs font-medium ${
+            uploadStage === 'error'
+              ? 'border-rose-400/60 bg-rose-950/70 text-rose-100'
+              : 'border-[#D4AF37]/50 bg-black/50 text-[#FAF8F3]'
+          }`}
+        >
+          <p>{statusMsg}</p>
+          {submitting && uploadProgress > 0 && (
+            <div className="h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+              <div
+                className="h-full rounded-full bg-[#D4AF37] transition-all duration-300"
+                style={{ width: `${uploadProgress}%` }}
+              />
+            </div>
+          )}
         </div>
       )}
 

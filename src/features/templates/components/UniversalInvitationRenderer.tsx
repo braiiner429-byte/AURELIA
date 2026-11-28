@@ -49,7 +49,12 @@ interface UniversalInvitationRendererProps {
   photoLiveAllowed?: boolean;
   liveGalleryPhotos?: EditorialGalleryItem[];
   onExploreGallery?: () => void;
-  onUploadPhoto?: (composed: ComposedPhotoResult, caption: string) => Promise<void>;
+  onUploadPhoto?: (
+    composed: ComposedPhotoResult,
+    caption: string,
+    frame?: PhotoFrameDefinition,
+    onProgress?: (pct: number) => void,
+  ) => Promise<void>;
 }
 
 export function UniversalInvitationRenderer({

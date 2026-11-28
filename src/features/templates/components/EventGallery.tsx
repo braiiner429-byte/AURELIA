@@ -97,11 +97,28 @@ export function EventGallery({
       </div>
 
       {visibleItems.length === 0 ? (
-        <div className="rounded-2xl border border-dashed border-champagne/40 p-8 text-center">
-          <Camera className="mx-auto mb-2 h-6 w-6 opacity-60" style={{ color: 'var(--ev-accent)' }} />
-          <p className="text-xs opacity-75">
-            Aún no hay fotografías publicadas. Sé el primero en capturar un momento especial.
+        <div className="rounded-2xl border border-dashed border-champagne/40 px-6 py-10 text-center">
+          <Camera className="mx-auto mb-3 h-7 w-7 opacity-70" style={{ color: 'var(--ev-accent)' }} />
+          <p
+            className="text-base font-semibold"
+            style={{ color: 'var(--ev-primary)', fontFamily: 'var(--ev-font-heading)' }}
+          >
+            Los mejores recuerdos comienzan contigo.
           </p>
+          <p className="mt-1 text-xs opacity-75">
+            Sé el primero en compartir una fotografía de nuestra celebración.
+          </p>
+          {canUsePhotoLive && onOpenCamera && (
+            <button
+              type="button"
+              onClick={onOpenCamera}
+              className="mt-4 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold tracking-wide text-[#FAF8F3] shadow-sm transition hover:opacity-90"
+              style={{ backgroundColor: 'var(--ev-primary)' }}
+            >
+              <Camera className="h-3.5 w-3.5" />
+              Compartir mi primer recuerdo
+            </button>
+          )}
         </div>
       ) : (
         <div className="grid auto-rows-[120px] grid-cols-3 gap-2 sm:auto-rows-[145px] sm:gap-2.5">

@@ -234,11 +234,92 @@ export type Database = {
         Update: { id?: string };
         Relationships: [];
       };
+      photo_frames: {
+        Row: {
+          id: string;
+          event_id: string | null;
+          owner_user_id: string | null;
+          is_reusable: boolean;
+          name: string;
+          family: string;
+          format: string;
+          width: number;
+          height: number;
+          storage_path: string | null;
+          editable_text: string;
+          subtitle_date: string;
+          monogram: string;
+          primary_color: string;
+          accent_color: string;
+          text_position: string;
+          safe_area: { topPct: number; rightPct: number; bottomPct: number; leftPct: number };
+          sort_order: number;
+          active: boolean;
+          is_default: boolean;
+          version: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id?: string | null;
+          owner_user_id?: string | null;
+          is_reusable?: boolean;
+          name: string;
+          family?: string;
+          format?: string;
+          width?: number;
+          height?: number;
+          storage_path?: string | null;
+          editable_text?: string;
+          subtitle_date?: string;
+          monogram?: string;
+          primary_color?: string;
+          accent_color?: string;
+          text_position?: string;
+          safe_area?: Record<string, number>;
+          sort_order?: number;
+          active?: boolean;
+          is_default?: boolean;
+          version?: number;
+          updated_at?: string;
+        };
+        Update: {
+          name?: string;
+          family?: string;
+          format?: string;
+          width?: number;
+          height?: number;
+          storage_path?: string | null;
+          editable_text?: string;
+          subtitle_date?: string;
+          monogram?: string;
+          primary_color?: string;
+          accent_color?: string;
+          text_position?: string;
+          safe_area?: Record<string, number>;
+          sort_order?: number;
+          active?: boolean;
+          is_default?: boolean;
+          version?: number;
+          updated_at?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
     };
     Functions: {
+      record_media_frame_metadata: {
+        Args: {
+          p_media_id: string;
+          p_frame_id: string | null;
+          p_frame_version?: number;
+          p_unframed_path?: string | null;
+        };
+        Returns: undefined;
+      };
       duplicate_event: {
         Args: {
           p_source_event_id: string;

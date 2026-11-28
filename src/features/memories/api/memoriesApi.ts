@@ -47,6 +47,9 @@ export async function uploadProcessedMemoryPhoto(params: {
   consentAccepted: boolean;
   tableId?: string | null;
   invitationGroupId?: string | null;
+  frameId?: string | null;
+  frameVersion?: number;
+  unframedFile?: File | null;
   onProgress?: (pct: number) => void;
   signal?: AbortSignal;
 }): Promise<{ media_id: string; moderation_status: string }> {
@@ -119,8 +122,37 @@ export async function uploadProcessedMemoryPhoto(params: {
     });
 
     if (compErr) throw compErr;
+    const result = compData as { media_id: string; moderation_status: string };
+
+    let unframedPath: string | null = null;
+    if (params.unframedFile) {
+      const candidatePath = `${init.event_id}/${result.media_id}/unframed.jpg`;
+      const { error: unframedErr } = await supabase.storage
+        .from(MEMORIES_BUCKET)
+        .upload(candidatePath, params.unframedFile, {
+          contentType: params.unframedFile.type || 'image/jpeg',
+          upsert: false,
+        });
+      if (!unframedErr) {
+        unframedPath = candidatePath;
+      }
+    }
+
+    if (params.frameId || unframedPath) {
+      try {
+        await supabase.rpc('record_media_frame_metadata', {
+          p_media_id: result.media_id,
+          p_frame_id: params.frameId ?? null,
+          p_frame_version: params.frameVersion ?? 1,
+          p_unframed_path: unframedPath,
+        });
+      } catch {
+        // No bloquear si la migración opcional aún no se aplicó
+      }
+    }
+
     params.onProgress?.(100);
-    return compData as { media_id: string; moderation_status: string };
+    return result;
   } catch (err) {
     await supabase.rpc('abort_media_upload', { p_upload_id: init.upload_id });
     throw err;
@@ -316,7 +348,15 @@ export async function updateEventMediaSettings(
 export async function moderateMediaBatch(
   eventId: string,
   mediaIds: string[],
-  action: 'approve' | 'reject' | 'feature' | 'unfeature' | 'delete',
+  action:
+    | 'approve'
+    | 'reject'
+    | 'hide'
+    | 'feature'
+    | 'unfeature'
+    | 'allow_screen'
+    | 'disallow_screen'
+    | 'delete',
   note = '',
 ): Promise<{ affected: number; deleted_paths: string[] }> {
   const supabase = getSupabaseClient();

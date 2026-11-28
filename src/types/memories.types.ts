@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export type ModerationStatus = 'pending' | 'approved' | 'rejected';
+export type ModerationStatus = 'pending' | 'approved' | 'rejected' | 'hidden';
 
 export type EventMediaSettingsRecord = {
   event_id: string;
@@ -78,6 +78,10 @@ export type MediaRecord = {
   is_featured: boolean;
   original_path: string;
   thumb_path: string;
+  unframed_path?: string | null;
+  frame_id?: string | null;
+  frame_version?: number | null;
+  allow_big_screen?: boolean;
   mime_type: string;
   width: number;
   height: number;
@@ -105,6 +109,10 @@ export type GalleryMediaItem = {
   is_minor_protected: boolean;
   original_path: string;
   thumb_path: string;
+  unframed_path?: string | null;
+  frame_id?: string | null;
+  frame_version?: number | null;
+  allow_big_screen?: boolean;
   width: number;
   height: number;
   table_id: string | null;

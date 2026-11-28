@@ -95,7 +95,15 @@ export function AdminMediaModerationPage() {
   const moderateMutation = useMutation({
     mutationFn: (vars: {
       ids: string[];
-      action: 'approve' | 'reject' | 'feature' | 'unfeature' | 'delete';
+      action:
+        | 'approve'
+        | 'reject'
+        | 'hide'
+        | 'feature'
+        | 'unfeature'
+        | 'allow_screen'
+        | 'disallow_screen'
+        | 'delete';
     }) => moderateMediaBatch(eventId, vars.ids, vars.action),
     onSuccess: async (res, vars) => {
       setSelectedIds([]);
@@ -526,6 +534,7 @@ export function AdminMediaModerationPage() {
                   [
                     { id: 'pending', label: 'Pendientes' },
                     { id: 'approved', label: 'Aprobadas' },
+                    { id: 'hidden', label: 'Ocultas' },
                     { id: 'rejected', label: 'Rechazadas' },
                     { id: 'featured', label: 'Destacadas' },
                     { id: 'all', label: 'Todas' },
@@ -616,6 +625,20 @@ export function AdminMediaModerationPage() {
                     >
                       <X className="h-3.5 w-3.5" />
                       Rechazar lote
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moderateMutation.mutate({ ids: selectedIds, action: 'hide' })}
+                      className="inline-flex items-center gap-1 rounded-full bg-slate-700 px-3 py-1 text-xs font-medium text-white"
+                    >
+                      Ocultar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moderateMutation.mutate({ ids: selectedIds, action: 'allow_screen' })}
+                      className="inline-flex items-center gap-1 rounded-full bg-emeraldDeep px-3 py-1 text-xs font-medium text-white"
+                    >
+                      Autorizar pantalla
                     </button>
                     <button
                       type="button"
@@ -730,6 +753,46 @@ export function AdminMediaModerationPage() {
                           >
                             Rechazar
                           </button>
+                        )}
+                        {item.moderation_status !== 'hidden' && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              moderateMutation.mutate({ ids: [item.id], action: 'hide' })
+                            }
+                            className="rounded-lg bg-slate-100 px-2 py-1 text-[11px] font-semibold text-slate-700 hover:bg-slate-200"
+                          >
+                            Ocultar
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            moderateMutation.mutate({
+                              ids: [item.id],
+                              action: item.allow_big_screen === false ? 'allow_screen' : 'disallow_screen',
+                            })
+                          }
+                          className={`rounded-lg px-2 py-1 text-[11px] font-semibold ${
+                            item.allow_big_screen === false
+                              ? 'bg-gray-100 text-gray-500'
+                              : 'bg-emerald-50 text-emerald-800'
+                          }`}
+                          title="Autorizar en pantalla gigante"
+                        >
+                          {item.allow_big_screen === false ? 'Sin TV' : 'En TV'}
+                        </button>
+                        {item.originalUrl && (
+                          <a
+                            href={item.originalUrl}
+                            download={`aurevia-${item.id.slice(0, 8)}.jpg`}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="rounded-lg bg-ivory-soft px-2 py-1 text-[11px] font-semibold text-emeraldDeep hover:bg-champagne-light/40"
+                            title="Descargar fotografía"
+                          >
+                            ↓
+                          </a>
                         )}
                         <button
                           type="button"
