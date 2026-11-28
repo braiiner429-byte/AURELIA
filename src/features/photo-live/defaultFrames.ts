@@ -1,158 +1,201 @@
-import { PHOTO_FORMATS, type PhotoFrameDefinition } from './types';
+import { PHOTO_FORMATS, type FrameFamily, type PhotoFrameDefinition } from './types';
+
+export const FRAME_FAMILY_META: Record<
+  FrameFamily,
+  { label: string; description: string; badge: string }
+> = {
+  signature: {
+    label: 'Signature',
+    description: 'Borde fino, nombre y monograma discreto.',
+    badge: 'Minimalista',
+  },
+  botanical: {
+    label: 'Botanical',
+    description: 'Ornamentos vegetales delicados en las esquinas.',
+    badge: 'Orgánico',
+  },
+  editorial: {
+    label: 'Editorial',
+    description: 'Estilo fotografía impresa de lujo, fondo claro y tipografía elegante.',
+    badge: 'Impreso',
+  },
+  golden_night: {
+    label: 'Golden Night',
+    description: 'Negro y dorado con reflejos metálicos discretos.',
+    badge: 'Gala',
+  },
+};
+
+function resolveFamily(frame: PhotoFrameDefinition): FrameFamily {
+  if (frame.family) return frame.family;
+  if (frame.presetStyle === 'birthday_gold') return 'golden_night';
+  if (frame.presetStyle === 'xv_emerald') return 'botanical';
+  if (frame.presetStyle === 'wedding_ivory') return 'editorial';
+  return 'signature';
+}
 
 /**
- * Marcos iniciales de referencia para Bodas, XV Años y Cumpleaños.
- * Se renderizan localmente en Canvas (sin dependencias CORS externas).
+ * Genera las cuatro familias profesionales de marcos adaptadas a la identidad del evento.
  */
 export function getDefaultFramesForEvent(
   eventType: string,
   honorees: string,
+  options?: {
+    monogram?: string;
+    subtitleDate?: string;
+    primaryColor?: string;
+    accentColor?: string;
+  },
 ): PhotoFrameDefinition[] {
   const cleanName = honorees.trim() || 'Nuestra Celebración';
+  const monogram =
+    options?.monogram?.trim() ||
+    cleanName
+      .split(/\s+/)
+      .slice(0, 2)
+      .map((w) => w[0]?.toUpperCase() || '')
+      .join(' · ') ||
+    'A';
+  const subtitleDate =
+    options?.subtitleDate?.trim() ||
+    (eventType === 'quinceanera'
+      ? 'Mis XV Años'
+      : eventType === 'birthday_vip'
+        ? 'Edición Especial'
+        : 'Celebración');
 
-  if (eventType === 'quinceanera') {
-    return [
-      {
-        id: 'preset-xv-emerald-portrait',
-        name: 'Esmeralda Real · Retrato',
-        format: 'portrait_3_4',
-        width: PHOTO_FORMATS.portrait_3_4.width,
-        height: PHOTO_FORMATS.portrait_3_4.height,
-        storagePath: null,
-        presetStyle: 'xv_emerald',
-        order: 1,
-        active: true,
-        safeArea: { topPct: 6, rightPct: 6, bottomPct: 16, leftPct: 6 },
-        editableText: `Mis XV Años · ${cleanName}`,
-        version: 1,
-      },
-      {
-        id: 'preset-xv-story',
-        name: 'Esmeralda Real · Historia 9:16',
-        format: 'vertical_9_16',
-        width: PHOTO_FORMATS.vertical_9_16.width,
-        height: PHOTO_FORMATS.vertical_9_16.height,
-        storagePath: null,
-        presetStyle: 'xv_emerald',
-        order: 2,
-        active: true,
-        safeArea: { topPct: 7, rightPct: 6, bottomPct: 15, leftPct: 6 },
-        editableText: `XV · ${cleanName}`,
-        version: 1,
-      },
-      {
-        id: 'preset-xv-square',
-        name: 'Destello Dorado · Cuadrado',
-        format: 'square_1_1',
-        width: PHOTO_FORMATS.square_1_1.width,
-        height: PHOTO_FORMATS.square_1_1.height,
-        storagePath: null,
-        presetStyle: 'minimal_gold',
-        order: 3,
-        active: true,
-        safeArea: { topPct: 5, rightPct: 5, bottomPct: 14, leftPct: 5 },
-        editableText: cleanName,
-        version: 1,
-      },
-    ];
-  }
+  const primaryColor = options?.primaryColor || '#193B32';
+  const accentColor = options?.accentColor || '#B99A61';
 
-  if (eventType === 'birthday_vip') {
-    return [
-      {
-        id: 'preset-gn-portrait',
-        name: 'Golden Night · Gala Retrato',
-        format: 'portrait_3_4',
-        width: PHOTO_FORMATS.portrait_3_4.width,
-        height: PHOTO_FORMATS.portrait_3_4.height,
-        storagePath: null,
-        presetStyle: 'birthday_gold',
-        order: 1,
-        active: true,
-        safeArea: { topPct: 6, rightPct: 6, bottomPct: 16, leftPct: 6 },
-        editableText: cleanName,
-        version: 1,
-      },
-      {
-        id: 'preset-gn-story',
-        name: 'Golden Night · Vertical 9:16',
-        format: 'vertical_9_16',
-        width: PHOTO_FORMATS.vertical_9_16.width,
-        height: PHOTO_FORMATS.vertical_9_16.height,
-        storagePath: null,
-        presetStyle: 'birthday_gold',
-        order: 2,
-        active: true,
-        safeArea: { topPct: 7, rightPct: 6, bottomPct: 15, leftPct: 6 },
-        editableText: cleanName,
-        version: 1,
-      },
-      {
-        id: 'preset-gn-landscape',
-        name: 'Golden Night · Grupal 4:3',
-        format: 'landscape_4_3',
-        width: PHOTO_FORMATS.landscape_4_3.width,
-        height: PHOTO_FORMATS.landscape_4_3.height,
-        storagePath: null,
-        presetStyle: 'birthday_gold',
-        order: 3,
-        active: true,
-        safeArea: { topPct: 6, rightPct: 6, bottomPct: 16, leftPct: 6 },
-        editableText: cleanName,
-        version: 1,
-      },
-    ];
-  }
-
-  // Boda y otros eventos
   return [
     {
-      id: 'preset-wed-ivory',
-      name: 'Marfil & Oro · Retrato',
+      id: 'frame-signature-portrait',
+      name: 'Signature',
       format: 'portrait_3_4',
       width: PHOTO_FORMATS.portrait_3_4.width,
       height: PHOTO_FORMATS.portrait_3_4.height,
       storagePath: null,
-      presetStyle: 'wedding_ivory',
+      family: 'signature',
       order: 1,
       active: true,
-      safeArea: { topPct: 6, rightPct: 6, bottomPct: 16, leftPct: 6 },
+      isDefault: true,
+      safeArea: { topPct: 5, rightPct: 5, bottomPct: 12, leftPct: 5 },
       editableText: cleanName,
-      version: 1,
+      subtitleDate,
+      monogram,
+      primaryColor,
+      accentColor,
+      textPosition: 'bottom',
+      version: 2,
     },
     {
-      id: 'preset-wed-story',
-      name: 'Romantic Cinema · Vertical 9:16',
+      id: 'frame-botanical-story',
+      name: 'Botanical',
       format: 'vertical_9_16',
       width: PHOTO_FORMATS.vertical_9_16.width,
       height: PHOTO_FORMATS.vertical_9_16.height,
       storagePath: null,
-      presetStyle: 'wedding_ivory',
+      family: 'botanical',
       order: 2,
       active: true,
-      safeArea: { topPct: 7, rightPct: 6, bottomPct: 15, leftPct: 6 },
+      isDefault: false,
+      safeArea: { topPct: 6, rightPct: 5, bottomPct: 12, leftPct: 5 },
       editableText: cleanName,
-      version: 1,
+      subtitleDate,
+      monogram,
+      primaryColor,
+      accentColor,
+      textPosition: 'bottom',
+      version: 2,
     },
     {
-      id: 'preset-wed-square',
-      name: 'Polaroid Editorial · Cuadrado',
+      id: 'frame-editorial-square',
+      name: 'Editorial',
       format: 'square_1_1',
       width: PHOTO_FORMATS.square_1_1.width,
       height: PHOTO_FORMATS.square_1_1.height,
       storagePath: null,
-      presetStyle: 'minimal_gold',
+      family: 'editorial',
       order: 3,
       active: true,
-      safeArea: { topPct: 6, rightPct: 6, bottomPct: 17, leftPct: 6 },
+      isDefault: false,
+      safeArea: { topPct: 4, rightPct: 4, bottomPct: 14, leftPct: 4 },
       editableText: cleanName,
-      version: 1,
+      subtitleDate,
+      monogram,
+      primaryColor,
+      accentColor,
+      textPosition: 'bottom',
+      version: 2,
+    },
+    {
+      id: 'frame-golden-night-landscape',
+      name: 'Golden Night',
+      format: 'landscape_4_3',
+      width: PHOTO_FORMATS.landscape_4_3.width,
+      height: PHOTO_FORMATS.landscape_4_3.height,
+      storagePath: null,
+      family: 'golden_night',
+      order: 4,
+      active: true,
+      isDefault: false,
+      safeArea: { topPct: 5, rightPct: 5, bottomPct: 12, leftPct: 5 },
+      editableText: cleanName,
+      subtitleDate,
+      monogram,
+      primaryColor,
+      accentColor,
+      textPosition: 'bottom',
+      version: 2,
     },
   ];
 }
 
+function drawBotanicalCorner(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  size: number,
+  flipX: number,
+  flipY: number,
+  color: string,
+) {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(flipX, flipY);
+  ctx.strokeStyle = color;
+  ctx.lineWidth = Math.max(1.8, size * 0.022);
+  ctx.lineCap = 'round';
+
+  // Tallo curvo principal
+  ctx.beginPath();
+  ctx.moveTo(0, size * 0.88);
+  ctx.quadraticCurveTo(size * 0.14, size * 0.22, size * 0.88, 0);
+  ctx.stroke();
+
+  // Hojas delicadas en esquina
+  const leaves: Array<[number, number, number, number]> = [
+    [size * 0.16, size * 0.56, -0.5, 0.22],
+    [size * 0.34, size * 0.34, -0.3, 0.2],
+    [size * 0.56, size * 0.16, 0.1, 0.19],
+  ];
+  for (const [lx, ly, angle, len] of leaves) {
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(angle);
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(size * len * 0.5, -size * len * 0.38, size * len, 0);
+    ctx.quadraticCurveTo(size * len * 0.5, size * len * 0.38, 0, 0);
+    ctx.stroke();
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
 /**
- * Dibuja un marco editorial transparente en un Canvas 2D con texto personalizado y colores del evento.
+ * Dibuja en Canvas 2D cualquiera de las 4 familias de marcos adaptadas al evento.
+ * Reserva entre el 85% y el 90% del área visual para la fotografía sin cubrir rostros.
  */
 export function drawPresetFrameOverlay(
   ctx: CanvasRenderingContext2D,
@@ -161,59 +204,204 @@ export function drawPresetFrameOverlay(
   frame: PhotoFrameDefinition,
   theme: { primaryColor: string; accentColor: string },
 ) {
-  const style = frame.presetStyle ?? 'wedding_ivory';
-  const padX = Math.round(width * 0.045);
-  const padY = Math.round(height * 0.045);
-  const bottomBarH = Math.round(height * 0.125);
+  const family = resolveFamily(frame);
+  const primary = frame.primaryColor || theme.primaryColor || '#193B32';
+  const accent = frame.accentColor || theme.accentColor || '#B99A61';
+  const titleText = (frame.editableText || 'Nuestra Celebración').trim();
+  const dateText = (frame.subtitleDate || '').trim();
+  const monogramText = (frame.monogram || '').trim();
+  const isTop = frame.textPosition === 'top';
 
-  const borderCol =
-    style === 'birthday_gold'
-      ? '#D4AF37'
-      : style === 'xv_emerald'
-        ? '#B99A61'
-        : theme.accentColor || '#B99A61';
+  const padX = Math.round(width * ((frame.safeArea?.leftPct ?? 5) / 100));
+  const padY = Math.round(height * ((frame.safeArea?.topPct ?? 5) / 100));
+  const minDim = Math.min(width, height);
+  const titleFontSize = Math.round(minDim * 0.036);
+  const subFontSize = Math.round(minDim * 0.017);
 
-  const pillBg =
-    style === 'birthday_gold'
-      ? 'rgba(12, 14, 18, 0.84)'
-      : style === 'xv_emerald'
-        ? 'rgba(25, 59, 50, 0.86)'
-        : 'rgba(250, 248, 243, 0.90)';
-
-  const pillText =
-    style === 'birthday_gold' || style === 'xv_emerald' ? '#FAF8F3' : '#193B32';
-
-  // Doble marco fino elegante
   ctx.save();
-  ctx.strokeStyle = borderCol;
-  ctx.lineWidth = Math.max(3, Math.round(width * 0.004));
-  ctx.strokeRect(padX, padY, width - padX * 2, height - padY * 2);
 
-  ctx.globalAlpha = 0.55;
-  ctx.lineWidth = Math.max(1.5, Math.round(width * 0.002));
-  ctx.strokeRect(
-    padX + 10,
-    padY + 10,
-    width - (padX + 10) * 2,
-    height - (padY + 10) * 2,
-  );
+  if (family === 'editorial') {
+    // Estilo fotografía impresa de lujo con margen claro y tipografía editorial
+    const sideBorder = Math.round(width * 0.042);
+    const topBorder = Math.round(height * 0.042);
+    const bottomMat = Math.round(height * 0.13);
+
+    ctx.fillStyle = '#FAF8F3';
+    // Top, left, right, bottom mat
+    ctx.fillRect(0, 0, width, topBorder);
+    ctx.fillRect(0, 0, sideBorder, height);
+    ctx.fillRect(width - sideBorder, 0, sideBorder, height);
+    ctx.fillRect(0, height - bottomMat, width, bottomMat);
+
+    // Línea fina interior
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = Math.max(1.5, minDim * 0.002);
+    ctx.strokeRect(
+      sideBorder,
+      topBorder,
+      width - sideBorder * 2,
+      height - topBorder - bottomMat,
+    );
+
+    const textCenterY = isTop ? Math.round(topBorder * 0.55) : height - Math.round(bottomMat * 0.52);
+    ctx.fillStyle = primary;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = `600 ${titleFontSize}px "Cormorant Garamond", Georgia, serif`;
+    ctx.fillText(titleText, width / 2, textCenterY - subFontSize * 0.55);
+
+    const subLine = [monogramText, dateText].filter(Boolean).join('  ·  ');
+    if (subLine) {
+      ctx.fillStyle = accent;
+      ctx.font = `600 ${subFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+      ctx.fillText(subLine.toUpperCase(), width / 2, textCenterY + titleFontSize * 0.62);
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  if (family === 'golden_night') {
+    // Negro y dorado con reflejos metálicos discretos
+    const grad = ctx.createLinearGradient(0, 0, width, height);
+    grad.addColorStop(0, '#F3E3B3');
+    grad.addColorStop(0.5, '#D4AF37');
+    grad.addColorStop(1, '#9E7B2F');
+
+    // Viñeta sutil inferior o superior para legibilidad
+    const scrimH = Math.round(height * 0.16);
+    const scrimGrad = isTop
+      ? ctx.createLinearGradient(0, 0, 0, scrimH)
+      : ctx.createLinearGradient(0, height - scrimH, 0, height);
+    scrimGrad.addColorStop(0, isTop ? 'rgba(10, 12, 16, 0.78)' : 'rgba(10, 12, 16, 0)');
+    scrimGrad.addColorStop(1, isTop ? 'rgba(10, 12, 16, 0)' : 'rgba(10, 12, 16, 0.82)');
+    ctx.fillStyle = scrimGrad;
+    ctx.fillRect(0, isTop ? 0 : height - scrimH, width, scrimH);
+
+    // Doble marco dorado metálico
+    ctx.strokeStyle = grad;
+    ctx.lineWidth = Math.max(2.5, minDim * 0.0034);
+    ctx.strokeRect(padX, padY, width - padX * 2, height - padY * 2);
+
+    ctx.globalAlpha = 0.5;
+    ctx.lineWidth = Math.max(1.2, minDim * 0.0016);
+    ctx.strokeRect(padX + 8, padY + 8, width - (padX + 8) * 2, height - (padY + 8) * 2);
+    ctx.globalAlpha = 1;
+
+    // Acentos de esquina dorados
+    const cLen = Math.round(minDim * 0.045);
+    ctx.lineWidth = Math.max(3, minDim * 0.004);
+    const corners: Array<[number, number, number, number]> = [
+      [padX, padY, 1, 1],
+      [width - padX, padY, -1, 1],
+      [padX, height - padY, 1, -1],
+      [width - padX, height - padY, -1, -1],
+    ];
+    for (const [cx, cy, sx, sy] of corners) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + sy * cLen);
+      ctx.lineTo(cx, cy);
+      ctx.lineTo(cx + sx * cLen, cy);
+      ctx.stroke();
+    }
+
+    const baseY = isTop ? padY + titleFontSize * 1.4 : height - padY - titleFontSize * 1.1;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#F7E9C4';
+    ctx.font = `600 ${titleFontSize}px "Cormorant Garamond", Georgia, serif`;
+    ctx.fillText(titleText, width / 2, baseY);
+
+    const meta = [monogramText, dateText].filter(Boolean).join('  ·  ');
+    if (meta) {
+      ctx.fillStyle = '#D4AF37';
+      ctx.font = `600 ${subFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+      ctx.fillText(meta.toUpperCase(), width / 2, baseY + titleFontSize * 0.85);
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  if (family === 'botanical') {
+    // Ornamentos vegetales delicados en las esquinas + borde fino
+    const scrimH = Math.round(height * 0.14);
+    const scrimGrad = isTop
+      ? ctx.createLinearGradient(0, 0, 0, scrimH)
+      : ctx.createLinearGradient(0, height - scrimH, 0, height);
+    scrimGrad.addColorStop(0, isTop ? 'rgba(15, 37, 31, 0.72)' : 'rgba(15, 37, 31, 0)');
+    scrimGrad.addColorStop(1, isTop ? 'rgba(15, 37, 31, 0)' : 'rgba(15, 37, 31, 0.76)');
+    ctx.fillStyle = scrimGrad;
+    ctx.fillRect(0, isTop ? 0 : height - scrimH, width, scrimH);
+
+    ctx.strokeStyle = accent;
+    ctx.globalAlpha = 0.72;
+    ctx.lineWidth = Math.max(1.5, minDim * 0.0022);
+    ctx.strokeRect(padX, padY, width - padX * 2, height - padY * 2);
+    ctx.globalAlpha = 0.9;
+
+    const sprigSize = Math.round(minDim * 0.13);
+    drawBotanicalCorner(ctx, padX + 4, padY + 4, sprigSize, 1, 1, accent);
+    drawBotanicalCorner(ctx, width - padX - 4, padY + 4, sprigSize, -1, 1, accent);
+    drawBotanicalCorner(ctx, padX + 4, height - padY - 4, sprigSize, 1, -1, accent);
+    drawBotanicalCorner(ctx, width - padX - 4, height - padY - 4, sprigSize, -1, -1, accent);
+    ctx.globalAlpha = 1;
+
+    const baseY = isTop ? padY + titleFontSize * 1.45 : height - padY - titleFontSize * 1.15;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FAF8F3';
+    ctx.font = `600 ${titleFontSize}px "Cormorant Garamond", Georgia, serif`;
+    ctx.fillText(titleText, width / 2, baseY);
+
+    const meta = [monogramText, dateText].filter(Boolean).join('  ·  ');
+    if (meta) {
+      ctx.fillStyle = accent;
+      ctx.font = `600 ${subFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+      ctx.fillText(meta.toUpperCase(), width / 2, baseY + titleFontSize * 0.85);
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  // SIGNATURE: borde fino, nombre y monograma discreto (88-90% área libre)
+  const scrimH = Math.round(height * 0.14);
+  const scrimGrad = isTop
+    ? ctx.createLinearGradient(0, 0, 0, scrimH)
+    : ctx.createLinearGradient(0, height - scrimH, 0, height);
+  scrimGrad.addColorStop(0, isTop ? 'rgba(12, 16, 14, 0.65)' : 'rgba(12, 16, 14, 0)');
+  scrimGrad.addColorStop(1, isTop ? 'rgba(12, 16, 14, 0)' : 'rgba(12, 16, 14, 0.72)');
+  ctx.fillStyle = scrimGrad;
+  ctx.fillRect(0, isTop ? 0 : height - scrimH, width, scrimH);
+
+  ctx.strokeStyle = accent;
+  ctx.globalAlpha = 0.85;
+  ctx.lineWidth = Math.max(2, minDim * 0.0026);
+  ctx.strokeRect(padX, padY, width - padX * 2, height - padY * 2);
   ctx.globalAlpha = 1;
 
-  // Banda inferior editorial con texto del evento
-  const barY = height - padY - bottomBarH;
-  ctx.fillStyle = pillBg;
-  ctx.fillRect(padX + 12, barY, width - (padX + 12) * 2, bottomBarH - 12);
+  // Monograma discreto arriba
+  if (monogramText) {
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FAF8F3';
+    ctx.font = `600 ${subFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    ctx.fillText(monogramText.toUpperCase(), width / 2, isTop ? height - padY - subFontSize * 1.4 : padY + subFontSize * 1.6);
+  }
 
-  ctx.fillStyle = pillText;
-  const fontSize = Math.max(22, Math.round(width * 0.036));
-  ctx.font = `600 ${fontSize}px Georgia, serif`;
+  const baseY = isTop ? padY + titleFontSize * 1.4 : height - padY - titleFontSize * 1.15;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText(
-    frame.editableText || 'AUREVIA',
-    width / 2,
-    barY + (bottomBarH - 12) / 2,
-    width - padX * 4,
-  );
+  ctx.fillStyle = '#FAF8F3';
+  ctx.font = `600 ${titleFontSize}px "Cormorant Garamond", Georgia, serif`;
+  ctx.fillText(titleText, width / 2, baseY);
+
+  if (dateText) {
+    ctx.fillStyle = accent;
+    ctx.font = `600 ${subFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+    ctx.fillText(dateText.toUpperCase(), width / 2, baseY + titleFontSize * 0.85);
+  }
+
   ctx.restore();
 }

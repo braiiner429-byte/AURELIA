@@ -238,7 +238,7 @@ export function EventVisualEditor({
                 { id: 'template', label: 'Estilo & Colores' },
                 { id: 'motion', label: 'Apertura & Movimiento' },
                 { id: 'audio', label: 'Música & Sonido' },
-                { id: 'photo_live', label: 'Cabina & Marcos' },
+                { id: 'photo_live', label: 'Marcos fotográficos' },
                 { id: 'assistant_rsvp', label: 'Asistente & RSVP' },
                 { id: 'links', label: 'Enlaces & QR' },
                 { id: 'media', label: 'Fotos & Recursos' },

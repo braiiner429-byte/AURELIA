@@ -1,12 +1,22 @@
+import { Camera, Images } from 'lucide-react';
 import type { InvitationConfig } from '@/types/template.types';
 import { TemplateOrnament } from './TemplateOrnament';
 
 interface EventCoverProps {
   config: InvitationConfig;
   signedUrls: Record<string, string>;
+  canUsePhotoLive?: boolean;
+  onOpenCamera?: () => void;
+  onOpenGallery?: () => void;
 }
 
-export function EventCover({ config, signedUrls }: EventCoverProps) {
+export function EventCover({
+  config,
+  signedUrls,
+  canUsePhotoLive = false,
+  onOpenCamera,
+  onOpenGallery,
+}: EventCoverProps) {
   const heroUrl = config.heroPhotoPath
     ? signedUrls[config.heroPhotoPath] ||
       (config.heroPhotoPath.startsWith('/') || config.heroPhotoPath.startsWith('http')
@@ -120,6 +130,46 @@ export function EventCover({ config, signedUrls }: EventCoverProps) {
           </div>
         )}
       </div>
+
+      {canUsePhotoLive && config.photoLive?.enabled !== false && (
+        <div
+          className="mx-auto mt-6 max-w-[360px] rounded-3xl border px-5 py-5 text-center shadow-sm"
+          style={{
+            backgroundColor: 'var(--ev-surface)',
+            borderColor: 'color-mix(in srgb, var(--ev-accent) 40%, transparent)',
+          }}
+        >
+          <p
+            className="text-[10px] font-bold uppercase tracking-[0.26em]"
+            style={{ color: 'var(--ev-accent)' }}
+          >
+            CAPTURA EL MOMENTO
+          </p>
+          <p className="mt-1.5 text-xs leading-relaxed opacity-85">
+            Toma una fotografía con nuestros marcos especiales y comparte tus mejores recuerdos.
+          </p>
+          <div className="mt-4 flex flex-col items-center gap-2.5">
+            <button
+              type="button"
+              onClick={onOpenCamera}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF8F3] shadow-md transition hover:opacity-90"
+              style={{ backgroundColor: 'var(--ev-primary)' }}
+            >
+              <Camera className="h-4 w-4" />
+              Tomar una foto
+            </button>
+            <button
+              type="button"
+              onClick={onOpenGallery}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold underline underline-offset-4 transition hover:opacity-75"
+              style={{ color: 'var(--ev-primary)' }}
+            >
+              <Images className="h-3.5 w-3.5" />
+              Ver recuerdos en vivo
+            </button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

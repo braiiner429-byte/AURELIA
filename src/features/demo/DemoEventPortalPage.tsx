@@ -467,6 +467,40 @@ export function DemoEventPortalPage({
               config={effectiveConfig}
               signedUrls={{}}
               viewportMode="desktop"
+              photoLiveAllowed={perms.photoBooth}
+              liveGalleryPhotos={session.photos.map((p, idx) => ({
+                id: p.id,
+                url: p.dataUrl,
+                caption: p.title,
+                featured: idx === 0,
+                isExample: p.isExample,
+              }))}
+              onExploreGallery={() => setSection('photos')}
+              onUploadPhoto={async (composed, caption) => {
+                const uploadedByVisitor = session.photos.filter((p) => !p.isExample).length;
+                if (uploadedByVisitor >= 5) {
+                  throw new Error('Límite de demostración alcanzado (máx. 5 fotos por sesión).');
+                }
+                const dataUrl = await new Promise<string>((resolve) => {
+                  const reader = new FileReader();
+                  reader.onload = () => resolve(String(reader.result || ''));
+                  reader.readAsDataURL(composed.thumbFile);
+                });
+                updateSession((prev) => ({
+                  ...prev,
+                  photos: [
+                    {
+                      id: `booth-${Date.now()}`,
+                      title: caption.trim() || 'Foto desde Cabina Photo Live',
+                      author: prev.participantName,
+                      tableName: `Mesa ${def.exampleGuest.tableNumber}`,
+                      dataUrl,
+                      isExample: false,
+                    },
+                    ...prev.photos,
+                  ],
+                }));
+              }}
             />
           </div>
         )}

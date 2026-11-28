@@ -43,6 +43,11 @@ const DemoInvitaXvGlamPage = lazy(() =>
     default: m.DemoInvitaXvGlamPage,
   })),
 );
+const DemoFrameStudioPage = lazy(() =>
+  import('@/features/photo-live/pages/DemoFrameStudioPage').then((m) => ({
+    default: m.DemoFrameStudioPage,
+  })),
+);
 const PublicEventGatePage = lazy(() =>
   import('@/features/public/PublicEventGatePage').then((m) => ({ default: m.PublicEventGatePage })),
 );
@@ -266,6 +271,14 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <DemoBigScreenPage forcedSlug="cumpleanos-golden-night" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/marcos-studio',
+    element: (
+      <RouteLoader>
+        <DemoFrameStudioPage />
       </RouteLoader>
     ),
   },

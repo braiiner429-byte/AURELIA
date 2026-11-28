@@ -157,23 +157,31 @@ export const photoFrameSchema = z.object({
   width: z.number(),
   height: z.number(),
   storagePath: z.string().nullable().default(null),
+  family: z.enum(['signature', 'botanical', 'editorial', 'golden_night']).optional(),
   presetStyle: z.enum(['wedding_ivory', 'xv_emerald', 'birthday_gold', 'minimal_gold']).optional(),
   order: z.number().default(1),
   active: z.boolean().default(true),
+  isDefault: z.boolean().optional(),
   safeArea: z
     .object({
       topPct: z.number().default(6),
       rightPct: z.number().default(6),
-      bottomPct: z.number().default(16),
+      bottomPct: z.number().default(14),
       leftPct: z.number().default(6),
     })
-    .default({ topPct: 6, rightPct: 6, bottomPct: 16, leftPct: 6 }),
+    .default({ topPct: 6, rightPct: 6, bottomPct: 14, leftPct: 6 }),
   editableText: z.string().max(120).default(''),
+  subtitleDate: z.string().max(80).optional(),
+  monogram: z.string().max(24).optional(),
+  primaryColor: z.string().max(24).optional(),
+  accentColor: z.string().max(24).optional(),
+  textPosition: z.enum(['top', 'bottom']).optional(),
   version: z.number().default(1),
 });
 
 export const photoLiveSettingsSchema = z.object({
   enabled: z.boolean().default(true),
+  availability: z.enum(['always', 'before', 'during', 'after']).optional().default('always'),
   maxResolutionPx: z.number().min(1200).max(2560).default(1920),
   allowFileFallback: z.boolean().default(true),
   allowDownloads: z.boolean().default(true),

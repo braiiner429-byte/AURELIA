@@ -17,7 +17,7 @@ import { EventCountdown } from './EventCountdown';
 import { EventCover } from './EventCover';
 import { EventDressCode } from './EventDressCode';
 import { EventFooter } from './EventFooter';
-import { EventGallery } from './EventGallery';
+import { EventGallery, type EditorialGalleryItem } from './EventGallery';
 import { EventGiftInfo } from './EventGiftInfo';
 import { EventIntroOverlay } from './EventIntroOverlay';
 import { EventLocation } from './EventLocation';
@@ -28,6 +28,9 @@ import { EventAssistantWidget, type AssistantModuleTarget } from './EventAssista
 import { IntegratedExperiencesHub } from './IntegratedExperiencesHub';
 import { InvitationBottomNav, type IntegratedNavSection } from './InvitationBottomNav';
 import { XvGlamInvitationView } from './XvGlamInvitationView';
+import { PhotoBoothExperience } from '@/features/photo-live/components/PhotoBoothExperience';
+import type { PhotoFrameDefinition } from '@/features/photo-live/types';
+import type { ComposedPhotoResult } from '@/features/photo-live/photoComposer';
 
 interface UniversalInvitationRendererProps {
   config: InvitationConfig;
@@ -42,6 +45,11 @@ interface UniversalInvitationRendererProps {
   /** Permite forzar la reproducción de la apertura desde Preview Studio */
   forceShowIntro?: boolean;
   onIntroDismissed?: () => void;
+  /** Control de acceso Photo Live según paquete y configuración */
+  photoLiveAllowed?: boolean;
+  liveGalleryPhotos?: EditorialGalleryItem[];
+  onExploreGallery?: () => void;
+  onUploadPhoto?: (composed: ComposedPhotoResult, caption: string) => Promise<void>;
 }
 
 export function UniversalInvitationRenderer({
@@ -56,6 +64,10 @@ export function UniversalInvitationRenderer({
   onRsvpUpdated,
   forceShowIntro = false,
   onIntroDismissed,
+  photoLiveAllowed = false,
+  liveGalleryPhotos,
+  onExploreGallery,
+  onUploadPhoto,
 }: UniversalInvitationRendererProps) {
   if (config.templateId === 'xv_glam') {
     return (
@@ -94,6 +106,16 @@ export function UniversalInvitationRenderer({
 
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [activeIntegratedSection, setActiveIntegratedSection] = useState<IntegratedNavSection>('home');
+  const [cameraModalOpen, setCameraModalOpen] = useState(false);
+
+  const scrollToGallery = () => {
+    const galleryEl = document.getElementById('aurevia-gallery-section');
+    if (galleryEl) {
+      galleryEl.scrollIntoView({ behavior: 'smooth' });
+      return;
+    }
+    onExploreGallery?.();
+  };
 
   const handleSelectIntegratedSection = (section: IntegratedNavSection | AssistantModuleTarget) => {
     setActiveIntegratedSection(section);
@@ -190,7 +212,15 @@ export function UniversalInvitationRenderer({
     let content = null;
     switch (id) {
       case 'cover':
-        content = <EventCover config={config} signedUrls={signedUrls} />;
+        content = (
+          <EventCover
+            config={config}
+            signedUrls={signedUrls}
+            canUsePhotoLive={photoLiveAllowed && config.photoLive?.enabled !== false}
+            onOpenCamera={() => setCameraModalOpen(true)}
+            onOpenGallery={scrollToGallery}
+          />
+        );
         break;
       case 'countdown':
         content = <EventCountdown config={config} />;
@@ -217,6 +247,11 @@ export function UniversalInvitationRenderer({
             signedUrls={signedUrls}
             slug={slug}
             guestToken={guestToken}
+            livePhotos={liveGalleryPhotos}
+            allowDownloads={config.photoLive?.allowDownloads ?? true}
+            canUsePhotoLive={photoLiveAllowed && config.photoLive?.enabled !== false}
+            onOpenCamera={() => setCameraModalOpen(true)}
+            onExploreAll={onExploreGallery}
           />
         );
         break;
@@ -373,6 +408,37 @@ export function UniversalInvitationRenderer({
             />
           )}
         </>
+      )}
+
+      {cameraModalOpen && photoLiveAllowed && (
+        <PhotoBoothExperience
+          slug={slug || 'demo'}
+          eventType={config.eventType}
+          honorees={config.honorees}
+          monogram={config.monogram}
+          theme={{
+            primaryColor: config.theme.primaryColor,
+            accentColor: config.theme.accentColor,
+          }}
+          customFrames={config.photoLive?.frames as PhotoFrameDefinition[] | undefined}
+          signedFrameUrls={signedUrls}
+          allowDownloads={config.photoLive?.allowDownloads ?? true}
+          maxResolutionPx={config.photoLive?.maxResolutionPx ?? 1920}
+          allowFileFallback={config.photoLive?.allowFileFallback ?? true}
+          moderationRequired={!onUploadPhoto}
+          mode="modal"
+          onClose={() => setCameraModalOpen(false)}
+          onOpenGallery={() => {
+            setCameraModalOpen(false);
+            scrollToGallery();
+          }}
+          onUploadReadyPhoto={
+            onUploadPhoto ??
+            (async () => {
+              // Fallback seguro cuando no hay handler externo
+            })
+          }
+        />
       )}
     </div>
   );

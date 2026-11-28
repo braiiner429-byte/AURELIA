@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
-import { CloudOff, RefreshCw, Sparkles } from 'lucide-react';
+import { ArrowLeft, CloudOff, Images, RefreshCw } from 'lucide-react';
 import { CameraCapture } from './CameraCapture';
-import { FrameSelector } from './FrameOverlay';
 import { PhotoPreview } from './PhotoPreview';
 import { getDefaultFramesForEvent } from '@/features/photo-live/defaultFrames';
 import {
@@ -20,11 +19,18 @@ interface PhotoBoothExperienceProps {
   slug: string;
   eventType: string;
   honorees: string;
+  monogram?: string;
+  subtitleDate?: string;
   theme: { primaryColor: string; accentColor: string };
   customFrames?: PhotoFrameDefinition[];
   signedFrameUrls?: Record<string, string>;
   allowDownloads?: boolean;
   moderationRequired?: boolean;
+  maxResolutionPx?: number;
+  allowFileFallback?: boolean;
+  mode?: 'inline' | 'modal';
+  onClose?: () => void;
+  onOpenGallery?: () => void;
   /** En eventos reales sube a Supabase Memories; en demos guarda en sesión aislada */
   onUploadReadyPhoto: (composed: ComposedPhotoResult, caption: string) => Promise<void>;
 }
@@ -33,20 +39,37 @@ export function PhotoBoothExperience({
   slug,
   eventType,
   honorees,
+  monogram,
+  subtitleDate,
   theme,
   customFrames,
   signedFrameUrls = {},
   allowDownloads = true,
   moderationRequired = true,
+  maxResolutionPx = 1920,
+  allowFileFallback = true,
+  mode = 'inline',
+  onClose,
+  onOpenGallery,
   onUploadReadyPhoto,
 }: PhotoBoothExperienceProps) {
   const frames = useMemo(() => {
     const activeCustom = (customFrames ?? []).filter((f) => f.active);
     if (activeCustom.length > 0) return activeCustom;
-    return getDefaultFramesForEvent(eventType, honorees);
-  }, [customFrames, eventType, honorees]);
+    return getDefaultFramesForEvent(eventType, honorees, {
+      monogram,
+      subtitleDate,
+      primaryColor: theme.primaryColor,
+      accentColor: theme.accentColor,
+    });
+  }, [customFrames, eventType, honorees, monogram, subtitleDate, theme.primaryColor, theme.accentColor]);
 
-  const [selectedFrame, setSelectedFrame] = useState<PhotoFrameDefinition>(frames[0]);
+  const defaultFrame = useMemo(
+    () => frames.find((f) => f.isDefault) ?? frames[0],
+    [frames],
+  );
+
+  const [selectedFrame, setSelectedFrame] = useState<PhotoFrameDefinition>(defaultFrame);
   const [rawBlob, setRawBlob] = useState<Blob | null>(null);
   const [wasFrontMirror, setWasFrontMirror] = useState(false);
   const [composed, setComposed] = useState<ComposedPhotoResult | null>(null);
@@ -55,8 +78,8 @@ export function PhotoBoothExperience({
   const [offlineQueue, setOfflineQueue] = useState<PendingOfflinePhoto[]>([]);
 
   useEffect(() => {
-    setSelectedFrame(frames[0]);
-  }, [frames]);
+    setSelectedFrame(defaultFrame);
+  }, [defaultFrame]);
 
   useEffect(() => {
     void listOfflinePhotos(slug).then(setOfflineQueue);
@@ -86,6 +109,7 @@ export function PhotoBoothExperience({
       zoom,
       offsetX,
       offsetY,
+      maxResolutionPx,
     });
     setComposed((prev) => {
       if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
@@ -110,11 +134,10 @@ export function PhotoBoothExperience({
       setRawBlob(null);
       setStatusMsg(
         moderationRequired
-          ? '¡Fotografía enviada! Quedó en revisión de los anfitriones antes de aparecer en la galería.'
-          : '¡Fotografía compartida en la galería en vivo!',
+          ? 'Enviada para aprobación de los anfitriones.'
+          : 'Publicada en la galería del evento.',
       );
     } catch (err) {
-      // Guardar temporalmente en IndexedDB si falla la conexión
       const pending: PendingOfflinePhoto = {
         id: `off-${Date.now()}`,
         slug,
@@ -130,14 +153,13 @@ export function PhotoBoothExperience({
         createdAt: Date.now(),
       };
       await enqueueOfflinePhoto(pending);
-      const list = await listOfflinePhotos(slug);
-      setOfflineQueue(list);
+      setOfflineQueue(await listOfflinePhotos(slug));
       setComposed(null);
       setRawBlob(null);
       setStatusMsg(
         err instanceof Error
-          ? `${err.message} Guardamos tu foto temporalmente en este dispositivo para reintentar.`
-          : 'Sin conexión estable. Tu foto aún no está en la nube; guardada temporalmente para reintentar.',
+          ? `${err.message} Guardada en este dispositivo para reintentar.`
+          : 'Error de conexión. Guardada en este dispositivo para reintentar.',
       );
     } finally {
       setSubmitting(false);
@@ -147,7 +169,7 @@ export function PhotoBoothExperience({
   const retryOfflineItem = async (item: PendingOfflinePhoto) => {
     setSubmitting(true);
     try {
-      const fakeComposed: ComposedPhotoResult = {
+      const retryComposed: ComposedPhotoResult = {
         finalFile: new File([item.finalBlob], `retry-${item.id}.jpg`, { type: 'image/jpeg' }),
         thumbFile: new File([item.thumbBlob], `retry-t-${item.id}.webp`, { type: 'image/webp' }),
         previewUrl: '',
@@ -157,81 +179,101 @@ export function PhotoBoothExperience({
         thumbHeight: item.thumbHeight,
         sha256: item.sha256,
       };
-      await onUploadReadyPhoto(fakeComposed, item.caption);
+      await onUploadReadyPhoto(retryComposed, item.caption);
       await removeOfflinePhoto(item.id);
       setOfflineQueue(await listOfflinePhotos(slug));
-      setStatusMsg('Fotografía pendiente subida correctamente a la nube.');
+      setStatusMsg('Fotografía pendiente publicada.');
     } catch {
-      setStatusMsg('Aún no hay conexión estable para completar la subida.');
+      setStatusMsg('Sin conexión estable para reintentar.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.2em] text-[#826735]">
-            <Sparkles className="h-3.5 w-3.5" /> Cabina Fotográfica
+  const innerContent = (
+    <div className="mx-auto flex w-full max-w-xl flex-col gap-4">
+      {/* Parte superior minimalista */}
+      <div className="flex items-center justify-between gap-3">
+        {onClose ? (
+          <button
+            type="button"
+            onClick={onClose}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 text-xs font-medium text-white transition hover:bg-white/20"
+          >
+            <ArrowLeft className="h-4 w-4" />
+            <span>Regresar</span>
+          </button>
+        ) : (
+          <span className="w-20" />
+        )}
+
+        <div className="min-w-0 text-center">
+          <p className="truncate font-serif text-base font-semibold text-[#FAF8F3]">
+            {honorees}
           </p>
-          <h3 className="font-serif text-2xl font-semibold text-[#193B32]">
-            Captura con marco del evento
-          </h3>
         </div>
+
+        {onOpenGallery ? (
+          <button
+            type="button"
+            onClick={onOpenGallery}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full border border-white/20 bg-white/10 px-3.5 text-xs font-medium text-white transition hover:bg-white/20"
+          >
+            <Images className="h-4 w-4 text-[#D4AF37]" />
+            <span>Galería</span>
+          </button>
+        ) : (
+          <span className="w-20" />
+        )}
       </div>
 
       {statusMsg && (
-        <div className="rounded-2xl border border-[#B99A61]/50 bg-[#FAF8F3] px-4 py-3 text-xs font-semibold text-[#193B32]">
+        <div className="rounded-2xl border border-[#D4AF37]/50 bg-black/50 px-4 py-2.5 text-center text-xs font-medium text-[#FAF8F3]">
           {statusMsg}
         </div>
       )}
 
       {offlineQueue.length > 0 && (
-        <div className="space-y-2 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs text-amber-900">
-          <p className="flex items-center gap-1.5 font-bold">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-amber-400/50 bg-amber-950/70 px-4 py-2.5 text-xs text-amber-100">
+          <span className="inline-flex items-center gap-1.5 font-medium">
             <CloudOff className="h-4 w-4" />
-            {offlineQueue.length} fotografía(s) aún no guardada(s) en la nube
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {offlineQueue.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                disabled={submitting}
-                onClick={() => void retryOfflineItem(item)}
-                className="inline-flex items-center gap-1 rounded-full bg-amber-900 px-3 py-1 text-[11px] font-semibold text-white"
-              >
-                <RefreshCw className="h-3 w-3" />
-                Reintentar subida
-              </button>
-            ))}
-          </div>
+            {offlineQueue.length} pendiente(s) por subir
+          </span>
+          <button
+            type="button"
+            disabled={submitting}
+            onClick={() => void retryOfflineItem(offlineQueue[0])}
+            className="inline-flex items-center gap-1 rounded-full bg-amber-400 px-3 py-1 text-[11px] font-bold text-[#14261F]"
+          >
+            <RefreshCw className="h-3 w-3" />
+            Reintentar
+          </button>
         </div>
       )}
 
       {!composed ? (
-        <div className="space-y-4">
-          <FrameSelector
-            frames={frames}
-            selectedId={selectedFrame.id}
-            onSelect={(f) => setSelectedFrame(f)}
-          />
-          <CameraCapture
-            frame={selectedFrame}
-            framePngUrl={selectedFrame.storagePath ? signedFrameUrls[selectedFrame.storagePath] : undefined}
-            theme={theme}
-            onCaptured={(blob, mirror) => void handleCaptured(blob, mirror)}
-          />
-        </div>
+        <CameraCapture
+          frames={frames}
+          frame={selectedFrame}
+          framePngUrl={selectedFrame.storagePath ? signedFrameUrls[selectedFrame.storagePath] : undefined}
+          signedFrameUrls={signedFrameUrls}
+          theme={theme}
+          allowFileFallback={allowFileFallback}
+          dark
+          onSelectFrame={(f) => setSelectedFrame(f)}
+          onCaptured={(blob, mirror) => void handleCaptured(blob, mirror)}
+        />
       ) : (
         <PhotoPreview
           composed={composed}
           frames={frames}
           selectedFrame={selectedFrame}
+          signedFrameUrls={signedFrameUrls}
+          theme={theme}
           allowDownloads={allowDownloads}
           moderationRequired={moderationRequired}
           isSubmitting={submitting}
+          dark
           onChangeFrame={(f) => {
             setSelectedFrame(f);
             if (rawBlob) void runComposition(rawBlob, f, wasFrontMirror);
@@ -246,6 +288,25 @@ export function PhotoBoothExperience({
           onConfirmSend={(cap) => void handleConfirmSend(cap)}
         />
       )}
+    </div>
+  );
+
+  if (mode === 'modal') {
+    return (
+      <div
+        className="fixed inset-0 z-50 overflow-y-auto bg-[#0B1411]/95 px-4 py-4 backdrop-blur-md"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Cámara de recuerdos"
+      >
+        {innerContent}
+      </div>
+    );
+  }
+
+  return (
+    <div className="rounded-[2rem] border border-[#B99A61]/30 bg-[#0F201B] p-4 shadow-xl sm:p-6">
+      {innerContent}
     </div>
   );
 }

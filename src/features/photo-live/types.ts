@@ -51,6 +51,12 @@ export const PHOTO_FORMATS: Record<PhotoFormatId, PhotoFormatSpec> = {
   },
 };
 
+export type FrameFamily = 'signature' | 'botanical' | 'editorial' | 'golden_night';
+
+export type LegacyPresetStyle = 'wedding_ivory' | 'xv_emerald' | 'birthday_gold' | 'minimal_gold';
+
+export type PhotoLiveAvailability = 'always' | 'before' | 'during' | 'after';
+
 export interface PhotoFrameDefinition {
   id: string;
   name: string;
@@ -60,18 +66,27 @@ export interface PhotoFrameDefinition {
   height: number;
   /** Ruta en Supabase Storage para marcos subidos, o null si es marco editorial generado */
   storagePath: string | null;
-  /** Preset visual cuando es marco de referencia integrado */
-  presetStyle?: 'wedding_ivory' | 'xv_emerald' | 'birthday_gold' | 'minimal_gold';
+  /** Familia profesional adaptable (Signature, Botanical, Editorial, Golden Night) */
+  family?: FrameFamily;
+  /** Preset heredado para compatibilidad con configuraciones previas */
+  presetStyle?: LegacyPresetStyle;
   order: number;
   active: boolean;
+  isDefault?: boolean;
   safeArea: { topPct: number; rightPct: number; bottomPct: number; leftPct: number };
   editableText: string;
+  subtitleDate?: string;
+  monogram?: string;
+  primaryColor?: string;
+  accentColor?: string;
+  textPosition?: 'top' | 'bottom';
   version: number;
 }
 
 export interface PhotoLiveSettings {
   enabled: boolean;
-  allowedFormats: PhotoFormatId[];
+  availability?: PhotoLiveAvailability;
+  allowedFormats?: PhotoFormatId[];
   maxResolutionPx: number;
   allowFileFallback: boolean;
   allowDownloads: boolean;
@@ -80,6 +95,7 @@ export interface PhotoLiveSettings {
 
 export const DEFAULT_PHOTO_LIVE_SETTINGS: PhotoLiveSettings = {
   enabled: true,
+  availability: 'always',
   allowedFormats: ['portrait_3_4', 'vertical_9_16', 'square_1_1', 'landscape_4_3'],
   maxResolutionPx: 1920,
   allowFileFallback: true,
