@@ -39,11 +39,11 @@ DROP POLICY IF EXISTS photo_frames_admin_all ON public.photo_frames;
 CREATE POLICY photo_frames_admin_all ON public.photo_frames
     FOR ALL
     USING (
-        (event_id IS NOT NULL AND public.is_event_admin(event_id))
+        (event_id IS NOT NULL AND public.is_event_owner(event_id))
         OR (is_reusable = TRUE AND owner_user_id = auth.uid())
     )
     WITH CHECK (
-        (event_id IS NOT NULL AND public.is_event_admin(event_id))
+        (event_id IS NOT NULL AND public.is_event_owner(event_id))
         OR (is_reusable = TRUE AND owner_user_id = auth.uid())
     );
 
@@ -140,7 +140,7 @@ DECLARE
     v_deleted_paths TEXT[] := ARRAY[]::TEXT[];
     v_item UUID;
 BEGIN
-    IF NOT public.is_event_admin(p_event_id) THEN
+    IF NOT public.is_event_owner(p_event_id) THEN
         RAISE EXCEPTION 'Permisos administrativos requeridos.';
     END IF;
 
