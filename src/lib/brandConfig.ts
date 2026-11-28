@@ -53,3 +53,15 @@ export const DEFAULT_BRAND_CONFIG: BrandStudioConfig = {
 export function getBrandConfig(): BrandStudioConfig {
   return DEFAULT_BRAND_CONFIG;
 }
+
+export const AUREVIA_CONTACT = {
+  email: 'braiiner429@gmail.com',
+  whatsappDisplay: '+57 302 392 9199',
+  whatsappNumber: '573023929199',
+  whatsappBaseUrl: 'https://wa.me/573023929199',
+  mailtoUrl: 'mailto:braiiner429@gmail.com',
+} as const;
+
+export function buildAureviaWhatsAppUrl(message: string): string {
+  return `${AUREVIA_CONTACT.whatsappBaseUrl}?text=${encodeURIComponent(message)}`;
+}

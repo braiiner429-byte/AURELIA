@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
 import {
   Camera,
   Check,
@@ -290,9 +291,9 @@ export function PlansShowcaseSection({
                     Conocer todos los beneficios
                   </button>
                   <a
-                    href={`https://wa.me/573000000000?text=${encodeURIComponent(
-                      `Hola AUREVIA, quiero solicitar cotización del paquete ${spec.displayName}.`,
-                    )}`}
+                    href={buildAureviaWhatsAppUrl(
+                      `Hola AUREVIA, me interesa el paquete ${spec.displayName} y quiero solicitar cotización para mi evento.`,
+                    )}
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => onSelectPackageForQuote?.(pkgId)}
@@ -364,9 +365,9 @@ export function PlansShowcaseSection({
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
               <a
-                href={`https://wa.me/573000000000?text=${encodeURIComponent(
-                  `Hola AUREVIA, quiero solicitar cotización del paquete ${expanded.spec.displayName}.`,
-                )}`}
+                href={buildAureviaWhatsAppUrl(
+                  `Hola AUREVIA, quiero solicitar información y disponibilidad del paquete ${expanded.spec.displayName}.`,
+                )}
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => onSelectPackageForQuote?.(expanded.pkgId)}

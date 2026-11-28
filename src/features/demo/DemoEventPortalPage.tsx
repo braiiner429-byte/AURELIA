@@ -57,6 +57,7 @@ import {
   type DemoSessionState,
 } from '@/features/demo/demoSessionStore';
 import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
+import { buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
 import { TEMPLATE_PRESETS, type TemplateId } from '@/types/template.types';
 import { usePageSeo } from '@/lib/seo';
 
@@ -230,12 +231,12 @@ export function DemoEventPortalPage({
       experience: 'experience',
       signature: 'signature',
     };
-    return `/?template=${def.templateId}&pkg=${pkgMap[def.recommendedPackageCode]}#cotizador`;
+    return `/?template=${def.templateId}&pkg=${pkgMap[def.recommendedPackageCode]}#paquetes`;
   }, [def.templateId, def.recommendedPackageCode]);
 
-  const whatsappDemoUrl = `https://wa.me/573000000000?text=${encodeURIComponent(
-    `Hola, probé la demo "${def.headline}" (${def.categoryLabel}) y quiero cotizar una experiencia similar para mi evento.`,
-  )}`;
+  const whatsappDemoUrl = buildAureviaWhatsAppUrl(
+    `Hola AUREVIA, probé la demo "${def.headline}" (${def.categoryLabel}) y quiero cotizar una experiencia similar para mi evento.`,
+  );
 
   const handleStageSwitch = (nextStage: DemoStage) => {
     setStage(nextStage);

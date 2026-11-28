@@ -15,6 +15,7 @@ import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commerc
 import { DEMO_EVENTS_LIST } from '@/features/demo/demoEventsData';
 import { formatCop } from '@/features/commercial/api/commercialApi';
 import { getPublicOrigin } from '@/lib/publicLinks';
+import { buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
 import { usePageSeo } from '@/lib/seo';
 
 const DEMO_CTA_LABELS: Record<string, string> = {
@@ -64,9 +65,9 @@ export function DemoHubPage() {
     window.setTimeout(() => setCopiedSlug(null), 2200);
   };
 
-  const whatsappCommercialUrl = `https://wa.me/573000000000?text=${encodeURIComponent(
+  const whatsappCommercialUrl = buildAureviaWhatsAppUrl(
     `Hola AUREVIA, estuve explorando sus experiencias en ${origin}/experiencias y quiero cotizar para mi celebración.`,
-  )}`;
+  );
 
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-[#202320]">
@@ -81,7 +82,7 @@ export function DemoHubPage() {
               <EffectsToggleButton />
             </div>
             <Link
-              to="/#cotizador"
+              to="/#paquetes"
               className="rounded-full border border-[#193B32]/25 px-4 py-2 text-xs font-semibold text-[#193B32] transition hover:bg-[#EDE5D8]/60"
             >
               Cotizar mi Evento

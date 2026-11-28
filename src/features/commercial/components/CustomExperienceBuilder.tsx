@@ -8,6 +8,7 @@ import {
   type PlanCode,
 } from '@/features/commercial/commercialCatalog';
 import { formatCop } from '@/features/commercial/api/commercialApi';
+import { buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
 
 interface CustomExperienceBuilderProps {
   planPricesOverride?: Partial<Record<PlanCode, number>>;
@@ -226,13 +227,30 @@ export function CustomExperienceBuilder({
           )}
         </div>
 
-        <div className="text-right">
-          <p className="text-[11px] uppercase tracking-wider text-[#585E58]">
-            Total experiencia a medida
-          </p>
-          <p className="font-serif text-3xl font-semibold text-[#193B32]">
-            {formatCop(finalTotal)}
-          </p>
+        <div className="flex flex-wrap items-center gap-4">
+          <div className="text-right">
+            <p className="text-[11px] uppercase tracking-wider text-[#585E58]">
+              Total experiencia a medida
+            </p>
+            <p className="font-serif text-3xl font-semibold text-[#193B32]">
+              {formatCop(finalTotal)}
+            </p>
+          </div>
+          {selectedIds.length > 0 && (
+            <a
+              href={buildAureviaWhatsAppUrl(
+                `Hola AUREVIA, armé una experiencia a medida (${services
+                  .filter((s) => selectedIds.includes(s.id))
+                  .map((s) => s.name)
+                  .join(', ')}) por ${formatCop(finalTotal)}. Quisiera cotizar disponibilidad.`,
+              )}
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-full bg-[#193B32] px-5 py-2.5 text-xs font-bold text-[#FAF8F3] transition hover:bg-[#235044]"
+            >
+              Cotizar por WhatsApp
+            </a>
+          )}
         </div>
       </div>
     </div>

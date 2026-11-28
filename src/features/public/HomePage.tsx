@@ -21,6 +21,7 @@ import { EffectsToggleButton, RevealOnScroll } from '@/components/cinematic/Reve
 import { CustomExperienceBuilder } from '@/features/commercial/components/CustomExperienceBuilder';
 import { PlansShowcaseSection } from '@/features/commercial/components/PlansShowcaseSection';
 import { listCommercialPackages } from '@/features/commercial/api/commercialApi';
+import { AUREVIA_CONTACT, buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
 import { usePageSeo } from '@/lib/seo';
 
 const FAQS = [
@@ -91,8 +92,8 @@ export function HomePage() {
   const packages = packagesQuery.data ?? [];
 
   const whatsappText =
-    'Hola AUREVIA, me interesa conocer más sobre las invitaciones y experiencias para mi celebración.';
-  const whatsappUrl = `https://wa.me/573000000000?text=${encodeURIComponent(whatsappText)}`;
+    'Hola AUREVIA, quiero información sobre sus invitaciones digitales y experiencias interactivas para mi celebración.';
+  const whatsappUrl = buildAureviaWhatsAppUrl(whatsappText);
 
   return (
     <div className="min-h-screen bg-[#FAF8F3] text-[#202320]">
@@ -316,7 +317,10 @@ export function HomePage() {
               Términos del Servicio
             </Link>
             <a href={whatsappUrl} target="_blank" rel="noreferrer" className="hover:text-white">
-              Hablar por WhatsApp
+              WhatsApp {AUREVIA_CONTACT.whatsappDisplay}
+            </a>
+            <a href={AUREVIA_CONTACT.mailtoUrl} className="hover:text-white">
+              {AUREVIA_CONTACT.email}
             </a>
           </div>
         </div>
