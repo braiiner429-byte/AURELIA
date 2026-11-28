@@ -13,10 +13,24 @@ import {
 import { EffectsToggleButton, RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
 import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
 import { DEMO_EVENTS_LIST } from '@/features/demo/demoEventsData';
+import {
+  EXPERIENCE_CATEGORY_FILTERS,
+  NEW_CATEGORY_EXPERIENCES,
+  type ExperienceCategoryFilterId,
+} from '@/features/demo/experiencesCatalog';
 import { formatCop } from '@/features/commercial/api/commercialApi';
 import { getPublicOrigin } from '@/lib/publicLinks';
 import { buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
 import { usePageSeo } from '@/lib/seo';
+
+function isLightHex(hex: string): boolean {
+  const clean = hex.replace('#', '');
+  if (clean.length !== 6) return false;
+  const r = parseInt(clean.slice(0, 2), 16);
+  const g = parseInt(clean.slice(2, 4), 16);
+  const b = parseInt(clean.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) / 255 > 0.6;
+}
 
 const DEMO_CTA_LABELS: Record<string, string> = {
   'boda-valeria-alejandro': 'Vive la experiencia de una boda',
@@ -40,14 +54,12 @@ export function DemoHubPage() {
   usePageSeo({
     title: 'Experiencias Digitales · AUREVIA',
     description:
-      'Explora tres celebraciones digitales completas: Boda, Mis XV Años y Cumpleaños con confirmación de asistencia, álbum de fotos, juegos, música y pantalla gigante.',
+      'Explora experiencias digitales para Bodas, XV años, Cumpleaños, Baby Shower, Graduaciones y Eventos Corporativos con invitación interactiva, confirmación, fotos en vivo y pantalla gigante.',
     canonicalPath: '/experiencias',
   });
 
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
-  const [occasionFilter, setOccasionFilter] = useState<
-    'all' | 'bodas' | 'xv' | 'cumpleanos' | 'aniversarios' | 'galas'
-  >('all');
+  const [occasionFilter, setOccasionFilter] = useState<ExperienceCategoryFilterId>('all');
   const origin = getPublicOrigin();
 
   const handleShare = async (key: string, title: string, path: string) => {
@@ -234,25 +246,17 @@ export function DemoHubPage() {
               </p>
             </div>
 
-            <div className="flex flex-wrap gap-1.5">
-              {(
-                [
-                  { id: 'all', label: 'Todos' },
-                  { id: 'bodas', label: 'Bodas' },
-                  { id: 'xv', label: 'XV años' },
-                  { id: 'cumpleanos', label: 'Cumpleaños' },
-                  { id: 'aniversarios', label: 'Aniversarios' },
-                  { id: 'galas', label: 'Galas' },
-                ] as const
-              ).map((f) => (
+            <div className="flex w-full items-center gap-1.5 overflow-x-auto pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:w-auto md:flex-wrap md:overflow-visible md:pb-0">
+              {EXPERIENCE_CATEGORY_FILTERS.map((f) => (
                 <button
                   key={f.id}
                   type="button"
                   onClick={() => setOccasionFilter(f.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                  aria-pressed={occasionFilter === f.id}
+                  className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition duration-300 ${
                     occasionFilter === f.id
-                      ? 'bg-[#193B32] text-[#FAF8F3]'
-                      : 'border border-[#EDE5D8] bg-white text-[#585E58] hover:text-[#193B32]'
+                      ? 'bg-[#193B32] text-[#FAF8F3] shadow-sm'
+                      : 'border border-[#EDE5D8] bg-white text-[#585E58] hover:border-[#B99A61]/60 hover:text-[#193B32]'
                   }`}
                 >
                   {f.label}
@@ -261,59 +265,73 @@ export function DemoHubPage() {
             </div>
           </div>
 
-          {(occasionFilter === 'all' || occasionFilter === 'xv' || occasionFilter === 'galas') && (
-              <article className="grid overflow-hidden rounded-[2.25rem] border border-[#D4AF37]/45 bg-[#0B0B0D] text-[#FAF6EE] shadow-luxury lg:grid-cols-12">
-                <div className="relative overflow-hidden lg:col-span-5">
-                  <img
-                    src="/images/demo/xv-glam-portrait.jpg"
-                    alt="Mis XV Años — Isabella · Aurevia XV Glam"
-                    className="h-full min-h-[280px] w-full object-cover object-top"
-                  />
-                  <span className="absolute bottom-4 left-4 rounded-full bg-black/65 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E7C873] backdrop-blur-md">
-                    Demuestra: Plan Invita · $49.900 COP
-                  </span>
-                </div>
-                <div className="flex flex-col justify-between p-7 sm:p-10 lg:col-span-7">
-                  <div>
-                    <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#D4AF37]">
-                      XV Glam · Negro Cálido, Marfil y Dorado Champaña
-                    </p>
-                    <h3 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">
-                      Los XV de Isabella (Plan Invita)
-                    </h3>
-                    <p className="mt-3 text-sm leading-relaxed text-[#FAF6EE]/80">
-                      Sobre Art Deco con sello XV, melodía de bienvenida, padres y padrinos, cuenta regresiva, ceremonia y recepción independientes, cronograma, vestuario, regalos y confirmación RSVP.
-                    </p>
-                  </div>
-                  <div className="mt-7 flex flex-wrap gap-3">
-                    <Link
-                      to="/demo/invita"
-                      className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[#0B0B0D] transition hover:bg-[#E7C873]"
-                    >
-                      Ver invitación de ejemplo
-                    </Link>
-                    <button
-                      type="button"
-                      onClick={() => void handleShare('xv-glam', 'Aurevia Invita — Una invitación que enamora', '/demo/invita')}
-                      className="inline-flex items-center gap-2 rounded-full border border-white/25 px-5 py-3 text-xs font-semibold text-white hover:bg-white/10"
-                    >
-                      {copiedSlug === 'xv-glam' ? <Check className="h-3.5 w-3.5 text-[#E7C873]" /> : <Share2 className="h-3.5 w-3.5 text-[#E7C873]" />}
-                      {copiedSlug === 'xv-glam' ? 'Enlace copiado' : 'Compartir ejemplo'}
-                    </button>
-                  </div>
-                </div>
-              </article>
-          )}
+          <div className="space-y-10 transition-opacity duration-300">
+            {(occasionFilter === 'all' || occasionFilter === 'quinceanera') && (
+              <RevealOnScroll variant="fade-up" durationMs={750}>
+                <MetallicShine className="group rounded-[2.25rem]">
+                  <article className="grid overflow-hidden rounded-[2.25rem] border border-[#D4AF37]/45 bg-[#0B0B0D] text-[#FAF6EE] shadow-luxury transition duration-500 hover:border-[#D4AF37]/80 lg:grid-cols-12">
+                    <div className="relative overflow-hidden lg:col-span-5">
+                      <SoftParallax speed={0.04} className="h-full">
+                        <img
+                          src="/images/demo/xv-glam-portrait.jpg"
+                          alt="Mis XV Años — Isabella · Aurevia XV Glam"
+                          className="h-full min-h-[280px] w-full object-cover object-top transition-transform duration-[2000ms] ease-out group-hover:scale-105"
+                        />
+                      </SoftParallax>
+                      <span className="absolute bottom-4 left-4 rounded-full bg-black/65 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#E7C873] backdrop-blur-md">
+                        Demuestra: Plan Invita · $49.900 COP
+                      </span>
+                    </div>
+                    <div className="flex flex-col justify-between p-7 sm:p-10 lg:col-span-7">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#D4AF37]">
+                          XV Glam · Negro Cálido, Marfil y Dorado Champaña
+                        </p>
+                        <h3 className="mt-2 font-serif text-3xl font-semibold sm:text-4xl">
+                          Los XV de Isabella (Plan Invita)
+                        </h3>
+                        <p className="mt-3 text-sm leading-relaxed text-[#FAF6EE]/80">
+                          Sobre Art Deco con sello XV, melodía de bienvenida, padres y padrinos, cuenta regresiva, ceremonia y recepción independientes, cronograma, vestuario, regalos y confirmación RSVP.
+                        </p>
+                      </div>
+                      <div className="mt-7 flex flex-wrap gap-3">
+                        <Link
+                          to="/demo/invita"
+                          className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-6 py-3 text-xs font-bold uppercase tracking-wider text-[#0B0B0D] transition hover:bg-[#E7C873]"
+                        >
+                          Ver invitación de ejemplo
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleShare('xv-glam', 'Aurevia Invita — Una invitación que enamora', '/demo/invita')
+                          }
+                          className="inline-flex items-center gap-2 rounded-full border border-white/25 px-5 py-3 text-xs font-semibold text-white hover:bg-white/10"
+                        >
+                          {copiedSlug === 'xv-glam' ? (
+                            <Check className="h-3.5 w-3.5 text-[#E7C873]" />
+                          ) : (
+                            <Share2 className="h-3.5 w-3.5 text-[#E7C873]" />
+                          )}
+                          {copiedSlug === 'xv-glam' ? 'Enlace copiado' : 'Compartir ejemplo'}
+                        </button>
+                      </div>
+                    </div>
+                  </article>
+                </MetallicShine>
+              </RevealOnScroll>
+            )}
 
-        {DEMO_EVENTS_LIST.filter((ev) => {
-          if (occasionFilter === 'all') return true;
-          if (occasionFilter === 'bodas') return ev.slug === 'boda-valeria-alejandro';
-          if (occasionFilter === 'xv') return ev.slug === 'xv-isabella';
-          if (occasionFilter === 'cumpleanos' || occasionFilter === 'aniversarios')
-            return ev.slug === 'cumpleanos-golden-night';
-          if (occasionFilter === 'galas') return true;
-          return true;
-        }).map((ev, index) => (
+            {DEMO_EVENTS_LIST.filter((ev) => {
+              if (ev.slug === 'baby-shower-emma' || ev.slug === 'graduacion-valentina' || ev.slug === 'aurevia-business-summit-2027') {
+                return false;
+              }
+              if (occasionFilter === 'all') return true;
+              if (occasionFilter === 'wedding') return ev.slug === 'boda-valeria-alejandro';
+              if (occasionFilter === 'quinceanera') return ev.slug === 'xv-isabella';
+              if (occasionFilter === 'birthday') return ev.slug === 'cumpleanos-golden-night';
+              return false;
+            }).map((ev, index) => (
           <RevealOnScroll
             key={ev.slug}
             variant={index % 2 === 0 ? 'slide-left' : 'slide-right'}
@@ -431,6 +449,121 @@ export function DemoHubPage() {
             </MetallicShine>
           </RevealOnScroll>
         ))}
+
+            {/* Nuevas categorías centralizadas (Baby Shower, Graduaciones, Eventos Corporativos) */}
+            {NEW_CATEGORY_EXPERIENCES.filter(
+              (item) => occasionFilter === 'all' || occasionFilter === item.categoryId,
+            ).map((item, idx) => (
+              <RevealOnScroll
+                key={item.id}
+                variant={idx % 2 === 0 ? 'slide-right' : 'slide-left'}
+                durationMs={800}
+              >
+                <MetallicShine className="group rounded-[2.25rem]">
+                  <article
+                    className="grid overflow-hidden rounded-[2.25rem] border border-[#EDE5D8] shadow-luxury transition duration-500 hover:-translate-y-0.5 hover:border-[#B99A61]/70 lg:grid-cols-12"
+                    style={{ backgroundColor: item.cardBg, color: item.cardText }}
+                  >
+                    <div className={`relative overflow-hidden lg:col-span-5 ${idx % 2 === 1 ? 'lg:order-2' : ''}`}>
+                      <SoftParallax speed={0.05} className="h-full">
+                        <img
+                          src={item.coverUrl}
+                          alt={`${item.categoryBadge} — ${item.commercialTitle}`}
+                          loading="lazy"
+                          className="h-full min-h-[290px] w-full object-cover object-center transition-transform duration-[2000ms] ease-out group-hover:scale-105"
+                        />
+                      </SoftParallax>
+                      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-black/10 to-transparent" />
+                      <span className="absolute bottom-4 left-4 rounded-full bg-black/60 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.2em] text-white backdrop-blur-md">
+                        {item.categoryBadge}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-col justify-between p-7 sm:p-10 lg:col-span-7">
+                      <div>
+                        <p
+                          className="text-[11px] font-bold uppercase tracking-[0.22em]"
+                          style={{ color: item.cardAccent }}
+                        >
+                          {item.moodSubtitle}
+                        </p>
+                        <h3 className="mt-2 font-serif text-3xl font-semibold sm:text-5xl">
+                          {item.commercialTitle}
+                        </h3>
+                        <p className="mt-2 text-xs opacity-75">{item.eventMetaLabel}</p>
+                        <p className="mt-4 text-sm leading-relaxed opacity-85">{item.description}</p>
+
+                        <div className="mt-5 flex flex-wrap gap-2 text-[11px]">
+                          {item.modulesPreview.map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded-full border border-current/20 px-3 py-1 opacity-80"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div className="mt-8 flex flex-wrap items-center gap-3">
+                        <Link
+                          to={item.invitePath}
+                          className="inline-flex items-center gap-2 rounded-full px-6 py-3.5 text-xs font-bold uppercase tracking-wider shadow-md transition duration-300 hover:-translate-y-0.5 hover:shadow-lg"
+                          style={{
+                            backgroundColor: item.cardAccent,
+                            color: isLightHex(item.cardAccent) ? '#101412' : '#FAF8F3',
+                          }}
+                        >
+                          {item.ctaLabel}
+                          <ArrowRight className="h-4 w-4" />
+                        </Link>
+
+                        {item.screenPath && (
+                          <Link
+                            to={item.screenPath}
+                            target="_blank"
+                            className="inline-flex items-center gap-1.5 rounded-full border border-current/25 px-5 py-3 text-xs font-semibold opacity-90 transition hover:opacity-100"
+                          >
+                            <MonitorPlay className="h-4 w-4" />
+                            Ver Pantalla Gigante
+                            <ExternalLink className="h-3 w-3" />
+                          </Link>
+                        )}
+
+                        <button
+                          type="button"
+                          onClick={() =>
+                            void handleShare(
+                              item.demoSlug,
+                              `${item.commercialTitle} · ${item.categoryBadge} · AUREVIA`,
+                              item.invitePath,
+                            )
+                          }
+                          className="inline-flex items-center gap-1.5 rounded-full border border-current/20 px-4 py-3 text-xs font-semibold opacity-85 transition hover:opacity-100"
+                        >
+                          {copiedSlug === item.demoSlug ? (
+                            <Check className="h-3.5 w-3.5" />
+                          ) : (
+                            <Share2 className="h-3.5 w-3.5" />
+                          )}
+                          {copiedSlug === item.demoSlug ? 'Copiado' : 'Compartir'}
+                        </button>
+
+                        <a
+                          href={buildAureviaWhatsAppUrl(item.whatsappMessage)}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="ml-auto text-xs font-semibold underline opacity-80 hover:opacity-100"
+                        >
+                          Quiero una invitación como esta →
+                        </a>
+                      </div>
+                    </div>
+                  </article>
+                </MetallicShine>
+              </RevealOnScroll>
+            ))}
+          </div>
         </section>
 
         {/* Bloque de contacto comercial */}

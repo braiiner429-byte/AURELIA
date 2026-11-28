@@ -50,6 +50,7 @@ interface UniversalInvitationRendererProps {
   photoLiveAllowed?: boolean;
   liveGalleryPhotos?: EditorialGalleryItem[];
   onExploreGallery?: () => void;
+  onOpenDemoRsvp?: () => void;
   onUploadPhoto?: (
     composed: ComposedPhotoResult,
     caption: string,
@@ -73,6 +74,7 @@ export function UniversalInvitationRenderer({
   photoLiveAllowed = false,
   liveGalleryPhotos,
   onExploreGallery,
+  onOpenDemoRsvp,
   onUploadPhoto,
 }: UniversalInvitationRendererProps) {
   const isXvGlam = config.templateId === 'xv_glam';
@@ -278,6 +280,7 @@ export function UniversalInvitationRenderer({
             guestContext={guestContext}
             tokenError={tokenError}
             onRsvpUpdated={onRsvpUpdated}
+            onOpenDemoRsvp={onOpenDemoRsvp}
           />
         );
         break;

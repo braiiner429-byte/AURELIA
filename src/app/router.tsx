@@ -299,7 +299,7 @@ export const router = createBrowserRouter([
     path: '/demo/baby-shower',
     element: (
       <RouteLoader>
-        <NewCategoriesShowroomPage defaultCategory="baby_shower" />
+        <DemoEventPortalPage forcedSlug="baby-shower-emma" planCode="memories" />
       </RouteLoader>
     ),
   },
@@ -307,7 +307,15 @@ export const router = createBrowserRouter([
     path: '/demo/graduacion',
     element: (
       <RouteLoader>
-        <NewCategoriesShowroomPage defaultCategory="graduation" />
+        <DemoEventPortalPage forcedSlug="graduacion-valentina" planCode="experience" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/graduacion/pantalla',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="graduacion-valentina" />
       </RouteLoader>
     ),
   },
@@ -315,7 +323,15 @@ export const router = createBrowserRouter([
     path: '/demo/corporativo',
     element: (
       <RouteLoader>
-        <NewCategoriesShowroomPage defaultCategory="corporate" />
+        <DemoEventPortalPage forcedSlug="aurevia-business-summit-2027" planCode="signature" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/corporativo/pantalla',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="aurevia-business-summit-2027" />
       </RouteLoader>
     ),
   },

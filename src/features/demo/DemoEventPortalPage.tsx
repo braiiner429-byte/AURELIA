@@ -57,7 +57,7 @@ import {
   type DemoSessionState,
 } from '@/features/demo/demoSessionStore';
 import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
-import { buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
+import { getDemoCategoryWhatsAppUrl } from '@/features/demo/experiencesCatalog';
 import { TEMPLATE_PRESETS, type TemplateId } from '@/types/template.types';
 import { usePageSeo } from '@/lib/seo';
 
@@ -99,8 +99,9 @@ export function DemoEventPortalPage({
   const { demoSlug = 'boda-valeria-alejandro' } = useParams<{ demoSlug: string }>();
   const resolvedSlug = forcedSlug ?? demoSlug;
   const def = DEMO_EVENTS[(resolvedSlug as DemoSlug) in DEMO_EVENTS ? (resolvedSlug as DemoSlug) : 'boda-valeria-alejandro'];
+  const effectivePlanCode = planCode ?? def.recommendedPackageCode;
   const activePlan = planCode ? RESTRUCTURED_PLANS[planCode] : null;
-  const perms = activePlan?.permissions ?? RESTRUCTURED_PLANS.signature.permissions;
+  const perms = RESTRUCTURED_PLANS[effectivePlanCode].permissions;
 
   usePageSeo({
     title: activePlan ? activePlan.ogTitle : `${def.headline} · Demo Interactiva`,
@@ -111,13 +112,25 @@ export function DemoEventPortalPage({
 
   const [styleOverride, setStyleOverride] = useState<TemplateId | 'default'>('default');
   const effectiveConfig = useMemo(() => {
-    if (styleOverride === 'default') return def.config;
-    const preset = TEMPLATE_PRESETS[styleOverride];
-    return {
-      ...def.config,
-      templateId: styleOverride,
-      theme: { ...preset.theme },
-    };
+    const baseCfg =
+      styleOverride === 'default'
+        ? def.config
+        : {
+            ...def.config,
+            templateId: styleOverride,
+            theme: { ...TEMPLATE_PRESETS[styleOverride].theme },
+          };
+
+    // Evitar doble cortina de apertura: DemoIntroSequence ya presenta la intro cinematográfica del portal
+    return baseCfg.motion
+      ? {
+          ...baseCfg,
+          motion: {
+            ...baseCfg.motion,
+            introType: 'none' as const,
+          },
+        }
+      : baseCfg;
   }, [def.config, styleOverride]);
 
   const [section, setSection] = useState<PortalSection>('invitation');
@@ -203,13 +216,22 @@ export function DemoEventPortalPage({
   };
 
   const theme = def.config.theme;
-  const isDark = def.templateId === 'golden_night';
+  const isDark = (() => {
+    const hex = theme.backgroundColor.replace('#', '');
+    if (hex.length !== 6) return def.templateId === 'golden_night';
+    const r = parseInt(hex.slice(0, 2), 16);
+    const g = parseInt(hex.slice(2, 4), 16);
+    const b = parseInt(hex.slice(4, 6), 16);
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255 < 0.45;
+  })();
   const audioMood: AudioMood =
-    def.slug === 'boda-valeria-alejandro'
+    def.slug === 'boda-valeria-alejandro' || def.slug === 'baby-shower-emma'
       ? 'wedding'
       : def.slug === 'xv-isabella'
         ? 'quinceanera'
-        : 'golden_night';
+        : def.slug === 'aurevia-business-summit-2027'
+          ? 'commercial'
+          : 'golden_night';
 
   const navItems: Array<{ id: PortalSection; label: string; icon: typeof Home; stageHint: DemoStage[]; enabled: boolean }> = [
     { id: 'invitation' as const, label: 'Invitación', icon: Home, stageHint: ['before', 'during', 'after'] as DemoStage[], enabled: true },
@@ -234,9 +256,7 @@ export function DemoEventPortalPage({
     return `/?template=${def.templateId}&pkg=${pkgMap[def.recommendedPackageCode]}#paquetes`;
   }, [def.templateId, def.recommendedPackageCode]);
 
-  const whatsappDemoUrl = buildAureviaWhatsAppUrl(
-    `Hola AUREVIA, probé la demo "${def.headline}" (${def.categoryLabel}) y quiero cotizar una experiencia similar para mi evento.`,
-  );
+  const whatsappDemoUrl = getDemoCategoryWhatsAppUrl(def.slug, def.categoryLabel, def.headline);
 
   const handleStageSwitch = (nextStage: DemoStage) => {
     setStage(nextStage);
@@ -251,9 +271,9 @@ export function DemoEventPortalPage({
       <div className="border-b border-black/10 bg-[#193B32] px-3 py-2 text-[#FAF8F3]">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-[11px]">
           <div className="flex items-center gap-2">
-            <Link to="/demo" className="inline-flex items-center gap-1 font-semibold text-[#B99A61] hover:text-white">
+            <Link to="/experiencias" className="inline-flex items-center gap-1 font-semibold text-[#B99A61] hover:text-white">
               <ArrowLeft className="h-3.5 w-3.5" />
-              Otros ejemplos
+              Experiencias
             </Link>
             <span className="text-white/30">|</span>
             <span className="rounded-full bg-white/10 px-2 py-0.5 font-medium">
@@ -477,6 +497,10 @@ export function DemoEventPortalPage({
                 isExample: p.isExample,
               }))}
               onExploreGallery={() => setSection('photos')}
+              onOpenDemoRsvp={() => {
+                setSection('rsvp');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
               onUploadPhoto={async (composed, caption) => {
                 const uploadedByVisitor = session.photos.filter((p) => !p.isExample).length;
                 if (uploadedByVisitor >= 5) {
@@ -1305,26 +1329,26 @@ export function DemoEventPortalPage({
         )}
 
         {/* Llamado comercial discreto */}
-        <section className="mt-10 rounded-3xl border border-[#EDE5D8] bg-[#FAF8F3] p-6 text-center text-[#202320]">
+        <section className="mt-10 rounded-3xl border border-[#EDE5D8] bg-[#FAF8F3] p-6 text-center text-[#202320] shadow-sm">
           <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#826735]">
             ¿Te gustaría esta experiencia en tu celebración?
           </p>
           <div className="mt-4 flex flex-wrap justify-center gap-3">
-            <Link
-              to={quoteLink}
-              className="rounded-full bg-[#193B32] px-5 py-2.5 text-xs font-semibold text-[#FAF8F3]"
-            >
-              Cotizar esta experiencia
-            </Link>
             <a
               href={whatsappDemoUrl}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1.5 rounded-full border border-[#193B32]/30 bg-white px-5 py-2.5 text-xs font-semibold text-[#193B32]"
+              className="inline-flex items-center gap-1.5 rounded-full bg-[#193B32] px-6 py-2.5 text-xs font-semibold text-[#FAF8F3] transition hover:bg-[#235044]"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
-              Contactar por WhatsApp
+              <MessageCircle className="h-3.5 w-3.5 text-[#B99A61]" />
+              Quiero una invitación como esta
             </a>
+            <Link
+              to={quoteLink}
+              className="rounded-full border border-[#193B32]/30 bg-white px-5 py-2.5 text-xs font-semibold text-[#193B32] transition hover:bg-[#EDE5D8]/50"
+            >
+              Ver detalles del paquete
+            </Link>
           </div>
         </section>
       </main>
