@@ -25,6 +25,7 @@ import {
 import { LinkStudioPanel } from '@/features/editor/LinkStudioPanel';
 import { MediaLibraryModal } from '@/features/editor/MediaLibraryModal';
 import { PhotoFrameEditor } from '@/features/photo-live/components/PhotoFrameEditor';
+import { PlayV2StudioPanel } from '@/features/play-v2/components/PlayV2StudioPanel';
 import { AssistantAndRsvpEditor } from '@/features/editor/AssistantAndRsvpEditor';
 import type { EnabledModules } from '@/types/event.types';
 import {
@@ -62,6 +63,7 @@ type EditorSubTab =
   | 'motion'
   | 'audio'
   | 'photo_live'
+  | 'play_v2'
   | 'assistant_rsvp'
   | 'links'
   | 'location'
@@ -239,6 +241,7 @@ export function EventVisualEditor({
                 { id: 'motion', label: 'Apertura & Movimiento' },
                 { id: 'audio', label: 'Música & Sonido' },
                 { id: 'photo_live', label: 'Marcos fotográficos' },
+                { id: 'play_v2', label: 'Aurevia Play' },
                 { id: 'assistant_rsvp', label: 'Asistente & RSVP' },
                 { id: 'links', label: 'Enlaces & QR' },
                 { id: 'media', label: 'Fotos & Recursos' },
@@ -1144,6 +1147,11 @@ export function EventVisualEditor({
                 </div>
               ))}
             </div>
+          )}
+
+          {/* SUBTAB: AUREVIA PLAY SIGNATURE EXPERIENCE */}
+          {subTab === 'play_v2' && (
+            <PlayV2StudioPanel config={config} onChange={onChange} />
           )}
         </Card>
       </div>

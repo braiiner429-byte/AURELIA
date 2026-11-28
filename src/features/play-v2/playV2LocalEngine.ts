@@ -112,6 +112,9 @@ export function createInitialPlayV2State(params: {
     participants: {},
     nextDeviceNumber: 14,
     lastAnnouncement: null,
+    demoPresetId: 'royal_emerald',
+    demoAutoApprovePhotos: true,
+    tvOverrideScene: 'auto',
     updatedAtMs: Date.now(),
   };
 }
@@ -129,7 +132,12 @@ export function loadPlayV2State(defaults: {
     if (!parsed || typeof parsed !== 'object' || !parsed.participants) {
       return createInitialPlayV2State(defaults);
     }
-    return parsed;
+    return {
+      ...parsed,
+      demoPresetId: parsed.demoPresetId ?? 'royal_emerald',
+      demoAutoApprovePhotos: parsed.demoAutoApprovePhotos ?? true,
+      tvOverrideScene: parsed.tvOverrideScene ?? 'auto',
+    };
   } catch {
     return createInitialPlayV2State(defaults);
   }
@@ -164,6 +172,14 @@ export function getStoredParticipantId(slug: string): string | null {
 export function saveStoredParticipantId(slug: string, participantId: string): void {
   try {
     window.localStorage.setItem(participantSessionKey(slug), participantId);
+  } catch {
+    // Ignore storage issues
+  }
+}
+
+export function clearStoredParticipantId(slug: string): void {
+  try {
+    window.localStorage.removeItem(participantSessionKey(slug));
   } catch {
     // Ignore storage issues
   }

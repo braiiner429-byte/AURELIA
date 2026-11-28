@@ -1,12 +1,38 @@
 /**
- * PlayV2GuestPortal — Interfaz móvil del invitado para Aurevia Play V2
+ * PlayV2GuestPortal — Aurevia Play V2 Signature Experience (Mobile-First Guest Hub)
  * Ruta demo: /demo/play
- * Local-only. No publicar en Netlify.
+ * Exclusivamente local. No publicar en Netlify.
  */
-import { useState, useMemo } from 'react';
-import { createDefaultPlayV2Config, PLAY_V2_GAME_META, PLAY_V2_OFFICIAL_ORDER } from '../types';
+import { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import {
+  ArrowRight,
+  Award,
+  CheckCircle2,
+  ChevronRight,
+  Clock,
+  Compass,
+  Crown,
+  Layers,
+  Lock,
+  LogOut,
+  Sparkles,
+  User,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
+import type { StylePresetId } from '@/lib/stylePresets';
+import {
+  createDefaultPlayV2Config,
+  PLAY_V2_DEMO_PROFILES,
+  PLAY_V2_GAME_META,
+  PLAY_V2_OFFICIAL_ORDER,
+  type PlayV2GameKey,
+} from '../types';
+import { getParticipantGameProgress } from '../playV2LocalEngine';
 import { usePlayV2LocalSession } from '../usePlayV2LocalSession';
 import { resolvePlayV2Theme } from '../themeAdapter';
+import { playV2Sound } from '../soundEffects';
 import {
   PlayV2TriviaGame,
   PlayV2DilemmaGame,
@@ -14,634 +40,1423 @@ import {
   PlayV2SecretMessageGame,
   PlayV2PodiumDisplay,
 } from '../components/PlayV2GameViews';
-
-const DEMO_CONFIG = createDefaultPlayV2Config('Isabella Restrepo');
+import {
+  SignatureAmbientField,
+  SignatureEditorialDivider,
+  SignatureMonogramCrest,
+  SignaturePodiumMedallion,
+} from '../components/SignaturePrimitives';
 
 type GuestTab = 'inicio' | 'juegos' | 'ranking' | 'perfil';
+type EntryPhase = 'cover' | 'register';
 
-function LockIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}>
-      <rect x="3" y="11" width="18" height="11" rx="2" />
-      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-    </svg>
-  );
-}
+const COVER_SEEN_KEY = 'aurevia_play_v2_cover_seen_xv-isabella';
+const UNLOCK_CELEBRATED_KEY = 'aurevia_play_v2_celebrated_xv-isabella';
 
-function TrophyIcon() {
-  return (
-    <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth={2}>
-      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" /><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-      <path d="M4 22h16" /><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-    </svg>
-  );
-}
-
-function CountdownBadge({ remainingMs, label }: { remainingMs: number; label: string }) {
-  const totalSecs = Math.max(0, Math.ceil(remainingMs / 1000));
-  const mins = Math.floor(totalSecs / 60);
-  const secs = totalSecs % 60;
-  return (
-    <span className="text-xs opacity-70">
-      {label} {mins}:{String(secs).padStart(2, '0')}
-    </span>
-  );
+function formatCountdown(ms: number): string {
+  const totalSec = Math.max(0, Math.ceil(ms / 1000));
+  const mins = Math.floor(totalSec / 60);
+  const secs = totalSec % 60;
+  return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
 export function PlayV2GuestPortal() {
-  const config = DEMO_CONFIG;
+  const [searchParams] = useSearchParams();
+  const urlPreset = searchParams.get('preset') as StylePresetId | null;
+  const prefilledGuest = searchParams.get('guest');
+  const prefilledTable = searchParams.get('table');
+
+  // Inicializar perfil base
+  const baseConfig = useMemo(() => createDefaultPlayV2Config('Isabella Restrepo'), []);
+
   const session = usePlayV2LocalSession({
     slug: 'xv-isabella',
     eventTitle: 'XV de Isabella',
     honorees: 'Isabella Restrepo',
-    eventDateLabel: '2027',
-    config,
+    eventDateLabel: 'Sábado · Noche de Gala',
+    config: baseConfig,
   });
 
-  const theme = useMemo(
-    () =>
-      resolvePlayV2Theme(
-        {
-          title: 'XV de Isabella',
-          honorees: 'Isabella Restrepo',
-          stylePresetId: 'royal_emerald',
-          monogram: 'I',
-        },
-        config,
-      ),
-    [config],
+  const { state, myParticipant, myProgress, unlockStatus, leaderboard, podiumEvaluation } = session;
+
+  // Sincronizar preset por URL si se solicita (?preset=golden_night, ?preset=romantic_ivory, etc.)
+  useEffect(() => {
+    if (urlPreset && PLAY_V2_DEMO_PROFILES[urlPreset] && state.demoPresetId !== urlPreset) {
+      session.setDemoPreset(urlPreset);
+    }
+  }, [urlPreset, state.demoPresetId, session]);
+
+  const activePresetId = (urlPreset && PLAY_V2_DEMO_PROFILES[urlPreset]
+    ? urlPreset
+    : state.demoPresetId ?? 'royal_emerald') as StylePresetId;
+
+  const activeProfile =
+    PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.royal_emerald;
+
+  // Adaptar dinámicamente las preguntas/textos al homenajeado del preset activo
+  const config = useMemo(
+    () => createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag),
+    [activeProfile.honorees, activeProfile.occasionTag],
   );
 
+  const theme = useMemo(() => {
+    const resolved = resolvePlayV2Theme(
+      {
+        title: activeProfile.eventTitle,
+        honorees: activeProfile.honorees,
+        monogram: activeProfile.monogram,
+        stylePresetId: activePresetId,
+      },
+      config,
+      activePresetId,
+    );
+    return {
+      ...resolved,
+      heroImageUrl: activeProfile.heroImageUrl,
+      occasionTag: activeProfile.occasionTag,
+    };
+  }, [activeProfile, activePresetId, config]);
+
+  // Estado de portada / intro omitible
+  const [entryPhase, setEntryPhase] = useState<EntryPhase>(() => {
+    try {
+      return window.sessionStorage.getItem(COVER_SEEN_KEY) === '1' ? 'register' : 'cover';
+    } catch {
+      return 'cover';
+    }
+  });
+  const [introAnimating, setIntroAnimating] = useState<boolean>(() => entryPhase === 'cover');
+
   const [tab, setTab] = useState<GuestTab>('inicio');
-  const [regName, setRegName] = useState('');
-  const [regTable, setRegTable] = useState('');
+  const [selectedGameOverride, setSelectedGameOverride] = useState<PlayV2GameKey | null>(null);
+  const [soundMuted, setSoundMuted] = useState(false);
+
+  // Registro sin fricción
+  const [regName, setRegName] = useState(prefilledGuest ?? '');
+  const [regTable, setRegTable] = useState(prefilledTable ?? '');
   const [regError, setRegError] = useState('');
-  const [autoApprove, setAutoApprove] = useState(true);
+  const [editingProfile, setEditingProfile] = useState(false);
 
-  const { state, myParticipant, unlockStatus } = session;
+  // Revelación cinematográfica de desbloqueo (no repetitiva al recargar)
+  const [unlockModalGame, setUnlockModalGame] = useState<PlayV2GameKey | null>(null);
 
-  const isRegistered = !!myParticipant;
-  const participantId = myParticipant?.id ?? '';
+  useEffect(() => {
+    if (!introAnimating) return;
+    const t = window.setTimeout(() => setIntroAnimating(false), 2100);
+    return () => window.clearTimeout(t);
+  }, [introAnimating]);
 
-  const orderedParticipants = useMemo(() => {
-    return Object.values(state.participants).sort((a, b) => b.totalPoints - a.totalPoints);
-  }, [state.participants]);
+  // Si la invitación ya trae ?guest=... autorizado, no volver a pedir datos al pulsar entrar
+  const handleEnterFromCover = () => {
+    try {
+      window.sessionStorage.setItem(COVER_SEEN_KEY, '1');
+    } catch {
+      // ignore
+    }
+    if (!myParticipant && prefilledGuest && prefilledGuest.trim().length >= 2) {
+      session.registerParticipant(prefilledGuest.trim(), prefilledTable?.trim() || undefined);
+      return;
+    }
+    setEntryPhase('register');
+  };
 
-  const myRank = useMemo(() => {
-    return orderedParticipants.findIndex((p) => p.id === participantId) + 1;
-  }, [orderedParticipants, participantId]);
+  // Detectar nuevos juegos desbloqueados una única vez por sesión de navegador
+  useEffect(() => {
+    if (!myParticipant || state.status !== 'running') return;
+    try {
+      const raw = window.sessionStorage.getItem(UNLOCK_CELEBRATED_KEY);
+      const seen: PlayV2GameKey[] = raw ? JSON.parse(raw) : [];
+      const newlyUnlocked = unlockStatus.unlocked.filter((g) => !seen.includes(g));
+      if (newlyUnlocked.length > 0) {
+        const latest = newlyUnlocked[newlyUnlocked.length - 1];
+        const updatedSeen = Array.from(new Set([...seen, ...unlockStatus.unlocked]));
+        window.sessionStorage.setItem(UNLOCK_CELEBRATED_KEY, JSON.stringify(updatedSeen));
+        // Mostrar transición breve solo si había visto antes el hub
+        if (seen.length > 0) {
+          setUnlockModalGame(latest);
+          if (!soundMuted) {
+            playV2Sound.playCue('unlock', config.soundEffectsEnabled);
+          }
+        }
+      }
+    } catch {
+      // ignore
+    }
+  }, [unlockStatus.unlocked, myParticipant, state.status, soundMuted, config.soundEffectsEnabled]);
 
-  function handleRegister() {
+  // Cuando el organizador cambia el juego en emisión, actualizar vista activa
+  useEffect(() => {
+    if (state.activeSpotlightGame) {
+      setSelectedGameOverride(null);
+    }
+  }, [state.activeSpotlightGame]);
+
+  const handleRegisterSubmit = () => {
     setRegError('');
     try {
       session.registerParticipant(regName, regTable || undefined);
+      setEditingProfile(false);
     } catch (e: unknown) {
-      setRegError(e instanceof Error ? e.message : 'Error al registrarse');
+      setRegError(e instanceof Error ? e.message : 'Ingresa tu nombre para continuar.');
     }
-  }
+  };
 
-  // ── Pantalla de registro ─────────────────────────────────────────────────────
-  if (!isRegistered) {
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 1. PORTADA CINEMATOGRÁFICA (ENTRADA EXCLUSIVA CON INTRO BREVE OMITIBLE)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  if (!myParticipant && entryPhase === 'cover') {
     return (
       <div
-        className="min-h-screen flex flex-col items-center justify-center px-6 py-10"
-        style={{ background: theme.backgroundColor, color: theme.textColor, fontFamily: theme.fontBody }}
+        className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden px-6 py-8"
+        style={{
+          backgroundColor: theme.stageBg,
+          color: theme.stageText,
+          fontFamily: `"${theme.fontBody}", sans-serif`,
+        }}
       >
-        {/* Header */}
-        <div className="mb-8 text-center">
+        {/* Imagen editorial de fondo con iluminación controlada */}
+        <div className="pointer-events-none absolute inset-0 overflow-hidden">
+          <img
+            src={theme.heroImageUrl}
+            alt=""
+            className="anim-ken_burns h-full w-full object-cover opacity-35"
+          />
           <div
-            className="inline-flex items-center justify-center w-20 h-20 rounded-full text-3xl font-bold mb-4"
-            style={{ background: theme.primaryColor, color: theme.accentColor, border: `2px solid ${theme.accentColor}60` }}
-          >
-            {theme.monogram}
-          </div>
-          <div className="text-xs tracking-[0.3em] uppercase mb-1" style={{ color: theme.accentColor }}>
-            AUREVIA PLAY
-          </div>
-          <h1 className="text-2xl font-bold mb-1" style={{ fontFamily: theme.fontHeading }}>
-            XV de Isabella
-          </h1>
-          <p className="text-sm opacity-70">Únete a la experiencia interactiva</p>
+            className="absolute inset-0"
+            style={{
+              background: `linear-gradient(180deg, ${theme.stageBg}CC 0%, ${theme.stageBg}88 42%, ${theme.stageBg}F5 88%, ${theme.stageBg} 100%)`,
+            }}
+          />
+          <div
+            className="play-ambient-glow absolute left-1/2 top-1/3 h-80 w-80 -translate-x-1/2 -translate-y-1/2 rounded-full blur-3xl"
+            style={{ backgroundColor: theme.stageSpotlight }}
+          />
         </div>
 
-        {/* Form */}
-        <div
-          className="w-full max-w-sm rounded-2xl p-6 shadow-xl"
-          style={{ background: theme.surfaceColor, border: `1px solid ${theme.accentColor}30` }}
-        >
-          <h2 className="text-lg font-semibold mb-4 text-center" style={{ fontFamily: theme.fontHeading }}>
-            ¿Cómo te llamas?
-          </h2>
-          <input
-            type="text"
-            placeholder="Tu nombre completo"
-            value={regName}
-            onChange={(e) => setRegName(e.target.value)}
-            onKeyDown={(e) => e.key === 'Enter' && handleRegister()}
-            className="w-full rounded-xl px-4 py-3 text-sm mb-3 outline-none"
-            style={{
-              background: theme.backgroundColor,
-              color: theme.textColor,
-              border: `1px solid ${theme.accentColor}50`,
-            }}
-          />
-          <input
-            type="text"
-            placeholder="Mesa (opcional, ej. Mesa 5)"
-            value={regTable}
-            onChange={(e) => setRegTable(e.target.value)}
-            className="w-full rounded-xl px-4 py-3 text-sm mb-4 outline-none"
-            style={{
-              background: theme.backgroundColor,
-              color: theme.textColor,
-              border: `1px solid ${theme.accentColor}50`,
-            }}
-          />
-          {regError && <p className="text-red-400 text-xs mb-3">{regError}</p>}
-          <button
-            onClick={handleRegister}
-            className="w-full py-3 rounded-xl font-semibold text-sm transition-opacity hover:opacity-90 active:scale-95"
-            style={{ background: theme.primaryColor, color: theme.primaryButtonTextColor }}
-          >
-            Unirme a la celebración ✨
-          </button>
+        <SignatureAmbientField accentColor={theme.accentColor} />
 
-          {state.status === 'idle' && (
-            <div className="mt-4 p-3 rounded-xl text-xs text-center opacity-60" style={{ border: `1px dashed ${theme.accentColor}40` }}>
-              Esperando que el organizador inicie la experiencia
-            </div>
+        {/* Barra superior discreta */}
+        <div className="relative z-10 flex items-center justify-between">
+          <span
+            className="text-[10px] font-semibold uppercase tracking-[0.32em]"
+            style={{ color: theme.accentColor }}
+          >
+            Aurevia Play
+          </span>
+          {introAnimating && (
+            <button
+              type="button"
+              onClick={() => {
+                setIntroAnimating(false);
+                handleEnterFromCover();
+              }}
+              className="rounded-full px-3 py-1 text-[11px] uppercase tracking-[0.18em] opacity-75 transition hover:opacity-100"
+              style={{ border: `1px solid ${theme.stageBorder}` }}
+            >
+              Omitir intro
+            </button>
           )}
         </div>
 
-        {/* Estado de sesión */}
-        {Object.keys(state.participants).length > 0 && (
-          <p className="mt-4 text-xs opacity-50">
-            {Object.keys(state.participants).length} participante(s) conectados
+        {/* Punto focal dominante: Escudo + Homenajeado + Promesa comercial */}
+        <div className="play-reveal relative z-10 mx-auto my-auto max-w-md text-center">
+          <SignatureMonogramCrest
+            monogram={theme.monogram}
+            theme={theme}
+            size="lg"
+            onStage={true}
+          />
+
+          <p
+            className="mt-6 text-[11px] font-semibold uppercase tracking-[0.28em]"
+            style={{ color: theme.accentColor }}
+          >
+            {theme.occasionTag}
           </p>
-        )}
+
+          <h1
+            className="mt-2 text-4xl font-semibold leading-[1.1] sm:text-5xl"
+            style={{ fontFamily: theme.fontEditorial }}
+          >
+            {activeProfile.honorees}
+          </h1>
+
+          <p className="mt-2 text-xs uppercase tracking-[0.24em] opacity-70">
+            {activeProfile.eventDateLabel}
+          </p>
+
+          <SignatureEditorialDivider accentColor={theme.accentColor} className="my-6" />
+
+          <p
+            className="mx-auto max-w-xs text-lg italic leading-relaxed sm:text-xl"
+            style={{ fontFamily: theme.fontEditorial, color: 'rgba(250,248,243,0.92)' }}
+          >
+            Cuatro desafíos. Una celebración. Un campeón.
+          </p>
+        </div>
+
+        {/* Acción principal de entrada */}
+        <div className="play-reveal relative z-10 mx-auto w-full max-w-sm pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          <button
+            type="button"
+            onClick={handleEnterFromCover}
+            className="group flex min-h-[54px] w-full items-center justify-center gap-3 rounded-full px-7 py-4 text-xs font-bold uppercase tracking-[0.22em] transition-all duration-200 active:scale-[0.99]"
+            style={{
+              backgroundColor: theme.accentColor,
+              color: theme.accentButtonTextColor,
+              boxShadow: `0 14px 36px rgba(0,0,0,0.45)`,
+            }}
+          >
+            <span>Entrar a la experiencia</span>
+            <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
+          </button>
+        </div>
       </div>
     );
   }
 
-  // ── Portal principal ─────────────────────────────────────────────────────────
-  const activeGame = state.activeSpotlightGame;
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 2. REGISTRO EDITORIAL SIN FRICCIÓN
+   * ─────────────────────────────────────────────────────────────────────────── */
+  if (!myParticipant) {
+    return (
+      <div
+        className="relative flex min-h-[100dvh] flex-col justify-between overflow-hidden px-6 py-8"
+        style={{
+          backgroundColor: theme.backgroundColor,
+          color: theme.textColor,
+          fontFamily: `"${theme.fontBody}", sans-serif`,
+        }}
+      >
+        <div
+          className="pointer-events-none absolute -top-32 left-1/2 h-72 w-72 -translate-x-1/2 rounded-full blur-3xl"
+          style={{ backgroundColor: theme.ambientGlowColor }}
+        />
+
+        <div className="relative z-10 flex items-center justify-between">
+          <button
+            type="button"
+            onClick={() => setEntryPhase('cover')}
+            className="text-[11px] font-semibold uppercase tracking-[0.2em] opacity-65 transition hover:opacity-100"
+          >
+            Portada
+          </button>
+          <span
+            className="text-[10px] font-semibold uppercase tracking-[0.26em]"
+            style={{ color: theme.accentColor }}
+          >
+            Pase Personal
+          </span>
+        </div>
+
+        <div className="play-reveal relative z-10 mx-auto my-auto w-full max-w-sm">
+          <div className="text-center">
+            <SignatureMonogramCrest monogram={theme.monogram} theme={theme} size="md" />
+            <p
+              className="mt-4 text-[10px] font-semibold uppercase tracking-[0.26em]"
+              style={{ color: theme.accentColor }}
+            >
+              {activeProfile.eventTitle}
+            </p>
+            <h1
+              className="mt-1.5 text-3xl font-semibold leading-tight sm:text-4xl"
+              style={{ fontFamily: theme.fontEditorial }}
+            >
+              Tu acreditación para esta noche
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed" style={{ color: theme.mutedTextColor }}>
+              Regístrate una sola vez para conservar tus puntos y recuerdos durante toda la velada.
+            </p>
+          </div>
+
+          <div className="mt-8 space-y-5">
+            <div>
+              <label
+                htmlFor="guest-name-input"
+                className="block text-[10px] font-bold uppercase tracking-[0.22em]"
+                style={{ color: theme.accentColor }}
+              >
+                Tu nombre
+              </label>
+              <input
+                id="guest-name-input"
+                type="text"
+                autoComplete="name"
+                placeholder="Ej. Valeria Restrepo"
+                value={regName}
+                onChange={(e) => setRegName(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleRegisterSubmit()}
+                className="mt-1.5 w-full border-b bg-transparent px-1 py-3 text-lg font-medium outline-none transition-colors placeholder:opacity-35"
+                style={{
+                  fontFamily: theme.fontEditorial,
+                  borderColor: regName.trim() ? theme.accentColor : theme.strongBorder,
+                  color: theme.textColor,
+                }}
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="guest-table-input"
+                className="block text-[10px] font-bold uppercase tracking-[0.22em]"
+                style={{ color: theme.mutedTextColor }}
+              >
+                Mesa o ubicación <span className="font-normal opacity-75">(opcional)</span>
+              </label>
+              <input
+                id="guest-table-input"
+                type="text"
+                placeholder="Ej. Mesa 3 · Familia"
+                value={regTable}
+                onChange={(e) => setRegTable(e.target.value)}
+                onKeyDown={(e) => e.key === 'Enter' && handleRegisterSubmit()}
+                className="mt-1.5 w-full border-b bg-transparent px-1 py-2.5 text-base outline-none transition-colors placeholder:opacity-35"
+                style={{
+                  borderColor: theme.hairlineBorder,
+                  color: theme.textColor,
+                }}
+              />
+            </div>
+
+            {regError && <p className="text-xs font-medium text-rose-500">{regError}</p>}
+
+            <button
+              type="button"
+              onClick={handleRegisterSubmit}
+              className="mt-3 flex min-h-[54px] w-full items-center justify-center gap-2.5 rounded-full px-6 py-4 text-xs font-bold uppercase tracking-[0.22em] transition-all duration-200 active:scale-[0.99]"
+              style={{
+                backgroundColor: theme.primaryColor,
+                color: theme.primaryButtonTextColor,
+                boxShadow: theme.cardShadow,
+              }}
+            >
+              <span>Comenzar experiencia</span>
+              <ArrowRight className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+
+        <div className="relative z-10 text-center text-[11px] opacity-55 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
+          Pase individual sincronizado en tiempo real
+        </div>
+      </div>
+    );
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 3. PORTAL PRINCIPAL — SIGNATURE EXPERIENCE HUB
+   * ─────────────────────────────────────────────────────────────────────────── */
+  const participantId = myParticipant.id;
+  const myRankIndex = leaderboard.findIndex((p) => p.id === participantId);
+  const myRank = myRankIndex >= 0 ? myRankIndex + 1 : 0;
+  const completedCount = myProgress?.completedCount ?? 0;
+
+  // Juego activo: permite explorar otro capítulo ya desbloqueado o seguir la emisión principal
+  const currentFeaturedGame: PlayV2GameKey | null =
+    selectedGameOverride && unlockStatus.unlocked.includes(selectedGameOverride)
+      ? selectedGameOverride
+      : state.activeSpotlightGame && unlockStatus.unlocked.includes(state.activeSpotlightGame)
+        ? state.activeSpotlightGame
+        : unlockStatus.unlocked[unlockStatus.unlocked.length - 1] ?? null;
+
+  // Regla estricta: mostrar cuenta regresiva SOLO si hay horario automático confirmado y corriendo
+  const showConfirmedCountdown =
+    config.autoUnlockEnabled &&
+    state.status === 'running' &&
+    Boolean(unlockStatus.nextLocked && unlockStatus.nextLocked.remainingMs > 0);
 
   return (
     <div
-      className="min-h-screen flex flex-col pb-20"
-      style={{ background: theme.backgroundColor, color: theme.textColor, fontFamily: theme.fontBody }}
+      className="relative min-h-[100dvh] pb-24"
+      style={{
+        backgroundColor: theme.backgroundColor,
+        color: theme.textColor,
+        fontFamily: `"${theme.fontBody}", sans-serif`,
+      }}
     >
-      {/* Header cinematic */}
+      {/* Iluminación ambiental superior */}
       <div
-        className="px-5 pt-6 pb-4"
-        style={{ background: `linear-gradient(135deg, ${theme.primaryColor}, ${theme.secondaryColor ?? theme.primaryColor})` }}
-      >
-        <div className="flex items-center justify-between mb-2">
-          <div>
-            <div className="text-xs tracking-[0.25em] uppercase opacity-80" style={{ color: theme.accentColor }}>
-              AUREVIA PLAY
-            </div>
-            <div className="text-lg font-bold" style={{ fontFamily: theme.fontHeading, color: theme.primaryButtonTextColor }}>
-              XV de Isabella
-            </div>
-          </div>
+        className="pointer-events-none fixed inset-x-0 top-0 h-64 opacity-70"
+        style={{
+          background: `radial-gradient(ellipse at top, ${theme.ambientGlowColor}, transparent 72%)`,
+        }}
+      />
+
+      {/* Modal breve no bloqueante de Desbloqueo Cinematográfico */}
+      {unlockModalGame && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center px-6"
+          style={{ backgroundColor: 'rgba(8, 10, 10, 0.82)', backdropFilter: 'blur(8px)' }}
+          onClick={() => setUnlockModalGame(null)}
+        >
           <div
-            className="flex items-center gap-2 px-3 py-2 rounded-xl"
-            style={{ background: 'rgba(255,255,255,0.15)' }}
+            className="play-reveal relative w-full max-w-sm overflow-hidden rounded-[30px] px-6 py-9 text-center"
+            style={{
+              background: `linear-gradient(160deg, ${theme.stageBg}, ${theme.stageSecondaryBg})`,
+              color: theme.stageText,
+              border: `1.5px solid ${theme.accentColor}`,
+            }}
+            onClick={(e) => e.stopPropagation()}
           >
-            <TrophyIcon />
-            <div className="text-right">
-              <div className="text-lg font-bold leading-none" style={{ color: theme.accentColor }}>
-                {myParticipant.totalPoints.toLocaleString()}
-              </div>
-              <div className="text-xs opacity-80" style={{ color: theme.primaryButtonTextColor }}>
-                pts · #{myRank || '—'}
-              </div>
-            </div>
-          </div>
-        </div>
-        <div className="text-xs opacity-70" style={{ color: theme.primaryButtonTextColor }}>
-          Hola, <span className="font-semibold">{myParticipant.displayName}</span> ·{' '}
-          <span className="font-mono">{myParticipant.deviceCode}</span>
-          {myParticipant.tableName && ` · ${myParticipant.tableName}`}
-        </div>
-
-        {/* Estado de sesión */}
-        {state.status === 'idle' && (
-          <div className="mt-3 text-xs text-center px-3 py-2 rounded-lg" style={{ background: 'rgba(0,0,0,0.3)', color: theme.accentColor }}>
-            ⏳ Esperando que el organizador inicie la experiencia…
-          </div>
-        )}
-        {state.status === 'paused' && (
-          <div className="mt-3 text-xs text-center px-3 py-2 rounded-lg" style={{ background: 'rgba(0,0,0,0.3)', color: '#FCD34D' }}>
-            ⏸ Experiencia pausada temporalmente
-          </div>
-        )}
-      </div>
-
-      {/* Contenido por tab */}
-      <div className="flex-1 overflow-y-auto">
-
-        {/* ── INICIO ── */}
-        {tab === 'inicio' && (
-          <div className="px-4 pt-4 space-y-4">
-            {/* Juego activo */}
-            {activeGame && state.status === 'running' && (
-              <div>
-                <div className="text-xs tracking-widest uppercase opacity-60 mb-2">
-                  {PLAY_V2_GAME_META[activeGame].code} — ACTIVO AHORA
-                </div>
-                {activeGame === 'trivia' && (
-                  <PlayV2TriviaGame
-                    state={state}
-                    config={config}
-                    participant={myParticipant}
-                    onSubmitAnswer={(qId, idx) => session.submitTriviaAnswer(participantId, qId, idx)}
-                    theme={theme}
-                  />
-                )}
-                {activeGame === 'dilemma' && (
-                  <PlayV2DilemmaGame
-                    state={state}
-                    config={config}
-                    participant={myParticipant}
-                    onSubmitVote={(dId, idx) => session.submitDilemmaVote(participantId, dId, idx)}
-                    theme={theme}
-                  />
-                )}
-                {activeGame === 'four_moments' && (
-                  <PlayV2FourMomentsGame
-                    slug="xv-isabella"
-                    state={state}
-                    config={config}
-                    participant={myParticipant}
-                    onUploadMissionPhoto={(mk, url, frame, auto) =>
-                      session.submitMomentPhoto(participantId, mk, url, frame, auto ?? autoApprove)
-                    }
-                    theme={theme}
-                  />
-                )}
-                {activeGame === 'secret_message' && (
-                  <PlayV2SecretMessageGame
-                    state={state}
-                    config={config}
-                    participant={myParticipant}
-                    onSubmitAttempt={(words) => session.submitSecretMessageAttempt(participantId, words)}
-                    theme={theme}
-                  />
-                )}
-              </div>
-            )}
-
-            {/* Podio si está revelado */}
-            {state.podiumRevealed && (
-              <PlayV2PodiumDisplay
-                state={state}
-                podium={session.podiumEvaluation.podium}
-                myParticipantId={participantId}
-                theme={theme}
-              />
-            )}
-
-            {/* Tarjetas de juegos */}
-            <div>
-              <div className="text-xs tracking-widest uppercase opacity-60 mb-2">Desafíos del evento</div>
-              <div className="space-y-2">
-                {PLAY_V2_OFFICIAL_ORDER.map((gameKey, idx) => {
-                  const meta = PLAY_V2_GAME_META[gameKey];
-                  const isUnlocked = unlockStatus.unlocked.includes(gameKey);
-                  const isActive = activeGame === gameKey;
-                  const nextLocked = unlockStatus.nextLocked;
-                  const isNext = nextLocked?.game === gameKey;
-
-                  return (
-                    <div
-                      key={gameKey}
-                      className="rounded-xl px-4 py-3 flex items-center gap-3 transition-all"
-                      style={{
-                        background: isActive
-                          ? `linear-gradient(135deg, ${theme.primaryColor}20, ${theme.accentColor}15)`
-                          : theme.surfaceColor,
-                        border: isActive
-                          ? `1px solid ${theme.accentColor}60`
-                          : `1px solid ${theme.accentColor}20`,
-                        opacity: !isUnlocked ? 0.6 : 1,
-                      }}
-                    >
-                      <div
-                        className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold shrink-0"
-                        style={{
-                          background: isUnlocked ? theme.primaryColor : theme.surfaceColor,
-                          color: isUnlocked ? theme.primaryButtonTextColor : theme.textColor,
-                          border: `1px solid ${theme.accentColor}30`,
-                        }}
-                      >
-                        {isUnlocked ? (idx + 1).toString().padStart(2, '0') : <LockIcon />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="text-xs opacity-50 uppercase tracking-wider">{meta.code}</div>
-                        <div className="font-semibold text-sm truncate" style={{ fontFamily: theme.fontHeading }}>
-                          {meta.title}
-                        </div>
-                        <div className="text-xs opacity-60 truncate">{meta.maxSummary}</div>
-                      </div>
-                      {isActive && (
-                        <span className="text-xs px-2 py-1 rounded-full shrink-0" style={{ background: theme.accentColor, color: '#000' }}>
-                          ACTIVO
-                        </span>
-                      )}
-                      {!isUnlocked && isNext && nextLocked && (
-                        <CountdownBadge remainingMs={nextLocked.remainingMs} label="En" />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
-            {/* Demo auto-aprobación */}
-            <div
-              className="rounded-xl px-4 py-3 text-xs"
-              style={{ background: theme.surfaceColor, border: `1px dashed ${theme.accentColor}30` }}
-            >
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={autoApprove}
-                  onChange={(e) => setAutoApprove(e.target.checked)}
-                  className="rounded"
-                />
-                <span className="opacity-70">Demo: Auto-aprobar fotos (sin validación manual)</span>
-              </label>
-            </div>
-
-            {/* Anuncio reciente */}
-            {state.lastAnnouncement && (
-              <div
-                className="rounded-xl px-4 py-3 text-sm"
-                style={{ background: `${theme.accentColor}15`, border: `1px solid ${theme.accentColor}30` }}
+            <SignatureAmbientField accentColor={theme.accentColor} />
+            <div className="relative z-10">
+              <p
+                className="text-[10px] font-bold uppercase tracking-[0.28em]"
+                style={{ color: theme.accentColor }}
               >
-                📢 {state.lastAnnouncement}
-              </div>
-            )}
+                {PLAY_V2_GAME_META[unlockModalGame].code} · Desbloqueado
+              </p>
+              <h3
+                className="mt-2 text-3xl font-semibold"
+                style={{ fontFamily: theme.fontEditorial }}
+              >
+                {PLAY_V2_GAME_META[unlockModalGame].title}
+              </h3>
+              <p className="mt-2 text-xs leading-relaxed opacity-80">
+                {PLAY_V2_GAME_META[unlockModalGame].subtitle}
+              </p>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedGameOverride(unlockModalGame);
+                  setTab('inicio');
+                  setUnlockModalGame(null);
+                }}
+                className="mt-6 w-full min-h-[48px] rounded-full px-6 py-3 text-xs font-bold uppercase tracking-[0.2em]"
+                style={{
+                  backgroundColor: theme.accentColor,
+                  color: theme.accentButtonTextColor,
+                }}
+              >
+                Participar ahora
+              </button>
+            </div>
           </div>
-        )}
+        </div>
+      )}
 
-        {/* ── JUEGOS ── */}
-        {tab === 'juegos' && (
-          <div className="px-4 pt-4 space-y-3">
-            <div className="text-xs tracking-widest uppercase opacity-60 mb-1">Todos los desafíos</div>
-            {PLAY_V2_OFFICIAL_ORDER.map((gameKey, idx) => {
-              const meta = PLAY_V2_GAME_META[gameKey];
-              const isUnlocked = unlockStatus.unlocked.includes(gameKey);
-              return (
+      {/* 1. CABECERA EDITORIAL (SIN CAJAS DE BACK-OFFICE) */}
+      <header className="relative z-10 mx-auto max-w-xl px-5 pt-5 pb-3">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <SignatureMonogramCrest monogram={theme.monogram} theme={theme} size="sm" />
+            <div>
+              <p
+                className="text-[10px] font-bold uppercase tracking-[0.24em]"
+                style={{ color: theme.accentColor }}
+              >
+                {activeProfile.eventTitle}
+              </p>
+              <p className="text-xs opacity-75">
+                {myParticipant.displayName}
+                {myParticipant.tableName ? ` · ${myParticipant.tableName}` : ''}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              aria-label={soundMuted ? 'Activar sonido' : 'Silenciar sonido'}
+              onClick={() => setSoundMuted((m) => !m)}
+              className="flex h-9 w-9 items-center justify-center rounded-full transition"
+              style={{
+                backgroundColor: theme.elevatedSurfaceColor,
+                border: `1px solid ${theme.hairlineBorder}`,
+              }}
+            >
+              {soundMuted ? (
+                <VolumeX className="h-4 w-4 opacity-60" />
+              ) : (
+                <Volume2 className="h-4 w-4" style={{ color: theme.accentColor }} />
+              )}
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="relative z-10 mx-auto max-w-xl px-5 pt-2">
+        {/* ═════════════════════════════════════════════════════════════════════
+         * PESTAÑA 1: INICIO — EXPERIENCE HUB (JERARQUÍA EDITORIAL ESTRICTA)
+         * ═════════════════════════════════════════════════════════════════════ */}
+        {tab === 'inicio' && (
+          <div className="space-y-6">
+            {/* 2. Bienvenida editorial */}
+            <section className="pt-1">
+              <h1
+                className="text-3xl font-semibold leading-[1.15] sm:text-4xl"
+                style={{ fontFamily: theme.fontEditorial }}
+              >
+                {state.podiumRevealed
+                  ? 'La Gran Final ha llegado'
+                  : state.status === 'paused'
+                    ? 'Pausa momentánea en el salón'
+                    : `Bienvenida a la velada, ${myParticipant.displayName.split(' ')[0]}`}
+              </h1>
+              {state.status === 'paused' && (
+                <p className="mt-1.5 text-xs" style={{ color: theme.mutedTextColor }}>
+                  Disfruta la recepción; la siguiente dinámica continuará enseguida sin alterar tus puntos.
+                </p>
+              )}
+            </section>
+
+            {/* 3. EXPERIENCIA ACTUALMENTE DISPONIBLE (PROTAGONISMO DOMINANTE) */}
+            <section>
+              {(state.podiumRevealed || state.activeTiebreakDisplay) && (
+                <PlayV2PodiumDisplay
+                  state={state}
+                  podium={podiumEvaluation.podium}
+                  myParticipantId={participantId}
+                  theme={theme}
+                />
+              )}
+
+              {!state.podiumRevealed && !state.activeTiebreakDisplay && state.status === 'idle' && (
                 <div
-                  key={gameKey}
-                  className="rounded-2xl p-4"
+                  className="play-reveal relative overflow-hidden rounded-[30px] px-6 py-10 text-center"
                   style={{
-                    background: theme.surfaceColor,
-                    border: `1px solid ${isUnlocked ? theme.accentColor + '50' : theme.accentColor + '20'}`,
-                    opacity: isUnlocked ? 1 : 0.55,
+                    background: `linear-gradient(155deg, ${theme.stageBg}, ${theme.stageSecondaryBg})`,
+                    color: theme.stageText,
+                    border: `1px solid ${theme.stageBorder}`,
+                    boxShadow: theme.cardShadow,
                   }}
                 >
-                  <div className="flex items-start gap-3">
+                  <SignatureAmbientField accentColor={theme.accentColor} />
+                  <div className="relative z-10">
+                    <Sparkles className="mx-auto h-6 w-6" style={{ color: theme.accentColor }} />
+                    <p
+                      className="mt-3 text-[10px] font-bold uppercase tracking-[0.28em]"
+                      style={{ color: theme.accentColor }}
+                    >
+                      Preludio de Apertura
+                    </p>
+                    <h2
+                      className="mt-2 text-3xl font-semibold"
+                      style={{ fontFamily: theme.fontEditorial }}
+                    >
+                      La primera experiencia se abrirá en breve
+                    </h2>
+                    <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed opacity-75">
+                      Tu pase ya está acreditado. Cuando el anfitrión dé inicio, el primer desafío aparecerá aquí automáticamente.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              {!state.podiumRevealed &&
+                !state.activeTiebreakDisplay &&
+                state.status !== 'idle' &&
+                currentFeaturedGame && (
+                  <div className="space-y-3">
+                    {/* Selector sutil sin barra de scroll nativa si hay más de 1 capítulo ya abierto */}
+                    {unlockStatus.unlocked.length > 1 && (
+                      <div className="play-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
+                        {unlockStatus.unlocked.map((gk) => {
+                          const isFocused = currentFeaturedGame === gk;
+                          return (
+                            <button
+                              key={gk}
+                              type="button"
+                              onClick={() => setSelectedGameOverride(gk)}
+                              className="shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition-all"
+                              style={{
+                                backgroundColor: isFocused
+                                  ? theme.primaryColor
+                                  : theme.elevatedSurfaceColor,
+                                color: isFocused ? theme.primaryButtonTextColor : theme.textColor,
+                                border: `1px solid ${isFocused ? theme.primaryColor : theme.hairlineBorder}`,
+                              }}
+                            >
+                              {PLAY_V2_GAME_META[gk].roman} · {PLAY_V2_GAME_META[gk].title}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+
+                    {currentFeaturedGame === 'trivia' && (
+                      <PlayV2TriviaGame
+                        state={state}
+                        config={config}
+                        participant={myParticipant}
+                        onSubmitAnswer={(qId, idx) =>
+                          session.submitTriviaAnswer(participantId, qId, idx)
+                        }
+                        theme={theme}
+                      />
+                    )}
+                    {currentFeaturedGame === 'dilemma' && (
+                      <PlayV2DilemmaGame
+                        state={state}
+                        config={config}
+                        participant={myParticipant}
+                        onSubmitVote={(dId, idx) =>
+                          session.submitDilemmaVote(participantId, dId, idx)
+                        }
+                        theme={theme}
+                      />
+                    )}
+                    {currentFeaturedGame === 'four_moments' && (
+                      <PlayV2FourMomentsGame
+                        slug="xv-isabella"
+                        state={state}
+                        config={config}
+                        participant={myParticipant}
+                        onUploadMissionPhoto={(mk, url, frame, auto) =>
+                          session.submitMomentPhoto(
+                            participantId,
+                            mk,
+                            url,
+                            frame,
+                            auto ?? state.demoAutoApprovePhotos ?? true,
+                          )
+                        }
+                        theme={theme}
+                      />
+                    )}
+                    {currentFeaturedGame === 'secret_message' && (
+                      <PlayV2SecretMessageGame
+                        state={state}
+                        config={config}
+                        participant={myParticipant}
+                        onSubmitAttempt={(words) =>
+                          session.submitSecretMessageAttempt(participantId, words)
+                        }
+                        theme={theme}
+                      />
+                    )}
+                  </div>
+                )}
+            </section>
+
+            {/* 4, 5 y 6. PROGRESO GENERAL · PUNTUACIÓN ACUMULADA · POSICIÓN EN RANKING */}
+            <section
+              className="rounded-3xl p-5"
+              style={{
+                backgroundColor: theme.elevatedSurfaceColor,
+                border: `1px solid ${theme.hairlineBorder}`,
+                boxShadow: theme.cardShadow,
+              }}
+            >
+              <div className="grid grid-cols-3">
+                <div className="pr-2">
+                  <p className="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-60">
+                    Puntuación
+                  </p>
+                  <p
+                    className="play-tabular mt-1 text-2xl font-semibold sm:text-3xl"
+                    style={{ fontFamily: theme.fontEditorial, color: theme.accentColor }}
+                  >
+                    {myParticipant.totalPoints.toLocaleString('es-CO')}
+                  </p>
+                </div>
+
+                <div
+                  className="px-2 text-center"
+                  style={{
+                    borderLeft: `1px solid ${theme.hairlineBorder}`,
+                    borderRight: `1px solid ${theme.hairlineBorder}`,
+                  }}
+                >
+                  <p className="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-60">
+                    Posición
+                  </p>
+                  <p
+                    className="play-tabular mt-1 text-2xl font-semibold sm:text-3xl"
+                    style={{ fontFamily: theme.fontEditorial }}
+                  >
+                    {myParticipant.totalPoints > 0 && myRank > 0 ? `#${myRank}` : '—'}
+                  </p>
+                </div>
+
+                <div className="pl-2 text-right">
+                  <p className="text-[9px] font-semibold uppercase tracking-[0.14em] opacity-60">
+                    Capítulos
+                  </p>
+                  <p
+                    className="play-tabular mt-1 text-2xl font-semibold sm:text-3xl"
+                    style={{ fontFamily: theme.fontEditorial }}
+                  >
+                    {completedCount}/4
+                  </p>
+                </div>
+              </div>
+
+              {/* Barra editorial de elegibilidad al podio */}
+              <div className="mt-4 pt-3.5" style={{ borderTop: `1px solid ${theme.hairlineBorder}` }}>
+                <div className="flex items-center justify-between text-[11px]">
+                  <span style={{ color: theme.mutedTextColor }}>
+                    {myProgress?.eligibleForPodium
+                      ? 'Elegible para la Gran Final (4 de 4 desafíos completados)'
+                      : 'Completa los 4 capítulos para habilitar elegibilidad al podio'}
+                  </span>
+                  {myProgress?.eligibleForPodium && (
+                    <Crown className="h-4 w-4 shrink-0" style={{ color: theme.accentColor }} />
+                  )}
+                </div>
+                <div className="mt-2.5 grid grid-cols-4 gap-1.5">
+                  {(
+                    [
+                      { key: 'trivia', done: myProgress?.triviaDone },
+                      { key: 'dilemma', done: myProgress?.dilemmaDone },
+                      { key: 'four_moments', done: myProgress?.fourMomentsDone },
+                      { key: 'secret_message', done: myProgress?.secretMessageDone },
+                    ] as const
+                  ).map((step) => (
                     <div
-                      className="w-12 h-12 rounded-xl flex items-center justify-center text-lg font-bold shrink-0"
+                      key={step.key}
+                      className="h-1.5 rounded-full transition-all duration-500"
                       style={{
-                        background: isUnlocked ? theme.primaryColor : theme.backgroundColor,
-                        color: isUnlocked ? theme.primaryButtonTextColor : theme.textColor,
+                        backgroundColor: step.done
+                          ? theme.accentColor
+                          : unlockStatus.unlocked.includes(step.key)
+                            ? `${theme.accentColor}40`
+                            : theme.isDarkSurface
+                              ? 'rgba(255,255,255,0.08)'
+                              : 'rgba(16,20,18,0.08)',
+                      }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* 7. PRÓXIMA EXPERIENCIA MISTERIOSA (OCULTA EL FUTURO HASTA SU DESBLOQUEO) */}
+            {unlockStatus.nextLocked && !state.podiumRevealed && (
+              <section
+                className="relative overflow-hidden rounded-3xl px-5 py-4"
+                style={{
+                  backgroundColor: theme.stageBg,
+                  color: theme.stageText,
+                  border: `1px solid ${theme.stageBorder}`,
+                }}
+              >
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <div
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor: 'rgba(255,255,255,0.05)',
+                        border: `1px solid ${theme.accentColor}55`,
                       }}
                     >
-                      {isUnlocked ? (idx + 1) : <LockIcon />}
+                      <Lock className="h-4 w-4" style={{ color: theme.accentColor }} />
                     </div>
-                    <div className="flex-1">
-                      <div className="text-xs tracking-widest uppercase opacity-50">{meta.code}</div>
-                      <div className="font-bold" style={{ fontFamily: theme.fontHeading }}>{meta.title}</div>
-                      <div className="text-sm opacity-70 mt-1">{meta.subtitle}</div>
-                      <div className="text-xs mt-2 font-semibold" style={{ color: theme.accentColor }}>
-                        {meta.maxSummary}
-                      </div>
+                    <div className="min-w-0">
+                      <p
+                        className="text-[10px] font-bold uppercase tracking-[0.24em]"
+                        style={{ color: theme.accentColor }}
+                      >
+                        Próximo Capítulo Misterioso
+                      </p>
+                      <p
+                        className="mt-0.5 text-base font-medium leading-snug"
+                        style={{ fontFamily: theme.fontEditorial }}
+                      >
+                        Capítulo {PLAY_V2_GAME_META[unlockStatus.nextLocked.game].roman} · Reservado
+                      </p>
                     </div>
                   </div>
 
-                  {/* Progreso del participante */}
-                  {isUnlocked && (() => {
-                    const myAnswers = gameKey === 'trivia'
-                      ? myParticipant.triviaAnswers.length
-                      : gameKey === 'dilemma'
-                      ? myParticipant.dilemmaVotes.length
-                      : gameKey === 'four_moments'
-                      ? Object.keys(myParticipant.moments).length
-                      : myParticipant.secretMessageAttempt ? 1 : 0;
-                    const total = gameKey === 'trivia'
-                      ? config.trivia.questions.length
-                      : gameKey === 'dilemma'
-                      ? config.dilemma.items.length
-                      : gameKey === 'four_moments'
-                      ? 4
-                      : 1;
-                    const pts = gameKey === 'trivia'
-                      ? myParticipant.triviaAnswers.reduce((s, a) => s + a.pointsAwarded, 0)
-                      : gameKey === 'dilemma'
-                      ? myParticipant.dilemmaVotes.reduce((s, v) => s + v.pointsAwarded, 0)
-                      : gameKey === 'four_moments'
-                      ? Object.values(myParticipant.moments).filter(m => m?.validationStatus === 'approved').length * 300
-                      : (myParticipant.secretMessageAttempt?.pointsAwarded ?? 0);
-
-                    return (
-                      <div className="mt-3">
-                        <div className="flex justify-between text-xs opacity-60 mb-1">
-                          <span>{myAnswers}/{total} completados</span>
-                          <span style={{ color: theme.accentColor }}>+{pts.toLocaleString()} pts</span>
-                        </div>
-                        <div className="h-1.5 rounded-full overflow-hidden" style={{ background: theme.backgroundColor }}>
-                          <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{ width: `${(myAnswers / total) * 100}%`, background: theme.accentColor }}
-                          />
-                        </div>
-                      </div>
-                    );
-                  })()}
+                  {showConfirmedCountdown && unlockStatus.nextLocked ? (
+                    <div className="shrink-0 text-right">
+                      <p className="text-[9px] uppercase tracking-[0.18em] opacity-65">Apertura en</p>
+                      <p
+                        className="play-tabular text-base font-bold"
+                        style={{ color: theme.accentColor }}
+                      >
+                        {formatCountdown(unlockStatus.nextLocked.remainingMs)}
+                      </p>
+                    </div>
+                  ) : (
+                    <span className="shrink-0 rounded-full bg-white/10 px-3 py-1 text-[10px] uppercase tracking-[0.16em] opacity-80">
+                      Próximo acto
+                    </span>
+                  )}
                 </div>
-              );
-            })}
+              </section>
+            )}
           </div>
         )}
 
-        {/* ── RANKING ── */}
+        {/* ═════════════════════════════════════════════════════════════════════
+         * PESTAÑA 2: JUEGOS — GALERÍA INTERACTIVA DE CAPÍTULOS
+         * ═════════════════════════════════════════════════════════════════════ */}
+        {tab === 'juegos' && (
+          <div className="play-reveal space-y-4">
+            <div>
+              <p
+                className="text-[10px] font-bold uppercase tracking-[0.24em]"
+                style={{ color: theme.accentColor }}
+              >
+                Programa de Experiencias
+              </p>
+              <h2
+                className="mt-1 text-3xl font-semibold"
+                style={{ fontFamily: theme.fontEditorial }}
+              >
+                Los cuatro actos de la celebración
+              </h2>
+            </div>
+
+            <div className="space-y-3.5">
+              {PLAY_V2_OFFICIAL_ORDER.map((gameKey) => {
+                const meta = PLAY_V2_GAME_META[gameKey];
+                const isUnlocked = unlockStatus.unlocked.includes(gameKey);
+                const isDone =
+                  gameKey === 'trivia'
+                    ? myProgress?.triviaDone
+                    : gameKey === 'dilemma'
+                      ? myProgress?.dilemmaDone
+                      : gameKey === 'four_moments'
+                        ? myProgress?.fourMomentsDone
+                        : myProgress?.secretMessageDone;
+
+                // Los capítulos futuros permanecen velados como experiencias misteriosas
+                if (!isUnlocked) {
+                  const isImmediateNext = unlockStatus.nextLocked?.game === gameKey;
+                  return (
+                    <div
+                      key={gameKey}
+                      className="rounded-3xl p-5"
+                      style={{
+                        backgroundColor: theme.stageBg,
+                        color: theme.stageText,
+                        border: `1px solid ${theme.stageBorder}`,
+                        opacity: isImmediateNext ? 0.95 : 0.65,
+                      }}
+                    >
+                      <div className="flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3.5">
+                          <span
+                            className="flex h-11 w-11 items-center justify-center rounded-full text-sm font-semibold"
+                            style={{
+                              fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                              border: `1px solid ${theme.accentColor}45`,
+                              color: theme.accentColor,
+                            }}
+                          >
+                            {meta.roman}
+                          </span>
+                          <div>
+                            <p className="text-[10px] uppercase tracking-[0.22em] opacity-65">
+                              {meta.code} · Experiencia Reservada
+                            </p>
+                            <p
+                              className="mt-0.5 text-xl italic opacity-90"
+                              style={{ fontFamily: theme.fontEditorial }}
+                            >
+                              Se revelará durante la celebración
+                            </p>
+                          </div>
+                        </div>
+                        {isImmediateNext && showConfirmedCountdown && unlockStatus.nextLocked ? (
+                          <span
+                            className="play-tabular inline-flex items-center gap-1 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold"
+                            style={{ color: theme.accentColor }}
+                          >
+                            <Clock className="h-3.5 w-3.5" />
+                            {formatCountdown(unlockStatus.nextLocked.remainingMs)}
+                          </span>
+                        ) : (
+                          <Lock className="h-4 w-4 shrink-0 opacity-60" />
+                        )}
+                      </div>
+                    </div>
+                  );
+                }
+
+                return (
+                  <button
+                    key={gameKey}
+                    type="button"
+                    onClick={() => {
+                      setSelectedGameOverride(gameKey);
+                      setTab('inicio');
+                    }}
+                    className="group block w-full rounded-3xl p-5 text-left transition-all duration-200 active:scale-[0.99]"
+                    style={{
+                      backgroundColor: theme.elevatedSurfaceColor,
+                      border: `1px solid ${isDone ? theme.accentColor : theme.strongBorder}`,
+                      boxShadow: theme.cardShadow,
+                    }}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-start gap-3.5">
+                        <span
+                          className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-base font-bold"
+                          style={{
+                            fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                            backgroundColor: theme.primaryColor,
+                            color: theme.primaryButtonTextColor,
+                          }}
+                        >
+                          {meta.roman}
+                        </span>
+                        <div>
+                          <p
+                            className="text-[10px] font-bold uppercase tracking-[0.22em]"
+                            style={{ color: theme.accentColor }}
+                          >
+                            {meta.code} · {meta.genreLabel}
+                          </p>
+                          <h3
+                            className="mt-0.5 text-2xl font-semibold leading-tight"
+                            style={{ fontFamily: theme.fontEditorial }}
+                          >
+                            {meta.title}
+                          </h3>
+                          <p className="mt-1 text-xs leading-relaxed" style={{ color: theme.mutedTextColor }}>
+                            {meta.subtitle}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="shrink-0 pt-1">
+                        {isDone ? (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-emerald-600">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Completado
+                          </span>
+                        ) : (
+                          <span
+                            className="inline-flex h-9 w-9 items-center justify-center rounded-full transition-transform group-hover:translate-x-0.5"
+                            style={{ backgroundColor: `${theme.accentColor}1A`, color: theme.accentColor }}
+                          >
+                            <ChevronRight className="h-4 w-4" />
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {/* ═════════════════════════════════════════════════════════════════════
+         * PESTAÑA 3: RANKING PREMIUM (ELEGIBILIDAD + MICROANIMACIONES)
+         * ═════════════════════════════════════════════════════════════════════ */}
         {tab === 'ranking' && (
-          <div className="px-4 pt-4">
-            <div className="text-xs tracking-widest uppercase opacity-60 mb-3">Clasificación general</div>
-            <div className="space-y-2">
-              {orderedParticipants.map((p, i) => {
-                const rank = i + 1;
+          <div className="play-reveal space-y-5">
+            {/* Tarjeta personal destacada */}
+            <div
+              className="relative overflow-hidden rounded-[28px] p-6"
+              style={{
+                background: `linear-gradient(150deg, ${theme.stageBg}, ${theme.stageSecondaryBg})`,
+                color: theme.stageText,
+                border: `1px solid ${theme.accentColor}80`,
+                boxShadow: theme.cardShadow,
+              }}
+            >
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <p
+                    className="text-[10px] font-bold uppercase tracking-[0.24em]"
+                    style={{ color: theme.accentColor }}
+                  >
+                    Tu Posición Actual
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-3">
+                    <span
+                      className="play-tabular text-4xl font-semibold"
+                      style={{ fontFamily: theme.fontEditorial }}
+                    >
+                      {myParticipant.totalPoints > 0 && myRank > 0 ? `#${myRank}` : '—'}
+                    </span>
+                    <span className="play-tabular text-lg font-medium" style={{ color: theme.accentColor }}>
+                      {myParticipant.totalPoints.toLocaleString('es-CO')} pts
+                    </span>
+                  </div>
+                </div>
+
+                <div className="text-right">
+                  <span
+                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em]"
+                    style={{
+                      backgroundColor: myProgress?.eligibleForPodium
+                        ? 'rgba(16,185,129,0.22)'
+                        : 'rgba(255,255,255,0.08)',
+                      color: myProgress?.eligibleForPodium ? '#6EE7B7' : theme.stageMutedText,
+                      border: `1px solid ${
+                        myProgress?.eligibleForPodium ? 'rgba(16,185,129,0.45)' : 'rgba(255,255,255,0.12)'
+                      }`,
+                    }}
+                  >
+                    {myProgress?.eligibleForPodium ? (
+                      <>
+                        <Crown className="h-3.5 w-3.5" />
+                        Elegible al Podio
+                      </>
+                    ) : (
+                      <span>{completedCount}/4 capítulos</span>
+                    )}
+                  </span>
+                  <p className="mt-1.5 text-[11px] opacity-65">
+                    Obligatorio completar los 4 desafíos para el podio
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            {/* Lista competitiva sin tablas administrativas */}
+            <div className="space-y-2.5">
+              <div className="flex items-center justify-between px-1">
+                <h2
+                  className="text-xl font-semibold"
+                  style={{ fontFamily: theme.fontEditorial }}
+                >
+                  Clasificación de la Celebración
+                </h2>
+                <span className="text-[11px]" style={{ color: theme.mutedTextColor }}>
+                  {leaderboard.length} acreditados
+                </span>
+              </div>
+
+              {leaderboard.map((p, idx) => {
+                const rank = idx + 1;
                 const isMe = p.id === participantId;
-                const medals = ['🥇', '🥈', '🥉'];
+                const prog = getParticipantGameProgress(p, config);
+                const doneChapters = prog.completedCount;
+
                 return (
                   <div
                     key={p.id}
-                    className="rounded-xl px-4 py-3 flex items-center gap-3"
+                    className="flex items-center justify-between gap-3 rounded-2xl px-4 py-3.5 transition-all duration-300"
                     style={{
-                      background: isMe
-                        ? `linear-gradient(135deg, ${theme.primaryColor}25, ${theme.accentColor}15)`
-                        : theme.surfaceColor,
-                      border: isMe
-                        ? `1px solid ${theme.accentColor}60`
-                        : `1px solid ${theme.accentColor}15`,
+                      backgroundColor: isMe ? `${theme.accentColor}16` : theme.elevatedSurfaceColor,
+                      border: `1px solid ${isMe ? theme.accentColor : theme.hairlineBorder}`,
                     }}
                   >
-                    <div className="text-xl w-8 text-center shrink-0">
-                      {rank <= 3 ? medals[rank - 1] : rank}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-semibold truncate">
-                        {p.displayName} {isMe && <span className="text-xs opacity-60">(tú)</span>}
+                    <div className="flex items-center gap-3.5 min-w-0">
+                      {rank <= 3 && p.totalPoints > 0 ? (
+                        <SignaturePodiumMedallion rank={rank as 1 | 2 | 3} size="sm" />
+                      ) : (
+                        <span
+                          className="play-tabular flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-bold"
+                          style={{
+                            backgroundColor: theme.backgroundColor,
+                            border: `1px solid ${theme.hairlineBorder}`,
+                          }}
+                        >
+                          {rank}
+                        </span>
+                      )}
+
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p className="truncate text-sm font-semibold">{p.displayName}</p>
+                          {isMe && (
+                            <span
+                              className="rounded-full px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider"
+                              style={{
+                                backgroundColor: theme.accentColor,
+                                color: theme.accentButtonTextColor,
+                              }}
+                            >
+                              Tú
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[11px]" style={{ color: theme.mutedTextColor }}>
+                          <span>{p.tableName ?? 'Invitado'}</span>
+                          <span>·</span>
+                          <span
+                            className="font-medium"
+                            style={{
+                              color: prog.eligibleForPodium ? '#10B981' : theme.mutedTextColor,
+                            }}
+                          >
+                            {prog.eligibleForPodium
+                              ? 'Elegible al podio (4/4)'
+                              : `Puntuación acumulada (${doneChapters}/4)`}
+                          </span>
+                        </div>
                       </div>
-                      <div className="text-xs opacity-60 font-mono">{p.deviceCode} · {p.tableName}</div>
                     </div>
-                    <div className="text-right shrink-0">
-                      <div className="font-bold" style={{ color: theme.accentColor }}>
-                        {p.totalPoints.toLocaleString()}
-                      </div>
-                      <div className="text-xs opacity-50">pts</div>
+
+                    <div className="shrink-0 text-right">
+                      <p
+                        className="play-tabular text-base font-bold"
+                        style={{ color: theme.accentColor }}
+                      >
+                        {p.totalPoints.toLocaleString('es-CO')}
+                      </p>
+                      <p className="text-[10px] uppercase tracking-wider opacity-55">pts</p>
                     </div>
                   </div>
                 );
               })}
-              {orderedParticipants.length === 0 && (
-                <div className="text-center opacity-50 text-sm py-8">
-                  Aún no hay participantes registrados
-                </div>
-              )}
             </div>
           </div>
         )}
 
-        {/* ── PERFIL ── */}
+        {/* ═════════════════════════════════════════════════════════════════════
+         * PESTAÑA 4: PERFIL — PASE DIGITAL DEL INVITADO
+         * ═════════════════════════════════════════════════════════════════════ */}
         {tab === 'perfil' && (
-          <div className="px-4 pt-4 space-y-4">
+          <div className="play-reveal space-y-5">
             <div
-              className="rounded-2xl p-5 text-center"
-              style={{ background: theme.surfaceColor, border: `1px solid ${theme.accentColor}30` }}
+              className="relative overflow-hidden rounded-[28px] p-6 text-center"
+              style={{
+                background: `linear-gradient(155deg, ${theme.stageBg}, ${theme.stageSecondaryBg})`,
+                color: theme.stageText,
+                border: `1px solid ${theme.accentColor}75`,
+                boxShadow: theme.cardShadow,
+              }}
             >
-              <div
-                className="inline-flex items-center justify-center w-16 h-16 rounded-full text-2xl font-bold mb-3"
-                style={{ background: theme.primaryColor, color: theme.primaryButtonTextColor }}
+              <SignatureMonogramCrest
+                monogram={myParticipant.displayName.slice(0, 2).toUpperCase()}
+                theme={theme}
+                size="md"
+                onStage={true}
+              />
+              <h2
+                className="mt-4 text-3xl font-semibold"
+                style={{ fontFamily: theme.fontEditorial }}
               >
-                {myParticipant.displayName.charAt(0).toUpperCase()}
-              </div>
-              <div className="font-bold text-lg" style={{ fontFamily: theme.fontHeading }}>
                 {myParticipant.displayName}
-              </div>
-              <div className="text-sm opacity-60">{myParticipant.tableName}</div>
-              <div className="mt-1 text-xs font-mono opacity-50">Código: {myParticipant.deviceCode}</div>
+              </h2>
+              <p className="mt-1 text-xs opacity-75">{myParticipant.tableName ?? 'Mesa General'}</p>
+
+              {/* Identificador discreto de participación */}
+              <p
+                className="mt-3 inline-block rounded-full px-3.5 py-1 font-mono text-[11px]"
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.06)',
+                  color: theme.accentColor,
+                  border: `1px solid ${theme.stageBorder}`,
+                }}
+              >
+                Pase acreditado · {myParticipant.deviceCode}
+              </p>
+
+              {editingProfile ? (
+                <div className="mt-5 space-y-3 text-left">
+                  <input
+                    type="text"
+                    value={regName}
+                    onChange={(e) => setRegName(e.target.value)}
+                    placeholder="Tu nombre"
+                    className="w-full rounded-xl bg-white/10 px-4 py-2.5 text-sm text-white outline-none"
+                  />
+                  <input
+                    type="text"
+                    value={regTable}
+                    onChange={(e) => setRegTable(e.target.value)}
+                    placeholder="Mesa"
+                    className="w-full rounded-xl bg-white/10 px-4 py-2.5 text-sm text-white outline-none"
+                  />
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={handleRegisterSubmit}
+                      className="flex-1 rounded-full py-2.5 text-xs font-bold uppercase tracking-wider"
+                      style={{
+                        backgroundColor: theme.accentColor,
+                        color: theme.accentButtonTextColor,
+                      }}
+                    >
+                      Guardar
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setEditingProfile(false)}
+                      className="rounded-full bg-white/10 px-4 py-2.5 text-xs font-semibold"
+                    >
+                      Cancelar
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRegName(myParticipant.displayName);
+                      setRegTable(myParticipant.tableName ?? '');
+                      setEditingProfile(true);
+                    }}
+                    className="text-[11px] font-semibold uppercase tracking-[0.18em] underline opacity-75 hover:opacity-100"
+                  >
+                    Editar nombre o mesa
+                  </button>
+                </div>
+              )}
             </div>
 
-            {/* Resumen de puntos */}
+            {/* Desglose editorial por experiencia */}
             <div
-              className="rounded-2xl p-4"
-              style={{ background: theme.surfaceColor, border: `1px solid ${theme.accentColor}30` }}
+              className="rounded-3xl p-5"
+              style={{
+                backgroundColor: theme.elevatedSurfaceColor,
+                border: `1px solid ${theme.hairlineBorder}`,
+              }}
             >
-              <div className="text-xs tracking-widest uppercase opacity-60 mb-3">Puntos por desafío</div>
-              <div className="space-y-2">
+              <p
+                className="text-[10px] font-bold uppercase tracking-[0.22em]"
+                style={{ color: theme.accentColor }}
+              >
+                Bitácora de Puntuación
+              </p>
+
+              <div className="mt-4">
                 {[
                   {
+                    roman: 'I',
                     label: '¿Cuánto me conoces?',
+                    done: myProgress?.triviaDone,
                     pts: myParticipant.triviaAnswers.reduce((s, a) => s + a.pointsAwarded, 0),
-                    icon: '🎯',
                   },
                   {
+                    roman: 'II',
                     label: 'El gran dilema',
+                    done: myProgress?.dilemmaDone,
                     pts: myParticipant.dilemmaVotes.reduce((s, v) => s + v.pointsAwarded, 0),
-                    icon: '⚖️',
                   },
                   {
+                    roman: 'III',
                     label: 'Cuatro momentos',
-                    pts: Object.values(myParticipant.moments)
-                      .filter((m) => m?.validationStatus === 'approved')
-                      .length * 300,
-                    icon: '📸',
+                    done: myProgress?.fourMomentsDone,
+                    pts: (() => {
+                      const valid = Object.values(myParticipant.moments).filter(
+                        (m) => m?.validationStatus === 'approved',
+                      ).length;
+                      return valid * 250 + (valid === 4 ? 500 : 0);
+                    })(),
                   },
                   {
-                    label: 'Mensaje secreto',
+                    roman: 'IV',
+                    label: 'El mensaje secreto',
+                    done: myProgress?.secretMessageDone,
                     pts: myParticipant.secretMessageAttempt?.pointsAwarded ?? 0,
-                    icon: '🔐',
                   },
-                ].map((row) => (
-                  <div key={row.label} className="flex justify-between items-center">
-                    <span className="text-sm opacity-80">
-                      {row.icon} {row.label}
-                    </span>
-                    <span className="font-semibold text-sm" style={{ color: theme.accentColor }}>
-                      +{row.pts.toLocaleString()}
+                ].map((row, rowIdx) => (
+                  <div
+                    key={row.roman}
+                    className="flex items-center justify-between py-3"
+                    style={{
+                      borderTop: rowIdx > 0 ? `1px solid ${theme.hairlineBorder}` : 'none',
+                    }}
+                  >
+                    <div className="flex items-center gap-3">
+                      <span
+                        className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold"
+                        style={{
+                          fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                          backgroundColor: row.done ? `${theme.accentColor}22` : theme.backgroundColor,
+                          color: theme.accentColor,
+                        }}
+                      >
+                        {row.roman}
+                      </span>
+                      <span className="text-sm font-medium">{row.label}</span>
+                    </div>
+                    <span
+                      className="play-tabular text-sm font-bold"
+                      style={{ color: theme.accentColor }}
+                    >
+                      +{row.pts.toLocaleString('es-CO')}
                     </span>
                   </div>
                 ))}
-                <div
-                  className="flex justify-between items-center pt-2 mt-1"
-                  style={{ borderTop: `1px solid ${theme.accentColor}30` }}
+              </div>
+
+              <div
+                className="mt-2 flex items-center justify-between pt-4"
+                style={{ borderTop: `1px solid ${theme.strongBorder}` }}
+              >
+                <span className="text-sm font-semibold">Puntuación Total</span>
+                <span
+                  className="play-tabular text-xl font-bold"
+                  style={{ color: theme.accentColor }}
                 >
-                  <span className="font-bold">Total acumulado</span>
-                  <span className="font-bold text-lg" style={{ color: theme.accentColor }}>
-                    {myParticipant.totalPoints.toLocaleString()} pts
-                  </span>
-                </div>
+                  {myParticipant.totalPoints.toLocaleString('es-CO')} pts
+                </span>
               </div>
             </div>
 
-            {/* Elegibilidad podio */}
+            {/* Estado honesto de elegibilidad (nunca muestra "#1 en el podio" con 0 pts) */}
             <div
-              className="rounded-xl px-4 py-3 text-sm"
+              className="rounded-2xl px-4 py-3.5 text-xs"
               style={{
-                background: myRank <= 3 && myRank > 0 ? `${theme.accentColor}20` : theme.surfaceColor,
-                border: `1px solid ${theme.accentColor}30`,
+                backgroundColor: theme.elevatedSurfaceColor,
+                border: `1px solid ${theme.hairlineBorder}`,
+                color: theme.mutedTextColor,
               }}
             >
-              {myRank <= 3 && myRank > 0 ? (
-                <span>🏆 ¡Estás en el podio! Posición #{myRank}</span>
-              ) : myRank > 0 ? (
-                <span className="opacity-70">📊 Tu posición actual: #{myRank} de {orderedParticipants.length}</span>
+              {myProgress?.eligibleForPodium ? (
+                <span className="font-semibold text-emerald-600">
+                  Has completado los cuatro capítulos y eres elegible para la ceremonia del podio.
+                </span>
               ) : (
-                <span className="opacity-50">Sin posición aún</span>
+                <span>
+                  Llevas <strong>{completedCount} de 4</strong> capítulos completados. Completa los cuatro para clasificar a la Gran Final.
+                </span>
               )}
             </div>
+
+            <button
+              type="button"
+              onClick={() => {
+                session.logoutParticipant();
+                setEntryPhase('cover');
+              }}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-full py-3 text-xs font-semibold opacity-65 transition hover:opacity-100"
+              style={{ border: `1px solid ${theme.hairlineBorder}` }}
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Cambiar de invitado en este dispositivo
+            </button>
           </div>
         )}
-      </div>
+      </main>
 
-      {/* Barra de navegación inferior */}
+      {/* 8. NAVEGACIÓN INFERIOR VECTORIAL CON SAFE-AREA DE IPHONE / ANDROID */}
       <nav
-        className="fixed bottom-0 left-0 right-0 flex border-t"
+        aria-label="Navegación principal de Aurevia Play"
+        className="fixed inset-x-0 bottom-0 z-40 backdrop-blur-md"
         style={{
-          background: theme.surfaceColor,
-          borderColor: `${theme.accentColor}30`,
-          zIndex: 50,
+          backgroundColor: theme.isDarkSurface
+            ? `${theme.surfaceColor}EB`
+            : 'rgba(255, 255, 255, 0.92)',
+          borderTop: `1px solid ${theme.hairlineBorder}`,
+          paddingBottom: 'env(safe-area-inset-bottom)',
         }}
       >
-        {(
-          [
-            { key: 'inicio', label: 'Inicio', icon: '🏠' },
-            { key: 'juegos', label: 'Juegos', icon: '🎮' },
-            { key: 'ranking', label: 'Ranking', icon: '🏆' },
-            { key: 'perfil', label: 'Perfil', icon: '👤' },
-          ] as { key: GuestTab; label: string; icon: string }[]
-        ).map(({ key, label, icon }) => (
-          <button
-            key={key}
-            onClick={() => setTab(key)}
-            className="flex-1 flex flex-col items-center py-3 text-xs transition-opacity"
-            style={{
-              color: tab === key ? theme.accentColor : theme.textColor,
-              opacity: tab === key ? 1 : 0.5,
-            }}
-          >
-            <span className="text-xl">{icon}</span>
-            <span className="mt-0.5">{label}</span>
-          </button>
-        ))}
+        <div className="mx-auto grid max-w-xl grid-cols-4 px-2">
+          {(
+            [
+              { key: 'inicio', label: 'Inicio', Icon: Compass },
+              { key: 'juegos', label: 'Juegos', Icon: Layers },
+              { key: 'ranking', label: 'Ranking', Icon: Award },
+              { key: 'perfil', label: 'Perfil', Icon: User },
+            ] as const
+          ).map(({ key, label, Icon }) => {
+            const active = tab === key;
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setTab(key)}
+                className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 py-2 transition-colors"
+                style={{
+                  color: active ? theme.accentColor : theme.mutedTextColor,
+                }}
+              >
+                {active && (
+                  <span
+                    className="absolute top-0 h-0.5 w-8 rounded-full"
+                    style={{ backgroundColor: theme.accentColor }}
+                  />
+                )}
+                <Icon className="h-5 w-5" strokeWidth={active ? 2.2 : 1.7} />
+                <span className="text-[10px] font-semibold tracking-wider">{label}</span>
+              </button>
+            );
+          })}
+        </div>
       </nav>
     </div>
   );

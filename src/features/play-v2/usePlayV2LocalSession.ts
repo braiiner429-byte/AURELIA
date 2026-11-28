@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import type { StylePresetId } from '@/lib/stylePresets';
 import {
   broadcastPlayV2State,
+  clearStoredParticipantId,
   computeTriviaPointsForAnswer,
   createInitialPlayV2State,
   cryptoRandomInt,
@@ -25,7 +27,7 @@ import type {
   PlayV2MissionKey,
   PlayV2Participant,
 } from './types';
-import { PLAY_V2_GAME_META, PLAY_V2_OFFICIAL_ORDER } from './types';
+import { PLAY_V2_DEMO_PROFILES, PLAY_V2_GAME_META, PLAY_V2_OFFICIAL_ORDER } from './types';
 
 export function usePlayV2LocalSession(params: {
   slug: string;
@@ -592,8 +594,47 @@ export function usePlayV2LocalSession(params: {
     [commit],
   );
 
+  const setDemoPreset = useCallback(
+    (presetId: StylePresetId) => {
+      const profile = PLAY_V2_DEMO_PROFILES[presetId];
+      commit((prev) => ({
+        ...prev,
+        demoPresetId: presetId,
+        eventTitle: profile ? profile.eventTitle : prev.eventTitle,
+        honorees: profile ? profile.honorees : prev.honorees,
+        eventDateLabel: profile ? profile.eventDateLabel : prev.eventDateLabel,
+      }));
+    },
+    [commit],
+  );
+
+  const setDemoAutoApprovePhotos = useCallback(
+    (enabled: boolean) => {
+      commit((prev) => ({
+        ...prev,
+        demoAutoApprovePhotos: enabled,
+      }));
+    },
+    [commit],
+  );
+
+  const setTvOverrideScene = useCallback(
+    (scene: 'auto' | 'welcome' | 'leaderboard' | 'podium') => {
+      commit((prev) => ({
+        ...prev,
+        tvOverrideScene: scene,
+      }));
+    },
+    [commit],
+  );
+
+  const logoutParticipant = useCallback(() => {
+    clearStoredParticipantId(slug);
+    setMyParticipantId(null);
+  }, [slug]);
+
   const seedTieScenarioDemo = useCallback(
-    (samplePhotoUrl = '/images/editorial/demo-xv-cover.jpg') => {
+    (samplePhotoUrl = '/images/demo/xv-glam-portrait.jpg') => {
       commit((prev) => {
         const nextParticipants = { ...prev.participants };
         const triviaAll = (ptsPerLast?: boolean) =>
@@ -616,30 +657,30 @@ export function usePlayV2LocalSession(params: {
           protagonist: {
             missionKey: 'protagonist' as const,
             previewDataUrl: samplePhotoUrl,
-            frameName: 'Royal Emerald',
+            frameName: 'Signature Portrait',
             validationStatus: 'approved' as const,
             uploadedAtMs: Date.now(),
             validatedAtMs: Date.now(),
           },
           my_people: {
             missionKey: 'my_people' as const,
-            previewDataUrl: '/images/editorial/hero-celebration.jpg',
-            frameName: 'Royal Emerald',
+            previewDataUrl: '/images/demo/xv-glam-gala.jpg',
+            frameName: 'Signature Gala',
             validationStatus: 'approved' as const,
             uploadedAtMs: Date.now(),
             validatedAtMs: Date.now(),
           },
           new_connection: {
             missionKey: 'new_connection' as const,
-            previewDataUrl: '/images/editorial/demo-wedding-cover.jpg',
-            frameName: 'Royal Emerald',
+            previewDataUrl: '/images/editorial/hero-celebration.jpg',
+            frameName: 'Signature Celebration',
             validationStatus: 'approved' as const,
             uploadedAtMs: Date.now(),
             validatedAtMs: Date.now(),
           },
           hora_loca: {
             missionKey: 'hora_loca' as const,
-            previewDataUrl: '/images/editorial/demo-birthday-cover.jpg',
+            previewDataUrl: '/images/demo/xv-glam-closing.jpg',
             frameName: 'Hora Loca',
             validationStatus: 'approved' as const,
             uploadedAtMs: Date.now(),
@@ -749,6 +790,10 @@ export function usePlayV2LocalSession(params: {
     executeTiebreakDraw,
     setLocalSpeedMultiplier,
     jumpSimulatedMinutes,
+    setDemoPreset,
+    setDemoAutoApprovePhotos,
+    setTvOverrideScene,
+    logoutParticipant,
     seedTieScenarioDemo,
     resetPlayV2,
   };

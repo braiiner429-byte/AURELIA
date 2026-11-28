@@ -16,6 +16,8 @@ export const PLAY_V2_GAME_META: Record<
   PlayV2GameKey,
   {
     code: string;
+    roman: string;
+    genreLabel: string;
     title: string;
     subtitle: string;
     defaultOffsetMinutes: number;
@@ -23,32 +25,114 @@ export const PLAY_V2_GAME_META: Record<
   }
 > = {
   trivia: {
-    code: 'JUEGO 01',
+    code: 'CAPÍTULO I',
+    roman: 'I',
+    genreLabel: 'Concurso de Gala',
     title: '¿Cuánto me conoces?',
-    subtitle: 'Rachas de aciertos y última pregunta con doble puntuación.',
+    subtitle: 'Diez preguntas íntimas, rachas crecientes y gran cierre de doble puntuación.',
     defaultOffsetMinutes: 0,
     maxSummary: '10 preguntas · Racha creciente',
   },
   dilemma: {
-    code: 'JUEGO 02',
+    code: 'CAPÍTULO II',
+    roman: 'II',
+    genreLabel: 'Duelo de Predicción',
     title: 'El gran dilema',
-    subtitle: 'Predice la respuesta oficial con votación y revelación en suspenso.',
+    subtitle: 'Dos caminos enfrentados, suspenso colectivo y el veredicto oficial.',
     defaultOffsetMinutes: 45,
-    maxSummary: '500 pts por acierto',
+    maxSummary: '500 pts por acierto oficial',
   },
   four_moments: {
-    code: 'JUEGO 03',
+    code: 'CAPÍTULO III',
+    roman: 'III',
+    genreLabel: 'Colección Editorial',
     title: 'Cuatro momentos',
-    subtitle: 'Captura las 4 misiones fotográficas y desbloquea tu collage oficial.',
+    subtitle: 'Cuatro retratos memorables de la velada y tu recuerdo descargable.',
     defaultOffsetMinutes: 90,
-    maxSummary: 'Hasta 1.500 pts + Collage',
+    maxSummary: 'Hasta 1.500 pts · Collage editorial',
   },
   secret_message: {
-    code: 'JUEGO 04',
+    code: 'CAPÍTULO IV',
+    roman: 'IV',
+    genreLabel: 'Carta de Gratitud',
     title: 'El mensaje secreto',
-    subtitle: 'Ordena la frase oculta antes de la revelación cinematográfica.',
+    subtitle: 'Reconstruye las palabras dedicadas antes de su apertura solemne.',
     defaultOffsetMinutes: 135,
     maxSummary: '1.000 pts al descifrar',
+  },
+};
+
+export interface PlayV2DemoProfile {
+  presetId: StylePresetId;
+  label: string;
+  occasionTag: string;
+  eventTitle: string;
+  honorees: string;
+  monogram: string;
+  eventDateLabel: string;
+  heroImageUrl: string;
+}
+
+export const PLAY_V2_DEMO_PROFILES: Record<string, PlayV2DemoProfile> = {
+  royal_emerald: {
+    presetId: 'royal_emerald',
+    label: 'Royal Emerald · XV Años',
+    occasionTag: 'Gala de XV Años',
+    eventTitle: 'XV de Isabella',
+    honorees: 'Isabella Restrepo',
+    monogram: 'I · R',
+    eventDateLabel: 'Sábado · Noche de Gala',
+    heroImageUrl: '/images/editorial/demo-xv-cover.jpg',
+  },
+  romantic_ivory: {
+    presetId: 'romantic_ivory',
+    label: 'Luxury Classic · Boda',
+    occasionTag: 'Celebración Nupcial',
+    eventTitle: 'Valeria & Alejandro',
+    honorees: 'Valeria & Alejandro',
+    monogram: 'V&A',
+    eventDateLabel: 'Hacienda Santa Bárbara',
+    heroImageUrl: '/images/editorial/demo-wedding-cover.jpg',
+  },
+  golden_night: {
+    presetId: 'golden_night',
+    label: 'Golden Night · Gala Nocturna',
+    occasionTag: 'Celebración Nocturna VIP',
+    eventTitle: 'Gala Golden Night',
+    honorees: 'Sebastián Montoya',
+    monogram: 'S · M',
+    eventDateLabel: 'Edición Especial · Medianoche',
+    heroImageUrl: '/images/editorial/demo-birthday-cover.jpg',
+  },
+  executive_black: {
+    presetId: 'executive_black',
+    label: 'Executive Black · Corporativo',
+    occasionTag: 'Gala Anual',
+    eventTitle: 'Aurevia Summit',
+    honorees: 'Consejo Directivo',
+    monogram: 'A · S',
+    eventDateLabel: 'Cena de Reconocimiento',
+    heroImageUrl: '/images/editorial/corporate-cover.jpg',
+  },
+  sweet_bloom: {
+    presetId: 'sweet_bloom',
+    label: 'Sweet Bloom · Baby Shower',
+    occasionTag: 'Dulce Bienvenida',
+    eventTitle: 'Bienvenida Emma',
+    honorees: 'Emma & Familia',
+    monogram: 'E',
+    eventDateLabel: 'Jardín de Primavera',
+    heroImageUrl: '/images/editorial/baby-shower-cover.jpg',
+  },
+  golden_achievement: {
+    presetId: 'golden_achievement',
+    label: 'Golden Achievement · Grado',
+    occasionTag: 'Gala de Graduación',
+    eventTitle: 'Grado de Valentina',
+    honorees: 'Valentina Gómez',
+    monogram: 'V · G',
+    eventDateLabel: 'Promoción de Honor',
+    heroImageUrl: '/images/editorial/graduation-cover.jpg',
   },
 };
 
@@ -284,6 +368,12 @@ export interface PlayV2EngineState {
   participants: Record<string, PlayV2Participant>;
   nextDeviceNumber: number;
   lastAnnouncement: string | null;
+  /** Identidad visual activa para demostración o herencia de Studio */
+  demoPresetId?: StylePresetId;
+  /** En simulación local permite auto-aprobar fotos desde Play Control (nunca visible al invitado) */
+  demoAutoApprovePhotos?: boolean;
+  /** Control Preview/Program de escena para Play TV desde Play Control */
+  tvOverrideScene?: 'auto' | 'welcome' | 'leaderboard' | 'podium';
   updatedAtMs: number;
 }
 
@@ -374,13 +464,13 @@ export function createDefaultPlayV2Config(
       items: [
         {
           id: 'dl-1',
-          prompt: '¿Quién es más probable que llore primero durante el brindis?',
+          prompt: '¿Quién es más probable que se emocione hasta las lágrimas en el brindis?',
           optionALabel: `${honorees}`,
           optionAPhotoUrl: '/images/editorial/demo-xv-cover.jpg',
           optionBLabel: 'Papá & Mamá',
-          optionBPhotoUrl: '/images/editorial/demo-wedding-cover.jpg',
+          optionBPhotoUrl: '/images/demo/xv-glam-gala.jpg',
           officialIndex: 1,
-          explanation: '¡Papá y mamá confesaron que traían pañuelos desde el ensayo!',
+          explanation: '¡Papá y mamá confesaron que traían pañuelos listos desde el ensayo!',
         },
         {
           id: 'dl-2',

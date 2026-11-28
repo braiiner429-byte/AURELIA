@@ -170,6 +170,103 @@
   animation: aureviaFloatSlow 6s ease-in-out infinite;
 }
 
+/* ── AUREVIA PLAY V2 — SIGNATURE EXPERIENCE MOTION TOKENS ─────────────────── */
+.play-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.play-no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.play-no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes playSignatureReveal {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 16px, 0) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes playCurtainGlow {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes playDustDrift {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 0.18;
+  }
+  50% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translate3d(14px, -28px, 0);
+    opacity: 0.15;
+  }
+}
+
+@keyframes playUrgentBeat {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  50% {
+    transform: scale(1.04);
+    opacity: 0.84;
+  }
+}
+
+@keyframes playLetterUnfold {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0) scale(0.97);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+.play-reveal {
+  animation: playSignatureReveal 0.68s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.play-reveal-fast {
+  animation: playSignatureReveal 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.play-letter-unfold {
+  animation: playLetterUnfold 0.92s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.play-urgent {
+  animation: playUrgentBeat 0.85s ease-in-out infinite;
+}
+
+.play-ambient-glow {
+  animation: playCurtainGlow 5.5s ease-in-out infinite alternate;
+}
+
+.play-dust-particle {
+  animation: playDustDrift 7s ease-in-out infinite alternate;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -177,7 +274,14 @@
   .anim-ken_burns,
   .anim-float_slow,
   .anim-subtle_fade,
-  .anim-editorial_reveal {
+  .anim-editorial_reveal,
+  .play-reveal,
+  .play-reveal-fast,
+  .play-letter-unfold,
+  .play-urgent,
+  .play-ambient-glow,
+  .play-dust-particle {
     animation: none !important;
+    transition: none !important;
   }
 }

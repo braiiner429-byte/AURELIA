@@ -1,19 +1,37 @@
 /**
- * PlayV2TvPage — Pantalla grande 16:9 para Aurevia Play V2
+ * PlayV2TvPage — Aurevia Play V2 Broadcast Experience (16:9 Big Screen)
  * Ruta demo: /demo/play/tv
- * Local-only. No publicar en Netlify.
+ * Diseñada específicamente para proyección 16:9 en salón (1920×1080) con un único
+ * punto focal dominante por escena, QR escaneable real y márgenes de seguridad.
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { createDefaultPlayV2Config, PLAY_V2_GAME_META, PLAY_V2_OFFICIAL_ORDER, type PlayV2GameKey } from '../types';
-import { TIEBREAK_ANNOUNCEMENT_TEXT } from '../playV2LocalEngine';
+import { useSearchParams } from 'react-router-dom';
+import { CheckCircle2, Clock, Crown, Lock, Sparkles } from 'lucide-react';
+import type { StylePresetId } from '@/lib/stylePresets';
+import {
+  createDefaultPlayV2Config,
+  PLAY_V2_DEMO_PROFILES,
+  PLAY_V2_GAME_META,
+  PLAY_V2_OFFICIAL_ORDER,
+  type PlayV2GameKey,
+} from '../types';
+import {
+  getParticipantGameProgress,
+  TIEBREAK_ANNOUNCEMENT_TEXT,
+} from '../playV2LocalEngine';
 import { usePlayV2LocalSession } from '../usePlayV2LocalSession';
 import { resolvePlayV2Theme } from '../themeAdapter';
 import { playV2Sound } from '../soundEffects';
+import {
+  SignatureAmbientField,
+  SignatureEditorialDivider,
+  SignatureMonogramCrest,
+  SignaturePodiumMedallion,
+  SignatureQrCode,
+} from '../components/SignaturePrimitives';
 
-const DEMO_CONFIG = createDefaultPlayV2Config('Isabella Restrepo');
-
-type TvScene =
-  | 'waiting'
+type BroadcastScene =
+  | 'welcome'
   | 'game_unlock'
   | 'trivia'
   | 'dilemma'
@@ -23,695 +41,1237 @@ type TvScene =
   | 'tiebreak'
   | 'podium';
 
-function QRCodeSVG({ url, size = 120 }: { url: string; size?: number }) {
-  // Placeholder QR visual (real QR would use a library)
-  return (
-    <div
-      className="flex items-center justify-center rounded-xl"
-      style={{ width: size, height: size, background: '#fff', padding: 8 }}
-    >
-      <div className="relative w-full h-full">
-        {/* Corner squares */}
-        {[[0, 0], [0, 1], [1, 0]].map(([r, c], i) => (
-          <div
-            key={i}
-            className="absolute rounded-sm"
-            style={{
-              width: '28%',
-              height: '28%',
-              border: '3px solid #000',
-              top: r === 0 ? '4%' : undefined,
-              bottom: r === 1 ? '4%' : undefined,
-              left: c === 0 ? '4%' : undefined,
-              right: c === 1 ? '4%' : undefined,
-              background: 'transparent',
-            }}
-          />
-        ))}
-        {/* Center dots pattern */}
-        <div
-          className="absolute inset-0 flex items-center justify-center"
-          style={{ fontSize: 10, color: '#333', textAlign: 'center', lineHeight: 1.2 }}
-        >
-          <span style={{ fontSize: 7, wordBreak: 'break-all', padding: 4, opacity: 0.6 }}>
-            {url.replace('https://', '')}
-          </span>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function AnimatedBar({ value, max, color }: { value: number; max: number; color: string }) {
-  return (
-    <div className="h-2 rounded-full overflow-hidden" style={{ background: 'rgba(255,255,255,0.1)' }}>
-      <div
-        className="h-full rounded-full transition-all duration-1000"
-        style={{ width: max > 0 ? `${(value / max) * 100}%` : '0%', background: color }}
-      />
-    </div>
-  );
-}
-
 export function PlayV2TvPage() {
-  const config = DEMO_CONFIG;
+  const [searchParams] = useSearchParams();
+  const urlPreset = searchParams.get('preset') as StylePresetId | null;
+
+  const baseConfig = useMemo(() => createDefaultPlayV2Config('Isabella Restrepo'), []);
   const session = usePlayV2LocalSession({
     slug: 'xv-isabella',
     eventTitle: 'XV de Isabella',
     honorees: 'Isabella Restrepo',
-    eventDateLabel: '2027',
-    config,
+    eventDateLabel: 'Sábado · Noche de Gala',
+    config: baseConfig,
   });
-  const theme = useMemo(
-    () =>
-      resolvePlayV2Theme(
-        {
-          title: 'XV de Isabella',
-          honorees: 'Isabella Restrepo',
-          stylePresetId: 'royal_emerald',
-          monogram: 'I',
-        },
-        config,
-      ),
-    [config],
-  );
-  const { state } = session;
-  const prevHoraLoca = useRef(state.horaLocaActive);
-  const prevStatus = useRef(state.status);
-  const prevActiveGame = useRef(state.activeSpotlightGame);
 
-  const [scene, setScene] = useState<TvScene>('waiting');
-  const [unlockAnim, setUnlockAnim] = useState<PlayV2GameKey | null>(null);
+  const { state, leaderboard, podiumEvaluation } = session;
 
-  const participants = useMemo(
-    () => Object.values(state.participants).sort((a, b) => b.totalPoints - a.totalPoints),
-    [state.participants],
-  );
-
-  // Auto-detect scene from state
   useEffect(() => {
-    if (state.podiumRevealed) {
-      setScene('podium');
-      return;
+    if (urlPreset && PLAY_V2_DEMO_PROFILES[urlPreset] && state.demoPresetId !== urlPreset) {
+      session.setDemoPreset(urlPreset);
     }
-    if (state.activeTiebreakDisplay) {
-      setScene('tiebreak');
-      return;
-    }
-    if (state.podiumFrozenAtMs && !state.activeTiebreakDisplay) {
-      setScene('leaderboard');
-      return;
-    }
-    if (!state.activeSpotlightGame || state.status === 'idle') {
-      setScene('waiting');
-      return;
-    }
-    if (state.activeSpotlightGame !== prevActiveGame.current) {
-      // New game unlocked — show unlock animation first
-      setUnlockAnim(state.activeSpotlightGame);
-      setScene('game_unlock');
+  }, [urlPreset, state.demoPresetId, session]);
+
+  const activePresetId = (urlPreset && PLAY_V2_DEMO_PROFILES[urlPreset]
+    ? urlPreset
+    : state.demoPresetId ?? 'royal_emerald') as StylePresetId;
+
+  const activeProfile =
+    PLAY_V2_DEMO_PROFILES[activePresetId] ?? PLAY_V2_DEMO_PROFILES.royal_emerald;
+
+  const config = useMemo(
+    () => createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag),
+    [activeProfile.honorees, activeProfile.occasionTag],
+  );
+
+  const theme = useMemo(() => {
+    const resolved = resolvePlayV2Theme(
+      {
+        title: activeProfile.eventTitle,
+        honorees: activeProfile.honorees,
+        monogram: activeProfile.monogram,
+        stylePresetId: activePresetId,
+      },
+      config,
+      activePresetId,
+    );
+    return {
+      ...resolved,
+      heroImageUrl: activeProfile.heroImageUrl,
+      occasionTag: activeProfile.occasionTag,
+    };
+  }, [activeProfile, activePresetId, config]);
+
+  const prevGameRef = useRef<PlayV2GameKey | null>(state.activeSpotlightGame);
+  const prevHoraLocaRef = useRef<boolean>(state.horaLocaActive);
+  const prevPodiumRef = useRef<boolean>(state.podiumRevealed);
+
+  const [unlockBumperGame, setUnlockBumperGame] = useState<PlayV2GameKey | null>(null);
+  const [triviaSecsLeft, setTriviaSecsLeft] = useState(0);
+  const [dilemmaSecsLeft, setDilemmaSecsLeft] = useState(0);
+  const [tiebreakCursor, setTiebreakCursor] = useState(0);
+  const [podiumRevealStep, setPodiumRevealStep] = useState<0 | 1 | 2 | 3>(0);
+  const [horaLocaBannerVisible, setHoraLocaBannerVisible] = useState(false);
+
+  // Bumper cinematográfico al desbloquear un juego nuevo
+  useEffect(() => {
+    if (
+      state.status === 'running' &&
+      state.activeSpotlightGame &&
+      state.activeSpotlightGame !== prevGameRef.current
+    ) {
+      setUnlockBumperGame(state.activeSpotlightGame);
       playV2Sound.playCue('unlock', config.soundEffectsEnabled);
-      setTimeout(() => {
-        setUnlockAnim(null);
-        setScene(state.activeSpotlightGame as TvScene);
-      }, 3000);
-    } else {
-      setScene(state.activeSpotlightGame as TvScene);
+      const t = window.setTimeout(() => setUnlockBumperGame(null), 2800);
+      prevGameRef.current = state.activeSpotlightGame;
+      return () => window.clearTimeout(t);
     }
-    prevActiveGame.current = state.activeSpotlightGame;
-  }, [state.podiumRevealed, state.activeTiebreakDisplay, state.podiumFrozenAtMs, state.activeSpotlightGame, state.status, config.soundEffectsEnabled]);
+    prevGameRef.current = state.activeSpotlightGame;
+  }, [state.activeSpotlightGame, state.status, config.soundEffectsEnabled]);
 
-  // Hora loca flash
+  // Activación elegante de Hora Loca (sin destellos estroboscópicos)
   useEffect(() => {
-    if (state.horaLocaActive && !prevHoraLoca.current) {
+    if (state.horaLocaActive && !prevHoraLocaRef.current) {
       playV2Sound.playCue('hora_loca', config.soundEffectsEnabled);
+      setHoraLocaBannerVisible(true);
+      const t = window.setTimeout(() => setHoraLocaBannerVisible(false), 6000);
+      prevHoraLocaRef.current = state.horaLocaActive;
+      return () => window.clearTimeout(t);
     }
-    prevHoraLoca.current = state.horaLocaActive;
+    prevHoraLocaRef.current = state.horaLocaActive;
   }, [state.horaLocaActive, config.soundEffectsEnabled]);
 
-  // Podio sound
+  // Revelación progresiva ceremonial 3° -> 2° -> 1°
   useEffect(() => {
-    if (state.podiumRevealed && prevStatus.current !== 'closed') {
-      playV2Sound.playCue('podium', config.soundEffectsEnabled);
+    if (!state.podiumRevealed) {
+      setPodiumRevealStep(0);
+      prevPodiumRef.current = false;
+      return;
     }
-    prevStatus.current = state.status;
-  }, [state.podiumRevealed, state.status, config.soundEffectsEnabled]);
+    if (!prevPodiumRef.current) {
+      playV2Sound.playCue('podium', config.soundEffectsEnabled);
+      prevPodiumRef.current = true;
+    }
+    setPodiumRevealStep(1);
+    const t2 = window.setTimeout(() => setPodiumRevealStep(2), 900);
+    const t3 = window.setTimeout(() => setPodiumRevealStep(3), 1900);
+    return () => {
+      window.clearTimeout(t2);
+      window.clearTimeout(t3);
+    };
+  }, [state.podiumRevealed, config.soundEffectsEnabled]);
 
-  const demoPlayUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/demo/play`
-    : 'http://localhost:5173/demo/play';
+  // Temporizadores sincronizados en pantalla gigante
+  useEffect(() => {
+    const tick = () => {
+      // Trivia
+      const qIdx = Math.min(
+        state.triviaCursor.questionIndex,
+        Math.max(0, config.trivia.questions.length - 1),
+      );
+      const isFinalQ = qIdx === config.trivia.questions.length - 1;
+      const qDur = isFinalQ
+        ? config.trivia.finalQuestionSeconds
+        : config.trivia.questionSeconds;
+      if (state.triviaCursor.phase === 'open' && state.triviaCursor.openedAtMs) {
+        const el = Math.floor((Date.now() - state.triviaCursor.openedAtMs) / 1000);
+        setTriviaSecsLeft(Math.max(0, qDur - el));
+      } else {
+        setTriviaSecsLeft(0);
+      }
 
-  // ── SCENES ──────────────────────────────────────────────────────────────────
+      // Dilema
+      if (state.dilemmaCursor.phase === 'voting' && state.dilemmaCursor.openedAtMs) {
+        const el = Math.floor((Date.now() - state.dilemmaCursor.openedAtMs) / 1000);
+        setDilemmaSecsLeft(Math.max(0, config.dilemma.roundSeconds - el));
+      } else {
+        setDilemmaSecsLeft(0);
+      }
+    };
+    tick();
+    const id = window.setInterval(tick, 250);
+    return () => window.clearInterval(id);
+  }, [
+    state.triviaCursor,
+    state.dilemmaCursor,
+    config.trivia.questions.length,
+    config.trivia.finalQuestionSeconds,
+    config.trivia.questionSeconds,
+    config.dilemma.roundSeconds,
+  ]);
+
+  // Suspenso visual de candidatos empatados
+  useEffect(() => {
+    if (!state.activeTiebreakDisplay || state.activeTiebreakDisplay.step === 'resolved') return;
+    const id = window.setInterval(() => {
+      setTiebreakCursor(
+        (c) => (c + 1) % Math.max(1, state.activeTiebreakDisplay?.candidateIds.length ?? 1),
+      );
+    }, 320);
+    return () => window.clearInterval(id);
+  }, [state.activeTiebreakDisplay]);
+
+  // Resolución de escena activa (respeta override de emisión del director o flujo automático)
+  const scene: BroadcastScene = useMemo(() => {
+    if (state.tvOverrideScene && state.tvOverrideScene !== 'auto') {
+      return state.tvOverrideScene;
+    }
+    if (unlockBumperGame) return 'game_unlock';
+    if (state.podiumRevealed) return 'podium';
+    if (state.activeTiebreakDisplay) return 'tiebreak';
+    if (state.podiumFrozenAtMs) return 'leaderboard';
+    if (!state.activeSpotlightGame || state.status === 'idle') return 'welcome';
+    return state.activeSpotlightGame;
+  }, [
+    state.tvOverrideScene,
+    unlockBumperGame,
+    state.podiumRevealed,
+    state.activeTiebreakDisplay,
+    state.podiumFrozenAtMs,
+    state.activeSpotlightGame,
+    state.status,
+  ]);
+
+  const joinUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}/demo/play${urlPreset ? `?preset=${urlPreset}` : ''}`
+      : 'http://localhost:5173/demo/play';
+
+  // Etiqueta fiel al estado real (corrige bug donde quedaba "Espera" en el Podio)
+  const liveBadge = state.podiumRevealed
+    ? { label: 'CEREMONIA FINAL', dot: theme.accentColor }
+    : state.activeTiebreakDisplay
+      ? { label: 'SORTEO DE DESEMPATE', dot: '#F59E0B' }
+      : state.status === 'running'
+        ? { label: 'EN EMISIÓN', dot: '#10B981' }
+        : state.status === 'paused'
+          ? { label: 'INTERMEDIO', dot: '#F59E0B' }
+          : state.status === 'closed'
+            ? { label: 'CLASIFICACIÓN OFICIAL', dot: theme.accentColor }
+            : { label: 'BIENVENIDA', dot: theme.accentColor };
+
+  const podiumFirst = podiumEvaluation.podium.find((p) => p.rank === 1);
+  const podiumSecond = podiumEvaluation.podium.find((p) => p.rank === 2);
+  const podiumThird = podiumEvaluation.podium.find((p) => p.rank === 3);
 
   return (
     <div
-      className="relative w-screen h-screen overflow-hidden flex flex-col"
+      className="relative flex h-screen w-screen flex-col justify-between overflow-hidden select-none px-[4.5vw] py-[3.6vh]"
       style={{
-        background: `linear-gradient(135deg, ${theme.backgroundColor}, ${theme.secondaryColor ?? theme.primaryColor}15)`,
-        color: theme.textColor,
-        fontFamily: theme.fontBody,
+        background: `radial-gradient(ellipse at 50% 0%, ${theme.stageSecondaryBg} 0%, ${theme.stageBg} 72%)`,
+        color: theme.stageText,
+        fontFamily: `"${theme.fontBody}", sans-serif`,
       }}
     >
-      {/* Hora Loca overlay */}
-      {state.horaLocaActive && (
+      {/* Luz cenital teatral y partículas sutiles */}
+      <div
+        className="play-ambient-glow pointer-events-none absolute -top-32 left-1/2 h-[42vh] w-[55vw] -translate-x-1/2 rounded-full blur-3xl"
+        style={{ backgroundColor: theme.stageSpotlight }}
+      />
+      <SignatureAmbientField accentColor={theme.accentColor} />
+
+      {/* Marco arquitectónico perimetral */}
+      <div
+        className="pointer-events-none absolute inset-[2.2vh_2.2vw] rounded-[28px]"
+        style={{ border: `1px solid ${theme.stageBorder}` }}
+      />
+
+      {/* Overlay especial temporal cuando inicia la Hora Loca */}
+      {horaLocaBannerVisible && (
         <div
-          className="absolute inset-0 pointer-events-none"
+          className="play-reveal pointer-events-none absolute inset-x-[12vw] top-[12vh] z-40 rounded-3xl px-10 py-6 text-center shadow-2xl"
           style={{
-            background: `radial-gradient(ellipse at center, ${theme.accentColor}25 0%, transparent 70%)`,
-            animation: 'pulse 2s infinite',
-            zIndex: 40,
+            background: `linear-gradient(135deg, ${theme.stageBg}F5, ${theme.primaryColor}F0)`,
+            border: `2px solid ${theme.accentColor}`,
           }}
-        />
+        >
+          <p
+            className="text-sm font-bold uppercase tracking-[0.36em]"
+            style={{ color: theme.accentColor }}
+          >
+            Activación Especial en Pista
+          </p>
+          <h2
+            className="mt-1 text-5xl font-semibold"
+            style={{ fontFamily: theme.fontEditorial }}
+          >
+            ¡La Hora Loca ha comenzado! · Cuarta misión fotográfica abierta
+          </h2>
+        </div>
       )}
 
-      {/* Top bar */}
-      <div
-        className="shrink-0 flex items-center justify-between px-10 py-4"
-        style={{ background: `${theme.primaryColor}EE`, borderBottom: `2px solid ${theme.accentColor}60` }}
-      >
-        <div>
-          <div className="text-xs tracking-[0.4em] uppercase opacity-70" style={{ color: theme.accentColor }}>
-            AUREVIA PLAY
-          </div>
-          <div className="text-2xl font-bold" style={{ fontFamily: theme.fontHeading, color: theme.primaryButtonTextColor }}>
-            XV de Isabella
+      {/* CABECERA BROADCAST MINIMALISTA */}
+      <header className="relative z-10 flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <SignatureMonogramCrest
+            monogram={theme.monogram}
+            theme={theme}
+            size="sm"
+            onStage={true}
+          />
+          <div>
+            <p
+              className="text-xs font-bold uppercase tracking-[0.34em]"
+              style={{ color: theme.accentColor }}
+            >
+              Aurevia Play
+            </p>
+            <p
+              className="text-2xl font-semibold tracking-wide"
+              style={{ fontFamily: theme.fontEditorial }}
+            >
+              {activeProfile.eventTitle}
+            </p>
           </div>
         </div>
+
         <div className="flex items-center gap-6">
           {state.horaLocaActive && (
-            <div
-              className="px-4 py-2 rounded-xl font-bold text-sm"
-              style={{ background: '#EC4899', color: '#fff', animation: 'bounce 1s infinite' }}
+            <span
+              className="rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-[0.24em]"
+              style={{
+                backgroundColor: `${theme.accentColor}26`,
+                color: theme.accentColor,
+                border: `1px solid ${theme.accentColor}`,
+              }}
             >
-              🎊 HORA LOCA
-            </div>
+              Hora Loca Activa
+            </span>
           )}
+
           <div className="text-right">
-            <div className="text-xs opacity-60" style={{ color: theme.primaryButtonTextColor }}>Participantes</div>
-            <div className="text-3xl font-bold" style={{ color: theme.accentColor }}>
-              {participants.length}
-            </div>
+            <p className="text-[11px] uppercase tracking-[0.22em] opacity-65">Invitados en juego</p>
+            <p
+              className="play-tabular text-3xl font-semibold leading-none"
+              style={{ fontFamily: theme.fontEditorial, color: theme.accentColor }}
+            >
+              {leaderboard.length}
+            </p>
           </div>
-          <div className="text-right">
-            <div className="text-xs opacity-60" style={{ color: theme.primaryButtonTextColor }}>Estado</div>
-            <div className="text-sm font-bold" style={{ color: state.status === 'running' ? '#10B981' : '#F59E0B' }}>
-              {state.status === 'running' ? '● EN VIVO' : state.status === 'paused' ? '⏸ PAUSA' : '○ Espera'}
-            </div>
+
+          <div
+            className="inline-flex items-center gap-2.5 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.22em]"
+            style={{
+              backgroundColor: 'rgba(255,255,255,0.06)',
+              border: `1px solid ${theme.stageBorder}`,
+            }}
+          >
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ backgroundColor: liveBadge.dot, boxShadow: `0 0 10px ${liveBadge.dot}` }}
+            />
+            {liveBadge.label}
           </div>
         </div>
-      </div>
+      </header>
 
-      {/* Main content area */}
-      <div className="flex-1 overflow-hidden">
-
-        {/* ── WAITING ── */}
-        {scene === 'waiting' && (
-          <div className="h-full flex items-center justify-center">
-            <div className="flex flex-col items-center gap-8">
-              <div>
-                <div
-                  className="w-32 h-32 rounded-full flex items-center justify-center text-6xl font-bold mb-6 mx-auto"
-                  style={{ background: theme.primaryColor, color: theme.accentColor, fontFamily: theme.fontHeading }}
-                >
-                  {theme.monogram}
-                </div>
-                <h1 className="text-5xl font-bold text-center mb-2" style={{ fontFamily: theme.fontHeading, color: theme.primaryButtonTextColor ?? theme.textColor }}>
-                  XV de Isabella
-                </h1>
-                <p className="text-xl text-center opacity-60">Aurevia Play · Experiencia Interactiva</p>
-              </div>
-
-              <div className="flex items-center gap-8">
-                <div className="text-center">
-                  <QRCodeSVG url={demoPlayUrl} size={160} />
-                  <p className="text-sm mt-3 opacity-70">Escanea para unirte</p>
-                  <p className="text-xs opacity-50 mt-1 font-mono">{demoPlayUrl}</p>
-                </div>
-                <div className="text-left space-y-3">
-                  {PLAY_V2_OFFICIAL_ORDER.map((gk, i) => (
-                    <div key={gk} className="flex items-center gap-3">
-                      <div
-                        className="w-8 h-8 rounded-lg flex items-center justify-center text-sm font-bold"
-                        style={{ background: theme.primaryColor, color: theme.accentColor }}
-                      >
-                        {i + 1}
-                      </div>
-                      <div>
-                        <div className="font-semibold text-sm">{PLAY_V2_GAME_META[gk].title}</div>
-                        <div className="text-xs opacity-50">{PLAY_V2_GAME_META[gk].maxSummary}</div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-
-              {participants.length > 0 && (
-                <div className="text-center opacity-60">
-                  <span className="text-lg">{participants.length} invitado{participants.length !== 1 ? 's' : ''} conectado{participants.length !== 1 ? 's' : ''}</span>
-                </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        {/* ── GAME UNLOCK ANIMATION ── */}
-        {scene === 'game_unlock' && unlockAnim && (
-          <div className="h-full flex items-center justify-center">
-            <div className="text-center">
-              <div
-                className="text-8xl font-bold mb-4"
-                style={{ color: theme.accentColor, fontFamily: theme.fontHeading, animation: 'bounce 0.5s infinite' }}
+      {/* ESCENARIO PRINCIPAL 16:9 (UN ÚNICO PUNTO FOCAL DOMINANTE POR ESCENA) */}
+      <main className="relative z-10 my-auto flex flex-1 items-center justify-center py-[2vh]">
+        {/* ── 1. BIENVENIDA + QR ESCANEABLE REAL ── */}
+        {scene === 'welcome' && (
+          <div className="play-reveal grid w-full max-w-[82vw] grid-cols-12 items-center gap-12">
+            <div className="col-span-7 space-y-6">
+              <p
+                className="text-sm font-bold uppercase tracking-[0.34em]"
+                style={{ color: theme.accentColor }}
               >
-                ✨
-              </div>
-              <div className="text-2xl opacity-60 uppercase tracking-widest mb-2">
-                {PLAY_V2_GAME_META[unlockAnim].code}
-              </div>
-              <h2 className="text-6xl font-bold mb-4" style={{ fontFamily: theme.fontHeading }}>
-                {PLAY_V2_GAME_META[unlockAnim].title}
-              </h2>
-              <p className="text-xl opacity-70">{PLAY_V2_GAME_META[unlockAnim].subtitle}</p>
-            </div>
-          </div>
-        )}
-
-        {/* ── TRIVIA ── */}
-        {scene === 'trivia' && (() => {
-          const q = config.trivia.questions[state.triviaCursor.questionIndex];
-          const isFinal = state.triviaCursor.questionIndex === config.trivia.questions.length - 1;
-          if (!q) return null;
-
-          const answers = participants.map((p) =>
-            p.triviaAnswers.find((a) => a.questionId === q.id),
-          );
-          const answered = answers.filter(Boolean).length;
-
-          return (
-            <div className="h-full flex flex-col p-10 gap-6">
-              <div className="flex items-center gap-4">
-                <div className="text-sm tracking-widest uppercase opacity-60">
-                  JUEGO 01 · ¿CUÁNTO ME CONOCES? · Pregunta {state.triviaCursor.questionIndex + 1}/{config.trivia.questions.length}
-                </div>
-                {isFinal && (
-                  <span className="px-3 py-1 rounded-full text-sm font-bold" style={{ background: theme.accentColor, color: '#000' }}>
-                    PREGUNTA FINAL ×2
-                  </span>
-                )}
-                {state.triviaCursor.phase === 'open' && (
-                  <div className="ml-auto text-sm opacity-70">{answered}/{participants.length} respondieron</div>
-                )}
-              </div>
-
-              <div
-                className="text-5xl font-bold leading-tight flex-1 flex items-center"
-                style={{ fontFamily: theme.fontHeading }}
+                {activeProfile.occasionTag} · Experiencia Interactiva
+              </p>
+              <h1
+                className="text-[clamp(3.2rem,5.4vw,5.6rem)] font-semibold leading-[1.04]"
+                style={{ fontFamily: theme.fontEditorial }}
               >
-                {q.prompt}
-              </div>
+                {activeProfile.honorees}
+              </h1>
+              <p
+                className="max-w-2xl text-[clamp(1.35rem,2vw,2rem)] italic opacity-90"
+                style={{ fontFamily: theme.fontEditorial, color: theme.accentColor }}
+              >
+                “Cuatro desafíos. Una celebración. Un campeón.”
+              </p>
 
-              <div className="grid grid-cols-2 gap-4">
-                {q.options.map((opt, i) => {
-                  const isCorrect = i === q.correctIndex;
-                  const countChose = answers.filter((a) => a?.selectedIndex === i).length;
-                  const showResult = state.triviaCursor.phase === 'reveal';
-
-                  return (
-                    <div
-                      key={i}
-                      className="rounded-2xl px-6 py-4 text-xl font-semibold"
-                      style={{
-                        background: showResult
-                          ? isCorrect ? '#10B981' : 'rgba(255,255,255,0.05)'
-                          : theme.surfaceColor,
-                        border: `2px solid ${showResult && isCorrect ? '#10B981' : theme.accentColor + '30'}`,
-                        opacity: showResult && !isCorrect ? 0.5 : 1,
-                      }}
-                    >
-                      <span className="mr-3 opacity-60">{String.fromCharCode(65 + i)}.</span>
-                      {opt}
-                      {showResult && (
-                        <div className="text-sm mt-1 opacity-70">
-                          {countChose} respuesta{countChose !== 1 ? 's' : ''}
-                          {isCorrect && ' ✓ CORRECTA'}
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* ── DILEMMA ── */}
-        {scene === 'dilemma' && (() => {
-          const item = config.dilemma.items[state.dilemmaCursor.dilemmaIndex];
-          if (!item) return null;
-          const votes = participants.flatMap((p) => p.dilemmaVotes.filter((v) => v.dilemmaId === item.id));
-          const votesA = votes.filter((v) => v.selectedIndex === 0).length;
-          const votesB = votes.filter((v) => v.selectedIndex === 1).length;
-          const total = votes.length;
-          const showPct = state.dilemmaCursor.phase === 'percentages' || state.dilemmaCursor.phase === 'reveal';
-          const showWinner = state.dilemmaCursor.phase === 'reveal';
-
-          return (
-            <div className="h-full flex flex-col p-10 gap-6">
-              <div className="text-sm tracking-widest uppercase opacity-60">
-                JUEGO 02 · EL GRAN DILEMA · {state.dilemmaCursor.dilemmaIndex + 1}/{config.dilemma.items.length}
-              </div>
-
-              <h2 className="text-4xl font-bold" style={{ fontFamily: theme.fontHeading }}>
-                {item.prompt}
-              </h2>
-
-              <div className="flex-1 grid grid-cols-2 gap-6">
-                {[
-                  { label: item.optionALabel, photo: item.optionAPhotoUrl, idx: 0, votes: votesA, color: '#6366F1' },
-                  { label: item.optionBLabel, photo: item.optionBPhotoUrl, idx: 1, votes: votesB, color: '#EC4899' },
-                ].map(({ label, photo, idx, votes: v, color }) => {
-                  const isOfficial = idx === item.officialIndex;
-                  const pct = total > 0 ? Math.round((v / total) * 100) : 0;
-                  return (
-                    <div
-                      key={idx}
-                      className="rounded-2xl overflow-hidden flex flex-col"
-                      style={{
-                        border: `3px solid ${showWinner && isOfficial ? '#10B981' : color + '40'}`,
-                        background: theme.surfaceColor,
-                      }}
-                    >
-                      {photo && (
-                        <img src={photo} alt={label} className="w-full h-40 object-cover" />
-                      )}
-                      <div className="flex-1 p-6 flex flex-col justify-between">
-                        <div className="text-2xl font-bold" style={{ fontFamily: theme.fontHeading }}>
-                          {label}
-                        </div>
-                        {showPct && (
-                          <div>
-                            <div className="text-5xl font-bold mb-2" style={{ color }}>
-                              {pct}%
-                            </div>
-                            <AnimatedBar value={v} max={total} color={color} />
-                            <div className="text-sm mt-1 opacity-60">{v} votos</div>
-                          </div>
-                        )}
-                        {showWinner && isOfficial && (
-                          <div className="text-sm font-semibold" style={{ color: '#10B981' }}>
-                            ✓ RESPUESTA OFICIAL · {item.explanation}
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* ── FOUR MOMENTS ── */}
-        {scene === 'four_moments' && (() => {
-          const approvedPhotos = participants.flatMap((p) =>
-            Object.values(p.moments)
-              .filter((m) => m?.validationStatus === 'approved')
-              .map((m) => ({ ...m, name: p.displayName })),
-          );
-
-          return (
-            <div className="h-full flex flex-col p-10 gap-6">
-              <div className="text-sm tracking-widest uppercase opacity-60">
-                JUEGO 03 · CUATRO MOMENTOS
-              </div>
-              <div className="text-3xl font-bold" style={{ fontFamily: theme.fontHeading }}>
-                📸 Galería de momentos en vivo
-              </div>
-              {approvedPhotos.length === 0 ? (
-                <div className="flex-1 flex items-center justify-center opacity-30 text-2xl">
-                  Esperando fotografías de los invitados…
-                </div>
-              ) : (
-                <div className="flex-1 grid grid-cols-3 gap-4 overflow-hidden">
-                  {approvedPhotos.slice(-6).map((m, i) => (
-                    <div key={i} className="relative rounded-2xl overflow-hidden aspect-square">
-                      <img src={m?.previewDataUrl} alt="" className="w-full h-full object-cover" />
-                      <div className="absolute bottom-0 left-0 right-0 px-3 py-2 text-xs font-semibold"
-                        style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.7), transparent)', color: '#fff' }}>
-                        {m?.missionKey} · {(m as never as { name: string }).name}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <div className="flex justify-between text-sm opacity-60">
-                <span>{approvedPhotos.length} foto{approvedPhotos.length !== 1 ? 's' : ''} aprobada{approvedPhotos.length !== 1 ? 's' : ''}</span>
-                {state.horaLocaActive && <span style={{ color: '#EC4899' }}>🎊 HORA LOCA ACTIVA</span>}
-              </div>
-            </div>
-          );
-        })()}
-
-        {/* ── SECRET MESSAGE ── */}
-        {scene === 'secret_message' && (
-          <div className="h-full flex flex-col items-center justify-center p-10 gap-8">
-            <div className="text-sm tracking-widest uppercase opacity-60">JUEGO 04 · EL MENSAJE SECRETO</div>
-
-            {state.secretMessagePhase === 'idle' && (
-              <div className="text-center opacity-50">
-                <div className="text-7xl mb-6">🔐</div>
-                <div className="text-3xl font-semibold">El gran secreto está por desvelarse…</div>
-              </div>
-            )}
-
-            {state.secretMessagePhase === 'open' && (
-              <div className="text-center">
-                <div className="text-7xl mb-6 animate-bounce">🧩</div>
-                <div className="text-3xl font-semibold mb-4">Los invitados están descifrando el mensaje</div>
-                <div
-                  className="inline-flex flex-wrap gap-2 justify-center max-w-2xl"
-                >
-                  {config.secretMessage.phrase.split(' ').map((word, i) => (
-                    <div
-                      key={i}
-                      className="px-4 py-2 rounded-xl text-xl font-bold"
-                      style={{ background: theme.surfaceColor, border: `1px solid ${theme.accentColor}30` }}
-                    >
-                      {'░'.repeat(word.length)}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            {state.secretMessagePhase === 'revealed' && (
-              <div className="text-center">
-                <div className="text-7xl mb-6">✉️</div>
-                <div className="text-2xl opacity-60 mb-4">El mensaje es:</div>
-                <div
-                  className="text-5xl font-bold mb-6 leading-tight"
-                  style={{ fontFamily: theme.fontHeading, color: theme.accentColor }}
-                >
-                  "{config.secretMessage.phrase}"
-                </div>
-                <div className="text-xl opacity-60">— {config.secretMessage.signature}</div>
-
-                <div className="mt-8 flex flex-wrap gap-3 justify-center">
-                  {participants.filter((p) => p.secretMessageAttempt?.isSolved).map((p) => (
-                    <div
-                      key={p.id}
-                      className="px-4 py-2 rounded-xl text-sm font-semibold"
-                      style={{ background: '#10B98130', border: '1px solid #10B981', color: '#10B981' }}
-                    >
-                      ✓ {p.displayName}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* ── LEADERBOARD ── */}
-        {scene === 'leaderboard' && (
-          <div className="h-full p-10">
-            <div className="text-sm tracking-widest uppercase opacity-60 mb-4">CLASIFICACIÓN GENERAL</div>
-            <div className="grid grid-cols-2 gap-6 h-full">
-              {/* Top 10 left */}
-              <div className="space-y-2 overflow-y-auto">
-                {participants.slice(0, 10).map((p, i) => (
+              <div className="grid max-w-2xl grid-cols-4 gap-3 pt-4">
+                {PLAY_V2_OFFICIAL_ORDER.map((gk) => (
                   <div
-                    key={p.id}
-                    className="rounded-xl px-5 py-3 flex items-center gap-4"
+                    key={gk}
+                    className="rounded-2xl px-4 py-3.5"
                     style={{
-                      background: i < 3 ? `${theme.accentColor}20` : theme.surfaceColor,
-                      border: `1px solid ${i < 3 ? theme.accentColor + '50' : theme.accentColor + '15'}`,
+                      backgroundColor: 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${theme.stageBorder}`,
                     }}
                   >
-                    <div className="text-2xl w-10 text-center shrink-0">
-                      {['🥇', '🥈', '🥉'][i] ?? (i + 1)}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-bold text-lg truncate">{p.displayName}</div>
-                      <div className="text-xs opacity-50 font-mono">{p.deviceCode} · {p.tableName}</div>
-                    </div>
-                    <div className="text-2xl font-bold shrink-0" style={{ color: theme.accentColor }}>
-                      {p.totalPoints.toLocaleString()}
-                    </div>
+                    <p
+                      className="text-xs font-bold tracking-[0.22em]"
+                      style={{
+                        fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                        color: theme.accentColor,
+                      }}
+                    >
+                      ACTO {PLAY_V2_GAME_META[gk].roman}
+                    </p>
+                    <p
+                      className="mt-1 text-lg font-medium leading-tight"
+                      style={{ fontFamily: theme.fontEditorial }}
+                    >
+                      {PLAY_V2_GAME_META[gk].title}
+                    </p>
                   </div>
                 ))}
               </div>
+            </div>
 
-              {/* Bar chart right */}
-              <div className="flex flex-col justify-end gap-2 pb-4">
-                <div className="text-sm opacity-60 mb-2">Top 5 — Distribución de puntos</div>
-                {participants.slice(0, 5).map((p, i) => {
-                  const max = participants[0]?.totalPoints ?? 1;
-                  const colors = ['#B99A61', '#6B7280', '#CD7F32', '#6366F1', '#10B981'];
-                  return (
-                    <div key={p.id} className="flex items-center gap-3">
-                      <div className="w-20 text-xs truncate text-right opacity-70">{p.displayName}</div>
-                      <div className="flex-1">
-                        <AnimatedBar value={p.totalPoints} max={max} color={colors[i]} />
-                      </div>
-                      <div className="w-16 text-xs text-right font-mono" style={{ color: colors[i] }}>
-                        {p.totalPoints.toLocaleString()}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+            <div className="col-span-5 flex flex-col items-center text-center">
+              <SignatureQrCode url={joinUrl} size={250} accentColor={theme.accentColor} />
+              <p
+                className="mt-6 text-2xl font-semibold"
+                style={{ fontFamily: theme.fontEditorial }}
+              >
+                Escanea con tu cámara para acreditarte
+              </p>
+              <p className="mt-1 text-sm opacity-70">
+                Conserva tu pase durante toda la noche para competir por el podio oficial
+              </p>
             </div>
           </div>
         )}
 
-        {/* ── TIEBREAK ── */}
-        {scene === 'tiebreak' && state.activeTiebreakDisplay && (() => {
-          const tb = state.activeTiebreakDisplay;
-          const candidates = tb.candidateIds.map((id) => state.participants[id]).filter(Boolean);
-          const winner = state.participants[tb.winnerId];
+        {/* ── 2. BUMPER DE DESBLOQUEO CINEMATOGRÁFICO ── */}
+        {scene === 'game_unlock' && unlockBumperGame && (
+          <div className="play-reveal max-w-4xl text-center">
+            <SignatureMonogramCrest
+              monogram={PLAY_V2_GAME_META[unlockBumperGame].roman}
+              theme={theme}
+              size="xl"
+              onStage={true}
+            />
+            <p
+              className="mt-8 text-base font-bold uppercase tracking-[0.38em]"
+              style={{ color: theme.accentColor }}
+            >
+              {PLAY_V2_GAME_META[unlockBumperGame].code} · Nuevo Desafío Abierto
+            </p>
+            <h2
+              className="mt-3 text-[clamp(3.4rem,6vw,6rem)] font-semibold leading-none"
+              style={{ fontFamily: theme.fontEditorial }}
+            >
+              {PLAY_V2_GAME_META[unlockBumperGame].title}
+            </h2>
+            <SignatureEditorialDivider accentColor={theme.accentColor} className="my-7" />
+            <p className="mx-auto max-w-2xl text-2xl opacity-85">
+              {PLAY_V2_GAME_META[unlockBumperGame].subtitle}
+            </p>
+          </div>
+        )}
 
-          return (
-            <div className="h-full flex flex-col items-center justify-center p-10 gap-8">
-              <div
-                className="text-center max-w-3xl px-8 py-5 rounded-2xl"
-                style={{ background: theme.surfaceColor, border: `2px solid ${theme.accentColor}50` }}
-              >
-                <p className="text-xl opacity-80 italic">{TIEBREAK_ANNOUNCEMENT_TEXT}</p>
-              </div>
+        {/* ── 3. TRIVIA BROADCAST 16:9 ── */}
+        {scene === 'trivia' &&
+          (() => {
+            const qIdx = Math.min(
+              state.triviaCursor.questionIndex,
+              Math.max(0, config.trivia.questions.length - 1),
+            );
+            const q = config.trivia.questions[qIdx];
+            if (!q) return null;
+            const isFinal = qIdx === config.trivia.questions.length - 1;
+            const showAnswer =
+              state.triviaCursor.phase === 'reveal' || state.triviaCursor.phase === 'finished';
 
-              <div className="text-sm tracking-widest uppercase opacity-60">
-                DESEMPATE · POSICIÓN {tb.rank} · {tb.tiedPoints.toLocaleString()} pts
-              </div>
+            const answers = leaderboard
+              .map((p) => p.triviaAnswers.find((a) => a.questionId === q.id))
+              .filter((a): a is NonNullable<typeof a> => Boolean(a));
 
-              {tb.step === 'announced' && (
-                <div className="flex gap-6 flex-wrap justify-center">
-                  {candidates.map((p) => (
-                    <div
-                      key={p!.id}
-                      className="rounded-2xl p-6 text-center w-40"
-                      style={{ background: theme.surfaceColor, border: `2px solid ${theme.accentColor}40` }}
+            return (
+              <div className="play-reveal flex w-full max-w-[84vw] flex-col gap-8">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center gap-4">
+                    <span
+                      className="play-tabular rounded-full px-5 py-2 text-sm font-bold uppercase tracking-[0.24em]"
+                      style={{
+                        backgroundColor: `${theme.accentColor}24`,
+                        color: theme.accentColor,
+                        border: `1px solid ${theme.accentColor}66`,
+                      }}
                     >
-                      <div className="text-5xl font-bold mb-2" style={{ color: theme.accentColor }}>
-                        {p!.displayName.charAt(0).toUpperCase()}
+                      ¿Cuánto me conoces? · Pregunta {qIdx + 1} / {config.trivia.questions.length}
+                    </span>
+                    {isFinal && (
+                      <span
+                        className="rounded-full px-5 py-2 text-sm font-bold uppercase tracking-[0.22em]"
+                        style={{
+                          backgroundColor: theme.accentColor,
+                          color: theme.accentButtonTextColor,
+                        }}
+                      >
+                        Pregunta Final · Puntuación Doble ×2
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="flex items-center gap-6">
+                    <span className="play-tabular text-lg opacity-80">
+                      {answers.length} de {leaderboard.length} respuestas selladas
+                    </span>
+                    <span
+                      className={`play-tabular inline-flex items-center gap-2 rounded-full px-6 py-2.5 text-2xl font-bold ${
+                        state.triviaCursor.phase === 'open' && triviaSecsLeft <= 5 && triviaSecsLeft > 0
+                          ? 'play-urgent text-rose-400'
+                          : ''
+                      }`}
+                      style={{
+                        backgroundColor: 'rgba(255,255,255,0.08)',
+                        border: `1px solid ${theme.stageBorder}`,
+                      }}
+                    >
+                      <Clock className="h-6 w-6" style={{ color: theme.accentColor }} />
+                      {state.triviaCursor.phase === 'open'
+                        ? `${triviaSecsLeft}s`
+                        : showAnswer
+                          ? 'Respuesta Oficial'
+                          : 'Preparados'}
+                    </span>
+                  </div>
+                </div>
+
+                <h2
+                  className="text-center text-[clamp(2.5rem,4.1vw,4.4rem)] font-semibold leading-[1.14]"
+                  style={{ fontFamily: theme.fontEditorial }}
+                >
+                  {q.prompt}
+                </h2>
+
+                <div className="grid grid-cols-2 gap-5 pt-2">
+                  {q.options.map((opt, idx) => {
+                    const isCorrect = idx === q.correctIndex;
+                    const count = answers.filter((a) => a.selectedIndex === idx).length;
+                    const pct = answers.length > 0 ? Math.round((count / answers.length) * 100) : 0;
+
+                    return (
+                      <div
+                        key={idx}
+                        className="relative flex items-center justify-between gap-4 overflow-hidden rounded-3xl px-7 py-6 transition-all duration-500"
+                        style={{
+                          backgroundColor:
+                            showAnswer && isCorrect
+                              ? 'rgba(16, 185, 129, 0.22)'
+                              : 'rgba(255, 255, 255, 0.05)',
+                          border:
+                            showAnswer && isCorrect
+                              ? '2px solid #10B981'
+                              : `1.5px solid ${theme.stageBorder}`,
+                          opacity: showAnswer && !isCorrect ? 0.45 : 1,
+                        }}
+                      >
+                        <div className="flex items-center gap-5 min-w-0">
+                          <span
+                            className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-xl font-bold"
+                            style={{
+                              fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                              backgroundColor:
+                                showAnswer && isCorrect ? '#10B981' : `${theme.accentColor}26`,
+                              color: showAnswer && isCorrect ? '#FFFFFF' : theme.accentColor,
+                              border: `1px solid ${
+                                showAnswer && isCorrect ? '#10B981' : theme.accentColor
+                              }`,
+                            }}
+                          >
+                            {['A', 'B', 'C', 'D'][idx]}
+                          </span>
+                          <span className="text-[clamp(1.3rem,2vw,2rem)] font-medium leading-snug">
+                            {opt}
+                          </span>
+                        </div>
+
+                        {showAnswer && (
+                          <div className="shrink-0 text-right">
+                            <span className="play-tabular text-2xl font-bold">{pct}%</span>
+                            {isCorrect && (
+                              <div className="mt-1 inline-flex items-center gap-1 text-xs font-bold uppercase tracking-widest text-emerald-400">
+                                <CheckCircle2 className="h-4 w-4" />
+                                Correcta
+                              </div>
+                            )}
+                          </div>
+                        )}
                       </div>
-                      <div className="font-semibold truncate">{p!.displayName}</div>
-                      <div className="text-xs opacity-50 mt-1 font-mono">{p!.deviceCode}</div>
-                    </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
+        {/* ── 4. EL GRAN DILEMA BROADCAST 16:9 ── */}
+        {scene === 'dilemma' &&
+          (() => {
+            const idx = Math.min(
+              state.dilemmaCursor.dilemmaIndex,
+              Math.max(0, config.dilemma.items.length - 1),
+            );
+            const item = config.dilemma.items[idx];
+            if (!item) return null;
+
+            const votes = leaderboard
+              .map((p) => p.dilemmaVotes.find((v) => v.dilemmaId === item.id))
+              .filter((v): v is NonNullable<typeof v> => Boolean(v));
+            const countA = votes.filter((v) => v.selectedIndex === 0).length;
+            const pctA = votes.length > 0 ? Math.round((countA / votes.length) * 100) : 50;
+            const pctB = votes.length > 0 ? 100 - pctA : 50;
+
+            const showPct =
+              state.dilemmaCursor.phase === 'percentages' ||
+              state.dilemmaCursor.phase === 'reveal' ||
+              state.dilemmaCursor.phase === 'finished' ||
+              (state.dilemmaCursor.phase === 'voting' && dilemmaSecsLeft === 0);
+            const showVerdict =
+              state.dilemmaCursor.phase === 'reveal' || state.dilemmaCursor.phase === 'finished';
+
+            return (
+              <div className="play-reveal flex w-full max-w-[84vw] flex-col gap-6">
+                <div className="flex items-center justify-between">
+                  <span
+                    className="play-tabular rounded-full px-5 py-2 text-sm font-bold uppercase tracking-[0.24em]"
+                    style={{
+                      backgroundColor: `${theme.accentColor}24`,
+                      color: theme.accentColor,
+                      border: `1px solid ${theme.accentColor}66`,
+                    }}
+                  >
+                    El Gran Dilema · Duelo {idx + 1} de {config.dilemma.items.length}
+                  </span>
+                  <span className="play-tabular text-2xl font-semibold">
+                    {state.dilemmaCursor.phase === 'voting' && dilemmaSecsLeft > 0
+                      ? `${dilemmaSecsLeft}s · ${votes.length} votos recibidos`
+                      : showVerdict
+                        ? 'Veredicto Oficial Revelado'
+                        : `${votes.length} predicciones cerradas`}
+                  </span>
+                </div>
+
+                <h2
+                  className="text-center text-[clamp(2.2rem,3.6vw,3.8rem)] font-semibold leading-tight"
+                  style={{ fontFamily: theme.fontEditorial }}
+                >
+                  {item.prompt}
+                </h2>
+
+                <div className="relative grid h-[48vh] grid-cols-2 gap-8">
+                  <div
+                    className="pointer-events-none absolute left-1/2 top-1/2 z-20 flex h-20 w-20 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full text-xl font-bold tracking-widest shadow-2xl"
+                    style={{
+                      backgroundColor: theme.stageBg,
+                      color: theme.accentColor,
+                      border: `2px solid ${theme.accentColor}`,
+                      fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                    }}
+                  >
+                    VS
+                  </div>
+
+                  {(
+                    [
+                      { i: 0, roman: 'I', label: item.optionALabel, photo: item.optionAPhotoUrl, pct: pctA },
+                      { i: 1, roman: 'II', label: item.optionBLabel, photo: item.optionBPhotoUrl, pct: pctB },
+                    ] as const
+                  ).map((side) => {
+                    const isOfficial = showVerdict && item.officialIndex === side.i;
+                    return (
+                      <div
+                        key={side.i}
+                        className="relative flex flex-col justify-between overflow-hidden rounded-[28px] p-8 transition-all duration-700"
+                        style={{
+                          backgroundColor: 'rgba(255,255,255,0.05)',
+                          border: isOfficial
+                            ? '3px solid #10B981'
+                            : `1.5px solid ${theme.stageBorder}`,
+                          opacity: showVerdict && !isOfficial ? 0.52 : 1,
+                        }}
+                      >
+                        {side.photo && (
+                          <>
+                            <img
+                              src={side.photo}
+                              alt={side.label}
+                              className="absolute inset-0 h-full w-full object-cover"
+                            />
+                            <div
+                              className="absolute inset-0"
+                              style={{
+                                background:
+                                  'linear-gradient(180deg, rgba(8,10,12,0.3) 0%, rgba(8,10,12,0.86) 100%)',
+                              }}
+                            />
+                          </>
+                        )}
+
+                        <div className="relative z-10 flex items-center justify-between">
+                          <span
+                            className="rounded-full px-4 py-1 text-xs font-bold uppercase tracking-[0.24em]"
+                            style={{
+                              backgroundColor: 'rgba(10,12,14,0.7)',
+                              color: theme.accentColor,
+                              border: `1px solid ${theme.accentColor}66`,
+                            }}
+                          >
+                            Opción {side.roman}
+                          </span>
+                          {isOfficial && (
+                            <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500 px-4 py-1.5 text-xs font-bold uppercase tracking-widest text-white">
+                              <CheckCircle2 className="h-4 w-4" />
+                              Respuesta Oficial
+                            </span>
+                          )}
+                        </div>
+
+                        <div className="relative z-10">
+                          <h3
+                            className="text-[clamp(2rem,3vw,3.2rem)] font-semibold leading-tight"
+                            style={{ fontFamily: theme.fontEditorial }}
+                          >
+                            {side.label}
+                          </h3>
+
+                          {showPct && (
+                            <div className="mt-4">
+                              <div className="flex items-baseline justify-between">
+                                <span className="text-sm uppercase tracking-widest opacity-75">
+                                  Votación del salón
+                                </span>
+                                <span
+                                  className="play-tabular text-5xl font-bold"
+                                  style={{ color: isOfficial ? '#34D399' : theme.accentColor }}
+                                >
+                                  {side.pct}%
+                                </span>
+                              </div>
+                              <div className="mt-2 h-3 w-full overflow-hidden rounded-full bg-white/15">
+                                <div
+                                  className="h-full rounded-full transition-all duration-1000"
+                                  style={{
+                                    width: `${side.pct}%`,
+                                    backgroundColor: isOfficial ? '#10B981' : theme.accentColor,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {showVerdict && item.explanation && (
+                  <p
+                    className="text-center text-2xl italic opacity-90"
+                    style={{ fontFamily: theme.fontEditorial, color: theme.accentColor }}
+                  >
+                    “{item.explanation}”
+                  </p>
+                )}
+              </div>
+            );
+          })()}
+
+        {/* ── 5. CUATRO MOMENTOS BROADCAST MOSAIC ── */}
+        {scene === 'four_moments' &&
+          (() => {
+            const approvedPhotos = leaderboard.flatMap((p) =>
+              config.fourMoments.missions
+                .map((m) => {
+                  const sub = p.moments[m.key];
+                  if (!sub || sub.validationStatus !== 'approved') return null;
+                  return {
+                    url: sub.previewDataUrl,
+                    missionTitle: m.title,
+                    guestName: p.displayName,
+                  };
+                })
+                .filter((x): x is NonNullable<typeof x> => Boolean(x)),
+            );
+
+            return (
+              <div className="play-reveal flex w-full max-w-[84vw] flex-col gap-6">
+                <div className="text-center">
+                  <p
+                    className="text-xs font-bold uppercase tracking-[0.34em]"
+                    style={{ color: theme.accentColor }}
+                  >
+                    Capítulo III · Colección Fotográfica en Vivo
+                  </p>
+                  <h2
+                    className="mt-1 text-5xl font-semibold"
+                    style={{ fontFamily: theme.fontEditorial }}
+                  >
+                    Cuatro Momentos de la Celebración
+                  </h2>
+                </div>
+
+                {approvedPhotos.length === 0 ? (
+                  <div className="mx-auto my-8 grid max-w-4xl grid-cols-4 gap-5">
+                    {config.fourMoments.missions.map((m, idx) => {
+                      const locked = m.lockedUntilHoraLoca && !state.horaLocaActive;
+                      return (
+                        <div
+                          key={m.key}
+                          className="flex aspect-[3/4] flex-col justify-between rounded-3xl p-6"
+                          style={{
+                            backgroundColor: 'rgba(255,255,255,0.04)',
+                            border: `1px solid ${locked ? 'rgba(255,255,255,0.12)' : theme.stageBorder}`,
+                          }}
+                        >
+                          <span
+                            className="text-sm font-bold tracking-widest"
+                            style={{
+                              fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                              color: theme.accentColor,
+                            }}
+                          >
+                            {['I', 'II', 'III', 'IV'][idx]}
+                          </span>
+                          <div>
+                            {locked && <Lock className="mb-2 h-5 w-5 opacity-60" />}
+                            <h3
+                              className="text-2xl font-semibold leading-tight"
+                              style={{ fontFamily: theme.fontEditorial }}
+                            >
+                              {m.title}
+                            </h3>
+                            <p className="mt-2 text-xs opacity-70">{m.description}</p>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="grid h-[54vh] grid-cols-4 gap-5">
+                    {approvedPhotos.slice(-8).map((ph, idx) => (
+                      <div
+                        key={idx}
+                        className="relative overflow-hidden rounded-3xl p-2.5"
+                        style={{
+                          backgroundColor: 'rgba(255,255,255,0.06)',
+                          border: `1px solid ${theme.stageBorder}`,
+                        }}
+                      >
+                        <img
+                          src={ph.url}
+                          alt={ph.missionTitle}
+                          className="h-full w-full rounded-2xl object-cover"
+                        />
+                        <div
+                          className="absolute inset-x-2.5 bottom-2.5 rounded-b-2xl px-4 py-3"
+                          style={{
+                            background:
+                              'linear-gradient(180deg, transparent, rgba(8,10,12,0.88))',
+                          }}
+                        >
+                          <p
+                            className="text-lg font-semibold leading-tight"
+                            style={{ fontFamily: theme.fontEditorial }}
+                          >
+                            {ph.guestName}
+                          </p>
+                          <p className="text-xs opacity-75" style={{ color: theme.accentColor }}>
+                            {ph.missionTitle}
+                          </p>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
+
+        {/* ── 6. EL MENSAJE SECRETO BROADCAST ── */}
+        {scene === 'secret_message' && (
+          <div className="play-reveal max-w-4xl text-center">
+            {state.secretMessagePhase === 'revealed' ? (
+              <div className="play-letter-unfold">
+                <SignatureMonogramCrest
+                  monogram={theme.monogram}
+                  theme={theme}
+                  size="lg"
+                  onStage={true}
+                />
+                <p
+                  className="mt-6 text-xs font-bold uppercase tracking-[0.36em]"
+                  style={{ color: theme.accentColor }}
+                >
+                  Dedicatoria Oficial de los Anfitriones
+                </p>
+                <SignatureEditorialDivider accentColor={theme.accentColor} className="my-7" />
+                <blockquote
+                  className="text-[clamp(2.8rem,4.8vw,5rem)] italic leading-[1.2]"
+                  style={{ fontFamily: theme.fontEditorial }}
+                >
+                  “{config.secretMessage.phrase}”
+                </blockquote>
+                <SignatureEditorialDivider accentColor={theme.accentColor} className="my-7" />
+                <p
+                  className="text-xl font-semibold tracking-[0.22em]"
+                  style={{
+                    fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                    color: theme.accentColor,
+                  }}
+                >
+                  {config.secretMessage.signature}
+                </p>
+              </div>
+            ) : (
+              <div>
+                <Sparkles className="mx-auto h-12 w-12" style={{ color: theme.accentColor }} />
+                <p
+                  className="mt-5 text-sm font-bold uppercase tracking-[0.34em]"
+                  style={{ color: theme.accentColor }}
+                >
+                  Capítulo IV · El Mensaje Secreto
+                </p>
+                <h2
+                  className="mt-3 text-[clamp(2.8rem,4.5vw,4.5rem)] font-semibold"
+                  style={{ fontFamily: theme.fontEditorial }}
+                >
+                  Descifra la carta dedicada desde tu teléfono
+                </h2>
+                <div className="mt-10 flex flex-wrap justify-center gap-3">
+                  {config.secretMessage.phrase.split(/\s+/).map((w, i) => (
+                    <span
+                      key={i}
+                      className="rounded-2xl px-6 py-4 text-2xl tracking-[0.3em]"
+                      style={{
+                        backgroundColor: 'rgba(255,255,255,0.06)',
+                        border: `1px solid ${theme.stageBorder}`,
+                        color: theme.accentColor,
+                      }}
+                    >
+                      {'•'.repeat(Math.min(7, Math.max(3, w.length)))}
+                    </span>
                   ))}
                 </div>
-              )}
+                <p className="mt-8 text-lg opacity-75">
+                  {leaderboard.filter((p) => p.secretMessageAttempt?.isSolved).length} invitado(s) ya han descifrado la dedicatoria
+                </p>
+              </div>
+            )}
+          </div>
+        )}
 
-              {tb.step === 'spotlight' && (
-                <div className="text-center">
-                  <div className="text-6xl mb-4" style={{ animation: 'spin 1s linear infinite' }}>🎲</div>
-                  <div className="text-2xl font-semibold">Sorteando al ganador…</div>
-                </div>
-              )}
-
-              {tb.step === 'resolved' && winner && (
-                <div className="text-center">
-                  <div className="text-8xl mb-4">🏆</div>
-                  <div className="text-6xl font-bold mb-2" style={{ fontFamily: theme.fontHeading, color: theme.accentColor }}>
-                    {winner.displayName}
-                  </div>
-                  <div className="text-xl opacity-70">Ganador del desempate por sorteo criptográfico</div>
-                  <div className="text-sm mt-2 opacity-50 font-mono">Web Crypto API · No Math.random</div>
-                </div>
-              )}
+        {/* ── 7. CLASIFICACIÓN COMPETITIVA BROADCAST ── */}
+        {scene === 'leaderboard' && (
+          <div className="play-reveal w-full max-w-[78vw]">
+            <div className="mb-8 text-center">
+              <p
+                className="text-xs font-bold uppercase tracking-[0.34em]"
+                style={{ color: theme.accentColor }}
+              >
+                Tabla de Honor en Tiempo Real
+              </p>
+              <h2
+                className="mt-1 text-5xl font-semibold"
+                style={{ fontFamily: theme.fontEditorial }}
+              >
+                Clasificación General de la Velada
+              </h2>
             </div>
-          );
-        })()}
 
-        {/* ── PODIUM ── */}
-        {scene === 'podium' && (
-          <div className="h-full flex flex-col items-center justify-end p-10 gap-6">
-            <div className="text-sm tracking-widest uppercase opacity-60">🏆 PODIO OFICIAL</div>
-            <div className="flex items-end gap-6 justify-center w-full max-w-3xl">
-              {/* 2nd */}
-              {participants[1] && (
-                <div className="flex flex-col items-center gap-3 flex-1">
-                  <div className="text-5xl">🥈</div>
-                  <div className="font-bold text-xl truncate max-w-full text-center">{participants[1].displayName}</div>
-                  <div className="text-sm opacity-60">{participants[1].totalPoints.toLocaleString()} pts</div>
-                  {config.prizes.find(p => p.rank === 2) && (
-                    <div className="text-xs text-center opacity-70 px-2">{config.prizes.find(p => p.rank === 2)!.prizeTitle}</div>
-                  )}
+            <div className="grid grid-cols-2 gap-4">
+              {leaderboard.slice(0, 8).map((p, idx) => {
+                const rank = idx + 1;
+                const prog = getParticipantGameProgress(p, config);
+                return (
                   <div
-                    className="w-full rounded-t-xl"
-                    style={{ height: 120, background: `linear-gradient(to top, #9CA3AF, #6B7280)` }}
-                  />
-                </div>
-              )}
-              {/* 1st */}
-              {participants[0] && (
-                <div className="flex flex-col items-center gap-3 flex-1">
-                  <div className="text-6xl">🥇</div>
-                  <div className="font-bold text-2xl truncate max-w-full text-center" style={{ color: theme.accentColor }}>
-                    {participants[0].displayName}
-                  </div>
-                  <div className="font-semibold opacity-70">{participants[0].totalPoints.toLocaleString()} pts</div>
-                  {config.prizes.find(p => p.rank === 1) && (
-                    <div className="text-sm text-center font-semibold" style={{ color: theme.accentColor }}>
-                      {config.prizes.find(p => p.rank === 1)!.prizeTitle}
+                    key={p.id}
+                    className="flex items-center justify-between gap-4 rounded-3xl px-6 py-4"
+                    style={{
+                      backgroundColor:
+                        rank <= 3 ? `${theme.accentColor}1A` : 'rgba(255,255,255,0.04)',
+                      border: `1px solid ${rank <= 3 ? theme.accentColor : theme.stageBorder}`,
+                    }}
+                  >
+                    <div className="flex items-center gap-4 min-w-0">
+                      {rank <= 3 && p.totalPoints > 0 ? (
+                        <SignaturePodiumMedallion rank={rank as 1 | 2 | 3} size="sm" />
+                      ) : (
+                        <span className="play-tabular flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-sm font-bold">
+                          {rank}
+                        </span>
+                      )}
+                      <div className="min-w-0">
+                        <div className="flex items-center gap-2">
+                          <p
+                            className="truncate text-2xl font-semibold"
+                            style={{ fontFamily: theme.fontEditorial }}
+                          >
+                            {p.displayName}
+                          </p>
+                          {prog.eligibleForPodium && (
+                            <Crown className="h-4 w-4 shrink-0" style={{ color: theme.accentColor }} />
+                          )}
+                        </div>
+                        <p className="text-xs opacity-65">
+                          {p.tableName} · <span className="font-mono">{p.deviceCode}</span>
+                        </p>
+                      </div>
                     </div>
-                  )}
-                  <div
-                    className="w-full rounded-t-xl"
-                    style={{ height: 180, background: `linear-gradient(to top, ${theme.accentColor}, ${theme.accentColor}99)` }}
-                  />
-                </div>
-              )}
-              {/* 3rd */}
-              {participants[2] && (
-                <div className="flex flex-col items-center gap-3 flex-1">
-                  <div className="text-5xl">🥉</div>
-                  <div className="font-bold text-xl truncate max-w-full text-center">{participants[2].displayName}</div>
-                  <div className="text-sm opacity-60">{participants[2].totalPoints.toLocaleString()} pts</div>
-                  {config.prizes.find(p => p.rank === 3) && (
-                    <div className="text-xs text-center opacity-70 px-2">{config.prizes.find(p => p.rank === 3)!.prizeTitle}</div>
-                  )}
-                  <div
-                    className="w-full rounded-t-xl"
-                    style={{ height: 80, background: `linear-gradient(to top, #CD7F32, #A0522D)` }}
-                  />
-                </div>
-              )}
+
+                    <span
+                      className="play-tabular text-3xl font-bold"
+                      style={{ color: theme.accentColor }}
+                    >
+                      {p.totalPoints.toLocaleString('es-CO')}
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
         )}
-      </div>
 
-      {/* Bottom bar */}
-      <div
-        className="shrink-0 flex items-center justify-between px-10 py-3 text-xs opacity-50"
-        style={{ borderTop: `1px solid ${theme.accentColor}20` }}
-      >
-        <span>Aurevia Play V2 · Demo Local</span>
-        <span className="font-mono">{demoPlayUrl}</span>
-        <span>
+        {/* ── 8. CEREMONIA DE DESEMPATE BROADCAST ── */}
+        {scene === 'tiebreak' &&
+          state.activeTiebreakDisplay &&
+          (() => {
+            const tb = state.activeTiebreakDisplay;
+            return (
+              <div className="play-reveal max-w-5xl text-center">
+                <p
+                  className="text-sm font-bold uppercase tracking-[0.36em]"
+                  style={{ color: theme.accentColor }}
+                >
+                  Desempate Oficial · {tb.rank}° Puesto ·{' '}
+                  <span className="play-tabular">{tb.tiedPoints.toLocaleString('es-CO')} pts</span>
+                </p>
+
+                <p
+                  className="mx-auto mt-5 max-w-4xl text-[clamp(1.5rem,2.4vw,2.4rem)] leading-relaxed"
+                  style={{ fontFamily: theme.fontEditorial }}
+                >
+                  {TIEBREAK_ANNOUNCEMENT_TEXT}
+                </p>
+
+                <SignatureEditorialDivider accentColor={theme.accentColor} className="my-7" />
+
+                <div className="mt-6 flex flex-wrap justify-center gap-6">
+                  {tb.candidateIds.map((cid, idx) => {
+                    const cand = state.participants[cid];
+                    if (!cand) return null;
+                    const isWinner = tb.step === 'resolved' && tb.winnerId === cid;
+                    const isLit = tb.step !== 'resolved' && tiebreakCursor === idx;
+
+                    return (
+                      <div
+                        key={cid}
+                        className="min-w-[260px] rounded-3xl px-8 py-6 transition-all duration-200"
+                        style={{
+                          backgroundColor: isWinner
+                            ? 'rgba(16,185,129,0.24)'
+                            : isLit
+                              ? `${theme.accentColor}30`
+                              : 'rgba(255,255,255,0.05)',
+                          border: isWinner
+                            ? '2.5px solid #10B981'
+                            : isLit
+                              ? `2px solid ${theme.accentColor}`
+                              : `1px solid ${theme.stageBorder}`,
+                          transform: isWinner ? 'scale(1.08)' : isLit ? 'scale(1.03)' : 'scale(1)',
+                        }}
+                      >
+                        <p
+                          className="text-3xl font-semibold"
+                          style={{ fontFamily: theme.fontEditorial }}
+                        >
+                          {cand.displayName}
+                        </p>
+                        <p className="mt-1 font-mono text-sm opacity-80">{cand.deviceCode}</p>
+                        <p className="mt-1 text-xs opacity-60">{cand.tableName}</p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
+        {/* ── 9. GRAN FINAL — PODIO TEATRAL SINCRONIZADO (3° -> 2° -> 1°) ── */}
+        {scene === 'podium' && (
+          <div className="play-reveal flex w-full max-w-[82vw] flex-col items-center">
+            <p
+              className="text-sm font-bold uppercase tracking-[0.38em]"
+              style={{ color: theme.accentColor }}
+            >
+              Gran Ceremonia de Premiación
+            </p>
+            <h2
+              className="mt-1 text-[clamp(2.8rem,4.4vw,4.5rem)] font-semibold"
+              style={{ fontFamily: theme.fontEditorial }}
+            >
+              Podio Oficial · {activeProfile.eventTitle}
+            </h2>
+
+            {podiumEvaluation.podium.length === 0 ? (
+              <p className="mt-12 text-2xl opacity-75">
+                Aún no se registran participantes elegibles con los cuatro desafíos completados.
+              </p>
+            ) : (
+              <div className="mt-10 grid w-full grid-cols-3 items-end gap-8">
+                {/* 2° PUESTO (Izquierda) */}
+                <div
+                  className="flex flex-col items-center text-center transition-all duration-700"
+                  style={{
+                    opacity: podiumSecond ? (podiumRevealStep >= 2 ? 1 : 0.06) : 0,
+                    transform: podiumRevealStep >= 2 ? 'translateY(0)' : 'translateY(24px)',
+                  }}
+                >
+                  {podiumSecond && (
+                    <>
+                      <SignaturePodiumMedallion rank={2} size="md" />
+                      <h3
+                        className="mt-3 text-3xl font-semibold"
+                        style={{ fontFamily: theme.fontEditorial }}
+                      >
+                        {podiumSecond.participant.displayName}
+                      </h3>
+                      <p className="font-mono text-xs opacity-70">
+                        {podiumSecond.participant.deviceCode} · {podiumSecond.participant.tableName}
+                      </p>
+                      <p className="play-tabular mt-2 text-2xl font-bold text-slate-200">
+                        {podiumSecond.participant.totalPoints.toLocaleString('es-CO')} pts
+                      </p>
+                      <p className="mt-1 text-sm opacity-80">{podiumSecond.prizeTitle}</p>
+                      <div
+                        className="mt-5 flex h-[16vh] w-full items-center justify-center rounded-t-3xl"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, rgba(220,225,231,0.22), rgba(220,225,231,0.04))',
+                          borderTop: '2px solid #DCE1E7',
+                        }}
+                      >
+                        <span
+                          className="text-3xl font-semibold tracking-widest text-slate-200"
+                          style={{ fontFamily: `"${theme.fontHeading}", Georgia, serif` }}
+                        >
+                          II
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* 1° CAMPEÓN (Centro Elevado Protagonista) */}
+                <div
+                  className="flex flex-col items-center text-center transition-all duration-1000"
+                  style={{
+                    opacity: podiumFirst ? (podiumRevealStep >= 3 ? 1 : 0.06) : 0,
+                    transform:
+                      podiumRevealStep >= 3 ? 'translateY(0) scale(1)' : 'translateY(30px) scale(0.96)',
+                  }}
+                >
+                  {podiumFirst && (
+                    <>
+                      <SignaturePodiumMedallion rank={1} size="lg" />
+                      <p
+                        className="mt-3 text-xs font-bold uppercase tracking-[0.3em]"
+                        style={{ color: theme.accentColor }}
+                      >
+                        Gran Campeón
+                      </p>
+                      <h3
+                        className="mt-1 text-5xl font-semibold leading-tight"
+                        style={{ fontFamily: theme.fontEditorial }}
+                      >
+                        {podiumFirst.participant.displayName}
+                      </h3>
+                      <p className="mt-1 font-mono text-sm opacity-80">
+                        {podiumFirst.participant.deviceCode} · {podiumFirst.participant.tableName}
+                      </p>
+                      <p
+                        className="play-tabular mt-2 text-3xl font-bold"
+                        style={{ color: theme.accentColor }}
+                      >
+                        {podiumFirst.participant.totalPoints.toLocaleString('es-CO')} pts
+                      </p>
+                      <p
+                        className="mt-1.5 rounded-full px-4 py-1 text-sm font-semibold"
+                        style={{
+                          backgroundColor: `${theme.accentColor}26`,
+                          color: theme.accentColor,
+                        }}
+                      >
+                        {podiumFirst.prizeTitle}
+                      </p>
+                      {podiumFirst.wonByTiebreak && (
+                        <p className="mt-1 text-xs opacity-80" style={{ color: theme.accentColor }}>
+                          Ganador por sorteo oficial de desempate
+                        </p>
+                      )}
+                      <div
+                        className="mt-5 flex h-[24vh] w-full items-center justify-center rounded-t-3xl"
+                        style={{
+                          background: `linear-gradient(180deg, ${theme.accentColor}40, ${theme.accentColor}08)`,
+                          borderTop: `3px solid ${theme.accentColor}`,
+                          boxShadow: `0 -12px 40px ${theme.stageSpotlight}`,
+                        }}
+                      >
+                        <span
+                          className="text-5xl font-semibold tracking-widest"
+                          style={{
+                            fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                            color: theme.accentColor,
+                          }}
+                        >
+                          I
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+
+                {/* 3° PUESTO (Derecha) */}
+                <div
+                  className="flex flex-col items-center text-center transition-all duration-700"
+                  style={{
+                    opacity: podiumThird ? (podiumRevealStep >= 1 ? 1 : 0.06) : 0,
+                    transform: podiumRevealStep >= 1 ? 'translateY(0)' : 'translateY(24px)',
+                  }}
+                >
+                  {podiumThird && (
+                    <>
+                      <SignaturePodiumMedallion rank={3} size="md" />
+                      <h3
+                        className="mt-3 text-3xl font-semibold"
+                        style={{ fontFamily: theme.fontEditorial }}
+                      >
+                        {podiumThird.participant.displayName}
+                      </h3>
+                      <p className="font-mono text-xs opacity-70">
+                        {podiumThird.participant.deviceCode} · {podiumThird.participant.tableName}
+                      </p>
+                      <p className="play-tabular mt-2 text-2xl font-bold text-amber-200">
+                        {podiumThird.participant.totalPoints.toLocaleString('es-CO')} pts
+                      </p>
+                      <p className="mt-1 text-sm opacity-80">{podiumThird.prizeTitle}</p>
+                      <div
+                        className="mt-5 flex h-[11vh] w-full items-center justify-center rounded-t-3xl"
+                        style={{
+                          background:
+                            'linear-gradient(180deg, rgba(217,167,130,0.22), rgba(217,167,130,0.04))',
+                          borderTop: '2px solid #D9A782',
+                        }}
+                      >
+                        <span
+                          className="text-2xl font-semibold tracking-widest text-amber-200"
+                          style={{ fontFamily: `"${theme.fontHeading}", Georgia, serif` }}
+                        >
+                          III
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </main>
+
+      {/* PIE DE EMISIÓN DISCRETO */}
+      <footer className="relative z-10 flex items-center justify-between text-xs uppercase tracking-[0.26em] opacity-55">
+        <span>{activeProfile.eventDateLabel}</span>
+        <span>Aurevia Signature Entertainment</span>
+        <span className="play-tabular">
           {new Date().toLocaleTimeString('es-CO', { hour: '2-digit', minute: '2-digit' })}
         </span>
-      </div>
+      </footer>
     </div>
   );
 }
