@@ -74,23 +74,7 @@ export function UniversalInvitationRenderer({
   onExploreGallery,
   onUploadPhoto,
 }: UniversalInvitationRendererProps) {
-  if (config.templateId === 'xv_glam') {
-    return (
-      <XvGlamInvitationView
-        config={config}
-        signedUrls={signedUrls}
-        slug={slug}
-        guestToken={guestToken}
-        guestContext={guestContext}
-        tokenError={tokenError}
-        onRsvpUpdated={onRsvpUpdated}
-        isDraftPreview={isDraftPreview}
-        forceShowIntro={forceShowIntro}
-        onIntroDismissed={onIntroDismissed}
-      />
-    );
-  }
-
+  const isXvGlam = config.templateId === 'xv_glam';
   const motion = config.motion;
   const audio = config.audio;
   const introType = motion?.introType ?? 'none';
@@ -136,19 +120,38 @@ export function UniversalInvitationRenderer({
   };
 
   useEffect(() => {
+    if (isXvGlam) return;
     if (forceShowIntro && introType !== 'none') {
       setIntroVisible(true);
     }
-  }, [forceShowIntro, introType]);
+  }, [isXvGlam, forceShowIntro, introType]);
 
   // Suscribirse al AudioManager centralizado y limpiar al salir del evento
   useEffect(() => {
+    if (isXvGlam) return;
     const unsub = audioManager.subscribe((st) => setAudioPlaying(st.isPlaying));
     return () => {
       unsub();
       audioManager.stopImmediate();
     };
-  }, [slug]);
+  }, [isXvGlam, slug]);
+
+  if (isXvGlam) {
+    return (
+      <XvGlamInvitationView
+        config={config}
+        signedUrls={signedUrls}
+        slug={slug}
+        guestToken={guestToken}
+        guestContext={guestContext}
+        tokenError={tokenError}
+        onRsvpUpdated={onRsvpUpdated}
+        isDraftPreview={isDraftPreview}
+        forceShowIntro={forceShowIntro}
+        onIntroDismissed={onIntroDismissed}
+      />
+    );
+  }
 
   const resolvedAudioSrc = audio?.customTrackPath
     ? signedUrls[audio.customTrackPath]

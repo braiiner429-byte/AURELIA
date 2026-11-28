@@ -100,6 +100,55 @@ export function PublicEventGatePage({
     void runValidation();
   }, [slug, tokenParam]);
 
+  const invitationConfig = payload
+    ? resolveInvitationConfig(payload, payload.published_config)
+    : null;
+  const eventId = payload?.event_id ?? null;
+  const accessGranted = Boolean(payload?.access_granted);
+  const photoLiveAllowed = Boolean(
+    payload &&
+      invitationConfig &&
+      payload.enabled_modules?.gallery !== false &&
+      invitationConfig.photoLive?.enabled !== false,
+  );
+
+  const galleryQuery = useQuery({
+    queryKey: ['public-gallery', slug],
+    queryFn: () => listApprovedGalleryMedia({ slug: slug!, limit: 9, offset: 0 }),
+    enabled: Boolean(slug && accessGranted && photoLiveAllowed),
+  });
+
+  const framesQuery = useQuery({
+    queryKey: ['public-photo-frames', eventId],
+    queryFn: () => listEventPhotoFrames(eventId!),
+    enabled: Boolean(eventId && accessGranted && photoLiveAllowed),
+  });
+
+  useEffect(() => {
+    if (!eventId || !slug || !accessGranted || !photoLiveAllowed) return;
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      .channel(`public-invitation-gallery-${eventId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'media', filter: `event_id=eq.${eventId}` },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ['public-gallery', slug] });
+        },
+      )
+      .subscribe();
+
+    const handleOnline = () => {
+      void queryClient.invalidateQueries({ queryKey: ['public-gallery', slug] });
+    };
+    window.addEventListener('online', handleOnline);
+
+    return () => {
+      window.removeEventListener('online', handleOnline);
+      void supabase.removeChannel(channel);
+    };
+  }, [eventId, slug, accessGranted, photoLiveAllowed, queryClient]);
+
   function handlePinSubmit(e: FormEvent) {
     e.preventDefault();
     void runValidation(pin);
@@ -166,55 +215,13 @@ export function PublicEventGatePage({
     );
   }
 
-  const invitationConfig = resolveInvitationConfig(payload, payload.published_config);
-  const eventId = payload.event_id;
-  const photoLiveAllowed = Boolean(
-    payload.enabled_modules?.gallery !== false && invitationConfig.photoLive?.enabled !== false,
-  );
-
-  const galleryQuery = useQuery({
-    queryKey: ['public-gallery', slug],
-    queryFn: () => listApprovedGalleryMedia({ slug: slug!, limit: 9, offset: 0 }),
-    enabled: Boolean(slug && payload.access_granted && photoLiveAllowed),
-  });
-
-  const framesQuery = useQuery({
-    queryKey: ['public-photo-frames', eventId],
-    queryFn: () => listEventPhotoFrames(eventId),
-    enabled: Boolean(eventId && payload.access_granted && photoLiveAllowed),
-  });
-
-  useEffect(() => {
-    if (!eventId || !slug || !payload.access_granted || !photoLiveAllowed) return;
-    const supabase = getSupabaseClient();
-    const channel = supabase
-      .channel(`public-invitation-gallery-${eventId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'media', filter: `event_id=eq.${eventId}` },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ['public-gallery', slug] });
-        },
-      )
-      .subscribe();
-
-    const handleOnline = () => {
-      void queryClient.invalidateQueries({ queryKey: ['public-gallery', slug] });
-    };
-    window.addEventListener('online', handleOnline);
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      void supabase.removeChannel(channel);
-    };
-  }, [eventId, slug, payload.access_granted, photoLiveAllowed, queryClient]);
-
+  const safeConfig = invitationConfig!;
   const effectiveConfig =
     framesQuery.data && framesQuery.data.length > 0
       ? {
-          ...invitationConfig,
+          ...safeConfig,
           photoLive: {
-            ...(invitationConfig.photoLive ?? {
+            ...(safeConfig.photoLive ?? {
               enabled: true,
               availability: 'always' as const,
               maxResolutionPx: 1920,
@@ -225,7 +232,7 @@ export function PublicEventGatePage({
             frames: framesQuery.data,
           },
         }
-      : invitationConfig;
+      : safeConfig;
 
   const liveGalleryPhotos = (galleryQuery.data?.items ?? [])
     .filter((item) => Boolean(item.thumbUrl))
