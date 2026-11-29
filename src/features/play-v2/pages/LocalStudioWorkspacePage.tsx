@@ -12,6 +12,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   CheckCircle2,
   ExternalLink,
+  FlaskConical,
   Plus,
   QrCode,
   Radio,
@@ -200,6 +201,16 @@ export function LocalStudioWorkspacePage() {
               <Tv className="h-3 w-3 text-champagne" />
               Play TV
             </Link>
+
+            {import.meta.env.DEV && (
+              <Link
+                to="/demo/play/lab"
+                className="inline-flex items-center gap-1.5 rounded-full border border-emerald-400/50 bg-emerald-500/20 px-3.5 py-1.5 text-xs font-bold text-emerald-200 hover:bg-emerald-500/30"
+              >
+                <FlaskConical className="h-3.5 w-3.5" />
+                Laboratorio Play
+              </Link>
+            )}
           </div>
         </div>
       </header>

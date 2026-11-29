@@ -13,6 +13,7 @@ import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets'
 import { createDefaultInvitationConfig, type InvitationConfig } from '@/types/template.types';
 import type { EnabledModules } from '@/types/event.types';
 import { createDeterministicScramble } from './playV2LocalEngine';
+import { pullLocalEventsFromLan, pushLocalEventsToLan } from './lanSyncClient';
 import {
   createDefaultPlayV2Config,
   type PlayV2Config,
@@ -384,6 +385,9 @@ export function saveLocalManagedEvent(updated: LocalManagedEvent): LocalManagedE
     // ignore storage errors
   }
 
+  // Sincronización LAN en entorno local para que iPad y celular reciban cambios de Studio
+  void pushLocalEventsToLan(nextList);
+
   if (typeof BroadcastChannel !== 'undefined') {
     try {
       const ch = new BroadcastChannel('aurevia-local-events-sync');
@@ -394,6 +398,11 @@ export function saveLocalManagedEvent(updated: LocalManagedEvent): LocalManagedE
     }
   }
   return nextItem;
+}
+
+export function resetValeriaAlejandroDemoEvent(): LocalManagedEvent {
+  const seeded = buildSeededValeriaAlejandroEvent();
+  return saveLocalManagedEvent(seeded);
 }
 
 /**
@@ -542,9 +551,45 @@ export function useLocalManagedEvents(): LocalManagedEvent[] {
       if (e.key === LOCAL_EVENTS_KEY) refresh();
     };
     window.addEventListener('storage', onStorage);
+
+    // En desarrollo local (`vite dev`), sincronizar también con el puente LAN (PC <-> iPad/Celular)
+    let lanTimer: number | null = null;
+    if (import.meta.env.DEV) {
+      const syncFromLan = async () => {
+        const remote = await pullLocalEventsFromLan();
+        if (!remote || remote.length === 0) {
+          void pushLocalEventsToLan(listLocalManagedEvents());
+          return;
+        }
+        const local = listLocalManagedEvents();
+        const mergedMap = new Map<string, LocalManagedEvent>();
+        local.forEach((ev) => mergedMap.set(ev.id, ev));
+        let changed = false;
+        remote.forEach((rem) => {
+          const cur = mergedMap.get(rem.id);
+          if (!cur || new Date(rem.updatedAtIso).getTime() > new Date(cur.updatedAtIso).getTime()) {
+            mergedMap.set(rem.id, rem);
+            changed = true;
+          }
+        });
+        if (changed) {
+          const nextArr = Array.from(mergedMap.values());
+          try {
+            window.localStorage.setItem(LOCAL_EVENTS_KEY, JSON.stringify(nextArr));
+          } catch {
+            // ignore
+          }
+          setEvents(nextArr);
+        }
+      };
+      void syncFromLan();
+      lanTimer = window.setInterval(() => void syncFromLan(), 2000);
+    }
+
     return () => {
       window.removeEventListener('storage', onStorage);
       ch?.close();
+      if (lanTimer !== null) window.clearInterval(lanTimer);
     };
   }, []);
 

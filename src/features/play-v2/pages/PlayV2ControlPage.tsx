@@ -38,7 +38,7 @@ import {
   PLAY_V2_OFFICIAL_ORDER,
   type PlayV2MissionKey,
 } from '../types';
-import { useLocalEventBySlugOrId } from '../localEventStore';
+import { useResolvedPlayEvent } from '../eventResolver';
 import { getParticipantGameProgress } from '../playV2LocalEngine';
 import { usePlayV2LocalSession } from '../usePlayV2LocalSession';
 import { resolvePlayV2Theme } from '../themeAdapter';
@@ -68,7 +68,8 @@ export function PlayV2ControlPage() {
   const { isAdminAuthorized } = useAuth();
 
   const isRealEventRoute = Boolean(eventSlug);
-  const localEvent = useLocalEventBySlugOrId(eventSlug);
+  const resolvedEvent = useResolvedPlayEvent(eventSlug);
+  const localEvent = resolvedEvent.event;
   const effectiveSlug = isRealEventRoute ? eventSlug! : 'xv-isabella';
   const djTokenParam = searchParams.get('dj') ?? '';
   const [djKeyInput, setDjKeyInput] = useState('');
@@ -197,13 +198,33 @@ export function PlayV2ControlPage() {
       ? Boolean(expectedDjToken && djTokenParam === expectedDjToken)
       : isAdminAuthorized);
 
-  if (isRealEventRoute && !localEvent) {
+  if (isRealEventRoute && resolvedEvent.status === 'loading') {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#0D1110] px-6 text-center text-[#F4F3EF]">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#B99A61] border-t-transparent" />
+        <p className="mt-4 text-xs uppercase tracking-[0.26em] text-[#B99A61]">
+          Cargando cabina Play Control…
+        </p>
+      </div>
+    );
+  }
+
+  if (isRealEventRoute && resolvedEvent.status !== 'ready') {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#0D1110] px-6 text-center text-[#F4F3EF]">
         <ShieldAlert className="h-9 w-9 text-amber-400" />
-        <h1 className="mt-3 font-serif text-3xl font-semibold">Evento no encontrado</h1>
+        <h1 className="mt-3 font-serif text-3xl font-semibold">
+          {resolvedEvent.status === 'not_published'
+            ? 'Celebración sin publicar'
+            : resolvedEvent.status === 'play_disabled'
+              ? 'Aurevia Play deshabilitado'
+              : resolvedEvent.status === 'connection_error'
+                ? 'Error de conexión'
+                : 'Celebración no encontrada'}
+        </h1>
         <p className="mt-2 max-w-sm text-xs text-stone-400">
-          El código de evento solicitado no existe en el registro activo.
+          {resolvedEvent.detailMessage ||
+            'El código de evento solicitado no existe en el registro activo.'}
         </p>
       </div>
     );

@@ -25,6 +25,7 @@ import { Input } from '@/components/ui/Input';
 import type { EnabledModules } from '@/types/event.types';
 import type { InvitationConfig } from '@/types/template.types';
 import { generateSecureAccessToken } from '../../localEventStore';
+import { buildLanOrigin, fetchLocalLanInfo, type LocalLanInfo } from '../../lanSyncClient';
 import {
   PREPARATION_STATUS_LABELS,
   type PlayValidationReport,
@@ -357,22 +358,28 @@ export function PlayEditorDeliveryCenter({
   validation: PlayValidationReport;
   onUpdatePlay: (patch: Partial<PlayV2Config>) => void;
 }) {
+  const [lanInfo, setLanInfo] = useState<LocalLanInfo | null>(null);
+  useEffect(() => {
+    void fetchLocalLanInfo().then(setLanInfo);
+  }, []);
+
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
+  const qrOrigin = import.meta.env.DEV ? buildLanOrigin(lanInfo) : origin;
 
   const safeSlug = slug || 'valeria-alejandro';
   const clientToken = playConfig.accessControl?.clientToken || 'cl-aurevia-local';
   const djToken = playConfig.accessControl?.djToken || 'dj-aurevia-local';
   const tvToken = playConfig.accessControl?.tvToken || 'tv-aurevia-local';
 
-  // Enlaces REALES del evento actual (NUNCA apuntan a /demo/play cuando se edita un evento real)
+  // Enlaces REALES del evento actual; los QR en desarrollo usan la IP real LAN (nunca localhost)
   const publicInvitationUrl = isLocalEvent
-    ? `${origin}/local/invitacion/${safeSlug}`
-    : `${origin}/e/${safeSlug}`;
-  const publicPlayUrl = `${origin}/play/${safeSlug}`;
-  const privateClientUrl = `${origin}/mi-celebracion/${safeSlug}?k=${clientToken}`;
-  const djControlUrl = `${origin}/play/${safeSlug}/control?dj=${djToken}`;
-  const tvBroadcastUrl = `${origin}/play/${safeSlug}/tv?tv=${tvToken}`;
+    ? `${qrOrigin}/local/invitacion/${safeSlug}`
+    : `${qrOrigin}/e/${safeSlug}`;
+  const publicPlayUrl = `${qrOrigin}/play/${safeSlug}`;
+  const privateClientUrl = `${qrOrigin}/mi-celebracion/${safeSlug}?k=${clientToken}`;
+  const djControlUrl = `${qrOrigin}/play/${safeSlug}/control?dj=${djToken}`;
+  const tvBroadcastUrl = `${qrOrigin}/play/${safeSlug}/tv?tv=${tvToken}`;
 
   const [playQrDataUrl, setPlayQrDataUrl] = useState<string>('');
   const [invQrDataUrl, setInvQrDataUrl] = useState<string>('');

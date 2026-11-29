@@ -16,7 +16,8 @@ import {
   PLAY_V2_OFFICIAL_ORDER,
   type PlayV2GameKey,
 } from '../types';
-import { projectPublicPlayConfig, useLocalEventBySlugOrId } from '../localEventStore';
+import { projectPublicPlayConfig } from '../localEventStore';
+import { useResolvedPlayEvent } from '../eventResolver';
 import {
   getParticipantGameProgress,
   TIEBREAK_ANNOUNCEMENT_TEXT,
@@ -52,7 +53,8 @@ export function PlayV2TvPage() {
   const [tvKeyInput, setTvKeyInput] = useState('');
 
   const isRealEventRoute = Boolean(eventSlug);
-  const localEvent = useLocalEventBySlugOrId(eventSlug);
+  const resolvedEvent = useResolvedPlayEvent(eventSlug);
+  const localEvent = resolvedEvent.event;
   const effectiveSlug = isRealEventRoute ? eventSlug! : 'xv-isabella';
 
   const realDateLabel = useMemo(() => {
@@ -307,10 +309,30 @@ export function PlayV2TvPage() {
       ? Boolean(expectedTvToken && tvTokenParam === expectedTvToken)
       : isAdminAuthorized);
 
-  if (isRealEventRoute && !localEvent) {
+  if (isRealEventRoute && resolvedEvent.status === 'loading') {
     return (
-      <div className="flex h-screen w-screen items-center justify-center bg-[#0B0E0D] text-[#FAF8F3]">
-        <p className="font-serif text-3xl">Celebración no encontrada para proyección 16:9</p>
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#0B0E0D] text-[#FAF8F3]">
+        <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#B99A61] border-t-transparent" />
+        <p className="mt-4 text-xs uppercase tracking-[0.3em] text-[#B99A61]">
+          Conectando Play TV 16:9…
+        </p>
+      </div>
+    );
+  }
+
+  if (isRealEventRoute && resolvedEvent.status !== 'ready') {
+    return (
+      <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#0B0E0D] px-8 text-center text-[#FAF8F3]">
+        <p className="font-serif text-3xl">
+          {resolvedEvent.status === 'not_published'
+            ? 'Celebración en borrador (no publicada)'
+            : resolvedEvent.status === 'play_disabled'
+              ? 'Aurevia Play deshabilitado en este evento'
+              : 'Celebración no encontrada para proyección 16:9'}
+        </p>
+        {resolvedEvent.detailMessage && (
+          <p className="mt-2 max-w-md text-xs text-white/70">{resolvedEvent.detailMessage}</p>
+        )}
       </div>
     );
   }

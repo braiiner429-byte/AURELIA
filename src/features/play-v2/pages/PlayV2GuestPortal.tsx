@@ -30,7 +30,8 @@ import {
   type PlayV2GameKey,
 } from '../types';
 import { getParticipantGameProgress } from '../playV2LocalEngine';
-import { projectPublicPlayConfig, useLocalEventBySlugOrId } from '../localEventStore';
+import { projectPublicPlayConfig } from '../localEventStore';
+import { useResolvedPlayEvent } from '../eventResolver';
 import { usePlayV2LocalSession } from '../usePlayV2LocalSession';
 import { resolvePlayV2Theme } from '../themeAdapter';
 import { playV2Sound } from '../soundEffects';
@@ -66,10 +67,12 @@ export function PlayV2GuestPortal() {
   const prefilledTable = searchParams.get('table');
 
   const isRealEventRoute = Boolean(eventSlug);
-  const localEvent = useLocalEventBySlugOrId(eventSlug);
+  const resolvedEvent = useResolvedPlayEvent(eventSlug);
+  const localEvent = resolvedEvent.event;
   const effectiveSlug = isRealEventRoute ? eventSlug! : 'xv-isabella';
   const coverSeenKey = `aurevia_play_v2_cover_seen_${effectiveSlug}`;
   const unlockCelebratedKey = `aurevia_play_v2_celebrated_${effectiveSlug}`;
+  const requestedTab = searchParams.get('tab') as GuestTab | null;
 
   // Inicializar perfil base (usa el evento real cuando existe :eventSlug, o demo comercial en /demo/play)
   const baseConfig = useMemo(() => {
@@ -193,7 +196,11 @@ export function PlayV2GuestPortal() {
   });
   const [introAnimating, setIntroAnimating] = useState<boolean>(() => entryPhase === 'cover');
 
-  const [tab, setTab] = useState<GuestTab>('inicio');
+  const [tab, setTab] = useState<GuestTab>(
+    requestedTab && ['inicio', 'juegos', 'ranking', 'perfil'].includes(requestedTab)
+      ? requestedTab
+      : 'inicio',
+  );
   const [selectedGameOverride, setSelectedGameOverride] = useState<PlayV2GameKey | null>(null);
   const [soundMuted, setSoundMuted] = useState(false);
 
@@ -274,27 +281,56 @@ export function PlayV2GuestPortal() {
     }
   };
 
-  if (isRealEventRoute && (!localEvent || !localEvent.config.playV2?.enabled || !localEvent.enabledModules.games)) {
+  if (isRealEventRoute && resolvedEvent.status === 'loading') {
+    return (
+      <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#0F1513] px-6 text-center text-[#FAF8F3]">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#B99A61] border-t-transparent" />
+        <p className="mt-4 text-xs uppercase tracking-[0.26em] text-[#B99A61]">
+          Conectando con la celebración…
+        </p>
+      </div>
+    );
+  }
+
+  if (isRealEventRoute && resolvedEvent.status !== 'ready') {
+    const errorTitle =
+      resolvedEvent.status === 'not_published'
+        ? 'Celebración en preparación'
+        : resolvedEvent.status === 'play_disabled'
+          ? 'Aurevia Play no habilitado'
+          : resolvedEvent.status === 'connection_error'
+            ? 'Error de conexión'
+            : resolvedEvent.status === 'invalid_route'
+              ? 'Ruta incorrecta'
+              : 'Celebración no encontrada';
+
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#0F1513] px-6 text-center text-[#FAF8F3]">
         <Lock className="h-8 w-8 text-[#B99A61]" />
         <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
           Aurevia Play
         </p>
-        <h1 className="mt-2 font-serif text-3xl font-semibold">
-          {!localEvent ? 'Celebración no encontrada' : 'Experiencia no habilitada'}
-        </h1>
-        <p className="mt-2 max-w-sm text-xs leading-relaxed text-white/70">
-          {!localEvent
-            ? 'Verifica el código QR o el enlace compartido por los anfitriones del evento.'
-            : 'Este módulo interactivo no se encuentra activo actualmente para esta celebración.'}
+        <h1 className="mt-2 font-serif text-3xl font-semibold">{errorTitle}</h1>
+        <p className="mt-2 max-w-sm text-xs leading-relaxed text-white/75">
+          {resolvedEvent.detailMessage ||
+            'Verifica el código QR o el enlace compartido por los anfitriones del evento.'}
         </p>
-        <Link
-          to="/"
-          className="mt-6 rounded-full border border-[#B99A61]/50 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#B99A61]"
-        >
-          Volver a Aurevia
-        </Link>
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <Link
+            to="/"
+            className="rounded-full border border-[#B99A61]/50 px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#B99A61]"
+          >
+            Volver a Aurevia
+          </Link>
+          {import.meta.env.DEV && (
+            <Link
+              to="/demo/play/lab"
+              className="rounded-full bg-[#B99A61] px-5 py-2.5 text-xs font-bold uppercase tracking-wider text-[#0F1513]"
+            >
+              Abrir Laboratorio Play
+            </Link>
+          )}
+        </div>
       </div>
     );
   }

@@ -68,6 +68,11 @@ const PlayV2TvPage = lazy(() =>
     default: m.PlayV2TvPage,
   })),
 );
+const PlayV2LabPage = lazy(() =>
+  import('@/features/play-v2/pages/PlayV2LabPage').then((m) => ({
+    default: m.PlayV2LabPage,
+  })),
+);
 const ClientCelebrationPortalPage = lazy(() =>
   import('@/features/play-v2/pages/ClientCelebrationPortalPage').then((m) => ({
     default: m.ClientCelebrationPortalPage,
@@ -346,6 +351,14 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <PlayV2TvPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/play/lab',
+    element: (
+      <RouteLoader>
+        <PlayV2LabPage />
       </RouteLoader>
     ),
   },

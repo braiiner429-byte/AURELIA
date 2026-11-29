@@ -29,6 +29,11 @@ import type {
 } from './types';
 import { PLAY_V2_DEMO_PROFILES, PLAY_V2_GAME_META, PLAY_V2_OFFICIAL_ORDER } from './types';
 import { validatePlayV2Configuration } from './playV2Validator';
+import {
+  clearLanSessionState,
+  pullSessionStateFromLan,
+  pushSessionStateToLan,
+} from './lanSyncClient';
 
 export function usePlayV2LocalSession(params: {
   slug: string;
@@ -73,9 +78,28 @@ export function usePlayV2LocalSession(params: {
     };
     window.addEventListener('storage', onStorage);
 
+    // Sincronización entre dispositivos físicos en la misma red local (PC <-> iPad / Celular)
+    let lanTimer: number | null = null;
+    if (import.meta.env.DEV) {
+      const pullLan = async () => {
+        const remote = await pullSessionStateFromLan(slug);
+        if (!remote) return;
+        setState((prev) => {
+          if (remote.updatedAtMs > prev.updatedAtMs) {
+            broadcastPlayV2State(remote);
+            return remote;
+          }
+          return prev;
+        });
+      };
+      void pullLan();
+      lanTimer = window.setInterval(() => void pullLan(), 1100);
+    }
+
     return () => {
       window.removeEventListener('storage', onStorage);
       channel?.close();
+      if (lanTimer !== null) window.clearInterval(lanTimer);
     };
   }, [slug, eventTitle, honorees, eventDateLabel]);
 
@@ -87,8 +111,9 @@ export function usePlayV2LocalSession(params: {
 
   const commit = useCallback((updater: (prev: PlayV2EngineState) => PlayV2EngineState) => {
     setState((prev) => {
-      const next = updater(prev);
+      const next = { ...updater(prev), updatedAtMs: Date.now() };
       broadcastPlayV2State(next);
+      void pushSessionStateToLan(next.eventSlug, next);
       return next;
     });
   }, []);
@@ -770,8 +795,330 @@ export function usePlayV2LocalSession(params: {
       eventDateLabel,
     });
     broadcastPlayV2State(fresh);
+    void clearLanSessionState(slug);
     setState(fresh);
   }, [slug, eventTitle, honorees, eventDateLabel]);
+
+  const simulateLabParticipants = useCallback(
+    (opts: {
+      count: 5 | 10 | 20;
+      tieMode: 'none' | 'tie_1st' | 'tie_2nd' | 'tie_3rd';
+    }) => {
+      const names = [
+        'Camila Mendoza',
+        'Andrés Vallejo',
+        'Sofía Pardo',
+        'Mateo Restrepo',
+        'Lucía Ramírez',
+        'Daniel Ospina',
+        'Valentina Cruz',
+        'Sebastián Ríos',
+        'Isabella Giraldo',
+        'Tomás Salazar',
+        'Juliana Herrera',
+        'Nicolás Castro',
+        'Gabriela Ortiz',
+        'Felipe Morales',
+        'Laura Navarro',
+        'Santiago Vélez',
+        'Paula Gómez',
+        'Emilio Zapata',
+        'María Fernanda Mejía',
+        'Esteban Cárdenas',
+      ];
+      const tables = [
+        'Mesa 1 · Familia',
+        'Mesa 2 · Esmeralda',
+        'Mesa 3 · Marfil',
+        'Mesa 4 · Orquídea',
+        'Mesa 5 · Honor',
+      ];
+
+      commit((prev) => {
+        // Conservar participantes reales de dispositivos físicos (no sim-lab-*)
+        const nextParticipants: Record<string, PlayV2Participant> = {};
+        Object.values(prev.participants).forEach((p) => {
+          if (!p.id.startsWith('sim-lab-') && !p.id.startsWith('sim-0')) {
+            nextParticipants[p.id] = p;
+          }
+        });
+
+        const buildAllMoments = (approvedCount: number) => {
+          const keys: PlayV2MissionKey[] = [
+            'protagonist',
+            'my_people',
+            'new_connection',
+            'hora_loca',
+          ];
+          const sampleUrls = [
+            '/images/editorial/demo-wedding-cover.jpg',
+            '/images/editorial/hero-celebration.jpg',
+            '/images/demo/xv-glam-gala.jpg',
+            '/images/demo/xv-glam-closing.jpg',
+          ];
+          const moments: PlayV2Participant['moments'] = {};
+          keys.slice(0, approvedCount).forEach((mk, idx) => {
+            moments[mk] = {
+              missionKey: mk,
+              previewDataUrl: sampleUrls[idx],
+              frameName: 'Romantic Ivory',
+              validationStatus: 'approved',
+              uploadedAtMs: Date.now(),
+              validatedAtMs: Date.now(),
+            };
+          });
+          return moments;
+        };
+
+        const totalQ = config.trivia.questions.length;
+        const buildTriviaProfile = (correctCount: number, streakBrokenAt?: number) => {
+          let streak = 0;
+          return config.trivia.questions.slice(0, totalQ).map((q, qi) => {
+            const shouldWin = qi < correctCount && qi !== streakBrokenAt;
+            const selectedIndex: 0 | 1 | 2 | 3 = shouldWin
+              ? q.correctIndex
+              : (((q.correctIndex + 1) % 4) as 0 | 1 | 2 | 3);
+            const { pointsAwarded, nextStreak } = computeTriviaPointsForAnswer({
+              isCorrect: shouldWin,
+              currentStreak: streak,
+              isFinalQuestion: qi === totalQ - 1,
+            });
+            streak = nextStreak;
+            return {
+              questionId: q.id,
+              selectedIndex,
+              isCorrect: shouldWin,
+              streakAfter: nextStreak,
+              pointsAwarded,
+              answeredAtMs: Date.now(),
+            };
+          });
+        };
+
+        const buildDilemmaProfile = (correctCount: number) =>
+          config.dilemma.items.map((d, di) => {
+            const ok = di < correctCount;
+            return {
+              dilemmaId: d.id,
+              selectedIndex: ok ? d.officialIndex : ((d.officialIndex === 0 ? 1 : 0) as 0 | 1),
+              isCorrect: ok,
+              pointsAwarded: ok ? 500 : 0,
+              votedAtMs: Date.now(),
+            };
+          });
+
+        for (let i = 0; i < opts.count; i++) {
+          const num = 101 + i;
+          const id = `sim-lab-${num}`;
+          // Primeros 60%+ elegibles (4/4 juegos), resto incompletos / no elegibles
+          const isEligible = i < Math.max(4, Math.ceil(opts.count * 0.65));
+          let correctTrivia = Math.max(1, totalQ - i);
+          let breakAt: number | undefined = i % 3 === 1 ? 2 : undefined;
+          let correctDilemmas = Math.max(1, config.dilemma.items.length - (i % 3));
+          let solveSecret = isEligible;
+          let momentsCount = isEligible ? 4 : i % 3;
+
+          // Casos de empate exacto elegibles (4/4 juegos completados)
+          if (opts.tieMode === 'tie_1st' && i < 3) {
+            correctTrivia = totalQ;
+            breakAt = undefined;
+            correctDilemmas = config.dilemma.items.length;
+            solveSecret = true;
+            momentsCount = 4;
+          } else if (opts.tieMode === 'tie_2nd' && (i === 1 || i === 2)) {
+            correctTrivia = Math.max(2, totalQ - 2);
+            breakAt = undefined;
+            correctDilemmas = Math.max(1, config.dilemma.items.length - 1);
+            solveSecret = true;
+            momentsCount = 4;
+          } else if (opts.tieMode === 'tie_3rd' && (i === 2 || i === 3)) {
+            correctTrivia = Math.max(2, totalQ - 3);
+            breakAt = undefined;
+            correctDilemmas = Math.max(1, config.dilemma.items.length - 2);
+            solveSecret = true;
+            momentsCount = 4;
+          }
+
+          const triviaAnswers = isEligible
+            ? buildTriviaProfile(correctTrivia, breakAt)
+            : buildTriviaProfile(Math.max(1, Math.floor(totalQ / 2)), 1).slice(
+                0,
+                Math.max(1, totalQ - 2),
+              );
+
+          const participant = recalculateParticipantPoints({
+            id,
+            deviceNumber: num,
+            deviceCode: formatDeviceCode(num),
+            displayName: `${names[i % names.length]} [SIM]`,
+            tableName: tables[i % tables.length],
+            joinedAtMs: Date.now() - (opts.count - i) * 1000,
+            triviaAnswers,
+            triviaStreak: triviaAnswers[triviaAnswers.length - 1]?.streakAfter ?? 0,
+            dilemmaVotes: isEligible
+              ? buildDilemmaProfile(correctDilemmas)
+              : buildDilemmaProfile(1).slice(0, 2),
+            moments: buildAllMoments(momentsCount),
+            secretMessageAttempt: solveSecret
+              ? {
+                  submittedWords: config.secretMessage.phrase.split(/\s+/),
+                  isSolved: true,
+                  pointsAwarded: 1000,
+                  submittedAtMs: Date.now(),
+                }
+              : null,
+            totalPoints: 0,
+          });
+          nextParticipants[id] = participant;
+        }
+
+        const tieDesc =
+          opts.tieMode === 'tie_1st'
+            ? 'Triple empate en 1° puesto (3 elegibles 4/4 con puntuación idéntica).'
+            : opts.tieMode === 'tie_2nd'
+              ? 'Empate simulado en 2° puesto.'
+              : opts.tieMode === 'tie_3rd'
+                ? 'Empate simulado en 3° puesto.'
+                : 'Distribución realista de aciertos, rachas e incompletos.';
+
+        return {
+          ...prev,
+          status: prev.status === 'idle' ? 'running' : prev.status,
+          startedAtMs: prev.startedAtMs ?? Date.now(),
+          manualUnlockedGames: [...PLAY_V2_OFFICIAL_ORDER],
+          horaLocaActive: true,
+          horaLocaStartedAtMs: prev.horaLocaStartedAtMs ?? Date.now(),
+          podiumFrozenAtMs: null,
+          frozenEligibleRankingIds: [],
+          tiebreaks: [],
+          activeTiebreakDisplay: null,
+          podiumRevealed: false,
+          nextDeviceNumber: Math.max(prev.nextDeviceNumber, 101 + opts.count),
+          participants: nextParticipants,
+          lastAnnouncement: `Simulación de ${opts.count} participantes [SIM] lista. ${tieDesc}`,
+        };
+      });
+    },
+    [commit, config],
+  );
+
+  const finishGameInLab = useCallback(
+    (gameKey: PlayV2GameKey) => {
+      commit((prev) => ({
+        ...prev,
+        activeSpotlightGame: gameKey,
+        triviaCursor:
+          gameKey === 'trivia'
+            ? { ...prev.triviaCursor, phase: 'finished' }
+            : prev.triviaCursor,
+        dilemmaCursor:
+          gameKey === 'dilemma'
+            ? { ...prev.dilemmaCursor, phase: 'finished' }
+            : prev.dilemmaCursor,
+        secretMessagePhase:
+          gameKey === 'secret_message' ? 'revealed' : prev.secretMessagePhase,
+        lastAnnouncement: `Juego "${PLAY_V2_GAME_META[gameKey].title}" finalizado desde el laboratorio.`,
+      }));
+    },
+    [commit],
+  );
+
+  const resetSingleGameInLab = useCallback(
+    (gameKey: PlayV2GameKey) => {
+      commit((prev) => ({
+        ...prev,
+        status: prev.status === 'idle' ? 'running' : prev.status,
+        startedAtMs: prev.startedAtMs ?? Date.now(),
+        manualUnlockedGames: Array.from(new Set([...prev.manualUnlockedGames, gameKey])),
+        activeSpotlightGame: gameKey,
+        podiumRevealed: false,
+        activeTiebreakDisplay: null,
+        podiumFrozenAtMs: null,
+        triviaCursor:
+          gameKey === 'trivia'
+            ? { questionIndex: 0, phase: 'open', openedAtMs: Date.now() }
+            : prev.triviaCursor,
+        dilemmaCursor:
+          gameKey === 'dilemma'
+            ? { dilemmaIndex: 0, phase: 'voting', openedAtMs: Date.now() }
+            : prev.dilemmaCursor,
+        secretMessagePhase: gameKey === 'secret_message' ? 'open' : prev.secretMessagePhase,
+        secretMessageOpenedAtMs:
+          gameKey === 'secret_message' ? Date.now() : prev.secretMessageOpenedAtMs,
+        lastAnnouncement: `Juego "${PLAY_V2_GAME_META[gameKey].title}" reiniciado y listo para probar.`,
+      }));
+    },
+    [commit],
+  );
+
+  const simulateResponsesForCurrentRound = useCallback(() => {
+    commit((prev) => {
+      const nextParticipants: Record<string, PlayV2Participant> = { ...prev.participants };
+      const activeGame = prev.activeSpotlightGame ?? 'trivia';
+      const q = config.trivia.questions[prev.triviaCursor.questionIndex];
+      const d = config.dilemma.items[prev.dilemmaCursor.dilemmaIndex];
+
+      Object.values(nextParticipants).forEach((p, idx) => {
+        if (!p.id.startsWith('sim-')) return;
+        let updated = p;
+        if (activeGame === 'trivia' && q && !p.triviaAnswers.some((a) => a.questionId === q.id)) {
+          const isCorrect = idx % 3 !== 2;
+          const selectedIndex: 0 | 1 | 2 | 3 = isCorrect
+            ? q.correctIndex
+            : (((q.correctIndex + 1) % 4) as 0 | 1 | 2 | 3);
+          const { pointsAwarded, nextStreak } = computeTriviaPointsForAnswer({
+            isCorrect,
+            currentStreak: p.triviaStreak,
+            isFinalQuestion: prev.triviaCursor.questionIndex === config.trivia.questions.length - 1,
+          });
+          updated = recalculateParticipantPoints({
+            ...p,
+            triviaStreak: nextStreak,
+            triviaAnswers: [
+              ...p.triviaAnswers,
+              {
+                questionId: q.id,
+                selectedIndex,
+                isCorrect,
+                streakAfter: nextStreak,
+                pointsAwarded,
+                answeredAtMs: Date.now(),
+              },
+            ],
+          });
+        } else if (
+          activeGame === 'dilemma' &&
+          d &&
+          !p.dilemmaVotes.some((v) => v.dilemmaId === d.id)
+        ) {
+          const isCorrect = idx % 2 === 0;
+          const selectedIndex: 0 | 1 = isCorrect
+            ? d.officialIndex
+            : ((d.officialIndex === 0 ? 1 : 0) as 0 | 1);
+          updated = recalculateParticipantPoints({
+            ...p,
+            dilemmaVotes: [
+              ...p.dilemmaVotes,
+              {
+                dilemmaId: d.id,
+                selectedIndex,
+                isCorrect,
+                pointsAwarded: isCorrect ? 500 : 0,
+                votedAtMs: Date.now(),
+              },
+            ],
+          });
+        }
+        nextParticipants[p.id] = updated;
+      });
+
+      return {
+        ...prev,
+        participants: nextParticipants,
+        lastAnnouncement: 'Respuestas simuladas registradas para la ronda activa.',
+      };
+    });
+  }, [commit, config]);
 
   const podiumEvaluation = useMemo(
     () => resolvePodiumWithTiebreaks(state, config),
@@ -823,6 +1170,10 @@ export function usePlayV2LocalSession(params: {
     setTvOverrideScene,
     logoutParticipant,
     seedTieScenarioDemo,
+    simulateLabParticipants,
+    finishGameInLab,
+    resetSingleGameInLab,
+    simulateResponsesForCurrentRound,
     resetPlayV2,
   };
 }
