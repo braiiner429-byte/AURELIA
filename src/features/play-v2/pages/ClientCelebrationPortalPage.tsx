@@ -27,6 +27,7 @@ import {
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { useAuth } from '@/features/auth/AuthContext';
+import { buildEventPlayAccessLinks } from '@/lib/publicLinks';
 import { usePageSeo } from '@/lib/seo';
 import type { InvitationConfig } from '@/types/template.types';
 import { PlayV2StudioPanel } from '../components/PlayV2StudioPanel';
@@ -82,9 +83,21 @@ export function ClientCelebrationPortalPage() {
       createDefaultPlayV2Config(
         effectiveConfig?.honorees || 'Anfitriones',
         effectiveConfig?.title || 'Mi celebración',
+        { enabled: false },
       ),
     [effectiveConfig?.honorees, effectiveConfig?.playV2, effectiveConfig?.title],
   );
+
+  const isPlayContracted = Boolean(
+    playConfig.enabled && localEvent?.enabledModules.games !== false,
+  );
+
+  useEffect(() => {
+    if (!localEvent) return;
+    if (!isPlayContracted && (activeModule === 'mis_juegos' || activeModule === 'control_fiesta')) {
+      setActiveModule(playConfig.standaloneMode ? 'mis_qr' : 'mi_invitacion');
+    }
+  }, [activeModule, isPlayContracted, localEvent, playConfig.standaloneMode]);
 
   const liveSession = usePlayV2LocalSession({
     slug: localEvent?.slug || eventSlug || 'evento',
@@ -92,31 +105,63 @@ export function ClientCelebrationPortalPage() {
     honorees: effectiveConfig?.honorees || 'Anfitriones',
     eventDateLabel: 'Celebración Aurevia',
     config: playConfig,
+    pausedPolling: !isPlayContracted,
   });
 
   const origin =
     typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
   const safeSlug = localEvent?.slug || eventSlug || '';
-  const publicPlayUrl = `${origin}/play/${safeSlug}`;
-  const publicInvUrl = `${origin}/local/invitacion/${safeSlug}`;
-  const djUrl = `${origin}/play/${safeSlug}/control?dj=${playConfig.accessControl?.djToken ?? ''}`;
-  const tvUrl = `${origin}/play/${safeSlug}/tv?tv=${playConfig.accessControl?.tvToken ?? ''}`;
+  const accessLinks = useMemo(
+    () =>
+      buildEventPlayAccessLinks({
+        slug: safeSlug,
+        origin,
+        isLocalEvent: true,
+        standaloneMode: playConfig.standaloneMode,
+        playEnabled: isPlayContracted,
+        tokens: {
+          clientToken: playConfig.accessControl?.clientToken,
+          djToken: playConfig.accessControl?.djToken,
+          tvToken: playConfig.accessControl?.tvToken,
+        },
+      }),
+    [
+      isPlayContracted,
+      origin,
+      playConfig.accessControl?.clientToken,
+      playConfig.accessControl?.djToken,
+      playConfig.accessControl?.tvToken,
+      playConfig.standaloneMode,
+      safeSlug,
+    ],
+  );
+
+  const publicPlayUrl = accessLinks.publicPlayUrl ?? '';
+  const publicInvUrl = accessLinks.publicInvitationUrl ?? '';
+  const djUrl = accessLinks.djControlUrl ?? '';
+  const tvUrl = accessLinks.tvBroadcastUrl ?? '';
 
   useEffect(() => {
     if (!safeSlug) return;
-    void QRCode.toDataURL(publicPlayUrl, {
-      width: 560,
-      margin: 2,
-      color: { dark: '#193B32', light: '#FAF8F3' },
-    }).then(setPlayQrUrl);
-    if (!playConfig.standaloneMode) {
+    if (isPlayContracted && publicPlayUrl) {
+      void QRCode.toDataURL(publicPlayUrl, {
+        width: 560,
+        margin: 2,
+        color: { dark: '#193B32', light: '#FAF8F3' },
+      }).then(setPlayQrUrl);
+    } else {
+      setPlayQrUrl('');
+    }
+    if (!playConfig.standaloneMode && publicInvUrl) {
       void QRCode.toDataURL(publicInvUrl, {
         width: 560,
         margin: 2,
         color: { dark: '#193B32', light: '#FAF8F3' },
       }).then(setInvQrUrl);
+    } else {
+      setInvQrUrl('');
     }
-  }, [playConfig.standaloneMode, publicInvUrl, publicPlayUrl, safeSlug]);
+  }, [isPlayContracted, playConfig.standaloneMode, publicInvUrl, publicPlayUrl, safeSlug]);
 
   if (!localEvent || !effectiveConfig) {
     return (
@@ -192,14 +237,14 @@ export function ClientCelebrationPortalPage() {
   const mods = localEvent.enabledModules;
   const standalone = playConfig.standaloneMode;
 
-  // Módulos disponibles exclusivamente según contratación (Sección 20)
+  // Módulos disponibles exclusivamente según contratación autorizada por el administrador (Sección 5 y 20)
   const allPossibleTabs: Array<{
     id: ClientModuleTab;
     label: string;
     Icon: typeof Gamepad2;
     available: boolean;
   }> = [
-    { id: 'mis_juegos', label: 'Mis juegos', Icon: Gamepad2, available: Boolean(mods.games) },
+    { id: 'mis_juegos', label: 'Mis juegos', Icon: Gamepad2, available: isPlayContracted },
     { id: 'mi_invitacion', label: 'Mi invitación', Icon: MailOpen, available: !standalone },
     {
       id: 'mis_invitados',
@@ -212,13 +257,13 @@ export function ClientCelebrationPortalPage() {
       id: 'control_fiesta',
       label: 'Control de la fiesta',
       Icon: Radio,
-      available: Boolean(mods.games),
+      available: isPlayContracted,
     },
     {
       id: 'pantalla_gigante',
       label: 'Pantalla gigante',
       Icon: Tv,
-      available: Boolean(mods.big_screen),
+      available: isPlayContracted && Boolean(mods.big_screen),
     },
     { id: 'mis_qr', label: 'Mis códigos QR', Icon: QrCode, available: true },
   ];
@@ -530,48 +575,50 @@ export function ClientCelebrationPortalPage() {
 
         {/* 7. MIS CÓDIGOS QR */}
         {activeModule === 'mis_qr' && (
-          <div className="grid gap-6 md:grid-cols-2">
-            <div className="flex flex-col items-center rounded-[30px] border border-[#B99A61]/35 bg-white p-7 text-center">
-              <Sparkles className="h-5 w-5 text-[#B99A61]" />
-              <h3 className="mt-2 font-serif text-2xl font-semibold text-[#193B32]">
-                QR de Aurevia Play (Para mesas y recepción)
-              </h3>
-              <p className="mt-1 text-xs text-[#202320]/70">
-                Tus invitados escanearán este código para entrar directamente a los cuatro juegos.
-              </p>
-              {playQrUrl && (
-                <img
-                  src={playQrUrl}
-                  alt="QR Aurevia Play"
-                  className="my-5 h-52 w-52 rounded-2xl border border-[#B99A61]/40 p-2"
-                />
-              )}
-              <div className="flex flex-wrap justify-center gap-2">
-                <Button
-                  type="button"
-                  variant="primary"
-                  size="sm"
-                  onClick={() => {
-                    const a = document.createElement('a');
-                    a.href = playQrUrl;
-                    a.download = `qr-juegos-${localEvent.slug}.png`;
-                    a.click();
-                  }}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Descargar QR en alta calidad
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void copyUrl('qr-play', publicPlayUrl)}
-                >
-                  {copiedKey === 'qr-play' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                  {copiedKey === 'qr-play' ? 'Copiado' : 'Copiar enlace'}
-                </Button>
+          <div className={`grid gap-6 ${isPlayContracted && !standalone ? 'md:grid-cols-2' : ''}`}>
+            {isPlayContracted && publicPlayUrl && (
+              <div className="flex flex-col items-center rounded-[30px] border border-[#B99A61]/35 bg-white p-7 text-center">
+                <Sparkles className="h-5 w-5 text-[#B99A61]" />
+                <h3 className="mt-2 font-serif text-2xl font-semibold text-[#193B32]">
+                  QR de Aurevia Play (Para mesas y recepción)
+                </h3>
+                <p className="mt-1 text-xs text-[#202320]/70">
+                  Tus invitados escanearán este código para entrar directamente a los cuatro juegos.
+                </p>
+                {playQrUrl && (
+                  <img
+                    src={playQrUrl}
+                    alt="QR Aurevia Play"
+                    className="my-5 h-52 w-52 rounded-2xl border border-[#B99A61]/40 p-2"
+                  />
+                )}
+                <div className="flex flex-wrap justify-center gap-2">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    size="sm"
+                    onClick={() => {
+                      const a = document.createElement('a');
+                      a.href = playQrUrl;
+                      a.download = `qr-juegos-${localEvent.slug}.png`;
+                      a.click();
+                    }}
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    Descargar QR en alta calidad
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => void copyUrl('qr-play', publicPlayUrl)}
+                  >
+                    {copiedKey === 'qr-play' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
+                    {copiedKey === 'qr-play' ? 'Copiado' : 'Copiar enlace'}
+                  </Button>
+                </div>
               </div>
-            </div>
+            )}
 
             {!standalone && invQrUrl && (
               <div className="flex flex-col items-center rounded-[30px] border border-[#B99A61]/35 bg-white p-7 text-center">

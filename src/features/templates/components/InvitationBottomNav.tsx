@@ -4,7 +4,6 @@ import {
   BookHeart,
   CalendarCheck,
   Camera,
-  Disc3,
   Gamepad2,
   Home,
   Images,
@@ -29,12 +28,14 @@ interface InvitationBottomNavProps {
   activeSection: IntegratedNavSection;
   onSelectSection: (section: IntegratedNavSection) => void;
   navigation?: NavigationConfig;
+  playEnabled?: boolean;
 }
 
 export function InvitationBottomNav({
   activeSection,
   onSelectSection,
   navigation,
+  playEnabled = false,
 }: InvitationBottomNavProps) {
   const [moreOpen, setMoreOpen] = useState(false);
 
@@ -47,7 +48,7 @@ export function InvitationBottomNav({
     messages: true,
     voice: true,
     table: true,
-    dj: true,
+    dj: false,
   };
 
   const stage = navigation?.stage ?? 'during';
@@ -57,7 +58,6 @@ export function InvitationBottomNav({
       { id: 'messages' as const, label: 'Dedicatorias', icon: BookHeart, enabled: mods.messages },
       { id: 'voice' as const, label: 'Mensajes de Voz', icon: Mic, enabled: mods.voice },
       { id: 'table' as const, label: 'Consulta de Mesa', icon: Armchair, enabled: mods.table },
-      { id: 'dj' as const, label: 'Cabina DJ', icon: Disc3, enabled: mods.dj && stage !== 'after' },
       { id: 'rsvp' as const, label: 'Confirmar Asistencia', icon: CalendarCheck, enabled: stage === 'before' },
     ] satisfies Array<{ id: IntegratedNavSection; label: string; icon: typeof BookHeart; enabled: boolean }>
   ).filter((item) => item.enabled);
@@ -67,7 +67,7 @@ export function InvitationBottomNav({
       { id: 'home' as const, label: 'Inicio', icon: Home, enabled: true },
       { id: 'photos' as const, label: 'Fotografías', icon: Images, enabled: mods.photos },
       { id: 'camera' as const, label: 'Cámara', icon: Camera, enabled: mods.camera && stage !== 'after' },
-      { id: 'games' as const, label: 'Juegos', icon: Gamepad2, enabled: mods.games && stage === 'during' },
+      { id: 'games' as const, label: 'Juegos', icon: Gamepad2, enabled: Boolean(playEnabled) },
     ] satisfies Array<{ id: IntegratedNavSection; label: string; icon: typeof Home; enabled: boolean }>
   ).filter((item) => item.enabled);
 

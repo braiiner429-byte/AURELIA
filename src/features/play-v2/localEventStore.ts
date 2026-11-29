@@ -370,8 +370,13 @@ export function getLocalEventByIdOrSlug(idOrSlug: string): LocalManagedEvent | n
 
 export function saveLocalManagedEvent(updated: LocalManagedEvent): LocalManagedEvent {
   const all = listLocalManagedEvents();
+  const playActive = Boolean(updated.config.playV2?.enabled);
   const nextItem: LocalManagedEvent = {
     ...updated,
+    enabledModules: {
+      ...updated.enabledModules,
+      games: playActive,
+    },
     updatedAtIso: new Date().toISOString(),
   };
   const exists = all.some((e) => e.id === nextItem.id);
@@ -424,7 +429,12 @@ export function createLocalPlayEvent(params: {
     .map((w) => w[0]?.toUpperCase())
     .join(' · ') || 'A · P';
 
-  const playCfg = createDefaultPlayV2Config(params.honorees, params.title);
+  // Regla comercial oficial (Sección 5): en toda nueva invitación creada en Studio,
+  // Aurevia Play inicia DESACTIVADO por defecto. Solo inicia activo en Modalidad Independiente.
+  const initialPlayEnabled = Boolean(params.standaloneMode);
+  const playCfg = createDefaultPlayV2Config(params.honorees, params.title, {
+    enabled: initialPlayEnabled,
+  });
   playCfg.standaloneMode = params.standaloneMode;
   playCfg.preparationStatus = 'draft';
   playCfg.scheduledStartIso = `${params.eventDateIso.slice(0, 10)}T20:00`;
@@ -440,7 +450,7 @@ export function createLocalPlayEvent(params: {
         actor: 'studio',
         summary: params.standaloneMode
           ? 'Creación en modalidad Aurevia Play Independiente.'
-          : 'Creación de evento integrado con invitación.',
+          : 'Creación de invitación digital (Aurevia Play desactivado por defecto).',
       },
     ],
   };
@@ -450,18 +460,24 @@ export function createLocalPlayEvent(params: {
     monogram,
   };
 
-  const invCfg = createDefaultInvitationConfig(preset.baseTemplateId, {
+  const baseInv = createDefaultInvitationConfig(preset.baseTemplateId, {
     title: params.title,
     honorees: params.honorees,
     monogram,
     eventType: preset.suggestedDbEventType,
     eventDate: new Date(params.eventDateIso).toISOString(),
     stylePresetId: params.presetId,
-    templateCategory: preset.templateCategory,
+    templateCategory: params.presetId ? preset.templateCategory : undefined,
     theme: { ...preset.theme },
     identity: { ...preset.identity },
     playV2: playCfg,
   });
+  const invCfg: InvitationConfig = {
+    ...baseInv,
+    sections: baseInv.sections.map((s) =>
+      s.id === 'rsvp' ? { ...s, enabled: !params.standaloneMode } : s,
+    ),
+  };
 
   const created: LocalManagedEvent = {
     id: `local-${Date.now()}`,
@@ -475,7 +491,7 @@ export function createLocalPlayEvent(params: {
       gallery: true,
       guestbook: !params.standaloneMode,
       big_screen: true,
-      games: true,
+      games: initialPlayEnabled,
     },
     config: invCfg,
     updatedAtIso: new Date().toISOString(),

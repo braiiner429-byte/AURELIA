@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -64,11 +64,15 @@ type DirectorTab =
 
 export function EventDirectorPage() {
   const { eventId } = useParams<{ eventId: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [activeTab, setActiveTab] = useState<DirectorTab>('editor');
+  const [playFocusTick, setPlayFocusTick] = useState<number>(() =>
+    searchParams.get('tab') === 'play' ? 1 : 0,
+  );
   const [draftConfig, setDraftConfig] = useState<InvitationConfig | null>(null);
   const [draftSlug, setDraftSlug] = useState<string>('');
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
@@ -106,7 +110,18 @@ export function EventDirectorPage() {
     const ev = eventQuery.data;
     if (!ev) return;
 
-    const resolved = resolveInvitationConfig(ev, ev.draft_config);
+    let resolved = resolveInvitationConfig(ev, ev.draft_config);
+    // Consistencia comercial (Sección 5): si el evento tiene enabled_modules.games === false,
+    // no activar Aurevia Play por configuraciones residuales previas a la unificación.
+    if (ev.enabled_modules?.games === false && resolved.playV2?.enabled) {
+      resolved = {
+        ...resolved,
+        playV2: {
+          ...resolved.playV2,
+          enabled: false,
+        },
+      };
+    }
     setDraftConfig(resolved);
     setDraftSlug(ev.slug);
     setIsDirty(false);
@@ -122,14 +137,44 @@ export function EventDirectorPage() {
     void resolveSignedUrlsForPaths(paths).then((urls) => setSignedUrls(urls));
   }, [eventQuery.data]);
 
+  useEffect(() => {
+    if (searchParams.get('tab') === 'play') {
+      setActiveTab('editor');
+      setPlayFocusTick((n) => n + 1);
+      const next = new URLSearchParams(searchParams);
+      next.delete('tab');
+      setSearchParams(next, { replace: true });
+    }
+  }, [searchParams, setSearchParams]);
+
   const saveDraftMutation = useMutation({
-    mutationFn: async () => {
-      if (!eventId || !draftConfig) throw new Error('Configuración no cargada.');
-      const validated = invitationConfigSchema.safeParse(draftConfig);
+    mutationFn: async (overrideCfg?: InvitationConfig) => {
+      const cfgToValidate = overrideCfg ?? draftConfig;
+      if (!eventId || !cfgToValidate) throw new Error('Configuración no cargada.');
+      const validated = invitationConfigSchema.safeParse(cfgToValidate);
       if (!validated.success) {
         throw new Error(validated.error.issues[0]?.message ?? 'Configuración de invitación inválida.');
       }
-      return saveEventDraft(eventId, validated.data, { slug: draftSlug }, true);
+      const currentModules = eventQuery.data?.enabled_modules ?? {
+        rsvp: true,
+        tables: true,
+        gallery: true,
+        guestbook: true,
+        big_screen: false,
+        games: false,
+      };
+      return saveEventDraft(
+        eventId,
+        validated.data,
+        {
+          slug: draftSlug,
+          enabled_modules: {
+            ...currentModules,
+            games: Boolean(validated.data.playV2?.enabled),
+          },
+        },
+        true,
+      );
     },
     onSuccess: async () => {
       setIsDirty(false);
@@ -154,7 +199,26 @@ export function EventDirectorPage() {
       if (!validated.success) {
         throw new Error(validated.error.issues[0]?.message ?? 'Revisa los campos requeridos antes de publicar.');
       }
-      await saveEventDraft(eventId, validated.data, { slug: draftSlug }, false);
+      const currentModules = eventQuery.data?.enabled_modules ?? {
+        rsvp: true,
+        tables: true,
+        gallery: true,
+        guestbook: true,
+        big_screen: false,
+        games: false,
+      };
+      await saveEventDraft(
+        eventId,
+        validated.data,
+        {
+          slug: draftSlug,
+          enabled_modules: {
+            ...currentModules,
+            games: Boolean(validated.data.playV2?.enabled),
+          },
+        },
+        false,
+      );
       return publishEvent(eventId);
     },
     onSuccess: async (updated) => {
@@ -332,7 +396,7 @@ export function EventDirectorPage() {
             isLoading={saveDraftMutation.isPending}
             onClick={() => {
               setBanner(null);
-              saveDraftMutation.mutate();
+              saveDraftMutation.mutate(undefined);
             }}
           >
             <Save className="h-3.5 w-3.5" />
@@ -381,11 +445,16 @@ export function EventDirectorPage() {
             QR
           </Button>
 
-          <Link to={`/admin/events/${ev.id}/play`}>
-            <Button variant="champagne" size="sm">
-              AUREVIA PLAY
-            </Button>
-          </Link>
+          <Button
+            variant="champagne"
+            size="sm"
+            onClick={() => {
+              setActiveTab('editor');
+              setPlayFocusTick((n) => n + 1);
+            }}
+          >
+            AUREVIA PLAY
+          </Button>
 
           <Link to={`/admin/events/${ev.id}/live`}>
             <Button variant="primary" size="sm">
@@ -471,7 +540,13 @@ export function EventDirectorPage() {
             setIsDirty(true);
           }}
           signedUrls={signedUrls}
-          enabledModules={ev.enabled_modules}
+          enabledModules={{
+            ...ev.enabled_modules,
+            games: Boolean(draftConfig.playV2?.enabled),
+          }}
+          focusPlayRequestTick={playFocusTick}
+          isDirty={isDirty}
+          onSaveDraft={(cfg) => saveDraftMutation.mutate(cfg)}
           onSignedUrlAdded={(path, url) =>
             setSignedUrls((prev) => ({ ...prev, [path]: url }))
           }
@@ -496,9 +571,12 @@ export function EventDirectorPage() {
             }}
             mode="studio"
             slug={draftSlug}
-            enabledModules={ev.enabled_modules}
+            enabledModules={{
+              ...ev.enabled_modules,
+              games: Boolean(draftConfig.playV2?.enabled),
+            }}
             isDirty={isDirty}
-            onSaveDraft={() => saveDraftMutation.mutate()}
+            onSaveDraft={(cfg) => saveDraftMutation.mutate(cfg)}
             initialSection="delivery"
           />
         </Card>

@@ -10,7 +10,12 @@
  *  - invalid_route: slug o ruta mal formada
  */
 import { useEffect, useState } from 'react';
-import { validateGuestEventAccess } from '@/features/events/api/eventsApi';
+import { useAuth } from '@/features/auth/AuthContext';
+import {
+  getEventPreviewForOwner,
+  listMyEvents,
+  validateGuestEventAccess,
+} from '@/features/events/api/eventsApi';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { resolveInvitationConfig } from '@/types/template.types';
 import {
@@ -32,11 +37,15 @@ export type PlayEventResolutionStatus =
 export interface PlayEventResolutionResult {
   status: PlayEventResolutionStatus;
   event: LocalManagedEvent | null;
-  source: 'local_isolated' | 'supabase_public' | null;
+  source: 'local_isolated' | 'supabase_public' | 'supabase_owner_draft' | null;
   detailMessage?: string;
 }
 
+const UUID_REGEX =
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionResult {
+  const { isAdminAuthorized } = useAuth();
   const localMatch = useLocalEventBySlugOrId(eventSlug);
   const [remoteResult, setRemoteResult] = useState<PlayEventResolutionResult | null>(null);
 
@@ -59,8 +68,6 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
       return;
     }
 
-    // Si ya existe en el almacén local aislado (ej. valeria-alejandro o eventos de Studio local),
-    // resolverlo inmediatamente sin consultar Supabase remoto.
     if (localMatch || getLocalEventByIdOrSlug(cleanSlug)) {
       setRemoteResult(null);
       return;
@@ -78,9 +85,95 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
 
     setRemoteResult({ status: 'loading', event: null, source: null });
 
-    void validateGuestEventAccess(cleanSlug)
-      .then((payload) => {
+    const resolveRemote = async () => {
+      try {
+        // 1. Resolución por UUID directo para propietario/administrador autorizado
+        if (UUID_REGEX.test(cleanSlug)) {
+          if (!isAdminAuthorized) {
+            if (!active) return;
+            setRemoteResult({
+              status: 'not_found',
+              event: null,
+              source: 'supabase_public',
+              detailMessage: 'Utiliza el enlace público del evento compartido por los anfitriones.',
+            });
+            return;
+          }
+          const ev = await getEventPreviewForOwner(cleanSlug);
+          if (!active) return;
+          const resolvedInv = resolveInvitationConfig(ev, ev.draft_config ?? ev.published_config);
+          if (!resolvedInv.playV2?.enabled) {
+            setRemoteResult({
+              status: 'play_disabled',
+              event: null,
+              source: 'supabase_owner_draft',
+              detailMessage: 'Aurevia Play no está habilitado actualmente para esta celebración.',
+            });
+            return;
+          }
+          const adapted: LocalManagedEvent = {
+            id: ev.id,
+            slug: ev.slug,
+            title: ev.title,
+            eventType: resolvedInv.eventType,
+            planCode: 'signature',
+            enabledModules: { ...ev.enabled_modules, games: true },
+            config: resolvedInv,
+            updatedAtIso: ev.updated_at,
+          };
+          setRemoteResult({
+            status: 'ready',
+            event: adapted,
+            source: 'supabase_owner_draft',
+          });
+          return;
+        }
+
+        // 2. Resolución pública por slug oficial
+        const payload = await validateGuestEventAccess(cleanSlug);
         if (!active) return;
+
+        // Si está en borrador o aún no publicado pero el administrador autorizado lo previsualiza desde Studio
+        if ((!payload || !payload.published_config || payload.status === 'draft') && isAdminAuthorized) {
+          try {
+            const mine = await listMyEvents();
+            if (!active) return;
+            const ownerEvent = mine.find((item) => item.slug === cleanSlug);
+            if (ownerEvent) {
+              const resolvedDraft = resolveInvitationConfig(
+                ownerEvent,
+                ownerEvent.draft_config ?? ownerEvent.published_config,
+              );
+              if (!resolvedDraft.playV2?.enabled) {
+                setRemoteResult({
+                  status: 'play_disabled',
+                  event: null,
+                  source: 'supabase_owner_draft',
+                  detailMessage:
+                    'Aurevia Play está deshabilitado en el borrador actual de esta invitación.',
+                });
+                return;
+              }
+              setRemoteResult({
+                status: 'ready',
+                event: {
+                  id: ownerEvent.id,
+                  slug: ownerEvent.slug,
+                  title: ownerEvent.title,
+                  eventType: resolvedDraft.eventType,
+                  planCode: 'signature',
+                  enabledModules: { ...ownerEvent.enabled_modules, games: true },
+                  config: resolvedDraft,
+                  updatedAtIso: ownerEvent.updated_at,
+                },
+                source: 'supabase_owner_draft',
+              });
+              return;
+            }
+          } catch {
+            // continuar hacia estado público estándar
+          }
+        }
 
         if (!payload) {
           setRemoteResult({
@@ -98,23 +191,22 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
             event: null,
             source: 'supabase_public',
             detailMessage:
-              'La celebración existe en Aurevia Studio pero aún se encuentra en borrador y no ha sido publicada.',
+              'La celebración existe en Aurevia Studio pero aún no se encuentra disponible públicamente.',
           });
           return;
         }
 
         const resolvedInv = resolveInvitationConfig(payload, payload.published_config);
+        // Regla estricta Sección 5: Aurevia Play solo se considera activo cuando playV2.enabled es explícitamente true
         const playEnabled =
-          payload.enabled_modules?.games !== false &&
-          resolvedInv.playV2?.enabled !== false;
+          Boolean(resolvedInv.playV2?.enabled) && payload.enabled_modules?.games !== false;
 
         if (!playEnabled) {
           setRemoteResult({
             status: 'play_disabled',
             event: null,
             source: 'supabase_public',
-            detailMessage:
-              'Aurevia Play no está habilitado actualmente para esta celebración.',
+            detailMessage: 'Aurevia Play no está habilitado actualmente para esta celebración.',
           });
           return;
         }
@@ -130,7 +222,9 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
             ...resolvedInv,
             playV2:
               resolvedInv.playV2 ??
-              createDefaultPlayV2Config(resolvedInv.honorees || payload.title, payload.title),
+              createDefaultPlayV2Config(resolvedInv.honorees || payload.title, payload.title, {
+                enabled: true,
+              }),
           },
           updatedAtIso: new Date().toISOString(),
         };
@@ -140,8 +234,7 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
           event: adaptedEvent,
           source: 'supabase_public',
         });
-      })
-      .catch((err: unknown) => {
+      } catch (err: unknown) {
         if (!active) return;
         const msg = err instanceof Error ? err.message : 'Error de conexión con el servidor.';
         setRemoteResult({
@@ -150,25 +243,28 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
           source: null,
           detailMessage: `No pudimos conectar con el servidor de eventos: ${msg}`,
         });
-      });
+      }
+    };
+
+    void resolveRemote();
 
     return () => {
       active = false;
     };
-  }, [eventSlug, localMatch]);
+  }, [eventSlug, isAdminAuthorized, localMatch]);
 
   if (!eventSlug) {
     return { status: 'ready', event: null, source: null };
   }
 
   if (localMatch) {
-    if (!localMatch.config.playV2?.enabled || !localMatch.enabledModules.games) {
+    if (!localMatch.config.playV2?.enabled || localMatch.enabledModules.games === false) {
       return {
         status: 'play_disabled',
         event: localMatch,
         source: 'local_isolated',
         detailMessage:
-          'Aurevia Play está deshabilitado en la configuración general de esta celebración.',
+          'Aurevia Play no está habilitado en la configuración general de esta celebración.',
       };
     }
     return {

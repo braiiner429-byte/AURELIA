@@ -37,8 +37,12 @@ const MODULE_LABELS: Array<{ key: keyof EnabledModules; label: string; desc: str
   { key: 'tables', label: 'Gestión de Mesas', desc: 'Asignación y control de aforo (Fase 3)' },
   { key: 'gallery', label: 'Galería Colaborativa', desc: 'Fotos privadas con moderación (Fase 4)' },
   { key: 'guestbook', label: 'Libro de Dedicatorias', desc: 'Mensajes en tiempo real (Fase 4)' },
-  { key: 'big_screen', label: 'Pantalla Gigante', desc: 'Modo proyector Realtime (Fase 5)' },
-  { key: 'games', label: 'Motor de Juegos', desc: 'Trivia y retos interactivos (Fase 5)' },
+  { key: 'big_screen', label: 'Pantalla Gigante', desc: 'Modo proyector Realtime (16:9)' },
+  {
+    key: 'games',
+    label: 'Aurevia Play (Opcional)',
+    desc: 'Cuatro desafíos interactivos en vivo (desactivado por defecto)',
+  },
 ];
 
 export function EventForm({

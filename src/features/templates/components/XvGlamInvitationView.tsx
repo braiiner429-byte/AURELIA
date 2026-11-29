@@ -23,6 +23,7 @@ import {
   GoldenDust,
 } from '@/components/cinematic/LightingEffects';
 import { RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
+import { InvitationPlayV2Section } from '@/features/play-v2/components/InvitationPlayV2Section';
 import { EventRSVP } from '@/features/templates/components/EventRSVP';
 import { audioManager } from '@/lib/audioManager';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
@@ -772,6 +773,16 @@ export function XvGlamInvitationView({
               </section>
             )}
           </RevealOnScroll>
+        )}
+
+        {/* SECCIÓN OFICIAL AUREVIA PLAY V2 CUANDO ESTÁ HABILITADA EN LA INVITACIÓN */}
+        {config.playV2?.enabled && !config.playV2?.standaloneMode && (
+          <InvitationPlayV2Section
+            slug={slug}
+            config={config}
+            guestContext={guestContext}
+            isDraftPreview={isDraftPreview}
+          />
         )}
 
         {/* 10. DESPEDIDA */}

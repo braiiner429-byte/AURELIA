@@ -9,7 +9,6 @@ import {
   Images,
   MapPin,
   MessageCircleHeart,
-  Music,
   Navigation,
   Shirt,
   Sparkles,
@@ -30,6 +29,7 @@ export type AssistantModuleTarget =
 
 interface EventAssistantWidgetProps {
   config: InvitationConfig;
+  playEnabled?: boolean;
   hasBottomNav?: boolean;
   onNavigateModule?: (target: AssistantModuleTarget) => void;
 }
@@ -47,9 +47,14 @@ interface QuickReplyItem {
 
 export function EventAssistantWidget({
   config,
+  playEnabled,
   hasBottomNav = false,
   onNavigateModule,
 }: EventAssistantWidgetProps) {
+  const isPlayActive =
+    playEnabled !== undefined
+      ? playEnabled
+      : Boolean(config.playV2?.enabled && !config.playV2?.standaloneMode);
   const assistantCfg = config.assistant;
   if (assistantCfg?.enabled === false) return null;
 
@@ -161,24 +166,20 @@ export function EventAssistantWidget({
         actionLabel: onNavigateModule ? 'Abrir Cámara' : undefined,
         moduleTarget: 'camera',
       },
-      {
-        id: 'games',
-        label: 'Juegos',
-        question: '¿Qué juegos están disponibles?',
-        answer: 'Participa en Trivia, Bingo Fotográfico, Ruleta VIP y Batalla de Mesas desde la sección Juegos.',
-        icon: Gamepad2,
-        actionLabel: onNavigateModule ? 'Ir a Juegos' : undefined,
-        moduleTarget: 'games',
-      },
-      {
-        id: 'music',
-        label: 'Música / DJ',
-        question: '¿Cómo pido o voto por una canción?',
-        answer: 'Ingresa a Cabina DJ para sugerir canciones y votar por las favoritas de tu mesa.',
-        icon: Music,
-        actionLabel: onNavigateModule ? 'Ir a Cabina DJ' : undefined,
-        moduleTarget: 'dj',
-      },
+      ...(isPlayActive
+        ? [
+            {
+              id: 'games',
+              label: 'Aurevia Play',
+              question: '¿Qué desafíos interactivos están disponibles?',
+              answer:
+                'Participa en los cuatro desafíos de Aurevia Play (¿Cuánto me conoces?, El gran dilema, Cuatro momentos y El mensaje secreto) desde la sección Aurevia Play.',
+              icon: Gamepad2,
+              actionLabel: onNavigateModule ? 'Entrar a los juegos' : undefined,
+              moduleTarget: 'games' as AssistantModuleTarget,
+            },
+          ]
+        : []),
       {
         id: 'help',
         label: 'Ayuda',

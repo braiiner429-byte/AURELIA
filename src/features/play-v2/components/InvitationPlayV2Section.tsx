@@ -34,10 +34,40 @@ export function InvitationPlayV2Section({
   guestContext?: GuestInvitationContext | null;
   isDraftPreview?: boolean;
 }) {
+  // Regla estricta Sección 5 y 10: cuando Aurevia Play está deshabilitado, no montar temporizadores ni DOM
+  if (!config.playV2?.enabled || config.playV2.standaloneMode) {
+    return null;
+  }
+
+  return (
+    <InvitationPlayV2SectionActive
+      slug={slug}
+      config={config}
+      guestContext={guestContext}
+      isDraftPreview={isDraftPreview}
+    />
+  );
+}
+
+function InvitationPlayV2SectionActive({
+  slug,
+  config,
+  guestContext,
+  isDraftPreview = false,
+}: {
+  slug?: string;
+  config: InvitationConfig;
+  guestContext?: GuestInvitationContext | null;
+  isDraftPreview?: boolean;
+}) {
   const playConfig = useMemo(
     () =>
       config.playV2 ??
-      createDefaultPlayV2Config(config.honorees || 'Anfitriones', config.title || 'Celebración'),
+      createDefaultPlayV2Config(
+        config.honorees || 'Anfitriones',
+        config.title || 'Celebración',
+        { enabled: true },
+      ),
     [config.honorees, config.playV2, config.title],
   );
 
@@ -46,7 +76,7 @@ export function InvitationPlayV2Section({
     [config, playConfig],
   );
 
-  const safeSlug = slug || 'valeria-alejandro';
+  const safeSlug = (slug || '').trim() || 'evento';
   const session = usePlayV2LocalSession({
     slug: safeSlug,
     eventTitle: config.title || 'Nuestra Celebración',
@@ -59,9 +89,8 @@ export function InvitationPlayV2Section({
         })
       : 'Celebración Especial',
     config: playConfig,
+    pausedPolling: isDraftPreview,
   });
-
-  if (!playConfig.enabled || playConfig.standaloneMode) return null;
 
   const guestName = guestContext?.members?.[0]?.full_name?.trim() || '';
   const tableNum = guestContext?.members?.[0]?.table_number;
@@ -112,17 +141,17 @@ export function InvitationPlayV2Section({
               {isFinished ? (
                 <>
                   <Crown className="h-3 w-3" />
-                  Resultados Oficiales
+                  Aurevia Play · Resultados Oficiales
                 </>
               ) : isLive ? (
                 <>
                   <Sparkles className="h-3 w-3" />
-                  En Vivo Ahora · {leaderboard.length} participando
+                  Aurevia Play · En Vivo Ahora ({leaderboard.length})
                 </>
               ) : (
                 <>
                   <Clock className="h-3 w-3" />
-                  Experiencia Interactiva de Gala
+                  Aurevia Play
                 </>
               )}
             </span>
@@ -137,13 +166,11 @@ export function InvitationPlayV2Section({
 
           <SignatureEditorialDivider accentColor={theme.accentColor} className="my-5" />
 
-          {/* ESTADO 1: ANTES DEL EVENTO */}
+          {/* ESTADO 1: ANTES DEL EVENTO (Sección 10) */}
           {!isLive && !isFinished && (
             <div className="space-y-4">
-              <p className="text-xs leading-relaxed opacity-85">
-                Durante la recepción viviremos cuatro actos interactivos sobre{' '}
-                <strong>{config.honorees || 'nuestra historia'}</strong>. Acredítate desde tu
-                teléfono para participar por el podio oficial y conservar tu collage de recuerdos.
+              <p className="text-xs leading-relaxed opacity-90">
+                Prepárate para una experiencia especial durante nuestra celebración.
               </p>
 
               <div className="grid grid-cols-2 gap-2 text-left">
@@ -264,7 +291,7 @@ export function InvitationPlayV2Section({
                   boxShadow: '0 12px 30px rgba(0,0,0,0.35)',
                 }}
               >
-                <span>{isFinished ? 'Ver podio y mis recuerdos' : 'Entrar a los juegos'}</span>
+                <span>Entrar a los juegos</span>
                 <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" />
               </Link>
             )}

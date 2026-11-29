@@ -24,6 +24,7 @@ import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import type { EnabledModules } from '@/types/event.types';
 import type { InvitationConfig } from '@/types/template.types';
+import { buildEventPlayAccessLinks } from '@/lib/publicLinks';
 import { generateSecureAccessToken } from '../../localEventStore';
 import { buildLanOrigin, fetchLocalLanInfo, type LocalLanInfo } from '../../lanSyncClient';
 import {
@@ -367,19 +368,30 @@ export function PlayEditorDeliveryCenter({
     typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
   const qrOrigin = import.meta.env.DEV ? buildLanOrigin(lanInfo) : origin;
 
-  const safeSlug = slug || 'valeria-alejandro';
+  const safeSlug = slug.trim();
   const clientToken = playConfig.accessControl?.clientToken || 'cl-aurevia-local';
   const djToken = playConfig.accessControl?.djToken || 'dj-aurevia-local';
   const tvToken = playConfig.accessControl?.tvToken || 'tv-aurevia-local';
 
-  // Enlaces REALES del evento actual; los QR en desarrollo usan la IP real LAN (nunca localhost)
-  const publicInvitationUrl = isLocalEvent
-    ? `${qrOrigin}/local/invitacion/${safeSlug}`
-    : `${qrOrigin}/e/${safeSlug}`;
-  const publicPlayUrl = `${qrOrigin}/play/${safeSlug}`;
-  const privateClientUrl = `${qrOrigin}/mi-celebracion/${safeSlug}?k=${clientToken}`;
-  const djControlUrl = `${qrOrigin}/play/${safeSlug}/control?dj=${djToken}`;
-  const tvBroadcastUrl = `${qrOrigin}/play/${safeSlug}/tv?tv=${tvToken}`;
+  // Servicio centralizado de enlaces reales del evento (Sección 12 — nunca usa rutas de demostración)
+  const accessLinks = useMemo(
+    () =>
+      buildEventPlayAccessLinks({
+        slug: safeSlug,
+        origin: qrOrigin,
+        isLocalEvent,
+        standaloneMode: playConfig.standaloneMode,
+        playEnabled: Boolean(playConfig.enabled),
+        tokens: { clientToken, djToken, tvToken },
+      }),
+    [clientToken, djToken, isLocalEvent, playConfig.enabled, playConfig.standaloneMode, qrOrigin, safeSlug, tvToken],
+  );
+
+  const publicInvitationUrl = accessLinks.publicInvitationUrl ?? '';
+  const publicPlayUrl = accessLinks.publicPlayUrl ?? '';
+  const privateClientUrl = accessLinks.privateClientUrl;
+  const djControlUrl = accessLinks.djControlUrl ?? '';
+  const tvBroadcastUrl = accessLinks.tvBroadcastUrl ?? '';
 
   const [playQrDataUrl, setPlayQrDataUrl] = useState<string>('');
   const [invQrDataUrl, setInvQrDataUrl] = useState<string>('');
@@ -387,15 +399,19 @@ export function PlayEditorDeliveryCenter({
 
   useEffect(() => {
     let active = true;
-    void QRCode.toDataURL(publicPlayUrl, {
-      width: 640,
-      margin: 2,
-      errorCorrectionLevel: 'M',
-      color: { dark: '#14261F', light: '#FAF8F3' },
-    }).then((url) => {
-      if (active) setPlayQrDataUrl(url);
-    });
-    if (!playConfig.standaloneMode) {
+    if (playConfig.enabled && publicPlayUrl && accessLinks.hasValidSlug) {
+      void QRCode.toDataURL(publicPlayUrl, {
+        width: 640,
+        margin: 2,
+        errorCorrectionLevel: 'M',
+        color: { dark: '#14261F', light: '#FAF8F3' },
+      }).then((url) => {
+        if (active) setPlayQrDataUrl(url);
+      });
+    } else {
+      setPlayQrDataUrl('');
+    }
+    if (!playConfig.standaloneMode && publicInvitationUrl && accessLinks.hasValidSlug) {
       void QRCode.toDataURL(publicInvitationUrl, {
         width: 640,
         margin: 2,
@@ -404,11 +420,19 @@ export function PlayEditorDeliveryCenter({
       }).then((url) => {
         if (active) setInvQrDataUrl(url);
       });
+    } else {
+      setInvQrDataUrl('');
     }
     return () => {
       active = false;
     };
-  }, [publicInvitationUrl, publicPlayUrl, playConfig.standaloneMode]);
+  }, [
+    accessLinks.hasValidSlug,
+    playConfig.enabled,
+    playConfig.standaloneMode,
+    publicInvitationUrl,
+    publicPlayUrl,
+  ]);
 
   const copyText = async (id: string, text: string) => {
     await navigator.clipboard.writeText(text);
@@ -452,14 +476,17 @@ export function PlayEditorDeliveryCenter({
       `• Celebración: ${honorees || eventTitle}`,
       `• Portal privado Mi celebración: ${privateClientUrl}`,
     ];
-    if (!playConfig.standaloneMode) {
+    if (!playConfig.standaloneMode && publicInvitationUrl) {
       lines.push(`• Invitación pública: ${publicInvitationUrl}`);
     }
-    lines.push(`• Acceso invitados Aurevia Play: ${publicPlayUrl}`);
+    if (playConfig.enabled && publicPlayUrl) {
+      lines.push(`• Acceso invitados Aurevia Play: ${publicPlayUrl}`);
+    }
     return lines.join('\n');
   }, [
     eventTitle,
     honorees,
+    playConfig.enabled,
     playConfig.standaloneMode,
     privateClientUrl,
     publicInvitationUrl,
@@ -599,6 +626,7 @@ export function PlayEditorDeliveryCenter({
             </div>
           )}
 
+          {playConfig.enabled && publicPlayUrl && (
           <div className="flex flex-col justify-between rounded-3xl border border-champagne/35 bg-white p-5">
             <div className="flex items-start justify-between gap-4">
               <div className="min-w-0">
@@ -651,6 +679,7 @@ export function PlayEditorDeliveryCenter({
               </Button>
             </div>
           </div>
+          )}
         </div>
       </div>
 
@@ -730,7 +759,8 @@ export function PlayEditorDeliveryCenter({
         </div>
       </div>
 
-      {/* 3. ACCESOS DE OPERACIÓN AUTORIZADA (DJ Y PANTALLA GIGANTE) */}
+      {/* 3. ACCESOS DE OPERACIÓN AUTORIZADA (DJ Y PANTALLA GIGANTE) — SOLO CUANDO PLAY ESTÁ ACTIVO */}
+      {playConfig.enabled && (
       <div className="space-y-3">
         <div className="flex items-center gap-2">
           <ShieldCheck className="h-4 w-4 text-emeraldDeep" />
@@ -823,9 +853,10 @@ export function PlayEditorDeliveryCenter({
           </div>
         </div>
       </div>
+      )}
 
       {/* 4. MATERIAL LISTO PARA ENTREGAR POR WHATSAPP (SECCIÓN 26) */}
-      <div className="grid gap-4 border-t border-champagne/30 pt-5 lg:grid-cols-2">
+      <div className={`grid gap-4 border-t border-champagne/30 pt-5 ${playConfig.enabled ? 'lg:grid-cols-2' : ''}`}>
         <div className="space-y-3 rounded-3xl border border-champagne/35 bg-ivory-soft p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -849,6 +880,7 @@ export function PlayEditorDeliveryCenter({
           </pre>
         </div>
 
+        {playConfig.enabled && (
         <div className="space-y-3 rounded-3xl border border-champagne/35 bg-ivory-soft p-5">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -871,6 +903,7 @@ export function PlayEditorDeliveryCenter({
             {djWhatsappMessage}
           </pre>
         </div>
+        )}
       </div>
 
       {/* 5. SEPARACIÓN EXPLÍCITA DE DEMOSTRACIONES COMERCIALES */}

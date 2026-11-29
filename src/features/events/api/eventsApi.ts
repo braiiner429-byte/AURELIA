@@ -15,6 +15,7 @@ import {
 } from '@/types/template.types';
 import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets';
 import { getShowcaseByPreset } from '@/features/templates/data/newCategoryTemplates';
+import { createDefaultPlayV2Config } from '@/features/play-v2/types';
 
 export interface EventAssetWithUrl extends EventAssetRecord {
   signedUrl: string | null;
@@ -121,6 +122,9 @@ export async function createEvent(
       description: '',
       paletteNotes: '',
     },
+    playV2: createDefaultPlayV2Config(values.title, values.subtitle || 'Nuestra Celebración', {
+      enabled: Boolean(enabledModules.games),
+    }),
   });
 
   const { data, error } = await supabase

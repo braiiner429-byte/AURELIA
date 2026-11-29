@@ -27,6 +27,7 @@ import { UniversalInvitationRenderer } from '@/features/templates/components/Uni
 import { usePageSeo } from '@/lib/seo';
 import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets';
 import { slugify } from '@/lib/utils';
+import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig } from '@/types/template.types';
 import { PlayV2StudioPanel } from '../components/PlayV2StudioPanel';
 import {
@@ -139,9 +140,13 @@ export function LocalStudioWorkspacePage() {
                   ))}
                 </select>
 
-                {validation && (
+                {playCfg?.enabled && validation ? (
                   <span className="rounded-full bg-champagne/20 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-champagne">
                     {PREPARATION_STATUS_LABELS[validation.effectiveStatus].label}
+                  </span>
+                ) : (
+                  <span className="rounded-full bg-white/15 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-ivory/85">
+                    Aurevia Play Desactivado
                   </span>
                 )}
                 {isDirty && (
@@ -184,23 +189,27 @@ export function LocalStudioWorkspacePage() {
               <ExternalLink className="h-3 w-3" />
             </Link>
 
-            <Link
-              to={`/play/${selectedEvent.slug}/control?dj=${djToken}`}
-              target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-full border border-champagne/50 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-ivory hover:bg-white/20"
-            >
-              <Radio className="h-3 w-3 text-champagne" />
-              Play Control
-            </Link>
+            {playCfg?.enabled && (
+              <>
+                <Link
+                  to={`/play/${selectedEvent.slug}/control?dj=${djToken}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-champagne/50 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-ivory hover:bg-white/20"
+                >
+                  <Radio className="h-3 w-3 text-champagne" />
+                  Play Control
+                </Link>
 
-            <Link
-              to={`/play/${selectedEvent.slug}/tv?tv=${tvToken}`}
-              target="_blank"
-              className="inline-flex items-center gap-1.5 rounded-full border border-champagne/50 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-ivory hover:bg-white/20"
-            >
-              <Tv className="h-3 w-3 text-champagne" />
-              Play TV
-            </Link>
+                <Link
+                  to={`/play/${selectedEvent.slug}/tv?tv=${tvToken}`}
+                  target="_blank"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-champagne/50 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-ivory hover:bg-white/20"
+                >
+                  <Tv className="h-3 w-3 text-champagne" />
+                  Play TV
+                </Link>
+              </>
+            )}
 
             {import.meta.env.DEV && (
               <Link
@@ -235,7 +244,7 @@ export function LocalStudioWorkspacePage() {
             }`}
           >
             <Sparkles className="h-3.5 w-3.5" />
-            Aurevia Play · Editor Completo
+            Aurevia Play
           </button>
 
           <button
@@ -487,6 +496,13 @@ export function LocalStudioWorkspacePage() {
 export function LocalInvitationPage() {
   const { eventSlug } = useParams<{ eventSlug: string }>();
   const localEvent = useLocalEventBySlugOrId(eventSlug);
+  const [rsvpModalOpen, setRsvpModalOpen] = useState(false);
+  const [guestNameInput, setGuestNameInput] = useState('');
+  const [guestTableInput, setGuestTableInput] = useState('4');
+  const [confirmedGuest, setConfirmedGuest] = useState<{
+    name: string;
+    table: number;
+  } | null>(null);
 
   usePageSeo({
     title: localEvent ? `${localEvent.config.honorees} · Invitación Aurevia` : 'Invitación Aurevia',
@@ -530,15 +546,112 @@ export function LocalInvitationPage() {
     );
   }
 
+  const syntheticGuestContext: GuestInvitationContext | null = confirmedGuest
+    ? {
+        event_id: localEvent.id,
+        rsvp_deadline: null,
+        deadline_passed: false,
+        table_welcome_note: `¡Bienvenido a ${localEvent.config.honorees}!`,
+        group: {
+          id: 'local-group-1',
+          group_name: confirmedGuest.name,
+          group_type: 'individual',
+          category_label: 'Invitado Especial',
+          authorized_quota: 2,
+        },
+        members: [
+          {
+            id: 'local-member-1',
+            full_name: confirmedGuest.name,
+            role_in_group: 'primary',
+            is_minor: false,
+            attendance_status: 'confirmed',
+            dietary_notes: '',
+            table_number: confirmedGuest.table,
+            table_name: `Mesa ${confirmedGuest.table}`,
+            seat_note: '',
+          },
+        ],
+        rsvp: {
+          overall_status: 'confirmed',
+          confirmed_count: 1,
+          dietary_summary: '',
+          guest_message: '',
+          data_consent_accepted: true,
+          updated_at: new Date().toISOString(),
+        },
+      }
+    : null;
+
   return (
-    <div className="min-h-screen bg-[#141716]">
+    <div
+      className="min-h-screen"
+      style={{ backgroundColor: localEvent.config.theme.backgroundColor }}
+    >
       <UniversalInvitationRenderer
         config={localEvent.config}
         signedUrls={{}}
         slug={localEvent.slug}
+        guestToken={confirmedGuest ? 'local-accredited' : null}
+        guestContext={syntheticGuestContext}
         isDraftPreview={false}
         photoLiveAllowed={localEvent.enabledModules.gallery}
+        onOpenDemoRsvp={() => setRsvpModalOpen(true)}
       />
+
+      {rsvpModalOpen && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => setRsvpModalOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-3xl border border-champagne/45 bg-white p-6 shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-champagne-dark">
+              Confirmación de Asistencia · {localEvent.config.honorees}
+            </p>
+            <h3 className="mt-1 font-serif text-2xl font-semibold text-emeraldDeep">
+              Confirmar cupo y acreditar pase
+            </h3>
+            <div className="mt-4 space-y-3">
+              <Input
+                label="Tu nombre completo *"
+                value={guestNameInput}
+                onChange={(e) => setGuestNameInput(e.target.value)}
+                placeholder="Ej. Carolina Mejía"
+              />
+              <Input
+                label="Mesa asignada"
+                type="number"
+                min={1}
+                max={50}
+                value={guestTableInput}
+                onChange={(e) => setGuestTableInput(e.target.value)}
+              />
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setRsvpModalOpen(false)}>
+                Cancelar
+              </Button>
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  if (!guestNameInput.trim()) return;
+                  setConfirmedGuest({
+                    name: guestNameInput.trim(),
+                    table: Math.max(1, Number(guestTableInput) || 1),
+                  });
+                  setRsvpModalOpen(false);
+                }}
+              >
+                Confirmar asistencia
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

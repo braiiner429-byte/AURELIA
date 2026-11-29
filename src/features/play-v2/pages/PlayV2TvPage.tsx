@@ -69,10 +69,13 @@ export function PlayV2TvPage() {
   }, [localEvent?.config.eventDate]);
 
   const baseConfig = useMemo(() => {
-    if (isRealEventRoute && localEvent?.config.playV2) {
-      return localEvent.config.playV2;
+    if (isRealEventRoute) {
+      return (
+        localEvent?.config.playV2 ??
+        createDefaultPlayV2Config('Anfitriones', 'Celebración Aurevia', { enabled: false })
+      );
     }
-    return createDefaultPlayV2Config('Isabella Restrepo');
+    return createDefaultPlayV2Config('Isabella Restrepo', 'Mis XV Años', { enabled: true });
   }, [isRealEventRoute, localEvent?.config.playV2]);
 
   const session = usePlayV2LocalSession({
@@ -85,6 +88,7 @@ export function PlayV2TvPage() {
       : 'Isabella Restrepo',
     eventDateLabel: isRealEventRoute ? realDateLabel : 'Sábado · Noche de Gala',
     config: baseConfig,
+    pausedPolling: isRealEventRoute && resolvedEvent.status !== 'ready',
   });
 
   const { state, leaderboard, podiumEvaluation } = session;
@@ -127,10 +131,17 @@ export function PlayV2TvPage() {
   }, [activePresetId, isRealEventRoute, localEvent, realDateLabel]);
 
   const authoritativeConfig = useMemo(() => {
-    if (isRealEventRoute && localEvent?.config.playV2) {
-      return localEvent.config.playV2;
+    if (isRealEventRoute) {
+      return (
+        localEvent?.config.playV2 ??
+        createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
+          enabled: false,
+        })
+      );
     }
-    return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag);
+    return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
+      enabled: true,
+    });
   }, [activeProfile.honorees, activeProfile.occasionTag, isRealEventRoute, localEvent?.config.playV2]);
 
   // Proyección segura en pantalla gigante: nunca expone respuestas futuras ni frase secreta no revelada

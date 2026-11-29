@@ -15,7 +15,6 @@ import {
   listApprovedGalleryMedia,
   uploadProcessedMemoryPhoto,
 } from '@/features/memories/api/memoriesApi';
-import { listEventPhotoFrames } from '@/features/photo-live/photoFramesApi';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 import { usePageSeo } from '@/lib/seo';
@@ -100,9 +99,23 @@ export function PublicEventGatePage({
     void runValidation();
   }, [slug, tokenParam]);
 
-  const invitationConfig = payload
+  const rawInvitationConfig = payload
     ? resolveInvitationConfig(payload, payload.published_config)
     : null;
+  // Consistencia comercial estricta (Sección 5): si enabled_modules.games === false en el evento publicado,
+  // Aurevia Play permanece desactivado también en la invitación pública (/e/:slug).
+  const invitationConfig =
+    rawInvitationConfig &&
+    payload?.enabled_modules?.games === false &&
+    rawInvitationConfig.playV2?.enabled
+      ? {
+          ...rawInvitationConfig,
+          playV2: {
+            ...rawInvitationConfig.playV2,
+            enabled: false,
+          },
+        }
+      : rawInvitationConfig;
   const eventId = payload?.event_id ?? null;
   const accessGranted = Boolean(payload?.access_granted);
   const photoLiveAllowed = Boolean(
@@ -116,12 +129,6 @@ export function PublicEventGatePage({
     queryKey: ['public-gallery', slug],
     queryFn: () => listApprovedGalleryMedia({ slug: slug!, limit: 9, offset: 0 }),
     enabled: Boolean(slug && accessGranted && photoLiveAllowed),
-  });
-
-  const framesQuery = useQuery({
-    queryKey: ['public-photo-frames', eventId],
-    queryFn: () => listEventPhotoFrames(eventId!),
-    enabled: Boolean(eventId && accessGranted && photoLiveAllowed),
   });
 
   useEffect(() => {
@@ -215,24 +222,7 @@ export function PublicEventGatePage({
     );
   }
 
-  const safeConfig = invitationConfig!;
-  const effectiveConfig =
-    framesQuery.data && framesQuery.data.length > 0
-      ? {
-          ...safeConfig,
-          photoLive: {
-            ...(safeConfig.photoLive ?? {
-              enabled: true,
-              availability: 'always' as const,
-              maxResolutionPx: 1920,
-              allowFileFallback: true,
-              allowDownloads: true,
-              frames: [],
-            }),
-            frames: framesQuery.data,
-          },
-        }
-      : safeConfig;
+  const effectiveConfig = invitationConfig!;
 
   const liveGalleryPhotos = (galleryQuery.data?.items ?? [])
     .filter((item) => Boolean(item.thumbUrl))

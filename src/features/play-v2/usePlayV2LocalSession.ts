@@ -41,8 +41,9 @@ export function usePlayV2LocalSession(params: {
   honorees: string;
   eventDateLabel: string;
   config: PlayV2Config;
+  pausedPolling?: boolean;
 }) {
-  const { slug, eventTitle, honorees, eventDateLabel, config } = params;
+  const { slug, eventTitle, honorees, eventDateLabel, config, pausedPolling = false } = params;
 
   const [state, setState] = useState<PlayV2EngineState>(() =>
     loadPlayV2State({ eventSlug: slug, eventTitle, honorees, eventDateLabel }),
@@ -52,10 +53,11 @@ export function usePlayV2LocalSession(params: {
   );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
-  // Sincronización en tiempo real entre pestañas (Invitado / Control / TV 16:9)
+  // Sincronización en tiempo real entre pestañas (Invitado / Control / TV 16:9) — suspendida si Play está deshabilitado
   useEffect(() => {
     setState(loadPlayV2State({ eventSlug: slug, eventTitle, honorees, eventDateLabel }));
     setMyParticipantId(getStoredParticipantId(slug));
+    if (pausedPolling) return;
 
     let channel: BroadcastChannel | null = null;
     if (typeof BroadcastChannel !== 'undefined') {
@@ -101,13 +103,14 @@ export function usePlayV2LocalSession(params: {
       channel?.close();
       if (lanTimer !== null) window.clearInterval(lanTimer);
     };
-  }, [slug, eventTitle, honorees, eventDateLabel]);
+  }, [slug, eventTitle, honorees, eventDateLabel, pausedPolling]);
 
-  // Reloj visual local cada 1s únicamente en memoria (sin escritura en BD)
+  // Reloj visual local cada 1s únicamente cuando Aurevia Play está activo (sin temporizadores innecesarios cuando está deshabilitado)
   useEffect(() => {
+    if (pausedPolling) return;
     const t = window.setInterval(() => setNowMs(Date.now()), 1000);
     return () => window.clearInterval(t);
-  }, []);
+  }, [pausedPolling]);
 
   const commit = useCallback((updater: (prev: PlayV2EngineState) => PlayV2EngineState) => {
     setState((prev) => {
@@ -251,6 +254,16 @@ export function usePlayV2LocalSession(params: {
         lastAnnouncement: '¡Aurevia Play reanudado! Sin desbloqueos accidentales.',
       };
     });
+  }, [commit]);
+
+  const closeSessionSafely = useCallback(() => {
+    commit((prev) => ({
+      ...prev,
+      status: 'closed',
+      pausedAtMs: null,
+      activeSpotlightGame: null,
+      lastAnnouncement: 'Sesión cerrada de forma segura por el administrador del evento.',
+    }));
   }, [commit]);
 
   const unlockGameManually = useCallback(
@@ -1151,6 +1164,7 @@ export function usePlayV2LocalSession(params: {
     startPlayV2,
     pausePlayV2,
     resumePlayV2,
+    closeSessionSafely,
     unlockGameManually,
     triggerHoraLoca,
     setTriviaStep,

@@ -76,10 +76,13 @@ export function PlayV2ControlPage() {
   const [controlBanner, setControlBanner] = useState<string | null>(null);
 
   const baseConfig = useMemo(() => {
-    if (isRealEventRoute && localEvent?.config.playV2) {
-      return localEvent.config.playV2;
+    if (isRealEventRoute) {
+      return (
+        localEvent?.config.playV2 ??
+        createDefaultPlayV2Config('Anfitriones', 'Celebración Aurevia', { enabled: false })
+      );
     }
-    return createDefaultPlayV2Config('Isabella Restrepo');
+    return createDefaultPlayV2Config('Isabella Restrepo', 'Mis XV Años', { enabled: true });
   }, [isRealEventRoute, localEvent?.config.playV2]);
 
   const session = usePlayV2LocalSession({
@@ -92,6 +95,7 @@ export function PlayV2ControlPage() {
       : 'Isabella Restrepo',
     eventDateLabel: isRealEventRoute ? 'Operación Oficial' : 'Sábado · Noche de Gala',
     config: baseConfig,
+    pausedPolling: isRealEventRoute && resolvedEvent.status !== 'ready',
   });
 
   const { state, effectiveElapsedMs, unlockStatus, leaderboard, podiumEvaluation } = session;
@@ -121,10 +125,17 @@ export function PlayV2ControlPage() {
   }, [activePresetId, isRealEventRoute, localEvent]);
 
   const config = useMemo(() => {
-    if (isRealEventRoute && localEvent?.config.playV2) {
-      return localEvent.config.playV2;
+    if (isRealEventRoute) {
+      return (
+        localEvent?.config.playV2 ??
+        createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
+          enabled: false,
+        })
+      );
     }
-    return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag);
+    return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
+      enabled: true,
+    });
   }, [activeProfile.honorees, activeProfile.occasionTag, isRealEventRoute, localEvent?.config.playV2]);
 
   const theme = useMemo(() => {

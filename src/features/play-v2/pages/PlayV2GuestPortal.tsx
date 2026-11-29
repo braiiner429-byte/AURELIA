@@ -76,10 +76,13 @@ export function PlayV2GuestPortal() {
 
   // Inicializar perfil base (usa el evento real cuando existe :eventSlug, o demo comercial en /demo/play)
   const baseConfig = useMemo(() => {
-    if (isRealEventRoute && localEvent?.config.playV2) {
-      return localEvent.config.playV2;
+    if (isRealEventRoute) {
+      return (
+        localEvent?.config.playV2 ??
+        createDefaultPlayV2Config('Anfitriones', 'Celebración Aurevia', { enabled: false })
+      );
     }
-    return createDefaultPlayV2Config('Isabella Restrepo');
+    return createDefaultPlayV2Config('Isabella Restrepo', 'Mis XV Años', { enabled: true });
   }, [isRealEventRoute, localEvent?.config.playV2]);
 
   const realDateLabel = useMemo(() => {
@@ -103,6 +106,7 @@ export function PlayV2GuestPortal() {
       : 'Isabella Restrepo',
     eventDateLabel: isRealEventRoute ? realDateLabel : 'Sábado · Noche de Gala',
     config: baseConfig,
+    pausedPolling: isRealEventRoute && resolvedEvent.status !== 'ready',
   });
 
   const { state, myParticipant, myProgress, unlockStatus, leaderboard, podiumEvaluation } = session;
@@ -149,10 +153,17 @@ export function PlayV2GuestPortal() {
 
   // Configuración autoritativa vs Proyección pública con respuestas ocultas antes de revelar (Sección 28)
   const authoritativeConfig = useMemo(() => {
-    if (isRealEventRoute && localEvent?.config.playV2) {
-      return localEvent.config.playV2;
+    if (isRealEventRoute) {
+      return (
+        localEvent?.config.playV2 ??
+        createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
+          enabled: false,
+        })
+      );
     }
-    return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag);
+    return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
+      enabled: true,
+    });
   }, [activeProfile.honorees, activeProfile.occasionTag, isRealEventRoute, localEvent?.config.playV2]);
 
   const config = useMemo(
@@ -219,7 +230,28 @@ export function PlayV2GuestPortal() {
     return () => window.clearTimeout(t);
   }, [introAnimating]);
 
-  // Si la invitación ya trae ?guest=... autorizado, no volver a pedir datos al pulsar entrar
+  // Si la invitación ya trae ?guest=... autorizado, no volver a pedir datos al pulsar entrar ni al llegar directo al registro
+  useEffect(() => {
+    if (
+      resolvedEvent.status === 'ready' &&
+      entryPhase === 'register' &&
+      !myParticipant &&
+      !editingProfile &&
+      prefilledGuest &&
+      prefilledGuest.trim().length >= 2
+    ) {
+      session.registerParticipant(prefilledGuest.trim(), prefilledTable?.trim() || undefined);
+    }
+  }, [
+    editingProfile,
+    entryPhase,
+    myParticipant,
+    prefilledGuest,
+    prefilledTable,
+    resolvedEvent.status,
+    session,
+  ]);
+
   const handleEnterFromCover = () => {
     try {
       window.sessionStorage.setItem(coverSeenKey, '1');
@@ -768,11 +800,23 @@ export function PlayV2GuestPortal() {
                       className="mt-2 text-3xl font-semibold"
                       style={{ fontFamily: theme.fontEditorial }}
                     >
-                      La primera experiencia se abrirá en breve
+                      Prepárate para una experiencia especial durante nuestra celebración.
                     </h2>
-                    <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed opacity-75">
-                      Tu pase ya está acreditado. Cuando el anfitrión dé inicio, el primer desafío aparecerá aquí automáticamente.
+                    <p className="mx-auto mt-2 max-w-xs text-xs leading-relaxed opacity-80">
+                      Tu pase ya está acreditado. Cuando el anfitrión dé inicio, el primer desafío se abrirá aquí automáticamente.
                     </p>
+                    {config.scheduledStartIso && (
+                      <p
+                        className="mt-3 text-[11px] font-bold uppercase tracking-[0.2em]"
+                        style={{ color: theme.accentColor }}
+                      >
+                        Apertura estimada:{' '}
+                        {new Date(config.scheduledStartIso).toLocaleTimeString('es-CO', {
+                          hour: '2-digit',
+                          minute: '2-digit',
+                        })}
+                      </p>
+                    )}
                   </div>
                 </div>
               )}

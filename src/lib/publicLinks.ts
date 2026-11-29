@@ -88,6 +88,77 @@ export function validatePublicSlug(rawSlug: string): {
   return { valid: true, normalized };
 }
 
+export interface EventPlayAccessLinks {
+  hasValidSlug: boolean;
+  cleanSlug: string;
+  publicInvitationUrl: string | null;
+  publicPlayUrl: string | null;
+  publicRankingUrl: string | null;
+  privateClientUrl: string;
+  djControlUrl: string | null;
+  tvBroadcastUrl: string | null;
+  generalLiveScreenUrl: string;
+}
+
+/**
+ * Servicio centralizado oficial de generación de enlaces de evento y Aurevia Play V2 (Sección 12).
+ * Garantiza que cada invitación, portal cliente, consola DJ, TV 16:9 y QR apunten siempre al
+ * identificador/slug real del evento actual y nunca a eventos de demostración.
+ */
+export function buildEventPlayAccessLinks(params: {
+  slug: string;
+  origin?: string;
+  isLocalEvent?: boolean;
+  standaloneMode?: boolean;
+  playEnabled: boolean;
+  tokens?: {
+    clientToken?: string;
+    djToken?: string;
+    tvToken?: string;
+  };
+}): EventPlayAccessLinks {
+  const baseOrigin = (params.origin?.trim() || getPublicOrigin()).replace(/\/+$/, '');
+  const cleanSlug = params.slug.trim().replace(/^\/+|\/+$/g, '');
+  const hasValidSlug = cleanSlug.length >= 2 && !/[^a-zA-Z0-9_-]/.test(cleanSlug);
+
+  const publicInvitationUrl = params.standaloneMode
+    ? null
+    : params.isLocalEvent
+      ? `${baseOrigin}/local/invitacion/${cleanSlug}`
+      : `${baseOrigin}/e/${cleanSlug}`;
+
+  const publicPlayUrl = params.playEnabled ? `${baseOrigin}/play/${cleanSlug}` : null;
+  const publicRankingUrl = params.playEnabled
+    ? `${baseOrigin}/play/${cleanSlug}?tab=ranking`
+    : null;
+
+  const clientQuery = params.tokens?.clientToken
+    ? `?k=${encodeURIComponent(params.tokens.clientToken)}`
+    : '';
+  const djQuery = params.tokens?.djToken
+    ? `?dj=${encodeURIComponent(params.tokens.djToken)}`
+    : '';
+  const tvQuery = params.tokens?.tvToken
+    ? `?tv=${encodeURIComponent(params.tokens.tvToken)}`
+    : '';
+
+  return {
+    hasValidSlug,
+    cleanSlug,
+    publicInvitationUrl,
+    publicPlayUrl,
+    publicRankingUrl,
+    privateClientUrl: `${baseOrigin}/mi-celebracion/${cleanSlug}${clientQuery}`,
+    djControlUrl: params.playEnabled
+      ? `${baseOrigin}/play/${cleanSlug}/control${djQuery}`
+      : null,
+    tvBroadcastUrl: params.playEnabled
+      ? `${baseOrigin}/play/${cleanSlug}/tv${tvQuery}`
+      : null,
+    generalLiveScreenUrl: `${baseOrigin}/screen/${cleanSlug}`,
+  };
+}
+
 export interface DistributionLinkItem {
   id: string;
   label: string;
@@ -104,10 +175,13 @@ export function buildEventDistributionLinks(
   enabledModules: EnabledModules,
   honorees: string,
   eventType: string,
+  options?: { playV2Enabled?: boolean },
 ): DistributionLinkItem[] {
   const origin = getPublicOrigin();
   const cleanSlug = slug.trim();
   const base = `${origin}/${cleanSlug}`;
+  const playActive =
+    options?.playV2Enabled !== undefined ? options.playV2Enabled : false;
 
   const occasionNoun =
     eventType === 'wedding'
@@ -173,30 +247,21 @@ export function buildEventDistributionLinks(
     },
     {
       id: 'play',
-      label: 'Juegos Interactivos',
-      ctaLabel: 'Participa en los juegos',
-      description: 'Preguntas, bingo fotográfico, ruleta y competencia por mesas.',
-      path: `/${cleanSlug}/juegos`,
-      defaultWhatsappMessage: `¡Únete a los juegos en vivo de ${honorees} y suma puntos para tu mesa!\n${base}/juegos`,
-      enabled: Boolean(enabledModules.games),
-    },
-    {
-      id: 'dj',
-      label: 'Cabina Musical (DJ)',
-      ctaLabel: 'Elige tu canción favorita',
-      description: 'Propón canciones y vota por las próximas en sonar en la fiesta.',
-      path: `/${cleanSlug}/musica`,
-      defaultWhatsappMessage: `Pide tu canción favorita y vota en la cabina musical de ${honorees}:\n${base}/musica`,
-      enabled: Boolean(enabledModules.games),
+      label: 'Aurevia Play',
+      ctaLabel: 'Entrar a los juegos',
+      description: 'Cuatro desafíos. Una celebración. Un campeón.',
+      path: `/play/${cleanSlug}`,
+      defaultWhatsappMessage: `¡Únete a Aurevia Play en ${honorees}! Cuatro desafíos, una celebración, un campeón:\n${origin}/play/${cleanSlug}`,
+      enabled: playActive,
     },
     {
       id: 'ranking',
-      label: 'Tabla de Puntos por Mesas',
-      ctaLabel: 'Ver tabla de puntos',
-      description: 'Clasificación en vivo de las mesas participantes.',
-      path: `/${cleanSlug}/ranking`,
-      defaultWhatsappMessage: `Mira qué mesa va ganando en ${honorees}:\n${base}/ranking`,
-      enabled: Boolean(enabledModules.games),
+      label: 'Clasificación y Podio Aurevia Play',
+      ctaLabel: 'Ver clasificación',
+      description: 'Tabla oficial de posiciones y cuadro de honor de Aurevia Play.',
+      path: `/play/${cleanSlug}?tab=ranking`,
+      defaultWhatsappMessage: `Consulta la clasificación oficial de Aurevia Play en ${honorees}:\n${origin}/play/${cleanSlug}?tab=ranking`,
+      enabled: playActive,
     },
     {
       id: 'album',

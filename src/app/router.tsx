@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useParams } from 'react-router-dom';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { HomePage } from '@/features/public/HomePage';
 
@@ -121,25 +121,6 @@ const AdminPrintablesPage = lazy(() =>
     default: m.AdminPrintablesPage,
   })),
 );
-const PlayPortalPage = lazy(() =>
-  import('@/features/play/pages/PlayPortalPage').then((m) => ({ default: m.PlayPortalPage })),
-);
-const EventRankingPage = lazy(() =>
-  import('@/features/play/pages/EventRankingPage').then((m) => ({ default: m.EventRankingPage })),
-);
-const AdminPlayHubPage = lazy(() =>
-  import('@/features/play/pages/AdminPlayHubPage').then((m) => ({ default: m.AdminPlayHubPage })),
-);
-const AdminPlayActivityPage = lazy(() =>
-  import('@/features/play/pages/AdminPlayActivityPage').then((m) => ({
-    default: m.AdminPlayActivityPage,
-  })),
-);
-const AdminPlayRankingPage = lazy(() =>
-  import('@/features/play/pages/AdminPlayRankingPage').then((m) => ({
-    default: m.AdminPlayRankingPage,
-  })),
-);
 const ScreenPairingPage = lazy(() =>
   import('@/features/live/pages/ScreenPairingPage').then((m) => ({ default: m.ScreenPairingPage })),
 );
@@ -190,6 +171,22 @@ function RouteLoader({ children }: { children: React.ReactNode }) {
       {children}
     </Suspense>
   );
+}
+
+/**
+ * Capa de compatibilidad histórica (Sección 4):
+ * Redirige enlaces administrativos o públicos antiguos (Play V1) hacia la versión oficial
+ * consolidada de Aurevia Play V2 sin duplicar portales ni exponer pantallas heredadas.
+ */
+function LegacyAdminPlayRedirect() {
+  const { eventId } = useParams<{ eventId: string }>();
+  return <Navigate to={eventId ? `/admin/events/${eventId}?tab=play` : '/admin'} replace />;
+}
+
+function LegacyGuestPlayRedirect({ tab }: { tab?: 'ranking' }) {
+  const { slug } = useParams<{ slug: string }>();
+  if (!slug) return <Navigate to="/" replace />;
+  return <Navigate to={`/play/${slug}${tab === 'ranking' ? '?tab=ranking' : ''}`} replace />;
 }
 
 export const router = createBrowserRouter([
@@ -600,27 +597,15 @@ export const router = createBrowserRouter([
       },
       {
         path: '/admin/events/:eventId/play',
-        element: (
-          <RouteLoader>
-            <AdminPlayHubPage />
-          </RouteLoader>
-        ),
+        element: <LegacyAdminPlayRedirect />,
       },
       {
         path: '/admin/events/:eventId/play/ranking',
-        element: (
-          <RouteLoader>
-            <AdminPlayRankingPage />
-          </RouteLoader>
-        ),
+        element: <LegacyAdminPlayRedirect />,
       },
       {
         path: '/admin/events/:eventId/play/:activityId',
-        element: (
-          <RouteLoader>
-            <AdminPlayActivityPage />
-          </RouteLoader>
-        ),
+        element: <LegacyAdminPlayRedirect />,
       },
       {
         path: '/admin/events/:eventId/live',
@@ -690,35 +675,19 @@ export const router = createBrowserRouter([
   },
   {
     path: '/e/:slug/play',
-    element: (
-      <RouteLoader>
-        <PlayPortalPage />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect />,
   },
   {
     path: '/e/:slug/play/:activityId',
-    element: (
-      <RouteLoader>
-        <PlayPortalPage />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect />,
   },
   {
     path: '/e/:slug/ranking',
-    element: (
-      <RouteLoader>
-        <EventRankingPage />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect tab="ranking" />,
   },
   {
     path: '/e/:slug/dj',
-    element: (
-      <RouteLoader>
-        <PlayPortalPage forceDjMode />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect />,
   },
   {
     path: '/e/:slug/dj-live',
@@ -803,27 +772,15 @@ export const router = createBrowserRouter([
   },
   {
     path: '/:slug/juegos',
-    element: (
-      <RouteLoader>
-        <PlayPortalPage />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect />,
   },
   {
     path: '/:slug/musica',
-    element: (
-      <RouteLoader>
-        <PlayPortalPage forceDjMode />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect />,
   },
   {
     path: '/:slug/ranking',
-    element: (
-      <RouteLoader>
-        <EventRankingPage />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect tab="ranking" />,
   },
   {
     path: '/:slug/pantalla',

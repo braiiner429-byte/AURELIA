@@ -4,7 +4,6 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   BookHeart,
   Camera,
-  Disc3,
   ExternalLink,
   Gamepad2,
   Images,
@@ -28,6 +27,7 @@ import type { GuestInvitationContext } from '@/types/rsvp.types';
 interface IntegratedExperiencesHubProps {
   slug: string;
   config: InvitationConfig;
+  playEnabled?: boolean;
   guestContext?: GuestInvitationContext | null;
   activeSection: IntegratedNavSection;
   onSelectSection: (section: IntegratedNavSection) => void;
@@ -36,10 +36,15 @@ interface IntegratedExperiencesHubProps {
 export function IntegratedExperiencesHub({
   slug,
   config,
+  playEnabled,
   guestContext,
   activeSection,
   onSelectSection,
 }: IntegratedExperiencesHubProps) {
+  const isPlayActive =
+    playEnabled !== undefined
+      ? playEnabled
+      : Boolean(config.playV2?.enabled && !config.playV2?.standaloneMode);
   const queryClient = useQueryClient();
   const [signedFrameUrls, setSignedFrameUrls] = useState<Record<string, string>>({});
 
@@ -80,9 +85,11 @@ export function IntegratedExperiencesHub({
       { id: 'camera' as const, label: 'Cabina Foto', icon: Camera, enabled: mods.camera },
       { id: 'voice' as const, label: 'Mensajes de Voz', icon: Mic, enabled: mods.voice },
       { id: 'messages' as const, label: 'Dedicatorias', icon: BookHeart, enabled: mods.messages },
-      { id: 'games' as const, label: 'Juegos & DJ', icon: Gamepad2, enabled: mods.games || mods.dj },
+      { id: 'games' as const, label: 'Aurevia Play', icon: Gamepad2, enabled: isPlayActive },
     ] satisfies Array<{ id: IntegratedNavSection; label: string; icon: typeof Images; enabled: boolean }>
   ).filter((t) => t.enabled);
+
+  if (tabs.length === 0) return null;
 
   const currentTab = tabs.some((t) => t.id === activeSection) ? activeSection : tabs[0]?.id ?? 'photos';
 
@@ -234,59 +241,41 @@ export function IntegratedExperiencesHub({
         />
       )}
 
-      {(currentTab === 'games' || currentTab === 'dj') && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          {mods.games && (
-            <Link
-              to={config.playV2?.enabled ? `/play/${slug}` : `/e/${slug}/play`}
-              className="flex flex-col justify-between rounded-2xl border border-[#C5A059]/35 bg-white p-4 shadow-sm transition hover:border-[#C5A059]"
-            >
-              <div>
-                <Gamepad2 className="h-6 w-6 text-[#14261F]" />
-                <h3 className="mt-2 font-serif text-lg font-bold text-[#14261F]">
-                  {config.playV2?.enabled ? 'Aurevia Play' : 'Juegos en Vivo'}
-                </h3>
-                <p className="mt-1 text-xs text-graphite/75">
-                  {config.playV2?.enabled
-                    ? 'Cuatro desafíos. Una celebración. Un campeón.'
-                    : 'Trivia, Bingo Fotográfico, Ruleta VIP y Búsqueda QR.'}
-                </p>
-              </div>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#14261F]">
-                Entrar a los juegos <ExternalLink className="h-3.5 w-3.5" />
-              </span>
-            </Link>
-          )}
-          {mods.dj && (
-            <Link
-              to={`/e/${slug}/dj`}
-              className="flex flex-col justify-between rounded-2xl border border-[#C5A059]/35 bg-white p-4 shadow-sm transition hover:border-[#C5A059]"
-            >
-              <div>
-                <Disc3 className="h-6 w-6 text-[#14261F]" />
-                <h3 className="mt-2 font-serif text-lg font-bold text-[#14261F]">Cabina DJ</h3>
-                <p className="mt-1 text-xs text-graphite/75">
-                  Sugiere canciones y vota por la música de la fiesta.
-                </p>
-              </div>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#14261F]">
-                Ir a Cabina DJ <ExternalLink className="h-3.5 w-3.5" />
-              </span>
-            </Link>
-          )}
+      {currentTab === 'games' && isPlayActive && (
+        <div className="grid gap-3 sm:grid-cols-2">
           <Link
-            to={`/e/${slug}/ranking`}
+            to={`/play/${slug}`}
+            className="flex flex-col justify-between rounded-2xl border border-[#C5A059]/35 bg-white p-4 shadow-sm transition hover:border-[#C5A059]"
+          >
+            <div>
+              <Gamepad2 className="h-6 w-6 text-[#14261F]" />
+              <h3 className="mt-2 font-serif text-lg font-bold text-[#14261F]">
+                Aurevia Play
+              </h3>
+              <p className="mt-1 text-xs text-graphite/75">
+                Cuatro desafíos. Una celebración. Un campeón.
+              </p>
+            </div>
+            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#14261F]">
+              Entrar a los juegos <ExternalLink className="h-3.5 w-3.5" />
+            </span>
+          </Link>
+
+          <Link
+            to={`/play/${slug}?tab=ranking`}
             className="flex flex-col justify-between rounded-2xl border border-[#C5A059]/35 bg-white p-4 shadow-sm transition hover:border-[#C5A059]"
           >
             <div>
               <Trophy className="h-6 w-6 text-[#14261F]" />
-              <h3 className="mt-2 font-serif text-lg font-bold text-[#14261F]">Tabla de Puntos</h3>
+              <h3 className="mt-2 font-serif text-lg font-bold text-[#14261F]">
+                Clasificación y Podio
+              </h3>
               <p className="mt-1 text-xs text-graphite/75">
-                Consulta el ranking en vivo de invitados y mesas.
+                Consulta en tiempo real la tabla general y los premios oficiales.
               </p>
             </div>
             <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#14261F]">
-              Ver Ranking <ExternalLink className="h-3.5 w-3.5" />
+              Ver clasificación <ExternalLink className="h-3.5 w-3.5" />
             </span>
           </Link>
         </div>

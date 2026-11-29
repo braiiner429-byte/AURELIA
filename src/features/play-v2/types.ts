@@ -205,7 +205,7 @@ export interface PlayV2VisualOverride {
 }
 
 export const playV2ConfigSchema = z.object({
-  enabled: z.boolean().default(true),
+  enabled: z.boolean().default(false),
   standaloneMode: z.boolean().default(false),
   preparationStatus: z
     .enum(['draft', 'pending_review', 'ready', 'in_celebration', 'finished'])
@@ -455,12 +455,22 @@ export interface PlayV2EngineState {
   updatedAtMs: number;
 }
 
+export function isAureviaPlayEnabled(
+  config?: { playV2?: { enabled?: boolean; standaloneMode?: boolean } | null } | null,
+  enabledModules?: { games?: boolean } | null,
+): boolean {
+  if (!config?.playV2?.enabled) return false;
+  if (enabledModules && enabledModules.games === false) return false;
+  return true;
+}
+
 export function createDefaultPlayV2Config(
   honorees = 'Isabella Restrepo',
   occasionLabel = 'Mis XV Años',
+  options?: { enabled?: boolean },
 ): PlayV2Config {
   return {
-    enabled: true,
+    enabled: options?.enabled ?? false,
     standaloneMode: false,
     preparationStatus: 'draft',
     autoUnlockEnabled: true,

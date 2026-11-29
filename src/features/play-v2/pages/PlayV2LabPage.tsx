@@ -73,7 +73,7 @@ export function PlayV2LabPage() {
   const playConfig = useMemo(() => {
     const base =
       localEvent?.config.playV2 ??
-      createDefaultPlayV2Config('Valeria & Alejandro', 'Nuestra Boda');
+      createDefaultPlayV2Config('Valeria & Alejandro', 'Nuestra Boda', { enabled: true });
     if (accelMode === '10s') {
       return { ...base, autoUnlockEnabled: true, unlockIntervalMinutes: 10 / 60 };
     }

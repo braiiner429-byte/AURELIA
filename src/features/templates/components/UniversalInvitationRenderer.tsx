@@ -110,6 +110,8 @@ export function UniversalInvitationRenderer({
     onExploreGallery?.();
   };
 
+  const isPlayActive = Boolean(config.playV2?.enabled && !config.playV2?.standaloneMode);
+
   const handleSelectIntegratedSection = (section: IntegratedNavSection | AssistantModuleTarget) => {
     setActiveIntegratedSection(section);
     if (section === 'home') {
@@ -119,6 +121,13 @@ export function UniversalInvitationRenderer({
     if (section === 'rsvp' || section === 'table') {
       document.getElementById('aurevia-rsvp-section')?.scrollIntoView({ behavior: 'smooth' });
       return;
+    }
+    if (section === 'games') {
+      const playSection = document.getElementById('aurevia-play-invitation-section');
+      if (playSection) {
+        playSection.scrollIntoView({ behavior: 'smooth' });
+        return;
+      }
     }
     document.getElementById('aurevia-integrated-experiences')?.scrollIntoView({ behavior: 'smooth' });
   };
@@ -301,10 +310,10 @@ export function UniversalInvitationRenderer({
     );
   }
 
-  // Si llega un enlace personalizado con token (?t=...) y la sección 'rsvp' estaba desactivada en borrador antiguo, asegurar renderizado de RSVP autorizado
+  // Si llega un enlace personalizado con token (?t=...) o modo acreditación/demo RSVP y la sección 'rsvp' estaba desactivada en borrador antiguo, asegurar renderizado de RSVP
   const hasEnabledRsvp = config.sections.some((s) => s.id === 'rsvp' && s.enabled);
   const effectiveSections =
-    (guestContext || tokenError) && !hasEnabledRsvp
+    (guestContext || tokenError || onOpenDemoRsvp) && !hasEnabledRsvp
       ? config.sections.map((s) => (s.id === 'rsvp' ? { ...s, enabled: true } : s))
       : config.sections;
 
@@ -401,22 +410,21 @@ export function UniversalInvitationRenderer({
 
         {effectiveSections.filter((s) => s.enabled).map((s, idx) => renderSection(s.id, idx))}
 
-        {/* Sección Aurevia Play V2 integrada cuando el plan y evento lo habilitan (Sección 18) */}
-        {config.playV2?.enabled &&
-          !config.playV2?.standaloneMode &&
-          config.navigation?.modules?.games !== false && (
-            <InvitationPlayV2Section
-              slug={slug}
-              config={config}
-              guestContext={guestContext}
-              isDraftPreview={isDraftPreview}
-            />
-          )}
+        {/* Sección oficial Aurevia Play V2 integrada únicamente cuando está habilitada (Sección 5 y 10) */}
+        {isPlayActive && (
+          <InvitationPlayV2Section
+            slug={slug}
+            config={config}
+            guestContext={guestContext}
+            isDraftPreview={isDraftPreview}
+          />
+        )}
 
         {slug && !isDraftPreview && (
           <IntegratedExperiencesHub
             slug={slug}
             config={config}
+            playEnabled={isPlayActive}
             guestContext={guestContext}
             activeSection={activeIntegratedSection}
             onSelectSection={handleSelectIntegratedSection}
@@ -428,6 +436,7 @@ export function UniversalInvitationRenderer({
         <>
           <EventAssistantWidget
             config={config}
+            playEnabled={isPlayActive}
             hasBottomNav={Boolean(slug && config.navigation?.enabled !== false)}
             onNavigateModule={(target) => handleSelectIntegratedSection(target)}
           />
@@ -436,6 +445,7 @@ export function UniversalInvitationRenderer({
               activeSection={activeIntegratedSection}
               onSelectSection={handleSelectIntegratedSection}
               navigation={config.navigation}
+              playEnabled={isPlayActive}
             />
           )}
         </>

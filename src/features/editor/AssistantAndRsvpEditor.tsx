@@ -90,11 +90,9 @@ export function AssistantAndRsvpEditor({ config, onChange }: AssistantAndRsvpEdi
             [
               ['photos', 'Fotografías'],
               ['camera', 'Cámara'],
-              ['games', 'Juegos'],
               ['messages', 'Dedicatorias'],
               ['voice', 'Mensajes de Voz'],
               ['table', 'Consulta de Mesa'],
-              ['dj', 'Cabina DJ'],
             ] as const
           ).map(([key, label]) => (
             <label key={key} className="flex items-center gap-2 rounded-xl border border-champagne/25 bg-white px-3 py-2 text-xs">
@@ -115,6 +113,9 @@ export function AssistantAndRsvpEditor({ config, onChange }: AssistantAndRsvpEdi
             </label>
           ))}
         </div>
+        <p className="text-[11px] text-graphite-muted">
+          Nota: El acceso a <strong>Aurevia Play</strong> en la invitación y navegación inferior se controla desde el interruptor único en la pestaña <strong>Aurevia Play</strong>.
+        </p>
       </div>
 
       {/* 2. Campos protegidos de RSVP */}

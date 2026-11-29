@@ -1,4 +1,4 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -55,6 +55,9 @@ interface EventVisualEditorProps {
   onSignedUrlAdded: (path: string, url: string) => void;
   onSignedUrlRemoved: (path: string) => void;
   enabledModules?: EnabledModules;
+  focusPlayRequestTick?: number;
+  isDirty?: boolean;
+  onSaveDraft?: (nextConfig?: InvitationConfig, summary?: string) => void;
 }
 
 type EditorSubTab =
@@ -97,10 +100,21 @@ export function EventVisualEditor({
     gallery: true,
     guestbook: true,
     big_screen: true,
-    games: true,
+    games: false,
   },
+  focusPlayRequestTick = 0,
+  isDirty = false,
+  onSaveDraft,
 }: EventVisualEditorProps) {
-  const [subTab, setSubTab] = useState<EditorSubTab>('identity');
+  const [subTab, setSubTab] = useState<EditorSubTab>(() =>
+    focusPlayRequestTick > 0 ? 'play_v2' : 'identity',
+  );
+
+  useEffect(() => {
+    if (focusPlayRequestTick > 0) {
+      setSubTab('play_v2');
+    }
+  }, [focusPlayRequestTick]);
   const [viewportMode, setViewportMode] = useState<'mobile' | 'tablet' | 'desktop'>('mobile');
   const [forceShowIntro, setForceShowIntro] = useState(false);
   const [mediaLibOpen, setMediaLibOpen] = useState(false);
@@ -1157,6 +1171,8 @@ export function EventVisualEditor({
               mode="studio"
               slug={slug}
               enabledModules={enabledModules}
+              isDirty={isDirty}
+              onSaveDraft={onSaveDraft}
             />
           )}
         </Card>
