@@ -282,7 +282,6 @@ export function NewCategoriesShowroomPage({
                   isDraftPreview={!forceShowIntro}
                   forceShowIntro={forceShowIntro}
                   onIntroDismissed={() => setForceShowIntro(false)}
-                  photoLiveAllowed
                 />
               </div>
             </div>

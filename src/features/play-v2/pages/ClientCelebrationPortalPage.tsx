@@ -91,6 +91,9 @@ export function ClientCelebrationPortalPage() {
   const isPlayContracted = Boolean(
     playConfig.enabled && localEvent?.enabledModules.games !== false,
   );
+  const isSocialContracted = Boolean(
+    effectiveConfig?.social?.enabled && localEvent?.enabledModules.gallery !== false,
+  );
 
   useEffect(() => {
     if (!localEvent) return;
@@ -252,7 +255,12 @@ export function ClientCelebrationPortalPage() {
       Icon: Users,
       available: !standalone && Boolean(mods.rsvp),
     },
-    { id: 'mis_recuerdos', label: 'Mis recuerdos', Icon: Camera, available: Boolean(mods.gallery) },
+    {
+      id: 'mis_recuerdos',
+      label: 'Aurevia Social',
+      Icon: Camera,
+      available: isSocialContracted,
+    },
     {
       id: 'control_fiesta',
       label: 'Control de la fiesta',
@@ -476,32 +484,34 @@ export function ClientCelebrationPortalPage() {
           </div>
         )}
 
-        {/* 4. MIS RECUERDOS */}
-        {activeModule === 'mis_recuerdos' && (
+        {/* 4. AUREVIA SOCIAL DEL CLIENTE */}
+        {activeModule === 'mis_recuerdos' && isSocialContracted && (
           <div className="rounded-[30px] border border-[#B99A61]/35 bg-white p-6 sm:p-8">
             <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#B99A61]">
-              Álbum y Cuatro Momentos
+              Aurevia Social · Red Privada del Evento
             </span>
             <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-              Fotografías y recuerdos de la velada
+              Una celebración. Cientos de historias.
             </h2>
             <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#202320]/75">
-              Las cuatro misiones fotográficas de Aurevia Play se integran con la cabina Photo Live,
-              permitiendo a cada invitado descargar su collage oficial en formato historia o cuadrado.
+              Consulta el muro social privado, la gran galería de tus invitados, las reacciones, los comentarios y el libro de dedicatorias de tu evento.
             </p>
-            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              {playConfig.fourMoments.missions.map((m, idx) => (
-                <div
-                  key={m.key}
-                  className="rounded-2xl border border-[#B99A61]/30 bg-[#FAF8F3] p-4"
-                >
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#B99A61]">
-                    Momento 0{idx + 1}
-                  </p>
-                  <p className="mt-1 font-serif text-lg font-semibold text-[#193B32]">{m.title}</p>
-                  <p className="mt-1 text-xs text-[#202320]/70">{m.description}</p>
-                </div>
-              ))}
+            <div className="mt-5 flex flex-wrap gap-2">
+              <a href={`${origin}/social/${localEvent.slug}`} target="_blank" rel="noreferrer">
+                <Button type="button" variant="primary" size="sm">
+                  <ExternalLink className="h-3.5 w-3.5" />
+                  Abrir Aurevia Social
+                </Button>
+              </a>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => void copyUrl('soc', `${origin}/social/${localEvent.slug}`)}
+              >
+                <Copy className="h-3.5 w-3.5" />
+                {copiedKey === 'soc' ? 'Copiado' : 'Copiar enlace para invitados'}
+              </Button>
             </div>
           </div>
         )}

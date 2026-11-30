@@ -5,14 +5,19 @@ import {
   ArrowLeft,
   Check,
   Copy,
+  ExternalLink,
   Eye,
   Globe,
   GlobeLock,
   History,
   Image as ImageIcon,
+  Layers,
   Lock,
+  MonitorPlay,
+  Palette,
   QrCode,
   Save,
+  Settings2,
   ShieldCheck,
   Trash2,
   Upload,
@@ -23,7 +28,9 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/features/auth/AuthContext';
+import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
 import { EventVisualEditor } from '@/features/editor/EventVisualEditor';
+import { LinkStudioPanel } from '@/features/editor/LinkStudioPanel';
 import {
   deleteEvent,
   deletePrivateEventAsset,
@@ -44,23 +51,25 @@ import { GuestsManagerTab } from '@/features/guests/components/GuestsManagerTab'
 import { TablesManagerTab } from '@/features/tables/components/TablesManagerTab';
 import { CheckInTab } from '@/features/checkin/components/CheckInTab';
 import { PlayV2StudioPanel } from '@/features/play-v2/components/PlayV2StudioPanel';
+import { AureviaSocialStudioPanel } from '@/features/social/components/AureviaSocialStudioPanel';
+import { createDefaultSocialConfig } from '@/features/social/types';
 import {
   invitationConfigSchema,
   resolveInvitationConfig,
   type InvitationConfig,
 } from '@/types/template.types';
-import type { EventAssetRecord } from '@/types/event.types';
+import type { EnabledModules, EventAssetRecord } from '@/types/event.types';
 
-type DirectorTab =
-  | 'editor'
-  | 'delivery'
-  | 'guests'
-  | 'tables'
-  | 'checkin'
-  | 'memories'
-  | 'security'
-  | 'assets'
-  | 'versions';
+/**
+ * 3 Grupos Principales del Editor Dinámico:
+ * 1. Diseño y contenido
+ * 2. Módulos habilitados
+ * 3. Entrega del evento
+ */
+type StudioMainGroup = 'design' | 'modules' | 'delivery';
+type EnabledModuleTabId = 'guest' | 'social' | 'play' | 'live';
+type GuestSubViewId = 'rsvp' | 'tables' | 'checkin';
+type DeliverySubViewId = 'links' | 'security' | 'assets' | 'versions';
 
 export function EventDirectorPage() {
   const { eventId } = useParams<{ eventId: string }>();
@@ -69,11 +78,21 @@ export function EventDirectorPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [activeTab, setActiveTab] = useState<DirectorTab>('editor');
-  const [playFocusTick, setPlayFocusTick] = useState<number>(() =>
-    searchParams.get('tab') === 'play' ? 1 : 0,
-  );
+  const [mainGroup, setMainGroup] = useState<StudioMainGroup>('design');
+  const [moduleTab, setModuleTab] = useState<EnabledModuleTabId>('guest');
+  const [guestSubView, setGuestSubView] = useState<GuestSubViewId>('rsvp');
+  const [deliverySubView, setDeliverySubView] = useState<DeliverySubViewId>('links');
+  const [showModuleManager, setShowModuleManager] = useState(false);
+
   const [draftConfig, setDraftConfig] = useState<InvitationConfig | null>(null);
+  const [draftModules, setDraftModules] = useState<EnabledModules>({
+    rsvp: true,
+    tables: false,
+    gallery: false,
+    guestbook: false,
+    big_screen: false,
+    games: false,
+  });
   const [draftSlug, setDraftSlug] = useState<string>('');
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [isDirty, setIsDirty] = useState(false);
@@ -97,13 +116,13 @@ export function EventDirectorPage() {
   const assetsQuery = useQuery({
     queryKey: ['events', 'assets', eventId],
     queryFn: () => listEventAssetsWithSignedUrls(eventId!),
-    enabled: Boolean(eventId) && activeTab === 'assets',
+    enabled: Boolean(eventId) && mainGroup === 'delivery' && deliverySubView === 'assets',
   });
 
   const versionsQuery = useQuery({
     queryKey: ['events', 'versions', eventId],
     queryFn: () => listEventConfigVersions(eventId!),
-    enabled: Boolean(eventId) && activeTab === 'versions',
+    enabled: Boolean(eventId) && mainGroup === 'delivery' && deliverySubView === 'versions',
   });
 
   useEffect(() => {
@@ -111,18 +130,42 @@ export function EventDirectorPage() {
     if (!ev) return;
 
     let resolved = resolveInvitationConfig(ev, ev.draft_config);
-    // Consistencia comercial (Sección 5): si el evento tiene enabled_modules.games === false,
-    // no activar Aurevia Play por configuraciones residuales previas a la unificación.
-    if (ev.enabled_modules?.games === false && resolved.playV2?.enabled) {
+    // Preservar fielmente la configuración existente del evento sin auto-activar servicios nuevos
+    const baseModules: EnabledModules = {
+      rsvp: ev.enabled_modules?.rsvp ?? true,
+      tables: ev.enabled_modules?.tables ?? false,
+      gallery: ev.enabled_modules?.gallery ?? false,
+      guestbook: ev.enabled_modules?.guestbook ?? false,
+      big_screen: ev.enabled_modules?.big_screen ?? false,
+      games: ev.enabled_modules?.games ?? false,
+    };
+
+    if (baseModules.games === false && resolved.playV2?.enabled) {
       resolved = {
         ...resolved,
-        playV2: {
-          ...resolved.playV2,
-          enabled: false,
-        },
+        playV2: { ...resolved.playV2, enabled: false },
       };
+    } else if (baseModules.games === true && resolved.playV2 && !resolved.playV2.enabled) {
+      baseModules.games = false;
     }
+
+    if (resolved.social === undefined) {
+      resolved = {
+        ...resolved,
+        social: createDefaultSocialConfig({ enabled: Boolean(baseModules.gallery) }),
+      };
+    } else if (baseModules.gallery === false && resolved.social.enabled) {
+      resolved = {
+        ...resolved,
+        social: { ...resolved.social, enabled: false },
+      };
+    } else if (baseModules.gallery === true && !resolved.social.enabled) {
+      baseModules.gallery = false;
+      baseModules.guestbook = false;
+    }
+
     setDraftConfig(resolved);
+    setDraftModules(baseModules);
     setDraftSlug(ev.slug);
     setIsDirty(false);
 
@@ -137,15 +180,123 @@ export function EventDirectorPage() {
     void resolveSignedUrlsForPaths(paths).then((urls) => setSignedUrls(urls));
   }, [eventQuery.data]);
 
+  // Soporte compatible para enlaces directos (?tab=play o ?tab=social)
   useEffect(() => {
-    if (searchParams.get('tab') === 'play') {
-      setActiveTab('editor');
-      setPlayFocusTick((n) => n + 1);
+    const requested = searchParams.get('tab');
+    if (requested === 'play') {
+      setMainGroup('modules');
+      setModuleTab('play');
+      const next = new URLSearchParams(searchParams);
+      next.delete('tab');
+      setSearchParams(next, { replace: true });
+    } else if (requested === 'social') {
+      setMainGroup('modules');
+      setModuleTab('social');
       const next = new URLSearchParams(searchParams);
       next.delete('tab');
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, setSearchParams]);
+
+  // Sincronizar cambios internos de draftConfig (ej. interruptor dentro de Social o Play) con draftModules
+  const handleConfigChange = (next: InvitationConfig) => {
+    setDraftConfig(next);
+    setDraftModules((prev) => ({
+      ...prev,
+      gallery: Boolean(next.social?.enabled),
+      guestbook: Boolean(next.social?.enabled) && next.social?.dedicationsEnabled !== false,
+      games: Boolean(next.playV2?.enabled),
+    }));
+    setIsDirty(true);
+  };
+
+  // Añadir o quitar módulos posteriormente sin reconstruir ni borrar datos existentes
+  const handleToggleModule = (modId: 'guest' | 'social' | 'play' | 'live', enabled: boolean) => {
+    if (!draftConfig) return;
+
+    let nextConfig = { ...draftConfig };
+    const nextModules: EnabledModules = { ...draftModules };
+
+    if (modId === 'guest') {
+      nextModules.rsvp = true;
+      nextModules.tables = enabled;
+      if (!enabled && (guestSubView === 'tables' || guestSubView === 'checkin')) {
+        setGuestSubView('rsvp');
+      }
+    } else if (modId === 'social') {
+      nextModules.gallery = enabled;
+      nextModules.guestbook = enabled;
+      const baseSocial = nextConfig.social ?? createDefaultSocialConfig({ enabled });
+      nextConfig = {
+        ...nextConfig,
+        social: { ...baseSocial, enabled },
+        photoLive: nextConfig.photoLive
+          ? { ...nextConfig.photoLive, enabled }
+          : undefined,
+      };
+    } else if (modId === 'play') {
+      nextModules.games = enabled;
+      if (nextConfig.playV2) {
+        nextConfig = {
+          ...nextConfig,
+          playV2: { ...nextConfig.playV2, enabled },
+        };
+      }
+    } else if (modId === 'live') {
+      nextModules.big_screen = enabled;
+    }
+
+    setDraftConfig(nextConfig);
+    setDraftModules(nextModules);
+    setIsDirty(true);
+
+    // Si se deshabilitó la pestaña activa, regresar de forma segura a Invitados
+    if (!enabled && moduleTab === modId) {
+      setModuleTab('guest');
+    } else if (enabled) {
+      setModuleTab(modId);
+    }
+  };
+
+  const applyPlanPreset = (code: PlanCode) => {
+    if (!draftConfig) return;
+    const p = RESTRUCTURED_PLANS[code].permissions;
+    const socialOn = p.liveGallery;
+    const playOn = p.games;
+    const nextModules: EnabledModules = {
+      rsvp: p.rsvp,
+      tables: p.tables,
+      gallery: socialOn,
+      guestbook: p.guestbook,
+      games: playOn,
+      big_screen: p.bigScreen,
+    };
+    const baseSocial = draftConfig.social ?? createDefaultSocialConfig({ enabled: socialOn });
+    const nextConfig: InvitationConfig = {
+      ...draftConfig,
+      social: { ...baseSocial, enabled: socialOn },
+      photoLive: draftConfig.photoLive
+        ? { ...draftConfig.photoLive, enabled: socialOn }
+        : undefined,
+      playV2: draftConfig.playV2
+        ? { ...draftConfig.playV2, enabled: playOn }
+        : draftConfig.playV2,
+    };
+    setDraftConfig(nextConfig);
+    setDraftModules(nextModules);
+    setIsDirty(true);
+    setModuleTab('guest');
+  };
+
+  const buildSynchronizedModules = (cfg: InvitationConfig): EnabledModules => {
+    const socialActive = Boolean(cfg.social?.enabled);
+    return {
+      ...draftModules,
+      games: Boolean(cfg.playV2?.enabled),
+      gallery: socialActive,
+      guestbook: socialActive && cfg.social?.dedicationsEnabled !== false,
+    };
+  };
 
   const saveDraftMutation = useMutation({
     mutationFn: async (overrideCfg?: InvitationConfig) => {
@@ -155,23 +306,12 @@ export function EventDirectorPage() {
       if (!validated.success) {
         throw new Error(validated.error.issues[0]?.message ?? 'Configuración de invitación inválida.');
       }
-      const currentModules = eventQuery.data?.enabled_modules ?? {
-        rsvp: true,
-        tables: true,
-        gallery: true,
-        guestbook: true,
-        big_screen: false,
-        games: false,
-      };
       return saveEventDraft(
         eventId,
         validated.data,
         {
           slug: draftSlug,
-          enabled_modules: {
-            ...currentModules,
-            games: Boolean(validated.data.playV2?.enabled),
-          },
+          enabled_modules: buildSynchronizedModules(validated.data),
         },
         true,
       );
@@ -181,7 +321,7 @@ export function EventDirectorPage() {
       await queryClient.invalidateQueries({ queryKey: ['events'] });
       setBanner({
         tone: 'ok',
-        text: 'Borrador guardado. Los cambios no afectarán la invitación pública hasta que presiones Publicar.',
+        text: 'Borrador guardado correctamente. Presiona Publicar cuando desees aplicar los cambios al enlace público.',
       });
     },
     onError: (err) => {
@@ -199,23 +339,12 @@ export function EventDirectorPage() {
       if (!validated.success) {
         throw new Error(validated.error.issues[0]?.message ?? 'Revisa los campos requeridos antes de publicar.');
       }
-      const currentModules = eventQuery.data?.enabled_modules ?? {
-        rsvp: true,
-        tables: true,
-        gallery: true,
-        guestbook: true,
-        big_screen: false,
-        games: false,
-      };
       await saveEventDraft(
         eventId,
         validated.data,
         {
           slug: draftSlug,
-          enabled_modules: {
-            ...currentModules,
-            games: Boolean(validated.data.playV2?.enabled),
-          },
+          enabled_modules: buildSynchronizedModules(validated.data),
         },
         false,
       );
@@ -226,7 +355,7 @@ export function EventDirectorPage() {
       await queryClient.invalidateQueries({ queryKey: ['events'] });
       setBanner({
         tone: 'ok',
-        text: `Invitación publicada (v${updated.published_version}). Ya está visible en /e/${updated.slug}.`,
+        text: `Invitación publicada (v${updated.published_version}). Ya está activa en /e/${updated.slug}.`,
       });
     },
     onError: (err) => {
@@ -243,7 +372,7 @@ export function EventDirectorPage() {
       await queryClient.invalidateQueries({ queryKey: ['events'] });
       setBanner({
         tone: 'ok',
-        text: 'Invitación despublicada. Los invitados externos ya no pueden acceder al enlace público.',
+        text: 'Invitación despublicada. Los accesos públicos externos han quedado bloqueados.',
       });
     },
   });
@@ -308,7 +437,7 @@ export function EventDirectorPage() {
     return (
       <AdminLayout>
         <Card className="p-10 text-center text-sm text-graphite-muted">
-          Cargando Director y Editor Visual...
+          Cargando Aurevia Studio...
         </Card>
       </AdminLayout>
     );
@@ -336,7 +465,7 @@ export function EventDirectorPage() {
     return (
       <AdminLayout>
         <Card className="p-10 text-center text-sm text-graphite-muted">
-          Inicializando Editor Visual...
+          Inicializando Aurevia Studio...
         </Card>
       </AdminLayout>
     );
@@ -345,8 +474,24 @@ export function EventDirectorPage() {
   const ev = eventQuery.data;
   const isPublished = ev.status === 'published' || ev.status === 'live';
 
+  const socialEnabled = Boolean(draftConfig.social?.enabled && draftModules.gallery);
+  const playEnabled = Boolean(draftConfig.playV2?.enabled && draftModules.games);
+  const liveEnabled = Boolean(draftModules.big_screen);
+  const guestTablesEnabled = Boolean(draftModules.tables);
+
+  // Pestañas dinámicas: mostrar exclusivamente los módulos habilitados
+  const visibleModuleTabs: Array<{ id: EnabledModuleTabId; label: string }> = [
+    {
+      id: 'guest',
+      label: guestTablesEnabled ? 'Aurevia Guest (RSVP, Mesas & QR)' : 'Invitados & RSVP',
+    },
+    ...(socialEnabled ? [{ id: 'social' as const, label: 'Aurevia Social' }] : []),
+    ...(playEnabled ? [{ id: 'play' as const, label: 'Aurevia Play' }] : []),
+    ...(liveEnabled ? [{ id: 'live' as const, label: 'Aurevia Live' }] : []),
+  ];
+
   async function copyPublicUrl() {
-    await navigator.clipboard.writeText(`${window.location.origin}/e/${ev.slug}`);
+    await navigator.clipboard.writeText(`${window.location.origin}/e/${draftSlug || ev.slug}`);
     setCopiedLink(true);
     window.setTimeout(() => setCopiedLink(false), 2000);
   }
@@ -366,8 +511,8 @@ export function EventDirectorPage() {
 
   return (
     <AdminLayout>
-      {/* Cabecera & Barra de Publicación */}
-      <div className="mb-5 flex flex-col justify-between gap-4 border-b border-champagne/30 pb-5 lg:flex-row lg:items-center">
+      {/* Cabecera compacta de gobierno del evento */}
+      <div className="mb-5 flex flex-col justify-between gap-4 border-b border-champagne/30 pb-4 lg:flex-row lg:items-center">
         <div>
           <Link
             to="/admin"
@@ -376,8 +521,10 @@ export function EventDirectorPage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             Todos los Eventos
           </Link>
-          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-            <h1 className="font-serif text-3xl font-bold text-emeraldDeep">{draftConfig.title}</h1>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <h1 className="font-serif text-3xl font-bold text-emeraldDeep">
+              {draftConfig.honorees || draftConfig.title}
+            </h1>
             <Badge tone={isPublished ? 'emerald' : 'slate'}>
               {isPublished ? `Publicado v${ev.published_version}` : 'Borrador'}
             </Badge>
@@ -385,7 +532,7 @@ export function EventDirectorPage() {
             {isDirty && <Badge tone="rose">Sin guardar</Badge>}
           </div>
           <p className="mt-0.5 font-mono text-[11px] text-graphite-muted">
-            UUID: {ev.id} · /e/{ev.slug}
+            /e/{draftSlug || ev.slug}
           </p>
         </div>
 
@@ -400,17 +547,17 @@ export function EventDirectorPage() {
             }}
           >
             <Save className="h-3.5 w-3.5" />
-            Guardar Borrador
+            Guardar
           </Button>
 
           <Link to={`/admin/events/${ev.id}/preview`} target="_blank">
             <Button variant="outline" size="sm">
               <Eye className="h-3.5 w-3.5" />
-              Vista Previa Privada
+              Vista Previa
             </Button>
           </Link>
 
-          {isPublished ? (
+          {isPublished && (
             <Button
               variant="outline"
               size="sm"
@@ -420,7 +567,7 @@ export function EventDirectorPage() {
               <GlobeLock className="h-3.5 w-3.5" />
               Despublicar
             </Button>
-          ) : null}
+          )}
 
           <Button
             variant="champagne"
@@ -432,39 +579,11 @@ export function EventDirectorPage() {
             }}
           >
             <Globe className="h-3.5 w-3.5" />
-            {isPublished ? 'Publicar Cambios' : 'Publicar Invitación'}
+            {isPublished ? 'Publicar Cambios' : 'Publicar'}
           </Button>
 
-          <Button variant="outline" size="sm" onClick={() => void copyPublicUrl()}>
-            {copiedLink ? <Check className="h-3.5 w-3.5 text-emerald-700" /> : <Copy className="h-3.5 w-3.5" />}
-            {copiedLink ? 'Copiado' : 'Enlace'}
-          </Button>
-
-          <Button variant="outline" size="sm" onClick={() => setShowQrModal(true)}>
-            <QrCode className="h-3.5 w-3.5" />
-            QR
-          </Button>
-
-          <Button
-            variant="champagne"
-            size="sm"
-            onClick={() => {
-              setActiveTab('editor');
-              setPlayFocusTick((n) => n + 1);
-            }}
-          >
-            AUREVIA PLAY
-          </Button>
-
-          <Link to={`/admin/events/${ev.id}/live`}>
-            <Button variant="primary" size="sm">
-              Control Center LIVE
-            </Button>
-          </Link>
-
-          <Button variant="outline" size="sm" onClick={() => setShowDuplicate(true)}>
+          <Button variant="outline" size="sm" onClick={() => setShowDuplicate(true)} title="Duplicar">
             <Copy className="h-3.5 w-3.5" />
-            Duplicar
           </Button>
 
           <Button
@@ -476,6 +595,7 @@ export function EventDirectorPage() {
                 deleteMutation.mutate();
               }
             }}
+            title="Eliminar evento"
           >
             <Trash2 className="h-3.5 w-3.5" />
           </Button>
@@ -494,38 +614,56 @@ export function EventDirectorPage() {
         </div>
       )}
 
-      {/* Pestañas principales del Director */}
-      <div className="mb-5 flex gap-2 overflow-x-auto pb-1">
-        {(
-          [
-            { id: 'editor', label: 'Editor Visual & Plantillas' },
-            { id: 'delivery', label: 'Entrega del evento' },
-            { id: 'guests', label: 'Invitados & RSVP' },
-            { id: 'tables', label: 'Mesas' },
-            { id: 'checkin', label: 'Check-in / Recepción' },
-            { id: 'memories', label: 'Memories & QR' },
-            { id: 'security', label: 'Seguridad & PIN' },
-            { id: 'assets', label: 'Archivos Privados (Storage)' },
-            { id: 'versions', label: 'Historial de Versiones' },
-          ] as const
-        ).map((tab) => (
-          <button
-            key={tab.id}
-            type="button"
-            onClick={() => setActiveTab(tab.id)}
-            className={`whitespace-nowrap rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
-              activeTab === tab.id
-                ? 'bg-emeraldDeep text-ivory'
-                : 'border border-champagne/30 bg-white text-graphite-muted hover:text-emeraldDeep'
-            }`}
-          >
-            {tab.label}
-          </button>
-        ))}
+      {/* NAVEGACIÓN PRINCIPAL DE 3 GRUPOS (COMPACTA EN COMPUTADOR E IPAD) */}
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-champagne/35 bg-white p-2 shadow-sm">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {(
+            [
+              { id: 'design', label: '1. Diseño y contenido', Icon: Palette },
+              {
+                id: 'modules',
+                label: `2. Módulos habilitados (${visibleModuleTabs.length})`,
+                Icon: Layers,
+              },
+              { id: 'delivery', label: '3. Entrega del evento', Icon: QrCode },
+            ] as const
+          ).map(({ id, label, Icon }) => {
+            const active = mainGroup === id;
+            return (
+              <button
+                key={id}
+                type="button"
+                onClick={() => setMainGroup(id)}
+                className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition ${
+                  active
+                    ? 'bg-emeraldDeep text-ivory shadow-sm'
+                    : 'text-graphite-muted hover:bg-ivory-soft hover:text-emeraldDeep'
+                }`}
+              >
+                <Icon className="h-4 w-4" />
+                <span>{label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMainGroup('modules');
+            setShowModuleManager((v) => !v);
+          }}
+          className="inline-flex items-center gap-1.5 rounded-xl border border-champagne/40 bg-ivory-soft px-3.5 py-2 text-xs font-semibold text-emeraldDeep transition hover:border-champagne"
+        >
+          <Settings2 className="h-3.5 w-3.5 text-champagne-dark" />
+          <span>Plan y servicios</span>
+        </button>
       </div>
 
-      {/* TAB 1: EDITOR VISUAL SPLIT-SCREEN */}
-      {activeTab === 'editor' && user && (
+      {/* ═══════════════════════════════════════════════════════════════════════
+       * GRUPO 1: DISEÑO Y CONTENIDO (CON VISTA PREVIA DE LA INVITACIÓN)
+       * ═══════════════════════════════════════════════════════════════════════ */}
+      {mainGroup === 'design' && user && (
         <EventVisualEditor
           eventId={ev.id}
           userId={user.id}
@@ -535,18 +673,8 @@ export function EventDirectorPage() {
             setIsDirty(true);
           }}
           config={draftConfig}
-          onChange={(next) => {
-            setDraftConfig(next);
-            setIsDirty(true);
-          }}
+          onChange={handleConfigChange}
           signedUrls={signedUrls}
-          enabledModules={{
-            ...ev.enabled_modules,
-            games: Boolean(draftConfig.playV2?.enabled),
-          }}
-          focusPlayRequestTick={playFocusTick}
-          isDirty={isDirty}
-          onSaveDraft={(cfg) => saveDraftMutation.mutate(cfg)}
           onSignedUrlAdded={(path, url) =>
             setSignedUrls((prev) => ({ ...prev, [path]: url }))
           }
@@ -560,314 +688,520 @@ export function EventDirectorPage() {
         />
       )}
 
-      {/* TAB: ENTREGA COMERCIAL DEL EVENTO (FASE 9 — SECCIÓN 24) */}
-      {activeTab === 'delivery' && (
-        <Card className="p-5 sm:p-7">
-          <PlayV2StudioPanel
-            config={draftConfig}
-            onChange={(next) => {
-              setDraftConfig(next);
-              setIsDirty(true);
-            }}
-            mode="studio"
-            slug={draftSlug}
-            enabledModules={{
-              ...ev.enabled_modules,
-              games: Boolean(draftConfig.playV2?.enabled),
-            }}
-            isDirty={isDirty}
-            onSaveDraft={(cfg) => saveDraftMutation.mutate(cfg)}
-            initialSection="delivery"
-          />
-        </Card>
-      )}
+      {/* ═══════════════════════════════════════════════════════════════════════
+       * GRUPO 2: MÓDULOS HABILITADOS (ADAPTACIÓN DINÁMICA SEGÚN SERVICIOS)
+       * ═══════════════════════════════════════════════════════════════════════ */}
+      {mainGroup === 'modules' && (
+        <div className="space-y-5">
+          {/* Gestor desplegable de plan y módulos contratados (permite añadir/quitar sin reconstruir) */}
+          {showModuleManager && (
+            <Card className="space-y-4 border-champagne bg-ivory-soft/70 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-champagne-dark">
+                    Configuración Comercial Autorizada
+                  </p>
+                  <h2 className="font-serif text-xl font-bold text-emeraldDeep">
+                    Plan base y módulos incluidos en esta celebración
+                  </h2>
+                  <p className="text-xs text-graphite-muted">
+                    Desactivar un módulo oculta sus pestañas y accesos públicos sin eliminar fotografías, marcos, invitados ni preguntas guardadas.
+                  </p>
+                </div>
 
-      {/* TAB: INVITADOS & RSVP */}
-      {activeTab === 'guests' && <GuestsManagerTab event={ev} />}
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="mr-1 text-[11px] font-semibold text-graphite-muted">
+                    Aplicar base de plan:
+                  </span>
+                  {(['essential', 'memories', 'experience', 'signature'] as PlanCode[]).map(
+                    (code) => (
+                      <button
+                        key={code}
+                        type="button"
+                        onClick={() => applyPlanPreset(code)}
+                        className="rounded-full border border-champagne/45 bg-white px-3 py-1 text-[11px] font-bold text-emeraldDeep transition hover:border-emeraldDeep hover:bg-emeraldDeep hover:text-ivory"
+                      >
+                        {RESTRUCTURED_PLANS[code].displayName}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
 
-      {/* TAB: MESAS */}
-      {activeTab === 'tables' && <TablesManagerTab eventId={ev.id} />}
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                {(
+                  [
+                    {
+                      id: 'guest' as const,
+                      label: 'Aurevia Guest',
+                      desc: 'Mesas y Check-in con QR (RSVP incluido en base)',
+                      checked: guestTablesEnabled,
+                    },
+                    {
+                      id: 'social' as const,
+                      label: 'Aurevia Social',
+                      desc: 'Historias, muro, galería, cámara y marcos',
+                      checked: socialEnabled,
+                    },
+                    {
+                      id: 'play' as const,
+                      label: 'Aurevia Play',
+                      desc: 'Cuatro desafíos interactivos en vivo',
+                      checked: playEnabled,
+                    },
+                    {
+                      id: 'live' as const,
+                      label: 'Aurevia Live',
+                      desc: 'Proyección 16:9 y centro audiovisual',
+                      checked: liveEnabled,
+                    },
+                  ]
+                ).map((m) => (
+                  <label
+                    key={m.id}
+                    className="flex cursor-pointer items-start justify-between gap-2 rounded-2xl border border-champagne/40 bg-white p-3.5 shadow-sm"
+                  >
+                    <div>
+                      <span className="block text-xs font-bold text-emeraldDeep">{m.label}</span>
+                      <span className="mt-0.5 block text-[11px] text-graphite-muted">
+                        {m.desc}
+                      </span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={m.checked}
+                      onChange={(e) => handleToggleModule(m.id, e.target.checked)}
+                      className="mt-0.5 h-4 w-4 shrink-0 accent-emeraldDeep"
+                    />
+                  </label>
+                ))}
+              </div>
+            </Card>
+          )}
 
-      {/* TAB: CHECK-IN */}
-      {activeTab === 'checkin' && <CheckInTab eventId={ev.id} />}
-
-      {/* TAB: MEMORIES & QR */}
-      {activeTab === 'memories' && (
-        <Card className="p-6 sm:p-8">
-          <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="font-serif text-2xl font-bold text-emeraldDeep">
-                AUREVIA MEMORIES · Recuerdos & Material QR
-              </h2>
-              <p className="text-xs text-graphite-muted">
-                Gestiona la galería colaborativa, moderación de dedicatorias, álbum privado y material imprimible.
-              </p>
-            </div>
-            <Link
-              to={`/e/${ev.slug}/memories`}
-              target="_blank"
-              className="rounded-full border border-emeraldDeep/25 bg-ivory-soft px-4 py-2 text-xs font-semibold text-emeraldDeep hover:bg-champagne-light/40"
-            >
-              Abrir Portal Móvil (/e/{ev.slug}/memories) →
-            </Link>
-          </div>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <Link
-              to={`/admin/events/${ev.id}/media`}
-              className="rounded-2xl border border-champagne/35 bg-ivory-soft p-5 transition hover:border-emeraldDeep"
-            >
-              <p className="text-xs font-bold uppercase tracking-wider text-champagne-dark">
-                Moderación & Cuotas
-              </p>
-              <h3 className="mt-1 font-serif text-lg font-bold text-emeraldDeep">
-                Galería y Config.
-              </h3>
-              <p className="mt-1 text-xs text-graphite-muted">
-                Aprobar/rechazar por lotes, cuotas de almacenamiento y limpieza.
-              </p>
-            </Link>
-
-            <Link
-              to={`/admin/events/${ev.id}/messages`}
-              className="rounded-2xl border border-champagne/35 bg-ivory-soft p-5 transition hover:border-emeraldDeep"
-            >
-              <p className="text-xs font-bold uppercase tracking-wider text-champagne-dark">
-                Libro Digital
-              </p>
-              <h3 className="mt-1 font-serif text-lg font-bold text-emeraldDeep">
-                Dedicatorias
-              </h3>
-              <p className="mt-1 text-xs text-graphite-muted">
-                Moderar mensajes, ver firmas manuscritas y exportar CSV/PDF.
-              </p>
-            </Link>
-
-            <Link
-              to={`/admin/events/${ev.id}/album`}
-              className="rounded-2xl border border-champagne/35 bg-ivory-soft p-5 transition hover:border-emeraldDeep"
-            >
-              <p className="text-xs font-bold uppercase tracking-wider text-champagne-dark">
-                Anfitriones
-              </p>
-              <h3 className="mt-1 font-serif text-lg font-bold text-emeraldDeep">
-                Álbum Privado
-              </h3>
-              <p className="mt-1 text-xs text-graphite-muted">
-                Favoritas, estadísticas finales, descarga ZIP por lotes y PDF.
-              </p>
-            </Link>
-
-            <Link
-              to={`/admin/events/${ev.id}/printables`}
-              className="rounded-2xl border border-champagne/35 bg-ivory-soft p-5 transition hover:border-emeraldDeep"
-            >
-              <p className="text-xs font-bold uppercase tracking-wider text-champagne-dark">
-                Impresión & Pantallas
-              </p>
-              <h3 className="mt-1 font-serif text-lg font-bold text-emeraldDeep">
-                Material QR
-              </h3>
-              <p className="mt-1 text-xs text-graphite-muted">
-                Centros de mesa 4×Carta, cartel bienvenida y pantalla 16:9.
-              </p>
-            </Link>
-          </div>
-        </Card>
-      )}
-
-      {/* TAB 2: SEGURIDAD & PIN */}
-      {activeTab === 'security' && (
-        <Card className="p-6 sm:p-8">
-          <div className="mb-4 flex items-center gap-2.5">
-            <ShieldCheck className="h-5 w-5 text-emeraldDeep" />
-            <h2 className="font-serif text-2xl font-bold text-emeraldDeep">
-              Control de Acceso para Invitados
-            </h2>
-          </div>
-          <p className="mb-5 text-xs leading-relaxed text-graphite-muted">
-            Estado actual:{' '}
-            <strong className="text-emeraldDeep">
-              {ev.require_guest_pin
-                ? 'PIN obligatorio para invitados'
-                : 'Acceso mediante enlace público con validación anónima'}
-            </strong>
-            . El PIN se almacena con hash SHA-256 en <code className="font-mono">event_security_settings</code>.
-          </p>
-
-          <form onSubmit={handlePinSubmit} className="max-w-md space-y-4">
-            <Input
-              label="Nuevo PIN del Evento (4 a 12 caracteres)"
-              value={pinInput}
-              onChange={(e) => setPinInput(e.target.value)}
-              placeholder="Ej. BODA2026"
-            />
+          {/* Barra limpia exclusivamente con las pestañas de los módulos activos */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap gap-2">
-              <Button type="submit" variant="primary" isLoading={pinMutation.isPending}>
-                <Lock className="h-3.5 w-3.5" />
-                Activar / Cambiar PIN
-              </Button>
-              {ev.require_guest_pin && (
-                <Button
+              {visibleModuleTabs.map((t) => (
+                <button
+                  key={t.id}
                   type="button"
-                  variant="outline"
-                  isLoading={pinMutation.isPending}
-                  onClick={() => pinMutation.mutate(null)}
+                  onClick={() => setModuleTab(t.id)}
+                  className={`rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                    moduleTab === t.id
+                      ? 'bg-emeraldDeep text-ivory'
+                      : 'border border-champagne/35 bg-white text-emeraldDeep hover:border-champagne'
+                  }`}
                 >
-                  Quitar PIN
-                </Button>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {!showModuleManager && (!socialEnabled || !playEnabled || !liveEnabled) && (
+              <button
+                type="button"
+                onClick={() => setShowModuleManager(true)}
+                className="text-xs font-semibold text-emeraldDeep underline decoration-champagne underline-offset-4"
+              >
+                + Añadir o gestionar módulos
+              </button>
+            )}
+          </div>
+
+          {/* MÓDULO: AUREVIA GUEST / INVITADOS */}
+          {moduleTab === 'guest' && (
+            <div className="space-y-4">
+              {guestTablesEnabled && (
+                <div className="flex flex-wrap gap-2">
+                  {(
+                    [
+                      { id: 'rsvp', label: '1. Lista de invitados & RSVP' },
+                      { id: 'tables', label: '2. Asignación de mesas' },
+                      { id: 'checkin', label: '3. Check-in y acreditación QR' },
+                    ] as const
+                  ).map((sub) => (
+                    <button
+                      key={sub.id}
+                      type="button"
+                      onClick={() => setGuestSubView(sub.id)}
+                      className={`rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
+                        guestSubView === sub.id
+                          ? 'bg-champagne text-emeraldDeep'
+                          : 'border border-champagne/30 bg-white text-graphite-muted hover:text-emeraldDeep'
+                      }`}
+                    >
+                      {sub.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              {(guestSubView === 'rsvp' || !guestTablesEnabled) && <GuestsManagerTab event={ev} />}
+              {guestTablesEnabled && guestSubView === 'tables' && (
+                <TablesManagerTab eventId={ev.id} />
+              )}
+              {guestTablesEnabled && guestSubView === 'checkin' && <CheckInTab eventId={ev.id} />}
+            </div>
+          )}
+
+          {/* MÓDULO: AUREVIA SOCIAL (ÚNICA SECCIÓN OFICIAL CON CÁMARA Y MARCOS INCLUIDOS) */}
+          {moduleTab === 'social' && socialEnabled && (
+            <Card className="p-5 sm:p-7">
+              <AureviaSocialStudioPanel
+                eventId={ev.id}
+                slug={draftSlug}
+                config={draftConfig}
+                onChange={handleConfigChange}
+                mode="studio"
+                enabledModules={buildSynchronizedModules(draftConfig)}
+                onSaveDraft={(cfg) => saveDraftMutation.mutate(cfg)}
+                onSignedUrlAdded={(path, url) =>
+                  setSignedUrls((prev) => ({ ...prev, [path]: url }))
+                }
+              />
+            </Card>
+          )}
+
+          {/* MÓDULO: AUREVIA PLAY */}
+          {moduleTab === 'play' && playEnabled && (
+            <Card className="p-5 sm:p-7">
+              <PlayV2StudioPanel
+                config={draftConfig}
+                onChange={handleConfigChange}
+                mode="studio"
+                slug={draftSlug}
+                enabledModules={buildSynchronizedModules(draftConfig)}
+                isDirty={isDirty}
+                onSaveDraft={(cfg) => saveDraftMutation.mutate(cfg)}
+              />
+            </Card>
+          )}
+
+          {/* MÓDULO: AUREVIA LIVE */}
+          {moduleTab === 'live' && liveEnabled && (
+            <Card className="space-y-5 p-6 sm:p-8">
+              <div className="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-champagne-dark">
+                    Aurevia Live · Proyección Audiovisual 16:9
+                  </p>
+                  <h2 className="mt-1 font-serif text-2xl font-bold text-emeraldDeep sm:text-3xl">
+                    Centro de Control y Pantalla Gigante
+                  </h2>
+                  <p className="mt-1 max-w-2xl text-xs leading-relaxed text-graphite-muted">
+                    Administra en tiempo real las escenas proyectadas en el salón: presentación de fotografías aprobadas, mosaico en vivo, libro de dedicatorias, código QR de participación y anuncios especiales.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2.5">
+                  <Link to={`/admin/events/${ev.id}/live`}>
+                    <Button variant="primary" size="sm">
+                      <MonitorPlay className="h-4 w-4" />
+                      Abrir Control Center Live
+                    </Button>
+                  </Link>
+
+                  <Link to={`/screen/${draftSlug || ev.slug}`} target="_blank">
+                    <Button variant="outline" size="sm">
+                      <span>Abrir Pantalla 16:9</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </Button>
+                  </Link>
+                </div>
+              </div>
+            </Card>
+          )}
+        </div>
+      )}
+
+      {/* ═══════════════════════════════════════════════════════════════════════
+       * GRUPO 3: ENTREGA DEL EVENTO (ENLACES, QR, SEGURIDAD, ARCHIVOS Y VERSIONES)
+       * ═══════════════════════════════════════════════════════════════════════ */}
+      {mainGroup === 'delivery' && user && (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap gap-2">
+              {(
+                [
+                  { id: 'links', label: '1. Enlaces y códigos QR' },
+                  { id: 'security', label: '2. Seguridad y PIN' },
+                  { id: 'assets', label: '3. Archivos privados' },
+                  { id: 'versions', label: '4. Historial de versiones' },
+                ] as const
+              ).map((sub) => (
+                <button
+                  key={sub.id}
+                  type="button"
+                  onClick={() => setDeliverySubView(sub.id)}
+                  className={`rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+                    deliverySubView === sub.id
+                      ? 'bg-emeraldDeep text-ivory'
+                      : 'border border-champagne/35 bg-white text-emeraldDeep hover:border-champagne'
+                  }`}
+                >
+                  {sub.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="flex items-center gap-2">
+              <Button variant="outline" size="sm" onClick={() => void copyPublicUrl()}>
+                {copiedLink ? (
+                  <Check className="h-3.5 w-3.5 text-emerald-700" />
+                ) : (
+                  <Copy className="h-3.5 w-3.5" />
+                )}
+                {copiedLink ? 'Enlace copiado' : 'Copiar invitación'}
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setShowQrModal(true)}>
+                <QrCode className="h-3.5 w-3.5" />
+                QR Invitación
+              </Button>
+            </div>
+          </div>
+
+          {deliverySubView === 'links' && (
+            <div className="space-y-5">
+              <Card className="p-5 sm:p-7">
+                <LinkStudioPanel
+                  eventId={ev.id}
+                  userId={user.id}
+                  slug={draftSlug}
+                  onSlugChange={(nextSlug) => {
+                    setDraftSlug(nextSlug);
+                    setIsDirty(true);
+                  }}
+                  config={draftConfig}
+                  onChange={handleConfigChange}
+                  enabledModules={buildSynchronizedModules(draftConfig)}
+                  signedUrls={signedUrls}
+                  onSignedUrlAdded={(path, url) =>
+                    setSignedUrls((prev) => ({ ...prev, [path]: url }))
+                  }
+                />
+              </Card>
+
+              {playEnabled && (
+                <Card className="p-5 sm:p-7">
+                  <PlayV2StudioPanel
+                    config={draftConfig}
+                    onChange={handleConfigChange}
+                    mode="studio"
+                    slug={draftSlug}
+                    enabledModules={buildSynchronizedModules(draftConfig)}
+                    isDirty={isDirty}
+                    onSaveDraft={(cfg) => saveDraftMutation.mutate(cfg)}
+                    initialSection="delivery"
+                  />
+                </Card>
               )}
             </div>
-            {pinMsg && (
-              <div className="rounded-xl border border-champagne bg-champagne-light/40 px-3.5 py-2 text-xs font-medium text-emeraldDeep">
-                {pinMsg}
+          )}
+
+          {deliverySubView === 'security' && (
+            <Card className="p-6 sm:p-8">
+              <div className="mb-4 flex items-center gap-2.5">
+                <ShieldCheck className="h-5 w-5 text-emeraldDeep" />
+                <h2 className="font-serif text-2xl font-bold text-emeraldDeep">
+                  Control de Acceso para Invitados
+                </h2>
               </div>
-            )}
-          </form>
-        </Card>
-      )}
-
-      {/* TAB 3: ARCHIVOS PRIVADOS */}
-      {activeTab === 'assets' && (
-        <Card className="p-6 sm:p-8">
-          <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div>
-              <h2 className="font-serif text-2xl font-bold text-emeraldDeep">
-                Almacenamiento Privado del Evento
-              </h2>
-              <p className="text-xs text-graphite-muted">
-                Bucket <code className="font-mono">aurevia-private</code> (<code className="font-mono">public = false</code>) con URLs firmadas temporales.
+              <p className="mb-5 text-xs leading-relaxed text-graphite-muted">
+                Estado actual:{' '}
+                <strong className="text-emeraldDeep">
+                  {ev.require_guest_pin
+                    ? 'PIN obligatorio para invitados'
+                    : 'Acceso mediante enlace público con validación anónima'}
+                </strong>
+                . El PIN se almacena con hash SHA-256 en <code className="font-mono">event_security_settings</code>.
               </p>
-            </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <select
-                value={assetKind}
-                onChange={(e) => setAssetKind(e.target.value as EventAssetRecord['asset_kind'])}
-                className="rounded-full border border-champagne/40 bg-ivory-soft px-3.5 py-2 text-xs font-semibold text-emeraldDeep"
-              >
-                <option value="hero_cover">Portada Hero</option>
-                <option value="brand_logo">Monograma / Logo</option>
-                <option value="gallery_image">Foto de Galería</option>
-                <option value="invitation_pdf">Invitación PDF</option>
-              </select>
-
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-emeraldDeep px-4 py-2 text-xs font-bold uppercase tracking-wider text-ivory hover:bg-emeraldDeep-soft">
-                <Upload className="h-3.5 w-3.5" />
-                {uploadMutation.isPending ? 'Subiendo...' : 'Subir Archivo'}
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp,application/pdf"
-                  onChange={handleFileChange}
-                  className="hidden"
+              <form onSubmit={handlePinSubmit} className="max-w-md space-y-4">
+                <Input
+                  label="Nuevo PIN del Evento (4 a 12 caracteres)"
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value)}
+                  placeholder="Ej. BODA2027"
                 />
-              </label>
-            </div>
-          </div>
-
-          {assetError && (
-            <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700">
-              {assetError}
-            </div>
-          )}
-
-          {assetsQuery.isLoading ? (
-            <p className="text-xs text-graphite-muted">Generando URLs firmadas...</p>
-          ) : (assetsQuery.data ?? []).length === 0 ? (
-            <div className="rounded-xl border border-dashed border-champagne/50 bg-ivory-soft p-8 text-center">
-              <ImageIcon className="mx-auto mb-2 h-8 w-8 text-champagne" />
-              <p className="text-xs text-graphite-muted">Aún no hay archivos privados cargados.</p>
-            </div>
-          ) : (
-            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-              {(assetsQuery.data ?? []).map((asset) => (
-                <div
-                  key={asset.id}
-                  className="overflow-hidden rounded-xl border border-champagne/35 bg-ivory-soft"
-                >
-                  {asset.mime_type.startsWith('image/') && asset.signedUrl ? (
-                    <img
-                      src={asset.signedUrl}
-                      alt={asset.asset_kind}
-                      className="h-40 w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-40 items-center justify-center bg-emeraldDeep/5 text-xs font-bold text-emeraldDeep">
-                      PDF · {(asset.file_size / 1024).toFixed(0)} KB
-                    </div>
-                  )}
-                  <div className="flex items-center justify-between p-3">
-                    <div>
-                      <p className="text-xs font-bold text-emeraldDeep">{asset.asset_kind}</p>
-                      <p className="text-[10px] text-graphite-muted">{asset.mime_type}</p>
-                    </div>
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => deleteAssetMutation.mutate(asset)}
-                      className="text-red-700 hover:bg-red-50"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </Card>
-      )}
-
-      {/* TAB 4: HISTORIAL DE VERSIONES */}
-      {activeTab === 'versions' && (
-        <Card className="p-6 sm:p-8">
-          <div className="mb-4 flex items-center gap-2">
-            <History className="h-5 w-5 text-emeraldDeep" />
-            <h2 className="font-serif text-2xl font-bold text-emeraldDeep">
-              Historial de Versionado
-            </h2>
-          </div>
-
-          {versionsQuery.isLoading ? (
-            <p className="text-xs text-graphite-muted">Cargando historial...</p>
-          ) : (versionsQuery.data ?? []).length === 0 ? (
-            <p className="text-xs text-graphite-muted">
-              Guarda o publica un cambio para registrar la primera versión en PostgreSQL.
-            </p>
-          ) : (
-            <div className="space-y-2.5">
-              {(versionsQuery.data ?? []).map((v) => (
-                <div
-                  key={v.id}
-                  className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-champagne/30 bg-ivory-soft px-4 py-3 text-xs"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <Badge tone={v.action === 'publish' ? 'emerald' : v.action === 'unpublish' ? 'rose' : 'champagne'}>
-                      v{v.version_number} · {v.action}
-                    </Badge>
-                    <span className="font-medium text-emeraldDeep">
-                      {new Date(v.created_at).toLocaleString('es-ES')}
-                    </span>
-                  </div>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    onClick={() => {
-                      setDraftConfig(resolveInvitationConfig(ev, v.config_snapshot));
-                      setIsDirty(true);
-                      setActiveTab('editor');
-                      setBanner({
-                        tone: 'ok',
-                        text: `Versión v${v.version_number} restaurada en el borrador local. Guarda o publica para aplicarla.`,
-                      });
-                    }}
-                  >
-                    Cargar en Borrador
+                <div className="flex flex-wrap gap-2">
+                  <Button type="submit" variant="primary" isLoading={pinMutation.isPending}>
+                    <Lock className="h-3.5 w-3.5" />
+                    Activar / Cambiar PIN
                   </Button>
+                  {ev.require_guest_pin && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      isLoading={pinMutation.isPending}
+                      onClick={() => pinMutation.mutate(null)}
+                    >
+                      Quitar PIN
+                    </Button>
+                  )}
                 </div>
-              ))}
-            </div>
+                {pinMsg && (
+                  <div className="rounded-xl border border-champagne bg-champagne-light/40 px-3.5 py-2 text-xs font-medium text-emeraldDeep">
+                    {pinMsg}
+                  </div>
+                )}
+              </form>
+            </Card>
           )}
-        </Card>
+
+          {deliverySubView === 'assets' && (
+            <Card className="p-6 sm:p-8">
+              <div className="mb-4 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+                <div>
+                  <h2 className="font-serif text-2xl font-bold text-emeraldDeep">
+                    Almacenamiento Privado del Evento
+                  </h2>
+                  <p className="text-xs text-graphite-muted">
+                    Bucket <code className="font-mono">aurevia-private</code> con URLs firmadas temporales.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={assetKind}
+                    onChange={(e) =>
+                      setAssetKind(e.target.value as EventAssetRecord['asset_kind'])
+                    }
+                    className="rounded-full border border-champagne/40 bg-ivory-soft px-3.5 py-2 text-xs font-semibold text-emeraldDeep"
+                  >
+                    <option value="hero_cover">Portada Hero</option>
+                    <option value="brand_logo">Monograma / Logo</option>
+                    <option value="gallery_image">Foto de Galería</option>
+                    <option value="invitation_pdf">Invitación PDF</option>
+                  </select>
+
+                  <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-emeraldDeep px-4 py-2 text-xs font-bold uppercase tracking-wider text-ivory hover:bg-emeraldDeep-soft">
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploadMutation.isPending ? 'Subiendo...' : 'Subir Archivo'}
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp,application/pdf"
+                      onChange={handleFileChange}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {assetError && (
+                <div className="mb-4 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700">
+                  {assetError}
+                </div>
+              )}
+
+              {assetsQuery.isLoading ? (
+                <p className="text-xs text-graphite-muted">Generando URLs firmadas...</p>
+              ) : (assetsQuery.data ?? []).length === 0 ? (
+                <div className="rounded-xl border border-dashed border-champagne/50 bg-ivory-soft p-8 text-center">
+                  <ImageIcon className="mx-auto mb-2 h-8 w-8 text-champagne" />
+                  <p className="text-xs text-graphite-muted">
+                    Aún no hay archivos privados cargados.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  {(assetsQuery.data ?? []).map((asset) => (
+                    <div
+                      key={asset.id}
+                      className="overflow-hidden rounded-xl border border-champagne/35 bg-ivory-soft"
+                    >
+                      {asset.mime_type.startsWith('image/') && asset.signedUrl ? (
+                        <img
+                          src={asset.signedUrl}
+                          alt={asset.asset_kind}
+                          className="h-40 w-full object-cover"
+                        />
+                      ) : (
+                        <div className="flex h-40 items-center justify-center bg-emeraldDeep/5 text-xs font-bold text-emeraldDeep">
+                          PDF · {(asset.file_size / 1024).toFixed(0)} KB
+                        </div>
+                      )}
+                      <div className="flex items-center justify-between p-3">
+                        <div>
+                          <p className="text-xs font-bold text-emeraldDeep">{asset.asset_kind}</p>
+                          <p className="text-[10px] text-graphite-muted">{asset.mime_type}</p>
+                        </div>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => deleteAssetMutation.mutate(asset)}
+                          className="text-red-700 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+
+          {deliverySubView === 'versions' && (
+            <Card className="p-6 sm:p-8">
+              <div className="mb-4 flex items-center gap-2">
+                <History className="h-5 w-5 text-emeraldDeep" />
+                <h2 className="font-serif text-2xl font-bold text-emeraldDeep">
+                  Historial de Versionado
+                </h2>
+              </div>
+
+              {versionsQuery.isLoading ? (
+                <p className="text-xs text-graphite-muted">Cargando historial...</p>
+              ) : (versionsQuery.data ?? []).length === 0 ? (
+                <p className="text-xs text-graphite-muted">
+                  Guarda o publica un cambio para registrar la primera versión en PostgreSQL.
+                </p>
+              ) : (
+                <div className="space-y-2.5">
+                  {(versionsQuery.data ?? []).map((v) => (
+                    <div
+                      key={v.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-champagne/30 bg-ivory-soft px-4 py-3 text-xs"
+                    >
+                      <div className="flex items-center gap-2.5">
+                        <Badge
+                          tone={
+                            v.action === 'publish'
+                              ? 'emerald'
+                              : v.action === 'unpublish'
+                                ? 'rose'
+                                : 'champagne'
+                          }
+                        >
+                          v{v.version_number} · {v.action}
+                        </Badge>
+                        <span className="font-medium text-emeraldDeep">
+                          {new Date(v.created_at).toLocaleString('es-ES')}
+                        </span>
+                      </div>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          setDraftConfig(resolveInvitationConfig(ev, v.config_snapshot));
+                          setIsDirty(true);
+                          setMainGroup('design');
+                          setBanner({
+                            tone: 'ok',
+                            text: `Versión v${v.version_number} restaurada en el borrador local. Guarda o publica para aplicarla.`,
+                          });
+                        }}
+                      >
+                        Cargar en Borrador
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </Card>
+          )}
+        </div>
       )}
 
       {showDuplicate && (
@@ -884,7 +1218,7 @@ export function EventDirectorPage() {
       {showQrModal && (
         <EventQrModal
           title={draftConfig.title}
-          slug={ev.slug}
+          slug={draftSlug || ev.slug}
           onClose={() => setShowQrModal(false)}
         />
       )}

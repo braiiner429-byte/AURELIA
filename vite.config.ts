@@ -49,6 +49,41 @@ function sendJson(res: ServerResponse, status: number, data: unknown) {
 function aureviaLocalPlaySyncPlugin(): Plugin {
   let sharedEvents: unknown[] | null = null;
   const sharedSessions = new Map<string, unknown>();
+  // Estado en servidor local para Aurevia Social con deduplicación real de reacciones por (mediaId, actorKey)
+  const socialStores = new Map<
+    string,
+    {
+      photos: Array<Record<string, unknown>>;
+      dedications: Array<Record<string, unknown>>;
+      reactions: Map<string, Set<string>>;
+      comments: Array<{
+        id: string;
+        eventId: string;
+        mediaId: string;
+        authorKey: string;
+        authorName: string;
+        body: string;
+        moderationStatus: string;
+        createdAt: string;
+      }>;
+      updatedAtMs: number;
+    }
+  >();
+
+  function getOrCreateSocialStore(slug: string) {
+    let st = socialStores.get(slug);
+    if (!st) {
+      st = {
+        photos: [],
+        dedications: [],
+        reactions: new Map(),
+        comments: [],
+        updatedAtMs: Date.now(),
+      };
+      socialStores.set(slug, st);
+    }
+    return st;
+  }
 
   return {
     name: 'aurevia-local-play-sync',
@@ -101,6 +136,165 @@ function aureviaLocalPlaySyncPlugin(): Plugin {
             if (req.method === 'DELETE') {
               sharedSessions.delete(slug);
               return sendJson(res, 200, { ok: true });
+            }
+          }
+
+          if (url.startsWith('/__aurevia_local_sync/social/')) {
+            const rest = url.replace('/__aurevia_local_sync/social/', '').trim();
+            const [rawSlug, action = 'state'] = rest.split('/');
+            const slug = decodeURIComponent(rawSlug || '');
+            if (!slug) return sendJson(res, 400, { error: 'Missing slug' });
+            const store = getOrCreateSocialStore(slug);
+
+            if (action === 'state' && req.method === 'GET') {
+              const query = new URL(req.url ?? '', 'http://localhost').searchParams;
+              const actorKey = query.get('actorKey') ?? '';
+              const reactionsObj: Record<string, { count: number; likedByMe: boolean }> = {};
+              for (const [mediaId, actors] of store.reactions.entries()) {
+                reactionsObj[mediaId] = {
+                  count: actors.size,
+                  likedByMe: Boolean(actorKey && actors.has(actorKey)),
+                };
+              }
+              return sendJson(res, 200, {
+                ok: true,
+                photos: store.photos,
+                dedications: store.dedications,
+                reactions: reactionsObj,
+                comments: store.comments,
+                updatedAtMs: store.updatedAtMs,
+              });
+            }
+
+            if (action === 'photo' && req.method === 'POST') {
+              const body = (await readJsonBody(req)) as { photo?: Record<string, unknown> } | null;
+              if (!body?.photo || typeof body.photo.id !== 'string') {
+                return sendJson(res, 400, { error: 'Invalid photo payload' });
+              }
+              const existsIdx = store.photos.findIndex((p) => p.id === body.photo!.id);
+              if (existsIdx >= 0) {
+                store.photos[existsIdx] = { ...store.photos[existsIdx], ...body.photo };
+              } else {
+                store.photos.unshift(body.photo);
+              }
+              store.updatedAtMs = Date.now();
+              return sendJson(res, 200, { ok: true, photo: body.photo });
+            }
+
+            if (action === 'moderate-photo' && req.method === 'POST') {
+              const body = (await readJsonBody(req)) as {
+                ids?: string[];
+                patch?: Record<string, unknown>;
+                deleteIds?: string[];
+              } | null;
+              if (body?.deleteIds?.length) {
+                const del = new Set(body.deleteIds);
+                store.photos = store.photos.filter((p) => !del.has(String(p.id)));
+              } else if (body?.ids?.length && body.patch) {
+                const target = new Set(body.ids);
+                store.photos = store.photos.map((p) =>
+                  target.has(String(p.id)) ? { ...p, ...body.patch } : p,
+                );
+              }
+              store.updatedAtMs = Date.now();
+              return sendJson(res, 200, { ok: true });
+            }
+
+            if (action === 'reaction' && req.method === 'POST') {
+              const body = (await readJsonBody(req)) as {
+                mediaId?: string;
+                actorKey?: string;
+              } | null;
+              const mediaId = body?.mediaId?.trim();
+              const actorKey = body?.actorKey?.trim();
+              if (!mediaId || !actorKey || actorKey.length < 4) {
+                return sendJson(res, 400, { error: 'Invalid reaction actor or mediaId' });
+              }
+              let actors = store.reactions.get(mediaId);
+              if (!actors) {
+                actors = new Set<string>();
+                store.reactions.set(mediaId, actors);
+              }
+              let liked = false;
+              if (actors.has(actorKey)) {
+                actors.delete(actorKey);
+                liked = false;
+              } else {
+                actors.add(actorKey);
+                liked = true;
+              }
+              store.updatedAtMs = Date.now();
+              return sendJson(res, 200, { ok: true, liked, count: actors.size });
+            }
+
+            if (action === 'comment' && req.method === 'POST') {
+              const body = (await readJsonBody(req)) as {
+                mediaId?: string;
+                eventId?: string;
+                authorKey?: string;
+                authorName?: string;
+                body?: string;
+                moderationStatus?: string;
+              } | null;
+              const text = body?.body?.trim() ?? '';
+              const authorKey = body?.authorKey?.trim() ?? '';
+              const authorName = body?.authorName?.trim() ?? '';
+              if (!body?.mediaId || !text || text.length > 280 || authorKey.length < 4 || authorName.length < 2) {
+                return sendJson(res, 400, { error: 'Datos de comentario inválidos' });
+              }
+              const created = {
+                id: `cmt_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+                eventId: body.eventId || slug,
+                mediaId: body.mediaId,
+                authorKey,
+                authorName,
+                body: text,
+                moderationStatus: body.moderationStatus || 'approved',
+                createdAt: new Date().toISOString(),
+              };
+              store.comments.push(created);
+              store.updatedAtMs = Date.now();
+              return sendJson(res, 200, { ok: true, comment: created });
+            }
+
+            if (action === 'delete-comment' && req.method === 'POST') {
+              const body = (await readJsonBody(req)) as {
+                commentId?: string;
+                actorKey?: string;
+                isAdmin?: boolean;
+              } | null;
+              const target = store.comments.find((c) => c.id === body?.commentId);
+              if (!target) return sendJson(res, 404, { error: 'Comentario no encontrado' });
+              if (!body?.isAdmin && target.authorKey !== body?.actorKey) {
+                return sendJson(res, 403, { error: 'Solo el autor o el administrador puede eliminar este comentario' });
+              }
+              store.comments = store.comments.filter((c) => c.id !== body?.commentId);
+              store.updatedAtMs = Date.now();
+              return sendJson(res, 200, { ok: true });
+            }
+
+            if (action === 'moderate-comment' && req.method === 'POST') {
+              const body = (await readJsonBody(req)) as {
+                commentId?: string;
+                moderationStatus?: string;
+              } | null;
+              store.comments = store.comments.map((c) =>
+                c.id === body?.commentId && body.moderationStatus
+                  ? { ...c, moderationStatus: body.moderationStatus }
+                  : c,
+              );
+              store.updatedAtMs = Date.now();
+              return sendJson(res, 200, { ok: true });
+            }
+
+            if (action === 'dedication' && req.method === 'POST') {
+              const body = (await readJsonBody(req)) as { dedication?: Record<string, unknown> } | null;
+              if (!body?.dedication || typeof body.dedication.id !== 'string') {
+                return sendJson(res, 400, { error: 'Dedicatoria inválida' });
+              }
+              store.dedications.unshift(body.dedication);
+              store.updatedAtMs = Date.now();
+              return sendJson(res, 200, { ok: true, dedication: body.dedication });
             }
           }
 

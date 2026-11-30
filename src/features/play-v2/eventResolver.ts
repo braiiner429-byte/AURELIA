@@ -9,8 +9,9 @@
  *  - connection_error: fallo de red o conexión con el servidor
  *  - invalid_route: slug o ruta mal formada
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
+import { DEMO_EVENTS } from '@/features/demo/demoEventsData';
 import {
   getEventPreviewForOwner,
   listMyEvents,
@@ -37,7 +38,7 @@ export type PlayEventResolutionStatus =
 export interface PlayEventResolutionResult {
   status: PlayEventResolutionStatus;
   event: LocalManagedEvent | null;
-  source: 'local_isolated' | 'supabase_public' | 'supabase_owner_draft' | null;
+  source: 'local_isolated' | 'demo_catalog' | 'supabase_public' | 'supabase_owner_draft' | null;
   detailMessage?: string;
 }
 
@@ -70,6 +71,46 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
 
     if (localMatch || getLocalEventByIdOrSlug(cleanSlug)) {
       setRemoteResult(null);
+      return;
+    }
+
+    // Catálogo de demostraciones comerciales aisladas (nunca toca eventos reales ni Supabase)
+    const demoEntry = (
+      DEMO_EVENTS as Record<string, (typeof DEMO_EVENTS)[keyof typeof DEMO_EVENTS] | undefined>
+    )[cleanSlug];
+    if (demoEntry) {
+      const playCfg =
+        demoEntry.config.playV2 && demoEntry.config.playV2.enabled
+          ? demoEntry.config.playV2
+          : createDefaultPlayV2Config(
+              demoEntry.coupleOrHonoree,
+              demoEntry.config.title || demoEntry.headline,
+              { enabled: true },
+            );
+      setRemoteResult({
+        status: 'ready',
+        source: 'demo_catalog',
+        event: {
+          id: `demo-${cleanSlug}`,
+          slug: cleanSlug,
+          title: demoEntry.headline,
+          eventType: demoEntry.config.eventType,
+          planCode: 'signature',
+          enabledModules: {
+            rsvp: true,
+            tables: true,
+            gallery: true,
+            guestbook: true,
+            big_screen: true,
+            games: true,
+          },
+          config: {
+            ...demoEntry.config,
+            playV2: { ...playCfg, enabled: true },
+          },
+          updatedAtIso: '2026-11-29T00:00:00.000Z',
+        },
+      });
       return;
     }
 
@@ -253,32 +294,34 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
     };
   }, [eventSlug, isAdminAuthorized, localMatch]);
 
-  if (!eventSlug) {
-    return { status: 'ready', event: null, source: null };
-  }
+  return useMemo<PlayEventResolutionResult>(() => {
+    if (!eventSlug) {
+      return { status: 'ready', event: null, source: null };
+    }
 
-  if (localMatch) {
-    if (!localMatch.config.playV2?.enabled || localMatch.enabledModules.games === false) {
+    if (localMatch) {
+      if (!localMatch.config.playV2?.enabled || localMatch.enabledModules.games === false) {
+        return {
+          status: 'play_disabled',
+          event: localMatch,
+          source: 'local_isolated',
+          detailMessage:
+            'Aurevia Play no está habilitado en la configuración general de esta celebración.',
+        };
+      }
       return {
-        status: 'play_disabled',
+        status: 'ready',
         event: localMatch,
         source: 'local_isolated',
-        detailMessage:
-          'Aurevia Play no está habilitado en la configuración general de esta celebración.',
       };
     }
-    return {
-      status: 'ready',
-      event: localMatch,
-      source: 'local_isolated',
-    };
-  }
 
-  return (
-    remoteResult ?? {
-      status: 'loading',
-      event: null,
-      source: null,
-    }
-  );
+    return (
+      remoteResult ?? {
+        status: 'loading',
+        event: null,
+        source: null,
+      }
+    );
+  }, [eventSlug, localMatch, remoteResult]);
 }

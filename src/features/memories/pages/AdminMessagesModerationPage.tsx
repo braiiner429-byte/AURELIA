@@ -73,7 +73,7 @@ export function AdminMessagesModerationPage() {
     doc.setFont('times', 'bold');
     doc.setFontSize(18);
     doc.setTextColor(20, 38, 31);
-    doc.text(eventQuery.data?.title ?? 'AUREVIA MEMORIES', 20, 22);
+    doc.text(eventQuery.data?.title ?? 'Aurevia Social', 20, 22);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);

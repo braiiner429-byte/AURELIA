@@ -44,8 +44,15 @@ type BroadcastScene =
   | 'tiebreak'
   | 'podium';
 
-export function PlayV2TvPage() {
-  const { eventSlug } = useParams<{ eventSlug?: string }>();
+export function PlayV2TvPage({
+  slugOverride,
+  embeddedInDemo = false,
+}: {
+  slugOverride?: string;
+  embeddedInDemo?: boolean;
+} = {}) {
+  const { eventSlug: routeSlug } = useParams<{ eventSlug?: string }>();
+  const eventSlug = slugOverride ?? routeSlug;
   const [searchParams, setSearchParams] = useSearchParams();
   const { isAdminAuthorized } = useAuth();
   const urlPreset = searchParams.get('preset') as StylePresetId | null;
@@ -316,6 +323,8 @@ export function PlayV2TvPage() {
   const expectedTvToken = localEvent?.config.playV2?.accessControl?.tvToken;
   const isTvAuthorized =
     !isRealEventRoute ||
+    embeddedInDemo ||
+    resolvedEvent.source === 'demo_catalog' ||
     (tvTokenParam
       ? Boolean(expectedTvToken && tvTokenParam === expectedTvToken)
       : isAdminAuthorized);

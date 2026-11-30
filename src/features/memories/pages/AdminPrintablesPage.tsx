@@ -133,7 +133,7 @@ export function AdminPrintablesPage() {
             const footerLabel =
               qrScope === 'table'
                 ? `Mesa #${selectedTableNumber} · Escanea, captura y comparte`
-                : 'AUREVIA MEMORIES · Escanea, captura y comparte';
+                : 'AUREVIA SOCIAL · Escanea, captura y comparte';
             ctx.fillText(footerLabel, ox + cellW / 2, oy + 665);
           }
         }
@@ -162,7 +162,7 @@ export function AdminPrintablesPage() {
         ctx.textAlign = 'center';
         ctx.fillStyle = secondary;
         ctx.font = 'bold 34px sans-serif';
-        ctx.fillText('AUREVIA MEMORIES', canvas.width / 2, 200);
+        ctx.fillText('AUREVIA SOCIAL', canvas.width / 2, 200);
 
         ctx.fillStyle = primary;
         ctx.font = 'bold 74px Georgia, serif';
@@ -207,7 +207,7 @@ export function AdminPrintablesPage() {
         ctx.textAlign = 'left';
         ctx.fillStyle = secondary;
         ctx.font = 'bold 30px sans-serif';
-        ctx.fillText('AUREVIA MEMORIES', 130, 210);
+        ctx.fillText('AUREVIA SOCIAL', 130, 210);
 
         ctx.fillStyle = '#FAF7F2';
         ctx.font = 'bold 68px Georgia, serif';

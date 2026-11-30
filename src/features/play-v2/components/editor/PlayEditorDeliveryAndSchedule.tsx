@@ -382,12 +382,24 @@ export function PlayEditorDeliveryCenter({
         isLocalEvent,
         standaloneMode: playConfig.standaloneMode,
         playEnabled: Boolean(playConfig.enabled),
+        socialEnabled: Boolean(invitationConfig.social?.enabled),
         tokens: { clientToken, djToken, tvToken },
       }),
-    [clientToken, djToken, isLocalEvent, playConfig.enabled, playConfig.standaloneMode, qrOrigin, safeSlug, tvToken],
+    [
+      clientToken,
+      djToken,
+      invitationConfig.social?.enabled,
+      isLocalEvent,
+      playConfig.enabled,
+      playConfig.standaloneMode,
+      qrOrigin,
+      safeSlug,
+      tvToken,
+    ],
   );
 
   const publicInvitationUrl = accessLinks.publicInvitationUrl ?? '';
+  const publicSocialUrl = accessLinks.publicSocialUrl ?? '';
   const publicPlayUrl = accessLinks.publicPlayUrl ?? '';
   const privateClientUrl = accessLinks.privateClientUrl;
   const djControlUrl = accessLinks.djControlUrl ?? '';
@@ -479,6 +491,9 @@ export function PlayEditorDeliveryCenter({
     if (!playConfig.standaloneMode && publicInvitationUrl) {
       lines.push(`• Invitación pública: ${publicInvitationUrl}`);
     }
+    if (invitationConfig.social?.enabled && publicSocialUrl) {
+      lines.push(`• Aurevia Social (red privada y galería): ${publicSocialUrl}`);
+    }
     if (playConfig.enabled && publicPlayUrl) {
       lines.push(`• Acceso invitados Aurevia Play: ${publicPlayUrl}`);
     }
@@ -486,11 +501,13 @@ export function PlayEditorDeliveryCenter({
   }, [
     eventTitle,
     honorees,
+    invitationConfig.social?.enabled,
     playConfig.enabled,
     playConfig.standaloneMode,
     privateClientUrl,
     publicInvitationUrl,
     publicPlayUrl,
+    publicSocialUrl,
   ]);
 
   const djWhatsappMessage = useMemo(() => {
@@ -544,7 +561,7 @@ export function PlayEditorDeliveryCenter({
         {[
           { label: 'Invitación Digital', active: !playConfig.standaloneMode },
           { label: 'RSVP & Mesas', active: !playConfig.standaloneMode && enabledModules?.rsvp !== false },
-          { label: 'Memories & Photo Live', active: enabledModules?.gallery !== false },
+          { label: 'Aurevia Social (Galería & Muro)', active: Boolean(invitationConfig.social?.enabled) },
           { label: 'Aurevia Play (4 Juegos)', active: playConfig.enabled },
           { label: 'Play Control (DJ / iPad)', active: playConfig.enabled },
           { label: 'Play TV 16:9', active: playConfig.enabled && enabledModules?.big_screen !== false },

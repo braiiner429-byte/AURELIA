@@ -1,330 +1,598 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
+  ArrowDown,
   ArrowRight,
-  ChevronDown,
   Menu,
-  Sparkles,
+  MessageCircle,
   X,
 } from 'lucide-react';
 import { AureviaLogo } from '@/components/ui/AureviaLogo';
-import { AmbientAudioControl } from '@/components/cinematic/AmbientAudioControl';
 import {
-  AmbientGlow,
   CinematicLight,
-  GoldenDust,
-  MetallicShine,
   SoftParallax,
 } from '@/components/cinematic/LightingEffects';
-import { EffectsToggleButton, RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
-import { CustomExperienceBuilder } from '@/features/commercial/components/CustomExperienceBuilder';
-import { PlansShowcaseSection } from '@/features/commercial/components/PlansShowcaseSection';
-import { listCommercialPackages } from '@/features/commercial/api/commercialApi';
+import { RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
+import {
+  formatCop,
+  listCommercialPackages,
+} from '@/features/commercial/api/commercialApi';
+import {
+  RESTRUCTURED_PLANS,
+  type PlanCode,
+} from '@/features/commercial/commercialCatalog';
+import {
+  STUDIO_SHOWROOM_STYLES,
+  type ShowroomStyleEntry,
+} from '@/features/demo/experiencesCatalog';
+import {
+  InvitationMiniatureCard,
+  ShowroomStylePreviewModal,
+} from '@/features/public/components/ShowroomStylePreviewModal';
 import { AUREVIA_CONTACT, buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
 import { usePageSeo } from '@/lib/seo';
 
-const FAQS = [
+interface HomeExperienceCard {
+  id: 'social' | 'play' | 'live';
+  name: string;
+  tagline: string;
+  description: string;
+  imageUrl: string;
+  demoPath: string;
+}
+
+const HOME_EXPERIENCES: readonly HomeExperienceCard[] = [
   {
-    q: '¿Los invitados deben descargar alguna aplicación o crear cuentas?',
-    a: 'No. Todas las experiencias de AUREVIA funcionan directamente desde el navegador del celular (iPhone o Android) al abrir el enlace por WhatsApp o escanear un código QR.',
+    id: 'social',
+    name: 'Aurevia Social',
+    tagline: 'Comparte recuerdos.',
+    description:
+      'Historias de tus invitados, gran galería privada, cámara con marcos a medida y dedicatorias que perduran.',
+    imageUrl: '/images/editorial/demo-wedding-cover.jpg',
+    demoPath: '/social/valeria-alejandro',
   },
   {
-    q: '¿Cómo se comparte una invitación?',
-    a: 'Te entregamos enlaces personalizados para cada familia o invitado, además de un enlace general. Solo los copias y los envías por WhatsApp, correo electrónico o redes sociales.',
+    id: 'play',
+    name: 'Aurevia Play',
+    tagline: 'Vive la emoción.',
+    description:
+      'Cuatro desafíos interactivos en tiempo real desde el celular para conectar a todas las mesas.',
+    imageUrl: '/images/demo/xv-glam-gala.jpg',
+    demoPath: '/play/valeria-alejandro',
   },
   {
-    q: '¿Cómo se confirma la asistencia?',
-    a: 'Cada invitado abre su enlace, selecciona quiénes de su grupo asistirán dentro de los cupos asignados, puede escribir alergias o preferencias de comida y envía su respuesta en segundos. Tú ves todas las confirmaciones en un solo lugar.',
-  },
-  {
-    q: '¿Cómo funcionan los códigos QR?',
-    a: 'Cada invitado confirmado recibe su pase con código QR para agilizar el ingreso en recepción. Además, puedes imprimir códigos QR para colocar en las mesas y que los invitados suban fotos o entren a los juegos con solo apuntar la cámara.',
-  },
-  {
-    q: '¿Cómo se comparten fotografías?',
-    a: 'Al escanear el código QR de su mesa o entrar a la sección de recuerdos, los invitados eligen fotos de su galería o toman una al instante. Si activas la revisión previa, ninguna foto se publica sin tu aprobación.',
-  },
-  {
-    q: '¿Cómo funcionan los juegos?',
-    a: 'Desde sus propios celulares, los invitados responden preguntas sobre los homenajeados, completan retos de bingo fotográfico, giran la ruleta de premios, compiten en tabla de puntos por mesas y votan por canciones.',
-  },
-  {
-    q: '¿Qué sucede si no hay internet en el lugar?',
-    a: 'Las funciones en vivo (subir fotografías, juegos interactivos y pantalla gigante) necesitan conexión a internet en el salón y en los celulares. Si la señal móvil es baja en la finca o hacienda, recomendamos conectar los equipos y celulares al Wi-Fi del lugar.',
-  },
-  {
-    q: '¿Cuánto tiempo se conservan las fotografías?',
-    a: 'Tus fotos y dedicatorias permanecen disponibles durante toda la vigencia de tu plan (entre 90 y 365 días según el paquete elegido) para que las disfrutes en familia y descargues todo el álbum antes del cierre.',
-  },
-  {
-    q: '¿Qué incluye cada paquete?',
-    a: 'Todos los planes incluyen la invitación digital y la gestión de invitados. A medida que subes de plan se agregan el álbum colaborativo de fotos y firmas (Memories), los juegos y cabina musical (Experience) y la pantalla gigante en vivo (Signature).',
-  },
-  {
-    q: '¿Qué equipos audiovisuales se necesitan para la pantalla gigante?',
-    a: 'Solo necesitas un computador o tableta conectado por cable HDMI o de forma inalámbrica al televisor, proyector o pantalla LED del salón, junto con conexión estable a internet.',
-  },
-  {
-    q: '¿Cómo puedo contratar?',
-    a: 'Elige el paquete o los servicios a medida que prefieras en esta página y envíanos un mensaje por WhatsApp. Confirmamos la disponibilidad de tu fecha y apartamos tu evento con un anticipo por transferencia bancaria, Nequi o Daviplata.',
-  },
-  {
-    q: '¿Cómo solicito soporte si necesito ayuda?',
-    a: 'Te acompañamos por WhatsApp durante toda la preparación de tu evento. Si además deseas respaldo en vivo el día de la fiesta para probar la pantalla y el sonido, puedes sumar el acompañamiento técnico remoto en tu cotización.',
+    id: 'live',
+    name: 'Aurevia Live',
+    tagline: 'Sorprende a todos.',
+    description:
+      'Tus mejores fotografías, mensajes y momentos estelares proyectados en vivo en pantalla gigante.',
+    imageUrl: '/images/demo/xv-glam-closing.jpg',
+    demoPath: '/boda/pantalla',
   },
 ];
 
+const FEATURED_HOME_STYLE_IDS = [
+  'romantic_ivory',
+  'royal_emerald',
+  'golden_night',
+] as const;
+
+function scrollToId(id: string) {
+  const el = document.getElementById(id);
+  if (el) {
+    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }
+}
+
 export function HomePage() {
+  const navigate = useNavigate();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+  const [previewingStyle, setPreviewingStyle] = useState<ShowroomStyleEntry | null>(null);
+
   usePageSeo({
-    title: 'AUREVIA — Tu celebración comienza con una invitación y termina con recuerdos inolvidables',
+    title: 'AUREVIA — Hay momentos que merecen ser inolvidables',
     description:
-      'Invitaciones digitales personalizadas en Colombia, confirmación de asistencia por WhatsApp, álbum de fotos de tus invitados, juegos, música y pantalla gigante para bodas, XV años y cumpleaños.',
+      'Invitaciones digitales y experiencias que conectan a todos tus invitados: Aurevia Social, Aurevia Play y Aurevia Live.',
     canonicalPath: '/',
   });
+
+  useEffect(() => {
+    const onScroll = () => {
+      setIsScrolled(window.scrollY > 44);
+    };
+    onScroll();
+    window.addEventListener('scroll', onScroll, { passive: true });
+    return () => window.removeEventListener('scroll', onScroll);
+  }, []);
 
   const packagesQuery = useQuery({
     queryKey: ['commercial', 'packages', 'public'],
     queryFn: () => listCommercialPackages(false),
   });
+  const remotePackages = packagesQuery.data ?? [];
 
-  const packages = packagesQuery.data ?? [];
+  const resolvePlanPrice = (code: PlanCode): number => {
+    const remote = remotePackages.find((p) => p.code === code);
+    return remote?.price_cop ?? RESTRUCTURED_PLANS[code].priceCop;
+  };
 
-  const whatsappText =
-    'Hola AUREVIA, quiero información sobre sus invitaciones digitales y experiencias interactivas para mi celebración.';
-  const whatsappUrl = buildAureviaWhatsAppUrl(whatsappText);
+  const curatedStyles = useMemo(
+    () =>
+      FEATURED_HOME_STYLE_IDS.map((id) =>
+        STUDIO_SHOWROOM_STYLES.find((s) => s.id === id),
+      ).filter((s): s is ShowroomStyleEntry => Boolean(s)),
+    [],
+  );
+
+  const whatsappUrl = buildAureviaWhatsAppUrl(
+    'Hola AUREVIA, quiero cotizar mi celebración y conocer sus invitaciones digitales y experiencias interactivas.',
+  );
+
+  const navLinks = [
+    { id: 'inicio', label: 'Inicio' },
+    { id: 'experiencias', label: 'Experiencias' },
+    { id: 'disenos', label: 'Diseños' },
+    { id: 'planes', label: 'Planes' },
+  ] as const;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3] text-[#202320]">
-      {/* Navegación Editorial */}
-      <header className="sticky top-0 z-40 border-b border-[#EDE5D8] bg-[#FAF8F3]/90 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-5 py-3.5">
-          <Link to="/" aria-label="AUREVIA Inicio" className="anim-subtle_fade">
-            <AureviaLogo variant="dark" size="md" />
-          </Link>
-
-          <nav className="hidden items-center gap-6 text-xs font-semibold uppercase tracking-[0.14em] text-[#585E58] lg:flex">
-            <a href="#paquetes" className="transition hover:text-[#193B32]">
-              Planes y Precios
-            </a>
-            <a href="#servicios-personalizados" className="transition hover:text-[#193B32]">
-              Servicios a Medida
-            </a>
-            <a href="#preguntas" className="transition hover:text-[#193B32]">
-              Preguntas
-            </a>
-          </nav>
-
-          <div className="flex items-center gap-2">
-            <div className="hidden xl:flex items-center gap-2">
-              <AmbientAudioControl mood="commercial" />
-              <EffectsToggleButton />
-            </div>
-            <Link
-              to="/experiencias"
-              className="hidden rounded-full border border-[#193B32]/25 px-4 py-2 text-xs font-semibold text-[#193B32] transition hover:bg-[#EDE5D8]/60 sm:inline-block"
-            >
-              Ver Ejemplos
-            </Link>
-            <Link
-              to="/admin/login"
-              className="rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3] transition hover:bg-[#235044]"
-            >
-              Ingresar a mi Evento
-            </Link>
+    <div className="min-h-screen overflow-x-clip bg-[#FAF8F3] text-[#202320]">
+      {/* ═══════════════════════════════════════════════════════════════════════
+       * NAVEGACIÓN FLOTANTE / STICKY ELEGANTE
+       * ═══════════════════════════════════════════════════════════════════════ */}
+      <header
+        className={`fixed inset-x-0 top-0 z-40 transition-all duration-500 ${
+          isScrolled || mobileMenuOpen
+            ? 'py-2.5 sm:py-3'
+            : 'py-4 sm:py-6'
+        }`}
+      >
+        <div className="mx-auto max-w-6xl px-4 sm:px-6">
+          <div
+            className={`flex items-center justify-between gap-4 rounded-full px-5 py-3 transition-all duration-500 ${
+              isScrolled || mobileMenuOpen
+                ? 'border border-[#EDE5D8] bg-[#FAF8F3]/92 shadow-[0_14px_40px_-14px_rgba(20,38,31,0.14)] backdrop-blur-xl'
+                : 'border border-white/10 bg-[#0F251F]/35 backdrop-blur-md'
+            }`}
+          >
             <button
               type="button"
-              onClick={() => setMobileMenuOpen((v) => !v)}
-              aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
-              className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#193B32]/20 text-[#193B32] lg:hidden"
+              onClick={() => scrollToId('inicio')}
+              aria-label="AUREVIA Inicio"
+              className="home-logo-entrance shrink-0 text-left"
             >
-              {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              <AureviaLogo
+                variant={isScrolled || mobileMenuOpen ? 'dark' : 'light'}
+                size="sm"
+              />
             </button>
-          </div>
-        </div>
 
-        {mobileMenuOpen && (
-          <div className="border-t border-[#EDE5D8] bg-[#FAF8F3] px-5 py-4 lg:hidden">
-            <nav className="flex flex-col gap-3 text-xs font-semibold uppercase tracking-[0.14em] text-[#193B32]">
-              <a href="#paquetes" onClick={() => setMobileMenuOpen(false)}>Planes y Precios</a>
-              <a href="#servicios-personalizados" onClick={() => setMobileMenuOpen(false)}>Servicios a Medida</a>
-              <a href="#preguntas" onClick={() => setMobileMenuOpen(false)}>Preguntas</a>
-              <Link
-                to="/experiencias"
-                onClick={() => setMobileMenuOpen(false)}
-                className="inline-block rounded-full border border-[#193B32]/25 px-4 py-2 text-center"
+            <nav
+              aria-label="Navegación principal"
+              className={`hidden items-center gap-8 text-xs font-semibold uppercase tracking-[0.18em] md:flex ${
+                isScrolled ? 'text-[#585E58]' : 'text-[#EDE5D8]/90'
+              }`}
+            >
+              {navLinks.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => scrollToId(item.id)}
+                  className={`home-nav-link transition ${
+                    isScrolled ? 'hover:text-[#193B32]' : 'hover:text-white'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </nav>
+
+            <div className="flex items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => scrollToId('planes')}
+                className={`home-metallic-btn hidden rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-[0.16em] transition duration-300 sm:inline-flex ${
+                  isScrolled
+                    ? 'bg-[#193B32] text-[#FAF8F3] hover:bg-[#235044]'
+                    : 'bg-[#B99A61] text-[#14261F] hover:bg-[#FAF8F3]'
+                }`}
               >
-                Ver Ejemplos
-              </Link>
+                Cotizar mi celebración
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setMobileMenuOpen((v) => !v)}
+                aria-label={mobileMenuOpen ? 'Cerrar menú' : 'Abrir menú'}
+                className={`inline-flex h-9 w-9 items-center justify-center rounded-full border transition md:hidden ${
+                  isScrolled || mobileMenuOpen
+                    ? 'border-[#193B32]/20 text-[#193B32]'
+                    : 'border-white/25 text-[#FAF8F3]'
+                }`}
+              >
+                {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          {/* Menú móvil desplegable */}
+          <div
+            className={`overflow-hidden transition-all duration-300 md:hidden ${
+              mobileMenuOpen ? 'mt-2 max-h-80 opacity-100' : 'max-h-0 opacity-0'
+            }`}
+          >
+            <nav className="flex flex-col gap-3 rounded-3xl border border-[#EDE5D8] bg-[#FAF8F3]/98 p-5 shadow-xl backdrop-blur-xl">
+              {navLinks.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => {
+                    setMobileMenuOpen(false);
+                    scrollToId(item.id);
+                  }}
+                  className="py-1 text-left text-xs font-semibold uppercase tracking-[0.18em] text-[#193B32]"
+                >
+                  {item.label}
+                </button>
+              ))}
+              <button
+                type="button"
+                onClick={() => {
+                  setMobileMenuOpen(false);
+                  scrollToId('planes');
+                }}
+                className="home-metallic-btn mt-1 rounded-full bg-[#193B32] px-5 py-3 text-center text-xs font-bold uppercase tracking-[0.16em] text-[#FAF8F3]"
+              >
+                Cotizar mi celebración
+              </button>
             </nav>
           </div>
-        )}
+        </div>
       </header>
 
-      {/* Portada Publicitaria Cinematográfica */}
-      <section className="relative overflow-hidden bg-[#193B32] text-[#FAF8F3]">
-        {/* Capa 1: Fotografía editorial con movimiento lento Ken Burns */}
-        <div className="absolute inset-0 overflow-hidden">
-          <img
-            src="/images/editorial/hero-celebration.jpg"
-            alt="Celebración elegante iluminada con velas y detalles dorados"
-            className="anim-ken_burns h-full w-full object-cover opacity-35"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-[#0F251F]/95 via-[#193B32]/85 to-[#193B32]/65" />
-        </div>
+      <main>
+        {/* ═════════════════════════════════════════════════════════════════════
+         * 1. PORTADA CINEMATOGRÁFICA
+         * ═════════════════════════════════════════════════════════════════════ */}
+        <section
+          id="inicio"
+          className="relative flex min-h-[90svh] items-center overflow-hidden bg-[#122B24] pb-16 pt-28 text-[#FAF8F3] sm:pb-24 sm:pt-36"
+        >
+          {/* Fotografía protagonista con zoom ambiental muy lento y estable */}
+          <div className="pointer-events-none absolute inset-0 overflow-hidden">
+            <img
+              src="/images/editorial/hero-celebration.jpg"
+              alt="Celebración elegante iluminada"
+              className="home-hero-zoom h-full w-full object-cover opacity-35"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0C1E19]/95 via-[#142F27]/85 to-[#142F27]/55" />
+            <div className="absolute inset-0 bg-gradient-to-t from-[#122B24] via-transparent to-[#0C1E19]/40" />
+          </div>
 
-        {/* Capa 2: Iluminación ambiental y partículas doradas */}
-        <AmbientGlow color="rgba(185, 154, 97, 0.28)" position="top" />
-        <CinematicLight intensity="soft" />
-        <GoldenDust density={22} color="212, 175, 55" />
+          <CinematicLight intensity="soft" />
 
-        <div className="relative z-10 mx-auto max-w-6xl px-5 pb-20 pt-14 sm:pb-28 sm:pt-24">
-          <div className="grid items-center gap-10 lg:grid-cols-12">
-            <div className="space-y-6 lg:col-span-7">
-              <p className="anim-subtle_fade inline-flex items-center gap-2 rounded-full border border-[#B99A61]/40 bg-black/20 px-4 py-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#B99A61] backdrop-blur-sm">
-                <Sparkles className="h-3.5 w-3.5" />
-                Bodas · XV Años · Cumpleaños · Eventos Especiales
+          <div className="relative z-10 mx-auto grid w-full max-w-6xl items-center gap-12 px-5 sm:px-6 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <p className="home-title-reveal text-[10px] font-semibold uppercase tracking-[0.32em] text-[#B99A61] sm:text-[11px]">
+                Aurevia Signature Experience
               </p>
 
-              <h1 className="anim-editorial_reveal font-serif text-4xl font-semibold leading-[1.06] text-white sm:text-5xl lg:text-6xl">
-                Tu celebración comienza con una invitación y termina con{' '}
-                <span className="italic text-[#B99A61]">recuerdos inolvidables.</span>
+              <h1 className="home-title-reveal home-delay-1 mt-5 font-serif text-4xl font-semibold leading-[1.05] text-white sm:text-6xl lg:text-[4.25rem]">
+                Hay momentos que merecen ser{' '}
+                <span className="italic text-[#E5C98B]">inolvidables.</span>
               </h1>
 
-              <p className="anim-subtle_fade max-w-xl text-base leading-relaxed text-[#EDE5D8]/95">
-                Invitaciones digitales personalizadas, fotografías compartidas por tus invitados, juegos, música y experiencias que hacen de tu evento algo diferente.
+              <p className="home-title-reveal home-delay-2 mt-6 max-w-xl text-base leading-relaxed text-[#EDE5D8]/90 sm:text-lg">
+                Invitaciones digitales y experiencias que conectan a todos tus invitados.
               </p>
 
-              <div className="anim-subtle_fade flex flex-wrap items-center gap-3 pt-2">
-                <a
-                  href="#paquetes"
-                  className="inline-flex items-center gap-2 rounded-full bg-[#B99A61] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.14em] text-[#193B32] shadow-lg transition duration-300 hover:-translate-y-0.5 hover:bg-[#FAF8F3]"
+              <div className="home-title-reveal home-delay-3 mt-9">
+                <button
+                  type="button"
+                  onClick={() => scrollToId('experiencias')}
+                  className="home-metallic-btn inline-flex min-h-[52px] items-center gap-3 rounded-full bg-[#B99A61] px-8 py-3.5 text-xs font-bold uppercase tracking-[0.2em] text-[#14261F] shadow-xl transition duration-300 hover:-translate-y-0.5 hover:bg-[#FAF8F3]"
                 >
-                  Ver planes y precios
-                  <ArrowRight className="h-4 w-4" />
-                </a>
-                <Link
-                  to="/experiencias"
-                  className="inline-flex items-center gap-2 rounded-full border border-white/30 bg-white/10 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white backdrop-blur-sm transition duration-300 hover:-translate-y-0.5 hover:bg-white/20"
-                >
-                  Ver ejemplos de eventos
-                </Link>
-              </div>
-
-              <div className="flex flex-wrap items-center gap-3 pt-2 xl:hidden">
-                <AmbientAudioControl mood="commercial" dark />
-                <EffectsToggleButton dark />
+                  <span>Descubre Aurevia</span>
+                  <ArrowDown className="h-4 w-4" />
+                </button>
               </div>
             </div>
 
-            {/* Capa 3: Composición Editorial con Parallax suave */}
-            <div className="lg:col-span-5">
+            {/* Composición editorial asimétrica con Parallax ligero */}
+            <div className="hidden lg:col-span-5 lg:block">
               <SoftParallax speed={0.05}>
-                <MetallicShine className="group rounded-[2rem]">
-                  <div className="rounded-[2rem] border border-[#B99A61]/40 bg-[#0F251F]/80 p-7 text-[#FAF8F3] shadow-2xl backdrop-blur-md sm:p-8">
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#B99A61]">
-                      SIN DESCARGAS. SIN COMPLICACIONES.
-                    </p>
-                    <h2 className="mt-3 font-serif text-2xl font-semibold leading-snug text-white sm:text-3xl">
-                      Una celebración donde todos pueden participar.
-                    </h2>
-                    <p className="mt-3 text-xs leading-relaxed text-[#EDE5D8]/90">
-                      Tus invitados podrán confirmar su asistencia, encontrar su mesa, compartir fotografías, participar en juegos y votar por sus canciones favoritas. Todo desde su celular.
-                    </p>
-                    <div className="mt-6 space-y-3 border-t border-white/15 pt-5 text-xs text-[#EDE5D8]">
-                      <div className="flex items-center justify-between">
-                        <span>Antes de la celebración</span>
-                        <span className="font-serif text-sm italic text-[#B99A61]">
-                          Invita y organiza
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span>Durante la celebración</span>
-                        <span className="font-serif text-sm italic text-[#B99A61]">
-                          Comparte y disfruta
-                        </span>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <span>Después de la celebración</span>
-                        <span className="font-serif text-sm italic text-[#B99A61]">
-                          Revive tus recuerdos
-                        </span>
-                      </div>
+                <div className="relative mx-auto max-w-[360px]">
+                  <div className="aspect-[4/5] overflow-hidden rounded-[2rem] border border-[#B99A61]/45 bg-[#0F251F] shadow-2xl">
+                    <img
+                      src="/images/editorial/demo-wedding-cover.jpg"
+                      alt="Experiencia editorial Aurevia"
+                      className="h-full w-full object-cover object-[center_22%]"
+                    />
+                    <div className="pointer-events-none absolute inset-0 rounded-[2rem] bg-gradient-to-t from-[#0C1E19]/85 via-transparent to-transparent" />
+                    <div className="pointer-events-none absolute inset-3.5 rounded-[1.55rem] border border-[#B99A61]/40" />
+                    <div className="absolute inset-x-0 bottom-0 p-7 text-center">
+                      <p className="text-[9px] font-semibold uppercase tracking-[0.28em] text-[#E5C98B]">
+                        Diseño · Emoción · Recuerdos
+                      </p>
+                      <p className="mt-1.5 font-serif text-2xl italic text-white">
+                        Todo desde el celular, sin instalar aplicaciones.
+                      </p>
                     </div>
                   </div>
-                </MetallicShine>
+                </div>
               </SoftParallax>
             </div>
           </div>
-        </div>
-      </section>
+        </section>
 
-      {/* Paquetes Comerciales (Precios desde Base de Datos) */}
-      <section id="paquetes" className="mx-auto max-w-6xl px-5 py-20 space-y-14">
-        <PlansShowcaseSection packages={packages} />
+        {/* ═════════════════════════════════════════════════════════════════════
+         * 2. EXPERIENCIAS AUREVIA
+         * ═════════════════════════════════════════════════════════════════════ */}
+        <section
+          id="experiencias"
+          className="scroll-mt-24 mx-auto max-w-6xl px-5 py-20 sm:px-6 sm:py-28"
+        >
+          <RevealOnScroll variant="fade-up">
+            <div className="max-w-2xl">
+              <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#826735]">
+                Ecosistema Interactivo
+              </p>
+              <h2 className="mt-2 font-serif text-4xl font-semibold leading-tight text-[#193B32] sm:text-5xl">
+                Mucho más que una invitación.
+              </h2>
+            </div>
+          </RevealOnScroll>
 
-        {/* Crea tu propia experiencia (Servicios Independientes) */}
-        <div id="servicios-personalizados" className="pt-4">
-          <CustomExperienceBuilder />
-        </div>
-      </section>
+          <div className="mt-12 grid gap-10 md:grid-cols-3 md:gap-8">
+            {HOME_EXPERIENCES.map((exp, idx) => (
+              <RevealOnScroll
+                key={exp.id}
+                variant="fade-up"
+                delayMs={idx * 110}
+              >
+                <article className="group flex h-full flex-col justify-between">
+                  <div>
+                    <SoftParallax speed={0.025 * (idx + 1)}>
+                      <Link
+                        to={exp.demoPath}
+                        className="relative block aspect-[4/5] overflow-hidden rounded-[1.75rem] border border-[#EDE5D8] bg-[#F4EFE6]"
+                      >
+                        <img
+                          src={exp.imageUrl}
+                          alt={exp.name}
+                          loading="lazy"
+                          className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                        />
+                        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/55 via-transparent to-transparent opacity-80 transition-opacity duration-500 group-hover:opacity-95" />
+                        <span className="absolute bottom-5 left-5 rounded-full border border-white/30 bg-black/35 px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] text-[#FAF8F3] backdrop-blur-md">
+                          {exp.name}
+                        </span>
+                      </Link>
+                    </SoftParallax>
 
-      {/* Preguntas Frecuentes */}
-      <section id="preguntas" className="mx-auto max-w-4xl px-5 py-20">
-        <RevealOnScroll variant="fade-up">
-          <div className="text-center">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-[#826735]">
-              Resolvemos tus Dudas
-            </p>
-            <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-4xl">
-              Preguntas Frecuentes
-            </h2>
-            <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-[#585E58]">
-              Todo lo que necesitas saber antes de contratar tu invitación y experiencia digital.
-            </p>
+                    <div className="mt-6">
+                      <h3 className="font-serif text-3xl font-semibold text-[#193B32]">
+                        {exp.tagline}
+                      </h3>
+                      <p className="mt-2 text-sm leading-relaxed text-[#585E58]">
+                        {exp.description}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-5 pt-1">
+                    <Link
+                      to={exp.demoPath}
+                      className="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-[#193B32] underline decoration-[#B99A61] decoration-2 underline-offset-8 transition hover:text-[#826735]"
+                    >
+                      <span>Vivir demostración</span>
+                      <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+                    </Link>
+                  </div>
+                </article>
+              </RevealOnScroll>
+            ))}
           </div>
-        </RevealOnScroll>
+        </section>
 
-        <div className="mt-10 space-y-3">
-          {FAQS.map((item) => (
-            <details
-              key={item.q}
-              className="group rounded-2xl border border-[#EDE5D8] bg-white p-5 text-xs transition hover:border-[#B99A61]/60"
-            >
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-[#193B32]">
-                <span className="text-sm leading-snug">{item.q}</span>
-                <ChevronDown className="h-4 w-4 shrink-0 text-[#826735] transition group-open:rotate-180" />
-              </summary>
-              <p className="mt-3 leading-relaxed text-[#585E58]">{item.a}</p>
-            </details>
-          ))}
-        </div>
-      </section>
+        {/* ═════════════════════════════════════════════════════════════════════
+         * 3. COLECCIONES
+         * ═════════════════════════════════════════════════════════════════════ */}
+        <section
+          id="disenos"
+          className="scroll-mt-24 border-y border-[#EDE5D8] bg-white px-5 py-20 sm:px-6 sm:py-28"
+        >
+          <div className="mx-auto max-w-6xl">
+            <RevealOnScroll variant="fade-up">
+              <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-end">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#826735]">
+                    Colecciones Aurevia
+                  </p>
+                  <h2 className="mt-2 font-serif text-4xl font-semibold leading-tight text-[#193B32] sm:text-5xl">
+                    Tu historia. Tu estilo.
+                  </h2>
+                </div>
 
-      {/* Footer Editorial */}
-      <footer className="border-t border-[#EDE5D8] bg-[#193B32] px-5 py-10 text-[#FAF8F3]">
+                <Link
+                  to="/experiencias"
+                  className="home-metallic-btn inline-flex min-h-[46px] self-start items-center gap-2.5 rounded-full bg-[#193B32] px-7 py-3 text-xs font-bold uppercase tracking-[0.18em] text-[#FAF8F3] transition duration-300 hover:-translate-y-0.5 hover:bg-[#235044] sm:self-auto"
+                >
+                  <span>Explorar colecciones</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-[#B99A61]" />
+                </Link>
+              </div>
+            </RevealOnScroll>
+
+            <div className="mt-12 grid grid-cols-1 gap-x-8 gap-y-12 sm:grid-cols-2 lg:grid-cols-3">
+              {curatedStyles.map((styleItem, idx) => (
+                <RevealOnScroll
+                  key={styleItem.id}
+                  variant="fade-up"
+                  delayMs={idx * 100}
+                >
+                  <InvitationMiniatureCard
+                    styleItem={styleItem}
+                    isSelected={false}
+                    onExplore={(item) => setPreviewingStyle(item)}
+                  />
+                </RevealOnScroll>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        {/* ═════════════════════════════════════════════════════════════════════
+         * 4. CIERRE COMERCIAL (PLANES, COTIZACIÓN Y WHATSAPP)
+         * ═════════════════════════════════════════════════════════════════════ */}
+        <section
+          id="planes"
+          className="scroll-mt-24 relative overflow-hidden bg-[#193B32] px-5 py-20 text-[#FAF8F3] sm:px-6 sm:py-28"
+        >
+          <CinematicLight intensity="soft" />
+
+          <div className="relative z-10 mx-auto max-w-6xl">
+            <RevealOnScroll variant="fade-up">
+              <div className="mx-auto max-w-2xl text-center">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#B99A61]">
+                  Planes Oficiales · Un Solo Pago por Evento
+                </p>
+                <h2 className="mt-3 font-serif text-4xl font-semibold leading-tight text-white sm:text-5xl lg:text-6xl">
+                  Hagamos inolvidable tu celebración.
+                </h2>
+              </div>
+            </RevealOnScroll>
+
+            {/* Resumen ejecutivo de los 4 planes conservando precios y condiciones reales */}
+            <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {(['essential', 'memories', 'experience', 'signature'] as PlanCode[]).map(
+                (code, idx) => {
+                  const plan = RESTRUCTURED_PLANS[code];
+                  const priceCop = resolvePlanPrice(code);
+                  const isRecommended = Boolean(plan.recommended);
+
+                  return (
+                    <RevealOnScroll key={code} variant="fade-up" delayMs={idx * 80}>
+                      <Link
+                        to={`/experiencias?plan=${code}#planes`}
+                        className={`group flex h-full flex-col justify-between rounded-[1.5rem] border p-6 transition-all duration-300 hover:-translate-y-1 ${
+                          isRecommended
+                            ? 'border-[#B99A61] bg-[#FAF8F3] text-[#193B32] shadow-2xl'
+                            : 'border-white/15 bg-white/[0.05] text-[#FAF8F3] backdrop-blur-sm hover:border-[#B99A61]/60 hover:bg-white/[0.08]'
+                        }`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={`text-[10px] font-bold uppercase tracking-[0.2em] ${
+                                isRecommended ? 'text-[#826735]' : 'text-[#B99A61]'
+                              }`}
+                            >
+                              Plan {plan.displayName}
+                            </span>
+                            {isRecommended && (
+                              <span className="rounded-full bg-[#193B32] px-2.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-[#FAF8F3]">
+                                Favorito
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="play-tabular mt-4 font-serif text-3xl font-bold">
+                            {formatCop(priceCop)}
+                          </p>
+                          <p
+                            className={`mt-2 text-xs leading-relaxed ${
+                              isRecommended ? 'text-[#585E58]' : 'text-[#EDE5D8]/80'
+                            }`}
+                          >
+                            {plan.tagline}
+                          </p>
+                        </div>
+
+                        <span
+                          className={`mt-6 inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.16em] ${
+                            isRecommended ? 'text-[#193B32]' : 'text-[#E5C98B]'
+                          }`}
+                        >
+                          <span>Ver alcance</span>
+                          <ArrowRight className="h-3.5 w-3.5 transition-transform duration-300 group-hover:translate-x-1" />
+                        </span>
+                      </Link>
+                    </RevealOnScroll>
+                  );
+                },
+              )}
+            </div>
+
+            {/* Acción comercial directa */}
+            <RevealOnScroll variant="fade-up" delayMs={180}>
+              <div className="mt-12 flex flex-col items-center justify-center gap-4 sm:flex-row">
+                <a
+                  href={whatsappUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="home-metallic-btn inline-flex min-h-[52px] items-center justify-center gap-2.5 rounded-full bg-[#B99A61] px-8 py-3.5 text-xs font-bold uppercase tracking-[0.18em] text-[#14261F] shadow-xl transition duration-300 hover:-translate-y-0.5 hover:bg-[#FAF8F3]"
+                >
+                  <MessageCircle className="h-4 w-4" />
+                  <span>Cotizar por WhatsApp</span>
+                </a>
+
+                <Link
+                  to="/experiencias#planes"
+                  className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-white/25 px-7 py-3.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#FAF8F3] transition duration-300 hover:border-[#B99A61] hover:bg-white/10"
+                >
+                  <span>Comparar planes completos</span>
+                  <ArrowRight className="h-3.5 w-3.5 text-[#B99A61]" />
+                </Link>
+              </div>
+            </RevealOnScroll>
+          </div>
+        </section>
+      </main>
+
+      {/* Pie corporativo discreto */}
+      <footer className="border-t border-white/10 bg-[#132C25] px-5 py-8 text-xs text-[#EDE5D8]/80">
         <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 sm:flex-row">
           <AureviaLogo variant="light" size="sm" />
-          <div className="flex flex-wrap items-center justify-center gap-5 text-xs text-[#EDE5D8]">
-            <Link to="/demo" className="hover:text-white">
-              Ver Ejemplos
+          <div className="flex flex-wrap items-center justify-center gap-5">
+            <Link to="/experiencias" className="transition hover:text-white">
+              Experiencias
             </Link>
-            <Link to="/privacidad" className="hover:text-white">
-              Privacidad y Datos
+            <Link to="/admin/login" className="transition hover:text-white">
+              Mi Evento
             </Link>
-            <Link to="/terminos" className="hover:text-white">
-              Términos del Servicio
+            <Link to="/privacidad" className="transition hover:text-white">
+              Privacidad
             </Link>
-            <a href={whatsappUrl} target="_blank" rel="noreferrer" className="hover:text-white">
+            <Link to="/terminos" className="transition hover:text-white">
+              Términos
+            </Link>
+            <a
+              href={whatsappUrl}
+              target="_blank"
+              rel="noreferrer"
+              className="transition hover:text-white"
+            >
               WhatsApp {AUREVIA_CONTACT.whatsappDisplay}
             </a>
-            <a href={AUREVIA_CONTACT.mailtoUrl} className="hover:text-white">
+            <a href={AUREVIA_CONTACT.mailtoUrl} className="transition hover:text-white">
               {AUREVIA_CONTACT.email}
             </a>
           </div>
         </div>
       </footer>
+
+      <ShowroomStylePreviewModal
+        styleItem={previewingStyle}
+        returnCategoryLabel="Inicio"
+        onClose={() => setPreviewingStyle(null)}
+        onSelectStyle={(item) => {
+          setPreviewingStyle(null);
+          navigate(`/experiencias?cat=${item.category}&style=${item.id}#planes`);
+        }}
+      />
     </div>
   );
 }

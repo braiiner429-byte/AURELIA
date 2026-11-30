@@ -31,15 +31,10 @@ export function AssistantAndRsvpEditor({ config, onChange }: AssistantAndRsvpEdi
       camera: true,
       games: true,
       messages: true,
-      voice: true,
+      voice: false,
       table: true,
-      dj: true,
+      dj: false,
     },
-  };
-
-  const voiceMemories = config.voiceMemories ?? {
-    enabled: true,
-    maxDurationSeconds: 60,
   };
 
   return (
@@ -49,10 +44,10 @@ export function AssistantAndRsvpEditor({ config, onChange }: AssistantAndRsvpEdi
         <div className="flex items-center justify-between">
           <div>
             <h4 className="text-xs font-bold uppercase tracking-wider text-emeraldDeep">
-              Navegación Móvil Integrada
+              Barra Inferior de la Invitación
             </h4>
             <p className="text-[11px] text-graphite-muted">
-              Barra inferior dentro de la invitación según etapa y módulos activos.
+              Muestra accesos rápidos en móvil cuando Aurevia Social o Aurevia Play están habilitados.
             </p>
           </div>
           <label className="flex items-center gap-2 text-xs font-semibold text-emeraldDeep">
@@ -67,55 +62,49 @@ export function AssistantAndRsvpEditor({ config, onChange }: AssistantAndRsvpEdi
           </label>
         </div>
 
-        <div>
-          <label className="block text-[11px] font-semibold text-graphite">Etapa actual del evento</label>
-          <select
-            value={navigation.stage}
-            onChange={(e) =>
-              onChange({
-                ...config,
-                navigation: { ...navigation, stage: e.target.value as 'before' | 'during' | 'after' },
-              })
-            }
-            className="mt-1 w-full rounded-xl border border-champagne/40 bg-white px-3 py-2 text-xs"
-          >
-            <option value="before">Antes del evento (prioriza RSVP, detalles, mesa)</option>
-            <option value="during">Durante la celebración (Fotos, Cámara, Juegos, DJ, Voz)</option>
-            <option value="after">Después del evento (Recuerdos, Galería, Dedicatorias, Voz)</option>
-          </select>
-        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <label className="block text-[11px] font-semibold text-graphite">
+              Etapa actual del evento
+            </label>
+            <select
+              value={navigation.stage}
+              onChange={(e) =>
+                onChange({
+                  ...config,
+                  navigation: {
+                    ...navigation,
+                    stage: e.target.value as 'before' | 'during' | 'after',
+                  },
+                })
+              }
+              className="mt-1 w-full rounded-xl border border-champagne/40 bg-white px-3 py-2 text-xs"
+            >
+              <option value="before">Antes del evento (prioriza RSVP)</option>
+              <option value="during">Durante la celebración</option>
+              <option value="after">Después del evento</option>
+            </select>
+          </div>
 
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {(
-            [
-              ['photos', 'Fotografías'],
-              ['camera', 'Cámara'],
-              ['messages', 'Dedicatorias'],
-              ['voice', 'Mensajes de Voz'],
-              ['table', 'Consulta de Mesa'],
-            ] as const
-          ).map(([key, label]) => (
-            <label key={key} className="flex items-center gap-2 rounded-xl border border-champagne/25 bg-white px-3 py-2 text-xs">
+          <div className="flex items-end">
+            <label className="flex w-full items-center gap-2 rounded-xl border border-champagne/25 bg-white px-3 py-2 text-xs">
               <input
                 type="checkbox"
-                checked={navigation.modules[key]}
+                checked={navigation.modules.table}
                 onChange={(e) =>
                   onChange({
                     ...config,
                     navigation: {
                       ...navigation,
-                      modules: { ...navigation.modules, [key]: e.target.checked },
+                      modules: { ...navigation.modules, table: e.target.checked },
                     },
                   })
                 }
               />
-              <span>{label}</span>
+              <span>Mostrar botón Consulta de Mesa</span>
             </label>
-          ))}
+          </div>
         </div>
-        <p className="text-[11px] text-graphite-muted">
-          Nota: El acceso a <strong>Aurevia Play</strong> en la invitación y navegación inferior se controla desde el interruptor único en la pestaña <strong>Aurevia Play</strong>.
-        </p>
       </div>
 
       {/* 2. Campos protegidos de RSVP */}
@@ -155,37 +144,7 @@ export function AssistantAndRsvpEditor({ config, onChange }: AssistantAndRsvpEdi
         </div>
       </div>
 
-      {/* 3. Voice Memories */}
-      <div className="rounded-2xl border border-champagne/30 bg-ivory-soft p-4 space-y-3">
-        <div className="flex items-center justify-between">
-          <div>
-            <h4 className="text-xs font-bold uppercase tracking-wider text-emeraldDeep">
-              Voice Memories (Audio Guestbook)
-            </h4>
-            <p className="text-[11px] text-graphite-muted">
-              Duración máxima configurable (por defecto 60s).
-            </p>
-          </div>
-          <Input
-            label="Máximo (seg)"
-            type="number"
-            min={10}
-            max={300}
-            value={String(voiceMemories.maxDurationSeconds)}
-            onChange={(e) =>
-              onChange({
-                ...config,
-                voiceMemories: {
-                  ...voiceMemories,
-                  maxDurationSeconds: Math.min(300, Math.max(10, Number(e.target.value) || 60)),
-                },
-              })
-            }
-          />
-        </div>
-      </div>
-
-      {/* 4. Asistente sin IA */}
+      {/* 3. Asistente sin IA */}
       <div className="rounded-2xl border border-champagne/30 bg-ivory-soft p-4 space-y-3">
         <div className="flex items-center justify-between">
           <div>

@@ -251,7 +251,7 @@ export function SceneRenderer({
             {photos.length === 0 ? (
               <div className="space-y-2">
                 <Camera className="mx-auto h-12 w-12 text-[#C5A059]" />
-                <p className={subClass}>Esperando fotografías aprobadas en AUREVIA Memories...</p>
+                <p className={subClass}>Esperando fotografías aprobadas en Aurevia Social...</p>
               </div>
             ) : (
               (() => {

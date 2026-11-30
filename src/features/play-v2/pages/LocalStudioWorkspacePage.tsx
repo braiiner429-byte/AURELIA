@@ -29,6 +29,7 @@ import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets'
 import { slugify } from '@/lib/utils';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig } from '@/types/template.types';
+import { AureviaSocialStudioPanel } from '@/features/social/components/AureviaSocialStudioPanel';
 import { PlayV2StudioPanel } from '../components/PlayV2StudioPanel';
 import {
   createLocalPlayEvent,
@@ -54,9 +55,9 @@ export function LocalStudioWorkspacePage() {
     selectedEvent?.config ?? null,
   );
   const [isDirty, setIsDirty] = useState(false);
-  const [studioTab, setStudioTab] = useState<'play_editor' | 'event_identity' | 'delivery'>(
-    'play_editor',
-  );
+  const [studioTab, setStudioTab] = useState<
+    'play_editor' | 'social_editor' | 'event_identity' | 'delivery'
+  >('play_editor');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   // Modal de creación de evento nuevo (integrado o Aurevia Play Independiente — Sección 19)
@@ -249,6 +250,19 @@ export function LocalStudioWorkspacePage() {
 
           <button
             type="button"
+            onClick={() => setStudioTab('social_editor')}
+            className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
+              studioTab === 'social_editor'
+                ? 'bg-emeraldDeep text-ivory'
+                : 'border border-champagne/35 bg-white text-emeraldDeep'
+            }`}
+          >
+            <Sparkles className="h-3.5 w-3.5" />
+            Aurevia Social
+          </button>
+
+          <button
+            type="button"
             onClick={() => setStudioTab('event_identity')}
             className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
               studioTab === 'event_identity'
@@ -299,6 +313,26 @@ export function LocalStudioWorkspacePage() {
               isLocalEvent={true}
               enabledModules={selectedEvent.enabledModules}
               isDirty={isDirty}
+              onSaveDraft={(cfg, summary) => handleSave(cfg, summary)}
+            />
+          </Card>
+        )}
+
+        {/* Pestaña Aurevia Social */}
+        {studioTab === 'social_editor' && (
+          <Card className="p-4 sm:p-6">
+            <AureviaSocialStudioPanel
+              key={`${selectedEvent.id}-social`}
+              eventId={selectedEvent.id}
+              slug={selectedEvent.slug}
+              config={draftConfig}
+              onChange={(next) => {
+                setDraftConfig(next);
+                setIsDirty(true);
+              }}
+              mode="studio"
+              isLocalEvent={true}
+              enabledModules={selectedEvent.enabledModules}
               onSaveDraft={(cfg, summary) => handleSave(cfg, summary)}
             />
           </Card>
@@ -595,7 +629,7 @@ export function LocalInvitationPage() {
         guestToken={confirmedGuest ? 'local-accredited' : null}
         guestContext={syntheticGuestContext}
         isDraftPreview={false}
-        photoLiveAllowed={localEvent.enabledModules.gallery}
+        isLocalEvent={true}
         onOpenDemoRsvp={() => setRsvpModalOpen(true)}
       />
 

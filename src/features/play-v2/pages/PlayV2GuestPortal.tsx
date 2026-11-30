@@ -59,8 +59,13 @@ function formatCountdown(ms: number): string {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 }
 
-export function PlayV2GuestPortal() {
-  const { eventSlug } = useParams<{ eventSlug?: string }>();
+export function PlayV2GuestPortal({
+  slugOverride,
+}: {
+  slugOverride?: string;
+} = {}) {
+  const { eventSlug: routeSlug } = useParams<{ eventSlug?: string }>();
+  const eventSlug = slugOverride ?? routeSlug;
   const [searchParams] = useSearchParams();
   const urlPreset = searchParams.get('preset') as StylePresetId | null;
   const prefilledGuest = searchParams.get('guest');
@@ -250,6 +255,30 @@ export function PlayV2GuestPortal() {
     prefilledTable,
     resolvedEvent.status,
     session,
+  ]);
+
+  const isIsolatedDemoEvent =
+    !isRealEventRoute ||
+    resolvedEvent.source === 'demo_catalog' ||
+    localEvent?.id === 'local-valeria-alejandro';
+
+  // En demostraciones comerciales aisladas, iniciar sesión de ejemplo automáticamente para probar sin esperas
+  useEffect(() => {
+    if (!isIsolatedDemoEvent) return;
+    if (resolvedEvent.status !== 'ready') return;
+    if (state.status === 'idle') {
+      session.startPlayV2();
+      if (Object.keys(state.participants).length === 0) {
+        session.simulateLabParticipants({ count: 10, tieMode: 'none' });
+      }
+      session.setDemoAutoApprovePhotos(true);
+    }
+  }, [
+    isIsolatedDemoEvent,
+    resolvedEvent.status,
+    session,
+    state.participants,
+    state.status,
   ]);
 
   const handleEnterFromCover = () => {
@@ -998,6 +1027,92 @@ export function PlayV2GuestPortal() {
                 </div>
               </div>
             </section>
+
+            {/* SIMULADOR DE DEMOSTRACIÓN ACELERADA (ESTRICTAMENTE AISLADO A EVENTOS DEMO) */}
+            {isIsolatedDemoEvent && (
+              <section
+                className="rounded-3xl border px-4 py-3.5"
+                style={{
+                  backgroundColor: theme.surfaceColor,
+                  borderColor: `${theme.accentColor}55`,
+                }}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p
+                    className="text-[10px] font-bold uppercase tracking-[0.22em]"
+                    style={{ color: theme.accentColor }}
+                  >
+                    Modo Demostración Acelerada · Acceso Inmediato
+                  </p>
+                  <span className="text-[10px] opacity-70">Sin esperar 45 min reales</span>
+                </div>
+
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {PLAY_V2_OFFICIAL_ORDER.map((gKey) => (
+                    <button
+                      key={gKey}
+                      type="button"
+                      onClick={() => {
+                        session.unlockGameManually(gKey);
+                        if (gKey === 'trivia' && state.triviaCursor.phase === 'idle') {
+                          session.setTriviaStep(0, 'open');
+                        }
+                        if (gKey === 'dilemma' && state.dilemmaCursor.phase === 'idle') {
+                          session.setDilemmaStep(0, 'voting');
+                        }
+                        if (gKey === 'secret_message' && state.secretMessagePhase === 'idle') {
+                          session.setSecretMessagePhase('open');
+                        }
+                        setSelectedGameOverride(gKey);
+                        setTab('juegos');
+                      }}
+                      className="rounded-full border px-3 py-1.5 text-[11px] font-semibold transition hover:opacity-90"
+                      style={{
+                        borderColor: `${theme.accentColor}66`,
+                        backgroundColor:
+                          selectedGameOverride === gKey ? theme.accentColor : 'transparent',
+                        color:
+                          selectedGameOverride === gKey
+                            ? theme.accentButtonTextColor
+                            : theme.textColor,
+                      }}
+                    >
+                      {PLAY_V2_GAME_META[gKey].roman} · {PLAY_V2_GAME_META[gKey].title}
+                    </button>
+                  ))}
+
+                  <button
+                    type="button"
+                    onClick={() => session.triggerHoraLoca()}
+                    className="rounded-full border px-3 py-1.5 text-[11px] font-semibold transition"
+                    style={{
+                      borderColor: `${theme.accentColor}66`,
+                      backgroundColor: state.horaLocaActive ? theme.accentColor : 'transparent',
+                      color: state.horaLocaActive ? theme.accentButtonTextColor : theme.textColor,
+                    }}
+                  >
+                    Hora loca
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      PLAY_V2_OFFICIAL_ORDER.forEach((g) => session.unlockGameManually(g));
+                      session.evaluateAndPreparePodium();
+                      setTab('ranking');
+                    }}
+                    className="rounded-full border px-3 py-1.5 text-[11px] font-semibold transition"
+                    style={{
+                      borderColor: `${theme.accentColor}66`,
+                      backgroundColor: state.podiumRevealed ? theme.accentColor : 'transparent',
+                      color: state.podiumRevealed ? theme.accentButtonTextColor : theme.textColor,
+                    }}
+                  >
+                    Gran final y podio
+                  </button>
+                </div>
+              </section>
+            )}
 
             {/* 7. PRÓXIMA EXPERIENCIA MISTERIOSA (OCULTA EL FUTURO HASTA SU DESBLOQUEO) */}
             {unlockStatus.nextLocked && !state.podiumRevealed && (

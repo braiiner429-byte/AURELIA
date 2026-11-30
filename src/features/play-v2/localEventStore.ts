@@ -12,6 +12,7 @@ import { DEMO_EVENTS } from '@/features/demo/demoEventsData';
 import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets';
 import { createDefaultInvitationConfig, type InvitationConfig } from '@/types/template.types';
 import type { EnabledModules } from '@/types/event.types';
+import { createDefaultSocialConfig } from '@/features/social/types';
 import { createDeterministicScramble } from './playV2LocalEngine';
 import { pullLocalEventsFromLan, pushLocalEventsToLan } from './lanSyncClient';
 import {
@@ -306,6 +307,7 @@ function buildSeededValeriaAlejandroEvent(): LocalManagedEvent {
     theme: { ...preset.theme },
     identity: { ...preset.identity },
     playV2: fullPlay,
+    social: createDefaultSocialConfig({ enabled: true }),
   };
 
   return {
@@ -371,11 +373,17 @@ export function getLocalEventByIdOrSlug(idOrSlug: string): LocalManagedEvent | n
 export function saveLocalManagedEvent(updated: LocalManagedEvent): LocalManagedEvent {
   const all = listLocalManagedEvents();
   const playActive = Boolean(updated.config.playV2?.enabled);
+  const socialActive =
+    updated.config.social !== undefined
+      ? Boolean(updated.config.social.enabled)
+      : updated.enabledModules.gallery;
   const nextItem: LocalManagedEvent = {
     ...updated,
     enabledModules: {
       ...updated.enabledModules,
       games: playActive,
+      gallery: socialActive,
+      guestbook: socialActive,
     },
     updatedAtIso: new Date().toISOString(),
   };
@@ -471,6 +479,8 @@ export function createLocalPlayEvent(params: {
     theme: { ...preset.theme },
     identity: { ...preset.identity },
     playV2: playCfg,
+    // Sección 2: Aurevia Social desactivado por defecto en nuevas invitaciones
+    social: createDefaultSocialConfig({ enabled: false }),
   });
   const invCfg: InvitationConfig = {
     ...baseInv,
@@ -488,8 +498,8 @@ export function createLocalPlayEvent(params: {
     enabledModules: {
       rsvp: !params.standaloneMode,
       tables: !params.standaloneMode,
-      gallery: true,
-      guestbook: !params.standaloneMode,
+      gallery: false,
+      guestbook: false,
       big_screen: true,
       games: initialPlayEnabled,
     },

@@ -44,6 +44,9 @@ export const RESERVED_SLUGS = new Set([
   'dashboard',
   'eventos',
   'invitacion',
+  'social',
+  'play',
+  'mi-celebracion',
   'cotizar',
   'precios',
   'contacto',
@@ -92,6 +95,7 @@ export interface EventPlayAccessLinks {
   hasValidSlug: boolean;
   cleanSlug: string;
   publicInvitationUrl: string | null;
+  publicSocialUrl: string | null;
   publicPlayUrl: string | null;
   publicRankingUrl: string | null;
   privateClientUrl: string;
@@ -101,8 +105,8 @@ export interface EventPlayAccessLinks {
 }
 
 /**
- * Servicio centralizado oficial de generación de enlaces de evento y Aurevia Play V2 (Sección 12).
- * Garantiza que cada invitación, portal cliente, consola DJ, TV 16:9 y QR apunten siempre al
+ * Servicio centralizado oficial de generación de enlaces de evento, Aurevia Social y Aurevia Play V2.
+ * Garantiza que cada invitación, red social, portal cliente, consola DJ, TV 16:9 y QR apunten siempre al
  * identificador/slug real del evento actual y nunca a eventos de demostración.
  */
 export function buildEventPlayAccessLinks(params: {
@@ -111,6 +115,7 @@ export function buildEventPlayAccessLinks(params: {
   isLocalEvent?: boolean;
   standaloneMode?: boolean;
   playEnabled: boolean;
+  socialEnabled?: boolean;
   tokens?: {
     clientToken?: string;
     djToken?: string;
@@ -127,6 +132,7 @@ export function buildEventPlayAccessLinks(params: {
       ? `${baseOrigin}/local/invitacion/${cleanSlug}`
       : `${baseOrigin}/e/${cleanSlug}`;
 
+  const publicSocialUrl = params.socialEnabled ? `${baseOrigin}/social/${cleanSlug}` : null;
   const publicPlayUrl = params.playEnabled ? `${baseOrigin}/play/${cleanSlug}` : null;
   const publicRankingUrl = params.playEnabled
     ? `${baseOrigin}/play/${cleanSlug}?tab=ranking`
@@ -146,6 +152,7 @@ export function buildEventPlayAccessLinks(params: {
     hasValidSlug,
     cleanSlug,
     publicInvitationUrl,
+    publicSocialUrl,
     publicPlayUrl,
     publicRankingUrl,
     privateClientUrl: `${baseOrigin}/mi-celebracion/${cleanSlug}${clientQuery}`,
@@ -175,13 +182,17 @@ export function buildEventDistributionLinks(
   enabledModules: EnabledModules,
   honorees: string,
   eventType: string,
-  options?: { playV2Enabled?: boolean },
+  options?: { playV2Enabled?: boolean; socialEnabled?: boolean },
 ): DistributionLinkItem[] {
   const origin = getPublicOrigin();
   const cleanSlug = slug.trim();
   const base = `${origin}/${cleanSlug}`;
   const playActive =
     options?.playV2Enabled !== undefined ? options.playV2Enabled : false;
+  const socialActive =
+    options?.socialEnabled !== undefined
+      ? options.socialEnabled
+      : Boolean(enabledModules.gallery);
 
   const occasionNoun =
     eventType === 'wedding'
@@ -219,31 +230,32 @@ export function buildEventDistributionLinks(
       enabled: Boolean(enabledModules.tables),
     },
     {
-      id: 'camera',
-      label: 'Cabina Fotográfica (Photo Live)',
-      ctaLabel: 'Tomar fotografías con marco',
-      description: 'Cámara en vivo con marcos personalizados del evento para compartir al instante.',
-      path: `/${cleanSlug}/camara`,
-      defaultWhatsappMessage: `CAPTURA. COMPARTE. CELEBRA.\nEscanea o abre este enlace para tomarte fotos con los marcos de ${honorees}:\n${base}/camara`,
-      enabled: Boolean(enabledModules.gallery),
+      id: 'social',
+      label: 'Aurevia Social · Red Privada y Galería',
+      ctaLabel: 'Entrar a Aurevia Social',
+      description:
+        'Una celebración. Cientos de historias. Muro privado, gran galería, cámara con marcos y dedicatorias.',
+      path: `/social/${cleanSlug}`,
+      defaultWhatsappMessage: `¡Comparte tus fotografías y revive los mejores momentos de ${honorees} en nuestro espacio privado Aurevia Social!\n${origin}/social/${cleanSlug}`,
+      enabled: socialActive,
     },
     {
-      id: 'photos',
-      label: 'Fotografías Colaborativas',
-      ctaLabel: 'Comparte tus fotografías',
-      description: 'Sube las fotos tomadas durante la celebración sin instalar aplicaciones.',
-      path: `/${cleanSlug}/fotos`,
-      defaultWhatsappMessage: `¡Comparte las fotos que tomes hoy en ${occasionNoun} (${honorees})! Súbelas aquí:\n${base}/fotos`,
-      enabled: Boolean(enabledModules.gallery),
+      id: 'camera',
+      label: 'Cámara con Marcos (Aurevia Social)',
+      ctaLabel: 'Capturar momento',
+      description: 'Acceso directo a la cámara con marcos personalizados del evento.',
+      path: `/social/${cleanSlug}?tab=camara`,
+      defaultWhatsappMessage: `Escanea o abre este enlace para tomarte fotografías con los marcos de ${honorees}:\n${origin}/social/${cleanSlug}?tab=camara`,
+      enabled: socialActive,
     },
     {
       id: 'messages',
-      label: 'Libro de Dedicatorias',
-      ctaLabel: 'Deja tus buenos deseos',
-      description: 'Espacio para escribir mensajes de cariño y firmar en pantalla.',
-      path: `/${cleanSlug}/recuerdos`,
-      defaultWhatsappMessage: `Déjanos una dedicatoria especial para ${honorees} en nuestro libro digital:\n${base}/recuerdos`,
-      enabled: Boolean(enabledModules.guestbook),
+      label: 'Libro de Dedicatorias (Aurevia Social)',
+      ctaLabel: 'Escribir dedicatoria',
+      description: 'Espacio editorial para escribir felicitaciones y dedicatorias.',
+      path: `/social/${cleanSlug}?tab=mensajes`,
+      defaultWhatsappMessage: `Déjanos una dedicatoria especial para ${honorees}:\n${origin}/social/${cleanSlug}?tab=mensajes`,
+      enabled: socialActive,
     },
     {
       id: 'play',
@@ -265,12 +277,12 @@ export function buildEventDistributionLinks(
     },
     {
       id: 'album',
-      label: 'Álbum Final de Recuerdos',
-      ctaLabel: 'Revive nuestros mejores momentos',
-      description: 'Galería completa con todas las fotografías aprobadas del evento.',
-      path: `/${cleanSlug}/galeria`,
-      defaultWhatsappMessage: `Revive los mejores momentos de ${honorees}. Mira el álbum completo de recuerdos aquí:\n${base}/galeria`,
-      enabled: Boolean(enabledModules.gallery),
+      label: 'Gran Galería de Recuerdos',
+      ctaLabel: 'Explorar gran galería',
+      description: 'Todas las fotografías aprobadas de la celebración en alta calidad.',
+      path: `/social/${cleanSlug}?tab=galeria`,
+      defaultWhatsappMessage: `Revive los mejores momentos de ${honorees} en nuestra galería privada:\n${origin}/social/${cleanSlug}?tab=galeria`,
+      enabled: socialActive,
     },
     {
       id: 'screen',

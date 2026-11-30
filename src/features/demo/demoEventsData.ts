@@ -249,7 +249,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
   'xv-isabella': {
     slug: 'xv-isabella',
     templateId: 'royal_emerald',
-    recommendedPackageCode: 'experience',
+    recommendedPackageCode: 'signature',
     categoryLabel: 'Mis XV Años · Royal Emerald',
     headline: 'Los XV de Isabella',
     coupleOrHonoree: 'Isabella Restrepo',
@@ -633,7 +633,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
     return {
       slug: 'graduacion-valentina',
       templateId: showcase.config.templateId,
-      recommendedPackageCode: 'experience',
+      recommendedPackageCode: 'signature',
       categoryLabel: 'Graduaciones · Golden Achievement',
       headline: showcase.config.title,
       coupleOrHonoree: showcase.config.honorees,

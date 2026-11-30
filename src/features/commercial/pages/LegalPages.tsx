@@ -34,7 +34,7 @@ export function PrivacyPolicyPage() {
           <strong>1. Finalidad de los datos:</strong> Los datos proporcionados en formularios de cotización, confirmación de asistencia (RSVP), registro de mesas, dedicatorias y álbumes colaborativos se utilizan exclusivamente para la organización, control de acceso y experiencia interactiva de la celebración contratada.
         </p>
         <p>
-          <strong>2. Privacidad de menores y fotografías:</strong> Las fotografías cargadas en AUREVIA Memories se guardan en almacenamiento privado con acceso seguro y pasan por revisión del anfitrión antes de mostrarse en galerías o pantallas.
+          <strong>2. Privacidad de menores y fotografías:</strong> Las fotografías cargadas en Aurevia Social se guardan en almacenamiento privado con acceso seguro y pasan por revisión del anfitrión antes de mostrarse en galerías o pantallas.
         </p>
         <p>
           <strong>3. Derechos del titular:</strong> Los asistentes y organizadores pueden solicitar la actualización, rectificación o eliminación de sus registros y fotografías a través del anfitrión del evento o los canales de contacto de AUREVIA.

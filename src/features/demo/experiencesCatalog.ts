@@ -253,6 +253,8 @@ export interface ShowroomStyleEntry {
   sampleDateVenue: string;
   sampleMonogram: string;
   portraitUrl: string;
+  portraitPosition?: string;
+  coverVariant?: 'editorial_frame' | 'editorial_arch' | 'full_bleed';
   demoPath?: string;
   demoScreenPath?: string;
   buildPreviewConfig: () => InvitationConfig;
@@ -361,6 +363,8 @@ function fromStudioPreset(
     sampleDateVenue: string;
     sampleMonogram: string;
     portraitUrl: string;
+    portraitPosition?: string;
+    coverVariant?: 'editorial_frame' | 'editorial_arch' | 'full_bleed';
     demoPath?: string;
     demoScreenPath?: string;
     customConfig?: () => InvitationConfig;
@@ -389,6 +393,8 @@ function fromStudioPreset(
     sampleDateVenue: meta.sampleDateVenue,
     sampleMonogram: showcase?.config.monogram ?? meta.sampleMonogram,
     portraitUrl: showcase?.coverUrl ?? meta.portraitUrl,
+    portraitPosition: meta.portraitPosition,
+    coverVariant: meta.coverVariant,
     demoPath: meta.demoPath,
     demoScreenPath: meta.demoScreenPath,
     buildPreviewConfig: () => {
@@ -416,6 +422,8 @@ export const STUDIO_SHOWROOM_STYLES: readonly ShowroomStyleEntry[] = [
     sampleDateVenue: '19 Dic · Villa Campestre, Medellín',
     sampleMonogram: 'V & A',
     portraitUrl: '/images/editorial/demo-wedding-cover.jpg',
+    portraitPosition: 'center 22%',
+    coverVariant: 'editorial_arch',
     demoPath: '/boda',
     demoScreenPath: '/boda/pantalla',
     customConfig: () =>
@@ -442,7 +450,9 @@ export const STUDIO_SHOWROOM_STYLES: readonly ShowroomStyleEntry[] = [
     sampleOccasionLine: 'Unimos Nuestras Vidas',
     sampleDateVenue: '14 Feb · Jardín Botánico',
     sampleMonogram: 'C & M',
-    portraitUrl: '/images/editorial/demo-wedding-cover.jpg',
+    portraitUrl: '/images/steps/step-2-personalizamos.jpg',
+    portraitPosition: 'center 25%',
+    coverVariant: 'editorial_arch',
     customConfig: () =>
       buildWeddingOrXvPresetConfig('rose_elegance', {
         baseDemoSlug: 'boda-valeria-alejandro',
@@ -468,6 +478,8 @@ export const STUDIO_SHOWROOM_STYLES: readonly ShowroomStyleEntry[] = [
     sampleDateVenue: '08 Ago · Club El Nogal, Bogotá',
     sampleMonogram: 'S · N',
     portraitUrl: '/images/editorial/hero-celebration.jpg',
+    portraitPosition: 'center 30%',
+    coverVariant: 'editorial_frame',
     customConfig: () =>
       buildWeddingOrXvPresetConfig('modern_pearl', {
         baseDemoSlug: 'boda-valeria-alejandro',
@@ -492,7 +504,9 @@ export const STUDIO_SHOWROOM_STYLES: readonly ShowroomStyleEntry[] = [
     sampleOccasionLine: 'Boda de Etiqueta',
     sampleDateVenue: '22 Nov · Claustro Colonial, Cartagena',
     sampleMonogram: 'M & F',
-    portraitUrl: '/images/editorial/demo-wedding-cover.jpg',
+    portraitUrl: '/images/steps/step-5-conserva.jpg',
+    portraitPosition: 'center 28%',
+    coverVariant: 'full_bleed',
     customConfig: () =>
       buildWeddingOrXvPresetConfig('burgundy_prestige', {
         baseDemoSlug: 'boda-valeria-alejandro',
@@ -517,7 +531,9 @@ export const STUDIO_SHOWROOM_STYLES: readonly ShowroomStyleEntry[] = [
     sampleOccasionLine: 'Boda Campestre',
     sampleDateVenue: '17 May · Hacienda San Gabriel, Rionegro',
     sampleMonogram: 'L & D',
-    portraitUrl: '/images/editorial/demo-wedding-cover.jpg',
+    portraitUrl: '/images/steps/step-4-disfruta.jpg',
+    portraitPosition: 'center 30%',
+    coverVariant: 'editorial_frame',
     customConfig: () =>
       buildWeddingOrXvPresetConfig('botanical_essence', {
         baseDemoSlug: 'boda-valeria-alejandro',
@@ -665,6 +681,8 @@ export const STUDIO_SHOWROOM_STYLES: readonly ShowroomStyleEntry[] = [
     sampleDateVenue: '25 May · Terraza del Parque',
     sampleMonogram: 'M',
     portraitUrl: '/images/editorial/baby-shower-cover.jpg',
+    portraitPosition: 'center 35%',
+    coverVariant: 'editorial_frame',
   }),
   fromStudioPreset('modern_baby', {
     category: 'baby_shower',
@@ -680,6 +698,8 @@ export const STUDIO_SHOWROOM_STYLES: readonly ShowroomStyleEntry[] = [
     sampleDateVenue: '19 Jul · Invernadero Botánico',
     sampleMonogram: 'R · V',
     portraitUrl: '/images/editorial/baby-shower-cover.jpg',
+    portraitPosition: 'center 55%',
+    coverVariant: 'editorial_frame',
   }),
 
   // ── GRADUACIONES (3 estilos reales de Aurevia Studio) ──────────────────────
@@ -976,14 +996,14 @@ export const AUREVIA_EXPERIENCE_PILLARS: readonly ExperiencePillarItem[] = [
   },
   {
     id: 'pillar-memories',
-    eyebrow: 'Álbum Colaborativo',
-    title: 'Fotografías y recuerdos compartidos',
-    benefit: 'Reúne la mirada de todos tus invitados en un solo recuerdo que conservarás siempre.',
+    eyebrow: 'Aurevia Social · Red Privada',
+    title: 'Fotografías, historias y recuerdos compartidos',
+    benefit: 'Reúne la mirada de todos tus invitados en un espacio privado que conservarás siempre.',
     details:
-      'Desde la cámara de su propio celular, tus asistentes toman fotografías con marcos diseñados a la medida de tu evento, escriben dedicatorias firmadas y graban emotivos mensajes de voz.',
+      'Desde la cámara de su propio celular, tus asistentes toman fotografías con marcos diseñados a la medida de tu evento, comparten historias, reaccionan, comentan y escriben dedicatorias firmadas.',
     imageUrl: '/images/editorial/demo-wedding-cover.jpg',
-    demoLabel: 'Explorar cabina y galería',
-    demoPath: '/demo/recuerda',
+    demoLabel: 'Explorar Aurevia Social',
+    demoPath: '/demo/social',
   },
   {
     id: 'pillar-games',
@@ -1008,3 +1028,44 @@ export const AUREVIA_EXPERIENCE_PILLARS: readonly ExperiencePillarItem[] = [
     demoPath: '/xv/pantalla',
   },
 ];
+
+/* ── EXPERIENCIAS EXCLUSIVAS (SIMPLIFICACIÓN PREMIUM DE /EXPERIENCIAS) ─────── */
+export interface ExclusiveExperienceItem {
+  id: 'social' | 'play' | 'live';
+  name: string;
+  tagline: string;
+  description: string;
+  imageUrl: string;
+  demoPath: string;
+}
+
+export const AUREVIA_EXCLUSIVE_EXPERIENCES: readonly ExclusiveExperienceItem[] = [
+  {
+    id: 'social',
+    name: 'Aurevia Social',
+    tagline: 'Una celebración, cientos de historias.',
+    description:
+      'Red social privada donde tus invitados comparten historias, fotografías con marcos personalizados, reacciones y dedicatorias.',
+    imageUrl: '/images/editorial/demo-wedding-cover.jpg',
+    demoPath: '/social/valeria-alejandro',
+  },
+  {
+    id: 'play',
+    name: 'Aurevia Play',
+    tagline: 'Cuatro desafíos, un campeón.',
+    description:
+      'Dinámicas interactivas en tiempo real desde el celular para conectar a todas las mesas y animar la recepción.',
+    imageUrl: '/images/demo/xv-glam-gala.jpg',
+    demoPath: '/play/valeria-alejandro',
+  },
+  {
+    id: 'live',
+    name: 'Aurevia Live',
+    tagline: 'Tus mejores momentos en pantalla gigante.',
+    description:
+      'Proyección sincronizada de fotografías autorizadas, dedicatorias, ranking y momentos especiales en el salón.',
+    imageUrl: '/images/demo/xv-glam-closing.jpg',
+    demoPath: '/boda/pantalla',
+  },
+];
+

@@ -130,9 +130,20 @@ export function LinkStudioPanel({
         enabledModules,
         config.honorees || config.title,
         config.eventType,
-        { playV2Enabled: Boolean(config.playV2?.enabled) },
+        {
+          playV2Enabled: Boolean(config.playV2?.enabled),
+          socialEnabled: Boolean(config.social?.enabled),
+        },
       ),
-    [slug, enabledModules, config.honorees, config.title, config.eventType, config.playV2?.enabled],
+    [
+      slug,
+      enabledModules,
+      config.honorees,
+      config.title,
+      config.eventType,
+      config.playV2?.enabled,
+      config.social?.enabled,
+    ],
   );
 
   const handleCopy = async (id: string, url: string) => {

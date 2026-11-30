@@ -1,6 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { Lock } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -11,12 +10,8 @@ import {
   type GuestEventPayload,
 } from '@/features/events/api/eventsApi';
 import { fetchGuestInvitationByToken } from '@/features/guests/api/guestsApi';
-import {
-  listApprovedGalleryMedia,
-  uploadProcessedMemoryPhoto,
-} from '@/features/memories/api/memoriesApi';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
-import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { usePageSeo } from '@/lib/seo';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import { resolveInvitationConfig } from '@/types/template.types';
@@ -28,8 +23,6 @@ export function PublicEventGatePage({
 } = {}) {
   usePageSeo({ title: 'Invitación Privada · AUREVIA', noindex: true });
   const { slug } = useParams<{ slug: string }>();
-  const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [searchParams] = useSearchParams();
   const tokenParam = searchParams.get('t');
 
@@ -102,60 +95,44 @@ export function PublicEventGatePage({
   const rawInvitationConfig = payload
     ? resolveInvitationConfig(payload, payload.published_config)
     : null;
-  // Consistencia comercial estricta (Sección 5): si enabled_modules.games === false en el evento publicado,
-  // Aurevia Play permanece desactivado también en la invitación pública (/e/:slug).
-  const invitationConfig =
-    rawInvitationConfig &&
-    payload?.enabled_modules?.games === false &&
-    rawInvitationConfig.playV2?.enabled
-      ? {
-          ...rawInvitationConfig,
-          playV2: {
-            ...rawInvitationConfig.playV2,
-            enabled: false,
-          },
-        }
-      : rawInvitationConfig;
-  const eventId = payload?.event_id ?? null;
-  const accessGranted = Boolean(payload?.access_granted);
-  const photoLiveAllowed = Boolean(
-    payload &&
-      invitationConfig &&
-      payload.enabled_modules?.gallery !== false &&
-      invitationConfig.photoLive?.enabled !== false,
-  );
-
-  const galleryQuery = useQuery({
-    queryKey: ['public-gallery', slug],
-    queryFn: () => listApprovedGalleryMedia({ slug: slug!, limit: 9, offset: 0 }),
-    enabled: Boolean(slug && accessGranted && photoLiveAllowed),
-  });
-
-  useEffect(() => {
-    if (!eventId || !slug || !accessGranted || !photoLiveAllowed) return;
-    const supabase = getSupabaseClient();
-    const channel = supabase
-      .channel(`public-invitation-gallery-${eventId}`)
-      .on(
-        'postgres_changes',
-        { event: '*', schema: 'public', table: 'media', filter: `event_id=eq.${eventId}` },
-        () => {
-          void queryClient.invalidateQueries({ queryKey: ['public-gallery', slug] });
-        },
-      )
-      .subscribe();
-
-    const handleOnline = () => {
-      void queryClient.invalidateQueries({ queryKey: ['public-gallery', slug] });
-    };
-    window.addEventListener('online', handleOnline);
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      void supabase.removeChannel(channel);
-    };
-  }, [eventId, slug, accessGranted, photoLiveAllowed, queryClient]);
-
+  // Consistencia comercial estricta: sincronizar Aurevia Play y Aurevia Social con enabled_modules publicados
+  // conservando compatibilidad con eventos publicados anteriores que ya tenían gallery = true.
+  const invitationConfig = rawInvitationConfig
+    ? {
+        ...rawInvitationConfig,
+        playV2:
+          payload?.enabled_modules?.games === false && rawInvitationConfig.playV2?.enabled
+            ? { ...rawInvitationConfig.playV2, enabled: false }
+            : rawInvitationConfig.playV2,
+        social:
+          rawInvitationConfig.social !== undefined
+            ? payload?.enabled_modules?.gallery === false && rawInvitationConfig.social.enabled
+              ? { ...rawInvitationConfig.social, enabled: false }
+              : rawInvitationConfig.social
+            : payload?.enabled_modules?.gallery === true
+              ? {
+                  enabled: true,
+                  useInvitationTheme: true,
+                  wallEnabled: true,
+                  galleryEnabled: true,
+                  cameraEnabled: true,
+                  reactionsEnabled: true,
+                  commentsEnabled: true,
+                  dedicationsEnabled: payload?.enabled_modules?.guestbook !== false,
+                  liveProjectionEnabled: payload?.enabled_modules?.big_screen !== false,
+                  moderationRequired: false,
+                  commentModerationRequired: false,
+                  allowDownloads: true,
+                  maxPhotosPerParticipant: 15,
+                  postEventAvailability: 'open' as const,
+                  retentionDays: 180,
+                  welcomeHeadline: 'Una celebración. Cientos de historias.',
+                  welcomeSubtext:
+                    'Comparte fotografías, descubre los mejores momentos y conserva los recuerdos de todos tus invitados en un espacio privado diseñado especialmente para tu evento.',
+                }
+              : undefined,
+      }
+    : null;
   function handlePinSubmit(e: FormEvent) {
     e.preventDefault();
     void runValidation(pin);
@@ -224,16 +201,6 @@ export function PublicEventGatePage({
 
   const effectiveConfig = invitationConfig!;
 
-  const liveGalleryPhotos = (galleryQuery.data?.items ?? [])
-    .filter((item) => Boolean(item.thumbUrl))
-    .map((item) => ({
-      id: item.id,
-      url: item.thumbUrl!,
-      caption: item.caption || undefined,
-      featured: item.is_featured,
-      isExample: false,
-    }));
-
   return (
     <div
       className="min-h-screen"
@@ -248,37 +215,6 @@ export function PublicEventGatePage({
         guestContext={guestContext}
         tokenError={tokenError}
         onRsvpUpdated={(next) => setGuestContext(next)}
-        photoLiveAllowed={photoLiveAllowed}
-        liveGalleryPhotos={liveGalleryPhotos}
-        onExploreGallery={() =>
-          navigate(`/${slug}/recuerdos${tokenParam ? `?t=${tokenParam}` : ''}`)
-        }
-        onUploadPhoto={async (composed, caption, frame, onProgress) => {
-          if (!slug) return;
-          const guestName = guestContext?.members?.[0]?.full_name || 'Invitado';
-          await uploadProcessedMemoryPhoto({
-            slug,
-            processed: {
-              originalFile: composed.finalFile,
-              thumbFile: composed.thumbFile,
-              previewUrl: composed.previewUrl,
-              width: composed.width,
-              height: composed.height,
-              thumbWidth: composed.thumbWidth,
-              thumbHeight: composed.thumbHeight,
-              sha256: composed.sha256,
-              wasHeicConverted: false,
-            },
-            participantName: guestName,
-            caption,
-            consentAccepted: true,
-            invitationGroupId: guestContext?.group?.id ?? null,
-            frameId: frame?.id ?? null,
-            frameVersion: frame?.version ?? 1,
-            onProgress,
-          });
-          await queryClient.invalidateQueries({ queryKey: ['public-gallery', slug] });
-        }}
       />
     </div>
   );

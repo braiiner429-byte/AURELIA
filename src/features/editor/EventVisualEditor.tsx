@@ -1,4 +1,4 @@
-import { useEffect, useState, type ChangeEvent } from 'react';
+import { useState, type ChangeEvent } from 'react';
 import {
   ArrowDown,
   ArrowUp,
@@ -22,10 +22,7 @@ import {
   ReusableDesignsPanel,
   UniversalStylePanel,
 } from '@/features/editor/CreativeStudioPanels';
-import { LinkStudioPanel } from '@/features/editor/LinkStudioPanel';
 import { MediaLibraryModal } from '@/features/editor/MediaLibraryModal';
-import { PhotoFrameEditor } from '@/features/photo-live/components/PhotoFrameEditor';
-import { PlayV2StudioPanel } from '@/features/play-v2/components/PlayV2StudioPanel';
 import { AssistantAndRsvpEditor } from '@/features/editor/AssistantAndRsvpEditor';
 import type { EnabledModules } from '@/types/event.types';
 import {
@@ -64,16 +61,9 @@ type EditorSubTab =
   | 'identity'
   | 'template'
   | 'motion'
-  | 'audio'
-  | 'photo_live'
-  | 'play_v2'
-  | 'assistant_rsvp'
-  | 'links'
-  | 'location'
-  | 'schedule'
   | 'media'
-  | 'sections'
-  | 'designs';
+  | 'location'
+  | 'sections';
 
 const FONT_HEADING_OPTIONS = [
   'Cormorant Garamond',
@@ -94,27 +84,8 @@ export function EventVisualEditor({
   signedUrls,
   onSignedUrlAdded,
   onSignedUrlRemoved,
-  enabledModules = {
-    rsvp: true,
-    tables: true,
-    gallery: true,
-    guestbook: true,
-    big_screen: true,
-    games: false,
-  },
-  focusPlayRequestTick = 0,
-  isDirty = false,
-  onSaveDraft,
 }: EventVisualEditorProps) {
-  const [subTab, setSubTab] = useState<EditorSubTab>(() =>
-    focusPlayRequestTick > 0 ? 'play_v2' : 'identity',
-  );
-
-  useEffect(() => {
-    if (focusPlayRequestTick > 0) {
-      setSubTab('play_v2');
-    }
-  }, [focusPlayRequestTick]);
+  const [subTab, setSubTab] = useState<EditorSubTab>('identity');
   const [viewportMode, setViewportMode] = useState<'mobile' | 'tablet' | 'desktop'>('mobile');
   const [forceShowIntro, setForceShowIntro] = useState(false);
   const [mediaLibOpen, setMediaLibOpen] = useState(false);
@@ -244,25 +215,18 @@ export function EventVisualEditor({
 
   return (
     <div className="grid gap-6 lg:grid-cols-12">
-      {/* PANEL DE CONFIGURACIÓN (SE EXPANDE A 12 COLUMNAS EN AUREVIA PLAY PARA NAVEGACIÓN LATERAL INTERNA) */}
-      <div className={`space-y-4 ${subTab === 'play_v2' ? 'lg:col-span-12' : 'lg:col-span-7'}`}>
+      {/* PANEL DE DISEÑO Y CONTENIDO DE LA INVITACIÓN */}
+      <div className="space-y-4 lg:col-span-7">
         <Card className="p-4 sm:p-6">
-          <div className="mb-5 flex gap-1.5 overflow-x-auto border-b border-champagne/25 pb-3">
+          <div className="mb-5 flex flex-wrap gap-1.5 border-b border-champagne/25 pb-3">
             {(
               [
-                { id: 'identity', label: 'Identidad & Textos' },
-                { id: 'template', label: 'Estilo & Colores' },
-                { id: 'motion', label: 'Apertura & Movimiento' },
-                { id: 'audio', label: 'Música & Sonido' },
-                { id: 'photo_live', label: 'Marcos fotográficos' },
-                { id: 'play_v2', label: 'Aurevia Play' },
-                { id: 'assistant_rsvp', label: 'Asistente & RSVP' },
-                { id: 'links', label: 'Enlaces & QR' },
-                { id: 'media', label: 'Fotos & Recursos' },
-                { id: 'location', label: 'Lugar & Regalos' },
-                { id: 'schedule', label: 'Cronograma' },
-                { id: 'sections', label: 'Secciones' },
-                { id: 'designs', label: 'Plantillas' },
+                { id: 'identity', label: 'Identidad' },
+                { id: 'template', label: 'Estilo y colores' },
+                { id: 'motion', label: 'Apertura y música' },
+                { id: 'media', label: 'Fotografías' },
+                { id: 'location', label: 'Lugar y cronograma' },
+                { id: 'sections', label: 'Secciones y RSVP' },
               ] as const
             ).map((t) => (
               <button
@@ -688,6 +652,10 @@ export function EventVisualEditor({
                   </select>
                 </div>
               </div>
+
+              <div className="border-t border-champagne/25 pt-4">
+                <ReusableDesignsPanel config={config} onChange={onChange} />
+              </div>
             </div>
           )}
 
@@ -808,78 +776,76 @@ export function EventVisualEditor({
                   />
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* SUBTAB 4: CRONOGRAMA */}
-          {subTab === 'schedule' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-graphite-muted">
-                  Define el itinerario oficial de tu evento:
-                </p>
-                <Button variant="outline" size="sm" onClick={addScheduleItem}>
-                  <Plus className="h-3.5 w-3.5" />
-                  Agregar Hito
-                </Button>
-              </div>
-
-              {config.schedule.map((item, idx) => (
-                <div
-                  key={item.id}
-                  className="grid gap-2.5 rounded-xl border border-champagne/35 bg-ivory-soft p-3 sm:grid-cols-12"
-                >
-                  <div className="sm:col-span-3">
-                    <Input
-                      label="Hora"
-                      value={item.time}
-                      onChange={(e) => {
-                        const next = [...config.schedule];
-                        next[idx] = { ...item, time: e.target.value };
-                        onChange({ ...config, schedule: next });
-                      }}
-                    />
-                  </div>
-                  <div className="sm:col-span-4">
-                    <Input
-                      label="Actividad"
-                      value={item.title}
-                      onChange={(e) => {
-                        const next = [...config.schedule];
-                        next[idx] = { ...item, title: e.target.value };
-                        onChange({ ...config, schedule: next });
-                      }}
-                    />
-                  </div>
-                  <div className="sm:col-span-4">
-                    <Input
-                      label="Detalle"
-                      value={item.description}
-                      onChange={(e) => {
-                        const next = [...config.schedule];
-                        next[idx] = { ...item, description: e.target.value };
-                        onChange({ ...config, schedule: next });
-                      }}
-                    />
-                  </div>
-                  <div className="flex items-end justify-end sm:col-span-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        onChange({
-                          ...config,
-                          schedule: config.schedule.filter((s) => s.id !== item.id),
-                        })
-                      }
-                      className="text-red-700 hover:bg-red-50"
-                      title="Eliminar"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+              {/* Cronograma integrado en Lugar y cronograma */}
+              <div className="space-y-4 border-t border-champagne/25 pt-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-graphite-muted">
+                    Itinerario oficial de la celebración:
+                  </p>
+                  <Button variant="outline" size="sm" onClick={addScheduleItem}>
+                    <Plus className="h-3.5 w-3.5" />
+                    Agregar Hito
+                  </Button>
                 </div>
-              ))}
+
+                {config.schedule.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className="grid gap-2.5 rounded-xl border border-champagne/35 bg-ivory-soft p-3 sm:grid-cols-12"
+                  >
+                    <div className="sm:col-span-3">
+                      <Input
+                        label="Hora"
+                        value={item.time}
+                        onChange={(e) => {
+                          const next = [...config.schedule];
+                          next[idx] = { ...item, time: e.target.value };
+                          onChange({ ...config, schedule: next });
+                        }}
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <Input
+                        label="Actividad"
+                        value={item.title}
+                        onChange={(e) => {
+                          const next = [...config.schedule];
+                          next[idx] = { ...item, title: e.target.value };
+                          onChange({ ...config, schedule: next });
+                        }}
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <Input
+                        label="Detalle"
+                        value={item.description}
+                        onChange={(e) => {
+                          const next = [...config.schedule];
+                          next[idx] = { ...item, description: e.target.value };
+                          onChange({ ...config, schedule: next });
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-end justify-end sm:col-span-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          onChange({
+                            ...config,
+                            schedule: config.schedule.filter((s) => s.id !== item.id),
+                          })
+                        }
+                        className="text-red-700 hover:bg-red-50"
+                        title="Eliminar"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -1059,127 +1025,84 @@ export function EventVisualEditor({
             </div>
           )}
 
-          {/* SUBTAB: MOTION STUDIO */}
+          {/* SUBTAB: APERTURA Y MÚSICA */}
           {subTab === 'motion' && (
-            <MotionStudioPanel
-              config={config}
-              onChange={onChange}
-              onReplayIntro={() => setForceShowIntro(true)}
-            />
-          )}
-
-          {/* SUBTAB: AUDIO STUDIO */}
-          {subTab === 'audio' && (
-            <AudioStudioPanel
-              eventId={eventId}
-              config={config}
-              signedUrls={signedUrls}
-              onSignedUrlAdded={onSignedUrlAdded}
-              onChange={onChange}
-            />
-          )}
-
-          {/* SUBTAB: PHOTO LIVE & MARCOS */}
-          {subTab === 'photo_live' && (
-            <PhotoFrameEditor
-              eventId={eventId}
-              config={config}
-              onChange={onChange}
-              onSignedUrlAdded={onSignedUrlAdded}
-            />
-          )}
-
-          {/* SUBTAB: ASISTENTE, NAVEGACIÓN Y RSVP */}
-          {subTab === 'assistant_rsvp' && (
-            <AssistantAndRsvpEditor config={config} onChange={onChange} />
-          )}
-
-          {/* SUBTAB: LINK STUDIO */}
-          {subTab === 'links' && (
-            <LinkStudioPanel
-              eventId={eventId}
-              userId={userId}
-              slug={slug}
-              onSlugChange={onSlugChange}
-              config={config}
-              onChange={onChange}
-              enabledModules={enabledModules}
-              signedUrls={signedUrls}
-              onSignedUrlAdded={onSignedUrlAdded}
-            />
-          )}
-
-          {/* SUBTAB: PLANTILLAS REUTILIZABLES */}
-          {subTab === 'designs' && (
-            <ReusableDesignsPanel config={config} onChange={onChange} />
-          )}
-
-          {/* SUBTAB 6: SECCIONES Y ORDEN */}
-          {subTab === 'sections' && (
-            <div className="space-y-2.5">
-              <p className="mb-3 flex items-center gap-1.5 text-xs text-graphite-muted">
-                <Sparkles className="h-3.5 w-3.5 text-champagne-dark" />
-                Activa, desactiva y ordena las secciones visibles en tu invitación:
-              </p>
-              {config.sections.map((sec, idx) => (
-                <div
-                  key={sec.id}
-                  className="flex items-center justify-between rounded-xl border border-champagne/35 bg-ivory-soft px-3.5 py-2.5"
-                >
-                  <label className="flex cursor-pointer items-center gap-3">
-                    <input
-                      type="checkbox"
-                      checked={sec.enabled}
-                      onChange={() => toggleSection(sec.id)}
-                      className="h-4 w-4 accent-emeraldDeep"
-                    />
-                    <span className="text-xs font-bold text-emeraldDeep">
-                      {SECTION_LABELS[sec.id]}
-                    </span>
-                  </label>
-
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => moveSection(idx, -1)}
-                      className="rounded-lg border border-champagne/30 bg-white p-1.5 text-emeraldDeep disabled:opacity-35"
-                      title="Subir"
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === config.sections.length - 1}
-                      onClick={() => moveSection(idx, 1)}
-                      className="rounded-lg border border-champagne/30 bg-white p-1.5 text-emeraldDeep disabled:opacity-35"
-                      title="Bajar"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+            <div className="space-y-6">
+              <MotionStudioPanel
+                config={config}
+                onChange={onChange}
+                onReplayIntro={() => setForceShowIntro(true)}
+              />
+              <div className="border-t border-champagne/25 pt-5">
+                <AudioStudioPanel
+                  eventId={eventId}
+                  config={config}
+                  signedUrls={signedUrls}
+                  onSignedUrlAdded={onSignedUrlAdded}
+                  onChange={onChange}
+                />
+              </div>
             </div>
           )}
 
-          {/* SUBTAB: AUREVIA PLAY SIGNATURE EXPERIENCE */}
-          {subTab === 'play_v2' && (
-            <PlayV2StudioPanel
-              config={config}
-              onChange={onChange}
-              mode="studio"
-              slug={slug}
-              enabledModules={enabledModules}
-              isDirty={isDirty}
-              onSaveDraft={onSaveDraft}
-            />
+          {/* SUBTAB 6: SECCIONES, ASISTENTE Y RSVP */}
+          {subTab === 'sections' && (
+            <div className="space-y-6">
+              <div className="space-y-2.5">
+                <p className="mb-3 flex items-center gap-1.5 text-xs text-graphite-muted">
+                  <Sparkles className="h-3.5 w-3.5 text-champagne-dark" />
+                  Activa, desactiva y ordena las secciones visibles en tu invitación:
+                </p>
+                {config.sections.map((sec, idx) => (
+                  <div
+                    key={sec.id}
+                    className="flex items-center justify-between rounded-xl border border-champagne/35 bg-ivory-soft px-3.5 py-2.5"
+                  >
+                    <label className="flex cursor-pointer items-center gap-3">
+                      <input
+                        type="checkbox"
+                        checked={sec.enabled}
+                        onChange={() => toggleSection(sec.id)}
+                        className="h-4 w-4 accent-emeraldDeep"
+                      />
+                      <span className="text-xs font-bold text-emeraldDeep">
+                        {SECTION_LABELS[sec.id]}
+                      </span>
+                    </label>
+
+                    <div className="flex items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={idx === 0}
+                        onClick={() => moveSection(idx, -1)}
+                        className="rounded-lg border border-champagne/30 bg-white p-1.5 text-emeraldDeep disabled:opacity-35"
+                        title="Subir"
+                      >
+                        <ArrowUp className="h-3.5 w-3.5" />
+                      </button>
+                      <button
+                        type="button"
+                        disabled={idx === config.sections.length - 1}
+                        onClick={() => moveSection(idx, 1)}
+                        className="rounded-lg border border-champagne/30 bg-white p-1.5 text-emeraldDeep disabled:opacity-35"
+                        title="Bajar"
+                      >
+                        <ArrowDown className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              <div className="border-t border-champagne/25 pt-5">
+                <AssistantAndRsvpEditor config={config} onChange={onChange} />
+              </div>
+            </div>
           )}
         </Card>
       </div>
 
-      {/* VISTA PREVIA EN TIEMPO REAL DE INVITACIÓN (SE OCULTA EN PLAY V2 PORQUE TIENE SU PROPIO PREVIEW INTERNO) */}
-      {subTab !== 'play_v2' && (
+      {/* VISTA PREVIA EN TIEMPO REAL DE INVITACIÓN */}
       <div className="lg:col-span-5">
         <div className="sticky top-20 rounded-3xl border border-champagne/40 bg-white p-4 shadow-luxury">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-champagne/25 pb-2.5">
@@ -1260,7 +1183,6 @@ export function EventVisualEditor({
           </div>
         </div>
       </div>
-      )}
 
       <MediaLibraryModal
         open={mediaLibOpen}

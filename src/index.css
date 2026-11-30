@@ -267,6 +267,109 @@
   animation: playDustDrift 7s ease-in-out infinite alternate;
 }
 
+/* ── HOMEPAGE SIGNATURE EXPERIENCE MOTION TOKENS ──────────────────────────── */
+@keyframes aureviaLogoEntrance {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -10px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes aureviaProgressiveTitle {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 22px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes aureviaHeroSlowZoom {
+  0% {
+    transform: scale(1) translate3d(0, 0, 0);
+  }
+  100% {
+    transform: scale(1.065) translate3d(-1%, -0.8%, 0);
+  }
+}
+
+.home-logo-entrance {
+  animation: aureviaLogoEntrance 0.95s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.home-title-reveal {
+  animation: aureviaProgressiveTitle 0.9s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.home-delay-1 {
+  animation-delay: 120ms;
+}
+
+.home-delay-2 {
+  animation-delay: 240ms;
+}
+
+.home-delay-3 {
+  animation-delay: 380ms;
+}
+
+.home-hero-zoom {
+  animation: aureviaHeroSlowZoom 28s ease-in-out infinite alternate;
+  will-change: transform;
+}
+
+.home-metallic-btn {
+  position: relative;
+  overflow: hidden;
+}
+
+.home-metallic-btn::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform: translateX(-120%) skewX(-18deg);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.38) 50%,
+    transparent 100%
+  );
+  transition: transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+  pointer-events: none;
+}
+
+.home-metallic-btn:hover::after {
+  transform: translateX(120%) skewX(-18deg);
+}
+
+.home-nav-link {
+  position: relative;
+}
+
+.home-nav-link::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: -4px;
+  width: 100%;
+  height: 1px;
+  background-color: #b99a61;
+  transform: scaleX(0);
+  transform-origin: right;
+  transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.home-nav-link:hover::after {
+  transform: scaleX(1);
+  transform-origin: left;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -280,7 +383,12 @@
   .play-letter-unfold,
   .play-urgent,
   .play-ambient-glow,
-  .play-dust-particle {
+  .play-dust-particle,
+  .home-logo-entrance,
+  .home-title-reveal,
+  .home-hero-zoom,
+  .home-metallic-btn::after,
+  .home-nav-link::after {
     animation: none !important;
     transition: none !important;
   }

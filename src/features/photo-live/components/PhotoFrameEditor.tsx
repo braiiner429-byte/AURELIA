@@ -249,20 +249,29 @@ export function PhotoFrameEditor({
         <div>
           <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-emeraldDeep">
             <Camera className="h-4 w-4 text-champagne-dark" />
-            Marcos fotográficos
+            Cámara personalizada y marcos de Aurevia Social
           </p>
           <p className="mt-0.5 text-[11px] text-graphite-muted">
-            Personaliza las 4 familias editoriales o carga marcos PNG diseñados en Canva.
+            Personaliza las familias editoriales de tu evento o importa marcos PNG con fondo transparente.
           </p>
         </div>
         <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-emeraldDeep">
           <input
             type="checkbox"
-            checked={settings.enabled}
-            onChange={(e) => updateSettings({ enabled: e.target.checked })}
+            checked={config.social?.cameraEnabled !== false && settings.enabled}
+            onChange={(e) => {
+              const checked = e.target.checked;
+              onChange({
+                ...config,
+                photoLive: { ...settings, enabled: checked },
+                social: config.social
+                  ? { ...config.social, cameraEnabled: checked }
+                  : config.social,
+              });
+            }}
             className="h-4 w-4 accent-emeraldDeep"
           />
-          Activar cámara en portada
+          Habilitar cámara con marcos
         </label>
       </div>
 

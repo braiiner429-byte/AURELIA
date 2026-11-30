@@ -44,7 +44,7 @@ export const DEFAULT_BRAND_CONFIG: BrandStudioConfig = {
   products: {
     invite: 'Aurevia Invite',
     guest: 'Aurevia Guest',
-    memories: 'Aurevia Memories',
+    memories: 'Aurevia Social',
     play: 'Aurevia Play',
     live: 'Aurevia Live',
   },

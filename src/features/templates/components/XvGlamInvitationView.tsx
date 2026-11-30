@@ -25,6 +25,7 @@ import {
 import { RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
 import { InvitationPlayV2Section } from '@/features/play-v2/components/InvitationPlayV2Section';
 import { EventRSVP } from '@/features/templates/components/EventRSVP';
+import { IntegratedExperiencesHub } from '@/features/templates/components/IntegratedExperiencesHub';
 import { audioManager } from '@/lib/audioManager';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig } from '@/types/template.types';
@@ -782,6 +783,17 @@ export function XvGlamInvitationView({
             config={config}
             guestContext={guestContext}
             isDraftPreview={isDraftPreview}
+          />
+        )}
+
+        {/* SECCIÓN OFICIAL AUREVIA SOCIAL CUANDO ESTÁ HABILITADA EN LA INVITACIÓN */}
+        {config.social?.enabled && (
+          <IntegratedExperiencesHub
+            slug={slug}
+            config={config}
+            socialEnabled={true}
+            isDraftPreview={isDraftPreview}
+            guestContext={guestContext}
           />
         )}
 

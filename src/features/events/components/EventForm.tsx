@@ -10,10 +10,11 @@ import { slugify } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 
-interface EventFormProps {
+export interface EventFormProps {
   initialValues?: Partial<EventFormValues>;
   initialTheme?: ThemeConfig;
   initialModules?: EnabledModules;
+  hideModulesSection?: boolean;
   submitLabel: string;
   isSubmitting: boolean;
   onSubmit: (
@@ -26,18 +27,22 @@ interface EventFormProps {
 const DEFAULT_MODULES: EnabledModules = {
   rsvp: true,
   tables: true,
-  gallery: true,
-  guestbook: true,
+  gallery: false,
+  guestbook: false,
   big_screen: false,
   games: false,
 };
 
 const MODULE_LABELS: Array<{ key: keyof EnabledModules; label: string; desc: string }> = [
-  { key: 'rsvp', label: 'Confirmación RSVP', desc: 'Asistencia y cupos (Fase 3)' },
-  { key: 'tables', label: 'Gestión de Mesas', desc: 'Asignación y control de aforo (Fase 3)' },
-  { key: 'gallery', label: 'Galería Colaborativa', desc: 'Fotos privadas con moderación (Fase 4)' },
-  { key: 'guestbook', label: 'Libro de Dedicatorias', desc: 'Mensajes en tiempo real (Fase 4)' },
-  { key: 'big_screen', label: 'Pantalla Gigante', desc: 'Modo proyector Realtime (16:9)' },
+  { key: 'rsvp', label: 'Confirmación RSVP', desc: 'Asistencia y cupos personalizados' },
+  { key: 'tables', label: 'Gestión de Mesas', desc: 'Asignación y consulta de mesa' },
+  {
+    key: 'gallery',
+    label: 'Aurevia Social (Opcional)',
+    desc: 'Red social privada, gran galería, cámara y reacciones (desactivado por defecto)',
+  },
+  { key: 'guestbook', label: 'Dedicatorias en Social', desc: 'Libro editorial de mensajes' },
+  { key: 'big_screen', label: 'Aurevia Live (16:9)', desc: 'Proyección audiovisual en tiempo real' },
   {
     key: 'games',
     label: 'Aurevia Play (Opcional)',
@@ -49,6 +54,7 @@ export function EventForm({
   initialValues,
   initialTheme = THEME_PRESETS.aurevia_emerald,
   initialModules = DEFAULT_MODULES,
+  hideModulesSection = false,
   submitLabel,
   isSubmitting,
   onSubmit,
@@ -276,33 +282,35 @@ export function EventForm({
         </div>
       </div>
 
-      {/* Módulos habilitados */}
-      <div className="space-y-3 border-t border-champagne/25 pt-5">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-emeraldDeep">
-          Módulos Habilitados para este Evento
-        </p>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          {MODULE_LABELS.map((mod) => (
-            <label
-              key={mod.key}
-              className="flex cursor-pointer items-start gap-3 rounded-xl border border-champagne/30 bg-ivory-soft p-3 transition hover:border-champagne"
-            >
-              <input
-                type="checkbox"
-                checked={modules[mod.key]}
-                onChange={(e) =>
-                  setModules((prev) => ({ ...prev, [mod.key]: e.target.checked }))
-                }
-                className="mt-0.5 h-4 w-4 accent-emeraldDeep"
-              />
-              <div>
-                <span className="block text-xs font-bold text-emeraldDeep">{mod.label}</span>
-                <span className="block text-[11px] text-graphite-muted">{mod.desc}</span>
-              </div>
-            </label>
-          ))}
+      {/* Módulos habilitados (oculto cuando ya se seleccionó Plan y Servicios en el paso superior) */}
+      {!hideModulesSection && (
+        <div className="space-y-3 border-t border-champagne/25 pt-5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-emeraldDeep">
+            Módulos Habilitados para este Evento
+          </p>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {MODULE_LABELS.map((mod) => (
+              <label
+                key={mod.key}
+                className="flex cursor-pointer items-start gap-3 rounded-xl border border-champagne/30 bg-ivory-soft p-3 transition hover:border-champagne"
+              >
+                <input
+                  type="checkbox"
+                  checked={modules[mod.key]}
+                  onChange={(e) =>
+                    setModules((prev) => ({ ...prev, [mod.key]: e.target.checked }))
+                  }
+                  className="mt-0.5 h-4 w-4 accent-emeraldDeep"
+                />
+                <div>
+                  <span className="block text-xs font-bold text-emeraldDeep">{mod.label}</span>
+                  <span className="block text-[11px] text-graphite-muted">{mod.desc}</span>
+                </div>
+              </label>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Etiqueta datos de prueba */}
       <label className="flex items-center gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">

@@ -306,6 +306,55 @@ export type Database = {
         };
         Relationships: [];
       };
+      media_reactions: {
+        Row: {
+          id: string;
+          event_id: string;
+          media_id: string;
+          actor_key: string;
+          actor_name: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          media_id: string;
+          actor_key: string;
+          actor_name?: string;
+          created_at?: string;
+        };
+        Update: {
+          actor_name?: string;
+        };
+        Relationships: [];
+      };
+      media_comments: {
+        Row: {
+          id: string;
+          event_id: string;
+          media_id: string;
+          author_key: string;
+          author_name: string;
+          body: string;
+          moderation_status: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          event_id: string;
+          media_id: string;
+          author_key: string;
+          author_name: string;
+          body: string;
+          moderation_status?: string;
+          created_at?: string;
+        };
+        Update: {
+          body?: string;
+          moderation_status?: string;
+        };
+        Relationships: [];
+      };
     };
     Views: {
       [_ in never]: never;
@@ -558,6 +607,41 @@ export type Database = {
       moderate_guest_message: {
         Args: { p_event_id: string; p_message_id: string; p_action: string };
         Returns: undefined;
+      };
+      toggle_media_reaction: {
+        Args: {
+          p_slug: string;
+          p_media_id: string;
+          p_actor_key: string;
+          p_actor_name?: string;
+        };
+        Returns: { liked: boolean; count: number };
+      };
+      add_media_comment: {
+        Args: {
+          p_slug: string;
+          p_media_id: string;
+          p_author_key: string;
+          p_author_name: string;
+          p_body: string;
+        };
+        Returns: {
+          id: string;
+          event_id: string;
+          media_id: string;
+          author_key: string;
+          author_name: string;
+          body: string;
+          moderation_status: string;
+          created_at: string;
+        };
+      };
+      delete_own_media_comment: {
+        Args: {
+          p_comment_id: string;
+          p_author_key: string;
+        };
+        Returns: boolean;
       };
     };
     Enums: {

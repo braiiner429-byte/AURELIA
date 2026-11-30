@@ -151,7 +151,7 @@ export function AdminMediaModerationPage() {
       });
     },
     onSuccess: async () => {
-      setBanner({ tone: 'ok', text: 'Configuración de AUREVIA MEMORIES guardada.' });
+      setBanner({ tone: 'ok', text: 'Configuración de Aurevia Social guardada.' });
       setShowSettings(false);
       await invalidate();
     },

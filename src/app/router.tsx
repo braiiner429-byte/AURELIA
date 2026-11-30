@@ -43,11 +43,6 @@ const DemoInvitaXvGlamPage = lazy(() =>
     default: m.DemoInvitaXvGlamPage,
   })),
 );
-const DemoFrameStudioPage = lazy(() =>
-  import('@/features/photo-live/pages/DemoFrameStudioPage').then((m) => ({
-    default: m.DemoFrameStudioPage,
-  })),
-);
 const NewCategoriesShowroomPage = lazy(() =>
   import('@/features/demo/NewCategoriesShowroomPage').then((m) => ({
     default: m.NewCategoriesShowroomPage,
@@ -88,17 +83,17 @@ const LocalInvitationPage = lazy(() =>
     default: m.LocalInvitationPage,
   })),
 );
+const AureviaSocialPage = lazy(() =>
+  import('@/features/social/pages/AureviaSocialPage').then((m) => ({
+    default: m.AureviaSocialPage,
+  })),
+);
 const PublicEventGatePage = lazy(() =>
   import('@/features/public/PublicEventGatePage').then((m) => ({ default: m.PublicEventGatePage })),
 );
 const ReceptionCheckInPage = lazy(() =>
   import('@/features/checkin/pages/ReceptionCheckInPage').then((m) => ({
     default: m.ReceptionCheckInPage,
-  })),
-);
-const MemoriesPortalPage = lazy(() =>
-  import('@/features/memories/pages/MemoriesPortalPage').then((m) => ({
-    default: m.MemoriesPortalPage,
   })),
 );
 const AdminMediaModerationPage = lazy(() =>
@@ -313,11 +308,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/demo/marcos-studio',
-    element: (
-      <RouteLoader>
-        <DemoFrameStudioPage />
-      </RouteLoader>
-    ),
+    element: <Navigate to="/experiencias" replace />,
   },
   {
     path: '/demo/templates/new-categories',
@@ -428,7 +419,7 @@ export const router = createBrowserRouter([
     path: '/demo/graduacion',
     element: (
       <RouteLoader>
-        <DemoEventPortalPage forcedSlug="graduacion-valentina" planCode="experience" />
+        <DemoEventPortalPage forcedSlug="graduacion-valentina" />
       </RouteLoader>
     ),
   },
@@ -634,6 +625,22 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/demo/social',
+    element: (
+      <RouteLoader>
+        <AureviaSocialPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/social/:eventSlug',
+    element: (
+      <RouteLoader>
+        <AureviaSocialPage />
+      </RouteLoader>
+    ),
+  },
+  {
     path: '/e/:slug',
     element: (
       <RouteLoader>
@@ -645,7 +652,7 @@ export const router = createBrowserRouter([
     path: '/e/:slug/memories',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="upload" />
+        <AureviaSocialPage initialTab="inicio" />
       </RouteLoader>
     ),
   },
@@ -653,7 +660,7 @@ export const router = createBrowserRouter([
     path: '/e/:slug/camara',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="camera" />
+        <AureviaSocialPage initialTab="camara" />
       </RouteLoader>
     ),
   },
@@ -661,7 +668,7 @@ export const router = createBrowserRouter([
     path: '/e/:slug/gallery',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="gallery" />
+        <AureviaSocialPage initialTab="galeria" />
       </RouteLoader>
     ),
   },
@@ -669,7 +676,7 @@ export const router = createBrowserRouter([
     path: '/e/:slug/messages',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="messages" />
+        <AureviaSocialPage initialTab="mensajes" />
       </RouteLoader>
     ),
   },
@@ -726,7 +733,7 @@ export const router = createBrowserRouter([
     path: '/:slug/fotos',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="upload" />
+        <AureviaSocialPage initialTab="inicio" />
       </RouteLoader>
     ),
   },
@@ -734,7 +741,7 @@ export const router = createBrowserRouter([
     path: '/:slug/camara',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="camera" />
+        <AureviaSocialPage initialTab="camara" />
       </RouteLoader>
     ),
   },
@@ -742,7 +749,7 @@ export const router = createBrowserRouter([
     path: '/:slug/cabina',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="camera" />
+        <AureviaSocialPage initialTab="camara" />
       </RouteLoader>
     ),
   },
@@ -750,7 +757,7 @@ export const router = createBrowserRouter([
     path: '/:slug/galeria',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="gallery" />
+        <AureviaSocialPage initialTab="galeria" />
       </RouteLoader>
     ),
   },
@@ -758,7 +765,7 @@ export const router = createBrowserRouter([
     path: '/:slug/recuerdos',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="messages" />
+        <AureviaSocialPage initialTab="mensajes" />
       </RouteLoader>
     ),
   },
@@ -766,7 +773,7 @@ export const router = createBrowserRouter([
     path: '/:slug/dedicatorias',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="messages" />
+        <AureviaSocialPage initialTab="mensajes" />
       </RouteLoader>
     ),
   },
