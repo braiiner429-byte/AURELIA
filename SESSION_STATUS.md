@@ -6,8 +6,8 @@
 - La revisión detectó y corrigió una regresión en `PlayAutomaticLive`: ahora valida la invitación y consulta el estado público con el cliente general; solo crea/usa sesión Play y lee resumen después de habilitarse el juego. El QR se oculta si Play está deshabilitado. No se altera `joinPlay` ni el flujo de respuestas.
 - `npm.cmd run build`: TypeScript y Vite aprobados. `git diff --check`: pendiente de repetición antes del checkpoint. PostgreSQL/`psql` no están disponibles, por lo que no se ejecutó la suite de la migración 027.
 - `aurevia-dev` se fija por código en modo `aurevia-dev` al proyecto `qyjiqluwzhkyiwvfwepe`; la clave pública solo se toma de `.env.aurevia-dev.local` y no se imprime. Vite inició en `http://localhost:5174` y LAN `http://192.168.80.28:5174`.
-- No fue posible una inspección visual de navegador: el puente CUA no está disponible. Se harán comprobaciones HTTP. El ensayo general aún requiere estado/hora y configuración de prueba válidos en desarrollo; no se reiniciaron ni modificaron datos remotos.
-- Checkpoint pendiente de crear en `feat/aurevia-play-individual`, incluyendo seis componentes de Gemini, corrección Live y esta documentación. Se excluye `src/types/database.types.ts.bak` preexistente.
+- El puente CUA no está disponible; no se afirma inspección visual automatizada. Las rutas de invitación, juego y Live devolvieron HTTP 200 por localhost y LAN. El recorrido autenticado completo y los cuatro estados no se repitieron: requieren configuración y sesión de ensayo válidas en desarrollo. No se reiniciaron ni modificaron datos remotos.
+- Checkpoint `956357f` (`Integrate Aurevia Play visual refinement`) integrado por fast-forward en `feat/aurevia-play-individual`. Se excluye y conserva `src/types/database.types.ts.bak` preexistente.
 
 ## Estado consolidado de Aurevia Play — 2026-12-01
 
