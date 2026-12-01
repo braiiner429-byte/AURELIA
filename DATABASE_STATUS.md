@@ -1,5 +1,12 @@
 # Estado de base de datos
 
+## Revisión migración 027 · 2026-12-01
+
+- `20261201000027_play_configuration_lock.sql` continúa pendiente exclusivamente en local. No se ejecutó en ningún proyecto remoto.
+- No hay `psql`/`pg_isready` disponible ni instancia PostgreSQL local expuesta; no fue posible validar la migración en una base aislada ni ejecutar `supabase/tests/play_individual_awards.sql` en esta sesión.
+- Script exacto para revisión/aplicación manual únicamente en `aurevia-dev` (`qyjiqluwzhkyiwvfwepe`): [20261201000027_play_configuration_lock.sql](supabase/migrations/20261201000027_play_configuration_lock.sql). Aplicarlo solo después de validar el destino y versión de esquema; no enviar a `aurevia-platform`.
+- La compilación de frontend no sustituye la prueba SQL. No se afirma que la migración 027 esté validada o aplicada.
+
 ## Estado vigente — 2026-12-01
 
 - Proyecto confirmado por RPC: `aurevia-dev` (`qyjiqluwzhkyiwvfwepe`). Acceso libre en el ensayo. La configuración del motor está activa, con horario de cierre ya vencido al momento de la consulta.

@@ -1,5 +1,14 @@
 # Estado de sesión
 
+## Continuación · integración visual de Aurevia Play
+
+- Los seis cambios de Gemini se encontraron como modificaciones locales desde `e87fb7f`, inicialmente en `feat/aurevia-play-visual`; ambas ramas partían del mismo checkpoint. Se conservaron sus estilos, transiciones y componentes.
+- La revisión detectó y corrigió una regresión en `PlayAutomaticLive`: ahora valida la invitación y consulta el estado público con el cliente general; solo crea/usa sesión Play y lee resumen después de habilitarse el juego. El QR se oculta si Play está deshabilitado. No se altera `joinPlay` ni el flujo de respuestas.
+- `npm.cmd run build`: TypeScript y Vite aprobados. `git diff --check`: pendiente de repetición antes del checkpoint. PostgreSQL/`psql` no están disponibles, por lo que no se ejecutó la suite de la migración 027.
+- `aurevia-dev` se fija por código en modo `aurevia-dev` al proyecto `qyjiqluwzhkyiwvfwepe`; la clave pública solo se toma de `.env.aurevia-dev.local` y no se imprime. Vite inició en `http://localhost:5174` y LAN `http://192.168.80.28:5174`.
+- No fue posible una inspección visual de navegador: el puente CUA no está disponible. Se harán comprobaciones HTTP. El ensayo general aún requiere estado/hora y configuración de prueba válidos en desarrollo; no se reiniciaron ni modificaron datos remotos.
+- Checkpoint pendiente de crear en `feat/aurevia-play-individual`, incluyendo seis componentes de Gemini, corrección Live y esta documentación. Se excluye `src/types/database.types.ts.bak` preexistente.
+
 ## Estado consolidado de Aurevia Play — 2026-12-01
 
 El administrador confirmó visualmente que el teaser de Play ya aparece en la invitación.

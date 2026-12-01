@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { Brain, Scale, Camera, Mail, Sparkles, Lock, Check } from 'lucide-react';
+import {
+  ArrowLeft, Brain, Camera, Check, Clock3, Lock, Mail, QrCode, Scale, Sparkles, Trophy,
+} from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import {
@@ -21,6 +23,7 @@ import { useInvitationPlayStatus } from './useInvitationPlayStatus';
 const experiences = ['¿Cuánto me conoces?', 'El gran dilema', 'Cuatro momentos', 'El mensaje secreto'];
 const questionTotals = [10, 5];
 const gameIcons = [Brain, Scale, Camera, Mail];
+const optionLetters = ['A', 'B', 'C', 'D', 'E', 'F'];
 
 export function PlayIndividualPage() {
   const { eventSlug } = useParams();
@@ -218,120 +221,320 @@ function PlayForEvent({ slug }: { slug: string }) {
     (item) => item.game === active.game && item.question === question.question,
   ));
   const retry = () => setAccessRequest({ pin: accessRequest.pin });
+  const activeTotal = active && active.game <= 2 ? questionTotals[active.game - 1] : 0;
+  const activePct = activeTotal && unanswered ? Math.round(((unanswered.question - 1) / activeTotal) * 100) : 0;
 
   return (
     <PlayInvitationTheme config={invitation} signedUrls={signedUrls}>
-      <nav className="flex flex-wrap items-center justify-between gap-2" aria-label="Aurevia Play">
-        <Link className="inline-flex min-h-11 items-center text-sm font-semibold underline" to={`/e/${encodeURIComponent(slug)}`}>
-          Volver a la invitación
+      <nav className="flex flex-wrap items-center justify-between gap-2 px-1" aria-label="Aurevia Play">
+        <Link
+          className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium opacity-85 transition hover:opacity-100"
+          to={`/e/${encodeURIComponent(slug)}`}
+        >
+          <ArrowLeft size={16} aria-hidden="true" /> Volver a la invitación
         </Link>
-        {active && <button type="button" disabled={busy} onClick={() => {
-          if (window.confirm('Tu partida se guarda en este navegador. Si cambias de participante, perderás el acceso a esta sesión.')) {
-            void switchParticipant();
-          }
-        }} className="min-h-11 text-sm font-semibold underline disabled:opacity-60">Cambiar de participante</button>}
+        {active && (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              if (window.confirm('Tu partida se guarda en este navegador. Si cambias de participante, perderás el acceso a esta sesión.')) {
+                void switchParticipant();
+              }
+            }}
+            className="min-h-11 text-xs uppercase tracking-[0.16em] opacity-75 underline decoration-current/40 underline-offset-4 transition hover:opacity-100 disabled:opacity-50"
+          >
+            Cambiar de participante
+          </button>
+        )}
       </nav>
-      {error && <p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-900">{error}</p>}
-      {loading ? <p role="status">Cargando Aurevia Play…</p>
-        : payload?.require_guest_pin && !payload.access_granted ? (
-          <form onSubmit={submitPin} className="space-y-3 rounded-2xl bg-white p-5 text-slate-900">
-            <Input label="PIN de la invitación" type="password" value={pin} required
-              onChange={(event) => setPin(event.target.value)} />
-            <Button type="submit">Validar acceso</Button>
-          </form>
-        ) : !available ? (
-          <div className="space-y-3">
-            {playStatus?.state === 'scheduled'
-              ? <p role="status">Aurevia Play estará disponible durante la celebración. Puedes volver a esta invitación cuando comience.</p>
-              : <p role="status">Aurevia Play no está habilitado para esta celebración.</p>}
-            {error && <Button onClick={retry}>Reintentar</Button>}
+
+      {error && (
+        <p role="alert" className="rounded-2xl border border-red-300/60 bg-red-50/90 px-4 py-3 text-sm text-red-900">
+          {error}
+        </p>
+      )}
+
+      {loading ? (
+        <div role="status" className="play-surface px-6 py-10 text-center">
+          <p className="play-heading text-xl">Preparando tu experiencia…</p>
+        </div>
+      ) : payload?.require_guest_pin && !payload.access_granted ? (
+        <form onSubmit={submitPin} className="play-surface play-reveal space-y-5 p-6 sm:p-8">
+          <div className="space-y-1.5">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.2em]" style={{ color: 'var(--ev-accent)' }}>
+              <Lock size={13} aria-hidden="true" /> Celebración privada
+            </span>
+            <h2 className="play-heading text-2xl sm:text-3xl">Ingresa el PIN de la invitación</h2>
           </div>
-        ) : progress?.status === 'join' && !acceptingNewPlayers ? (
-          <p role="status">Aurevia Play ya cerró. Gracias por acompañarnos.</p>
-        ) : progress?.status === 'join' ? (
-          <form onSubmit={identify} className="play-surface space-y-4 p-6">
-            <h2 className="play-heading text-2xl">¿Cómo te llamas?</h2>
-            <Input label="Tu nombre" autoComplete="given-name" value={name} required minLength={2} maxLength={60}
-              onChange={(event) => setName(event.target.value)} />
-            <button type="submit" className="play-action w-full" disabled={busy}>Comenzar a jugar</button>
-            <p className="text-sm">Puedes regresar a tu partida desde este mismo navegador.</p>
-          </form>
-        ) : (
-          <div className="space-y-5">
-            <ol aria-label="Tu progreso" className="grid grid-cols-2 gap-3">
-              {experiences.map((name, index) => {
-                const Icon = gameIcons[index];
-                const game = index + 1;
-                const count = active?.answers.filter((item) => item.game === game).length ?? 0;
-                const completed = Boolean(active && game < active.game);
-                const status = completed ? 'Completado'
-                  : active && game === active.game ? (active.status === 'closed' ? 'Cerrado' : 'Disponible')
-                    : 'Bloqueado';
-                return (
-                  <li key={name} className={`play-surface p-4 ${status === 'Disponible' ? 'play-current' : ''}`}>
-                    <div className="mb-3 flex items-center justify-between"><Icon size={22} aria-hidden="true" />
-                      {completed ? <Check size={17} aria-hidden="true" /> : status === 'Bloqueado' && <Lock size={15} aria-hidden="true" />}</div>
-                    <h2 className="play-heading text-lg">{name}</h2>
-                    <p className="mt-1 text-sm">
-                      {status}{index < 2 && ` · ${count}/${questionTotals[index]}`}
-                      {index === 2 && ` · ${active?.photos.length ?? 0}/4`}
-                    </p>
-                  </li>
-                );
-              })}
-            </ol>
-            {progress?.status === 'scheduled' && <p>Comienza el {new Date(progress.startsAt).toLocaleString('es')}.</p>}
-            {active?.status === 'closed' && <p>La participación ha cerrado.</p>}
-            {active && award?.awardEnabled && <aside className="play-surface space-y-2 p-4">
-              <h2 className="play-heading text-xl">Premiación</h2>
-              {award.award ? <p>{award.award.name ? `Ganó ${award.award.name} · ${award.award.score} puntos` : 'No hubo partidas elegibles.'}</p>
-                : invitationToken ? <Button disabled={busy || active.status === 'closed'} onClick={() => void claimPrize()}>
-                    Inscribirme con mi invitación
-                  </Button> : <p>Para inscribirte, abre Aurevia Play desde tu invitación personalizada.</p>}
-              {claimNotice && <p role="status">{claimNotice}</p>}
-            </aside>}
-            {active && active.game > 1 && <p key={active.game} role="status" className="play-reveal flex items-center gap-2 font-semibold">
-              <Sparkles size={18} aria-hidden="true" /> ¡Completaste {experiences[active.game - 2]}!
-            </p>}
-            {active && payload && participantAuthId && active.game >= 3 && <PlayMoments key={participantAuthId}
-              eventId={payload.event_id} slug={slug} state={active} config={invitation}
+          <Input
+            label="PIN de la invitación"
+            type="password"
+            value={pin}
+            required
+            onChange={(event) => setPin(event.target.value)}
+          />
+          <button type="submit" className="play-action w-full">Validar acceso</button>
+        </form>
+      ) : !available ? (
+        <div className="play-surface play-reveal space-y-4 p-6 text-center sm:p-8">
+          <Clock3 className="mx-auto" size={24} style={{ color: 'var(--ev-accent)' }} aria-hidden="true" />
+          {playStatus?.state === 'scheduled' ? (
+            <p role="status" className="play-heading text-xl">
+              Aurevia Play estará disponible durante la celebración. Puedes volver a esta invitación cuando comience.
+            </p>
+          ) : (
+            <p role="status" className="play-heading text-xl">
+              Aurevia Play no está habilitado para esta celebración.
+            </p>
+          )}
+          {error && <Button onClick={retry}>Reintentar</Button>}
+        </div>
+      ) : progress?.status === 'join' && !acceptingNewPlayers ? (
+        <div className="play-surface play-reveal space-y-2 p-6 text-center sm:p-8">
+          <p role="status" className="play-heading text-2xl">Aurevia Play ya cerró</p>
+          <p className="text-sm opacity-80">Gracias por acompañarnos en esta celebración.</p>
+        </div>
+      ) : progress?.status === 'join' ? (
+        <form onSubmit={identify} className="play-surface play-reveal space-y-5 p-6 sm:p-8">
+          <div className="space-y-1.5 text-center">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.22em]" style={{ color: 'var(--ev-accent)' }}>
+              Bienvenido
+            </p>
+            <h2 className="play-heading text-3xl">¿Cómo te llamas?</h2>
+            <p className="text-sm opacity-75">Tu avance se guardará automáticamente en este navegador.</p>
+          </div>
+          <Input
+            label="Tu nombre"
+            autoComplete="given-name"
+            value={name}
+            required
+            minLength={2}
+            maxLength={60}
+            onChange={(event) => setName(event.target.value)}
+          />
+          <button type="submit" className="play-action w-full" disabled={busy}>
+            {busy ? 'Preparando partida…' : 'Comenzar a jugar'}
+          </button>
+        </form>
+      ) : (
+        <div className="space-y-5">
+          <ol aria-label="Tu progreso" className="grid grid-cols-2 gap-3">
+            {experiences.map((expName, index) => {
+              const Icon = gameIcons[index];
+              const game = index + 1;
+              const count = active?.answers.filter((item) => item.game === game).length ?? 0;
+              const completed = Boolean(active && game < active.game);
+              const status = completed
+                ? 'Completado'
+                : active && game === active.game
+                  ? (active.status === 'closed' ? 'Cerrado' : 'En curso')
+                  : 'Próximo';
+              return (
+                <li
+                  key={expName}
+                  className={`play-surface p-4 transition ${status === 'En curso' ? 'play-current' : completed ? 'opacity-90' : 'opacity-70'}`}
+                >
+                  <div className="mb-2.5 flex items-center justify-between">
+                    <span
+                      className="flex h-8 w-8 items-center justify-center rounded-full"
+                      style={{
+                        backgroundColor: 'color-mix(in srgb, var(--ev-accent) 16%, transparent)',
+                        color: 'var(--ev-accent)',
+                      }}
+                    >
+                      <Icon size={16} aria-hidden="true" />
+                    </span>
+                    {completed ? (
+                      <Check size={16} style={{ color: 'var(--ev-accent)' }} aria-hidden="true" />
+                    ) : status === 'Próximo' ? (
+                      <Lock size={14} className="opacity-60" aria-hidden="true" />
+                    ) : (
+                      <Sparkles size={14} style={{ color: 'var(--ev-accent)' }} aria-hidden="true" />
+                    )}
+                  </div>
+                  <p className="text-[10px] uppercase tracking-[0.18em] opacity-65">
+                    Capítulo 0{game}
+                  </p>
+                  <h2 className="play-heading mt-0.5 text-base leading-snug sm:text-lg">{expName}</h2>
+                  <p className="mt-1 text-xs opacity-80">
+                    {status}
+                    {index < 2 && ` · ${count}/${questionTotals[index]}`}
+                    {index === 2 && ` · ${active?.photos.length ?? 0}/4`}
+                  </p>
+                </li>
+              );
+            })}
+          </ol>
+
+          {progress?.status === 'scheduled' && (
+            <div className="play-surface p-5 text-center text-sm">
+              Comienza el {new Date(progress.startsAt).toLocaleString('es-CO')}.
+            </div>
+          )}
+
+          {active?.status === 'closed' && (
+            <div className="play-surface p-5 text-center text-sm">
+              La participación ha cerrado.
+            </div>
+          )}
+
+          {active && award?.awardEnabled && (
+            <aside className="play-surface space-y-3 p-5">
+              <div className="flex items-center gap-2.5">
+                <Trophy size={18} style={{ color: 'var(--ev-accent)' }} aria-hidden="true" />
+                <h2 className="play-heading text-xl">Premiación</h2>
+              </div>
+              {award.award ? (
+                <p className="text-sm font-medium">
+                  {award.award.name
+                    ? `Ganador: ${award.award.name} · ${award.award.score} puntos`
+                    : 'No hubo partidas elegibles.'}
+                </p>
+              ) : invitationToken ? (
+                <button
+                  type="button"
+                  className="play-action w-full sm:w-auto"
+                  disabled={busy || active.status === 'closed'}
+                  onClick={() => void claimPrize()}
+                >
+                  Inscribirme con mi invitación
+                </button>
+              ) : (
+                <p className="text-sm opacity-80">
+                  Para inscribirte en la premiación, abre Aurevia Play desde tu invitación personalizada.
+                </p>
+              )}
+              {claimNotice && <p role="status" className="text-sm font-medium">{claimNotice}</p>}
+            </aside>
+          )}
+
+          {active && active.game > 1 && (
+            <div
+              key={active.game}
+              role="status"
+              className="play-surface play-unlock-banner flex items-center gap-3 px-5 py-3.5 text-sm font-medium"
+              style={{ borderColor: 'var(--ev-accent)' }}
+            >
+              <Sparkles size={18} style={{ color: 'var(--ev-accent)' }} className="shrink-0" aria-hidden="true" />
+              <span>¡Completaste <strong>{experiences[active.game - 2]}</strong>!</span>
+            </div>
+          )}
+
+          {active && payload && participantAuthId && active.game >= 3 && (
+            <PlayMoments
+              key={participantAuthId}
+              eventId={payload.event_id}
+              slug={slug}
+              state={active}
+              config={invitation}
               onProgress={(state) => {
                 if (currentIdentity.current === participantAuthId) setSnapshot({ userId: participantAuthId, state });
-              }} />}
-            {active && payload && participantAuthId && active.game >= 4 && <PlaySecret key={participantAuthId}
-              eventId={payload.event_id} state={active} onProgress={(state) => {
+              }}
+            />
+          )}
+
+          {active && payload && participantAuthId && active.game >= 4 && (
+            <PlaySecret
+              key={participantAuthId}
+              eventId={payload.event_id}
+              state={active}
+              onProgress={(state) => {
                 if (currentIdentity.current === participantAuthId) setSnapshot({ userId: participantAuthId, state });
-              }} />}
-            {active?.status === 'open' && unanswered && (
-              <section key={`${active.game}-${unanswered.question}`} aria-labelledby="current-question"
-                className="play-surface play-reveal space-y-4 p-5">
-                <p className="text-sm">Pregunta {unanswered.question} de {questionTotals[active.game - 1]}</p>
-                <progress aria-label="Progreso de preguntas" className="w-full accent-current"
-                  value={unanswered.question - 1} max={questionTotals[active.game - 1]} />
-                <h2 id="current-question" className="play-heading text-2xl">{unanswered.prompt}</h2>
-                <div className="grid gap-2">
-                  {unanswered.options.map((option, index) => (
-                    <button key={index} type="button" disabled={busy}
-                      onClick={() => void answer(unanswered.question, index + 1)}
-                      className="play-chip min-h-14 px-4 text-left disabled:opacity-60">
-                      {option}
-                    </button>
-                  ))}
+              }}
+            />
+          )}
+
+          {active?.status === 'open' && unanswered && (
+            <section
+              key={`${active.game}-${unanswered.question}`}
+              aria-labelledby="current-question"
+              className="play-surface play-reveal space-y-5 p-6 sm:p-7"
+            >
+              <div className="space-y-2.5">
+                <div className="flex items-center justify-between text-xs uppercase tracking-[0.18em] opacity-75">
+                  <span>{experiences[active.game - 1]}</span>
+                  <span>Pregunta {unanswered.question} de {activeTotal}</span>
                 </div>
-                <p aria-live="polite" className="text-sm">{busy ? 'Guardando…' : 'Tu elección se guarda al seleccionarla.'}</p>
-              </section>
-            )}
-            {(error || progress?.status === 'scheduled' || !progress) && <Button disabled={busy} onClick={retry}>Cargar progreso</Button>}
-          </div>
-        )}
+                <div
+                  role="progressbar"
+                  aria-label="Progreso de preguntas"
+                  aria-valuenow={unanswered.question - 1}
+                  aria-valuemin={0}
+                  aria-valuemax={activeTotal}
+                  className="h-1.5 w-full overflow-hidden rounded-full"
+                  style={{ backgroundColor: 'color-mix(in srgb, currentColor 12%, transparent)' }}
+                >
+                  <div
+                    className="h-full rounded-full transition-all duration-300"
+                    style={{ width: `${activePct}%`, backgroundColor: 'var(--ev-accent)' }}
+                  />
+                </div>
+              </div>
+
+              <h2 id="current-question" className="play-heading text-2xl leading-snug sm:text-3xl">
+                {unanswered.prompt}
+              </h2>
+
+              <div className="grid gap-2.5">
+                {unanswered.options.map((option, index) => (
+                  <button
+                    key={index}
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void answer(unanswered.question, index + 1)}
+                    className="play-chip flex min-h-14 items-center gap-3.5 px-4 py-3 text-left"
+                  >
+                    <span
+                      className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold"
+                      style={{
+                        border: '1px solid var(--ev-accent)',
+                        color: 'var(--ev-accent)',
+                      }}
+                    >
+                      {optionLetters[index] ?? index + 1}
+                    </span>
+                    <span className="text-sm sm:text-base">{option}</span>
+                  </button>
+                ))}
+              </div>
+
+              <p aria-live="polite" className="text-xs opacity-70">
+                {busy ? 'Guardando tu respuesta…' : 'Tu elección se guarda automáticamente al tocarla.'}
+              </p>
+            </section>
+          )}
+
+          {(error || progress?.status === 'scheduled' || !progress) && (
+            <Button disabled={busy} onClick={retry}>Cargar progreso</Button>
+          )}
+        </div>
+      )}
+
       {!loading && available && (
-        <details className="rounded-2xl border border-slate-300 bg-white p-4 text-slate-900">
-          <summary className="min-h-11 cursor-pointer font-semibold">QR de participación</summary>
-          <div className="flex justify-center">
-            <a href={participationUrl} aria-label="Abrir enlace del QR de participación">
-              <SignatureQrCode url={participationUrl}
-                size={176} accentColor={invitation?.theme.accentColor ?? '#C5A059'} />
+        <details className="play-surface p-5">
+          <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between text-sm font-semibold">
+            <span className="inline-flex items-center gap-2">
+              <QrCode size={17} style={{ color: 'var(--ev-accent)' }} aria-hidden="true" />
+              QR de participación
+            </span>
+            <span className="text-xs uppercase tracking-[0.16em] opacity-65">Mostrar</span>
+          </summary>
+          <div className="mt-4 flex flex-col items-center gap-3 border-t pt-4" style={{ borderColor: 'var(--play-border)' }}>
+            <a
+              href={participationUrl}
+              aria-label="Abrir enlace del QR de participación"
+              className="rounded-2xl bg-white p-3 shadow-sm"
+            >
+              <SignatureQrCode
+                url={participationUrl}
+                size={172}
+                accentColor={invitation?.theme.accentColor ?? '#C5A059'}
+              />
             </a>
+            <p className="text-center text-xs opacity-75">
+              Comparte este código para invitar a más asistentes a jugar desde su teléfono.
+            </p>
           </div>
         </details>
       )}
