@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Monitor, Smartphone, Sparkles, Camera } from 'lucide-react';
+import { createDefaultSocialConfig } from '@/features/social/types';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import {
   createDefaultInvitationConfig,
@@ -52,8 +53,9 @@ export function DemoInvitationViewPage() {
     },
   });
 
-  // Habilitar RSVP y todas las secciones para la demostración
+  // Habilitar RSVP, Aurevia Social y todas las secciones para la demostración
   config.sections = config.sections.map((s) => ({ ...s, enabled: true }));
+  config.social = createDefaultSocialConfig({ enabled: true });
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: config.theme.backgroundColor }}>
@@ -100,11 +102,11 @@ export function DemoInvitationViewPage() {
             </div>
 
             <Link
-              to="/e/test-boda-valeria-alejandro/memories?mesa=1"
+              to="/social/boda-valeria-alejandro"
               className="inline-flex items-center gap-1 rounded-md bg-champagne px-3 py-1 text-xs font-bold text-emeraldDeep hover:bg-champagne-light transition-colors"
             >
               <Camera className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Probar</span> Memories
+              <span className="hidden sm:inline">Explorar</span> Aurevia Social
             </Link>
           </div>
         </div>
@@ -117,7 +119,7 @@ export function DemoInvitationViewPage() {
           signedUrls={{}}
           viewportMode={viewport}
           isDraftPreview={false}
-          slug="test-boda-valeria-alejandro"
+          slug="boda-valeria-alejandro"
         />
       </main>
     </div>

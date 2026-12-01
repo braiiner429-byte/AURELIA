@@ -4,7 +4,7 @@
  * Optimizado para iPad (768×1024) y Escritorio (1440×900) con separación clara entre
  * Vista Previa (preparación) y Programa en Emisión (ON AIR), más prevención de errores.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   Camera,
@@ -31,6 +31,13 @@ import {
 } from 'lucide-react';
 import type { StylePresetId } from '@/lib/stylePresets';
 import { useAuth } from '@/features/auth/AuthContext';
+import type { InvitationConfig } from '@/types/template.types';
+import {
+  getAuthorizedPlayOperatorConfig,
+  getServerPlaySessionStatus,
+  type ServerPlaySessionStatus,
+  setServerPlaySessionStatus,
+} from '../clientPortalApi';
 import {
   createDefaultPlayV2Config,
   PLAY_V2_DEMO_PROFILES,
@@ -42,6 +49,7 @@ import { useResolvedPlayEvent } from '../eventResolver';
 import { getParticipantGameProgress } from '../playV2LocalEngine';
 import { usePlayV2LocalSession } from '../usePlayV2LocalSession';
 import { resolvePlayV2Theme } from '../themeAdapter';
+import { validatePlayV2Configuration } from '../playV2Validator';
 
 type DirectorDeck = 'program' | 'trivia' | 'dilemma' | 'photos' | 'secret' | 'ceremony';
 
@@ -65,7 +73,7 @@ function formatElapsed(ms: number): string {
 export function PlayV2ControlPage() {
   const { eventSlug } = useParams<{ eventSlug?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { isAdminAuthorized } = useAuth();
+  const { isAdminAuthorized, isLoading: authLoading, user } = useAuth();
 
   const isRealEventRoute = Boolean(eventSlug);
   const resolvedEvent = useResolvedPlayEvent(eventSlug);
@@ -74,16 +82,53 @@ export function PlayV2ControlPage() {
   const djTokenParam = searchParams.get('dj') ?? '';
   const [djKeyInput, setDjKeyInput] = useState('');
   const [controlBanner, setControlBanner] = useState<string | null>(null);
+  const [remoteOperatorConfig, setRemoteOperatorConfig] = useState<InvitationConfig | null>(null);
+  const transitionInFlight = useRef(false);
+  const [transitionBusy, setTransitionBusy] = useState(false);
+
+  const isRemoteSupabaseEvent =
+    resolvedEvent.source === 'supabase_public' ||
+    resolvedEvent.source === 'supabase_owner_draft';
+
+  useEffect(() => {
+    let active = true;
+    if (!isRealEventRoute || !isRemoteSupabaseEvent) {
+      setRemoteOperatorConfig(null);
+      return;
+    }
+    if (!isAdminAuthorized) {
+      setRemoteOperatorConfig(null);
+      return;
+    }
+    getAuthorizedPlayOperatorConfig({
+      slug: effectiveSlug,
+      role: 'dj',
+      token: djTokenParam || null,
+    })
+      .then((res) => {
+        if (!active) return;
+        setRemoteOperatorConfig(res.config);
+      })
+      .catch(() => {
+        if (!active) return;
+        setRemoteOperatorConfig(null);
+        });
+    return () => {
+      active = false;
+    };
+  }, [djTokenParam, effectiveSlug, isAdminAuthorized, isRealEventRoute, isRemoteSupabaseEvent]);
+
+  const effectiveEventConfig = remoteOperatorConfig ?? localEvent?.config;
 
   const baseConfig = useMemo(() => {
     if (isRealEventRoute) {
       return (
-        localEvent?.config.playV2 ??
+        effectiveEventConfig?.playV2 ??
         createDefaultPlayV2Config('Anfitriones', 'Celebración Aurevia', { enabled: false })
       );
     }
     return createDefaultPlayV2Config('Isabella Restrepo', 'Mis XV Años', { enabled: true });
-  }, [isRealEventRoute, localEvent?.config.playV2]);
+  }, [effectiveEventConfig?.playV2, isRealEventRoute]);
 
   const session = usePlayV2LocalSession({
     slug: effectiveSlug,
@@ -127,7 +172,7 @@ export function PlayV2ControlPage() {
   const config = useMemo(() => {
     if (isRealEventRoute) {
       return (
-        localEvent?.config.playV2 ??
+        effectiveEventConfig?.playV2 ??
         createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
           enabled: false,
         })
@@ -136,7 +181,7 @@ export function PlayV2ControlPage() {
     return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
       enabled: true,
     });
-  }, [activeProfile.honorees, activeProfile.occasionTag, isRealEventRoute, localEvent?.config.playV2]);
+  }, [activeProfile.honorees, activeProfile.occasionTag, effectiveEventConfig?.playV2, isRealEventRoute]);
 
   const theme = useMemo(() => {
     if (isRealEventRoute && localEvent) {
@@ -205,11 +250,67 @@ export function PlayV2ControlPage() {
   const expectedDjToken = localEvent?.config.playV2?.accessControl?.djToken;
   const isDjAuthorized =
     !isRealEventRoute ||
-    (djTokenParam
-      ? Boolean(expectedDjToken && djTokenParam === expectedDjToken)
-      : isAdminAuthorized);
+    isAdminAuthorized ||
+    (!isRemoteSupabaseEvent && Boolean(djTokenParam && expectedDjToken && djTokenParam === expectedDjToken));
 
-  if (isRealEventRoute && resolvedEvent.status === 'loading') {
+  // El estado oficial se confirma ANTES de modificar la sesión local.
+  async function changeOfficialStatus(
+    expected: ServerPlaySessionStatus,
+    next: ServerPlaySessionStatus,
+    applyLocal: () => void,
+  ) {
+    if (transitionInFlight.current) return;
+    if (!isRemoteSupabaseEvent) {
+      applyLocal();
+      return;
+    }
+    if (!isAdminAuthorized) {
+      setControlBanner('El control oficial requiere una sesión de superadministrador.');
+      return;
+    }
+    if (state.status !== expected) {
+      setControlBanner('El estado local cambió. Verifica la cabina antes de continuar.');
+      return;
+    }
+    transitionInFlight.current = true;
+    setTransitionBusy(true);
+    setControlBanner(null);
+    try {
+      let official = await getServerPlaySessionStatus(effectiveSlug);
+      if (official === null && expected === 'idle' && next === 'running') {
+        // La RPC solo permite crear idle o conservar idle; nunca reinicia una sesión activa.
+        official = await setServerPlaySessionStatus({ slug: effectiveSlug, nextStatus: 'idle' });
+      }
+      if (official !== expected) {
+        throw new Error('El estado oficial no coincide con la cabina. No se modificó la sesión local.');
+      }
+      const confirmed = await setServerPlaySessionStatus({ slug: effectiveSlug, nextStatus: next });
+      if (confirmed !== next) throw new Error('Supabase no confirmó el estado solicitado.');
+      applyLocal();
+    } catch (error) {
+      setControlBanner(error instanceof Error ? error.message : 'No se pudo sincronizar con Supabase.');
+    } finally {
+      transitionInFlight.current = false;
+      setTransitionBusy(false);
+    }
+  }
+
+  function startEmission() {
+    if (isRemoteSupabaseEvent) {
+      const report = validatePlayV2Configuration(baseConfig, state, effectiveSlug);
+      if (report.criticalErrorsCount > 0) {
+        setControlBanner(report.issues.find((issue) => issue.severity === 'error')?.message ?? 'Configuración incompleta.');
+        return;
+      }
+    }
+    void changeOfficialStatus('idle', 'running', () => {
+      const result = session.startPlayV2();
+      if (!result.ok) throw new Error(result.error ?? 'No se pudo iniciar la sesión local.');
+      setControlBanner(null);
+    });
+  }
+
+  if (isRealEventRoute && (authLoading || resolvedEvent.status === 'loading')) {
     return (
       <div className="flex min-h-screen flex-col items-center justify-center bg-[#0D1110] px-6 text-center text-[#F4F3EF]">
         <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#B99A61] border-t-transparent" />
@@ -237,6 +338,21 @@ export function PlayV2ControlPage() {
           {resolvedEvent.detailMessage ||
             'El código de evento solicitado no existe en el registro activo.'}
         </p>
+      </div>
+    );
+  }
+
+  if (!isDjAuthorized && isRemoteSupabaseEvent) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#0D1110] px-6 text-[#F4F3EF]">
+        <div className="w-full max-w-md rounded-3xl border border-white/15 bg-[#141B19] p-8 text-center shadow-2xl">
+          <Lock className="mx-auto h-7 w-7" style={{ color: theme.accentColor }} />
+          <h1 className="mt-3 font-serif text-3xl font-semibold">Acceso administrativo requerido</h1>
+          <p className="mt-3 text-xs leading-relaxed text-stone-400">
+            {user ? 'La sesión actual no tiene un perfil de superadministrador verificado.' : 'Inicia sesión en Aurevia Studio para abrir la cabina oficial.'}
+          </p>
+          <a href="/admin" className="mt-6 inline-block rounded-full bg-white px-6 py-3 text-xs font-semibold text-[#141B19]">Ir a Aurevia Studio</a>
+        </div>
       </div>
     );
   }
@@ -290,7 +406,7 @@ export function PlayV2ControlPage() {
     ? `/play/${effectiveSlug}/tv?tv=${localEvent?.config.playV2?.accessControl?.tvToken ?? ''}`
     : '/demo/play/tv';
   const guestHref = isRealEventRoute ? `/play/${effectiveSlug}` : '/demo/play';
-  const showDevSimulationDrawer = import.meta.env.DEV || !isRealEventRoute;
+  const showDevSimulationDrawer = !isRemoteSupabaseEvent && (import.meta.env.DEV || !isRealEventRoute);
 
   return (
     <div
@@ -386,11 +502,8 @@ export function PlayV2ControlPage() {
             {state.status === 'idle' && (
               <button
                 type="button"
-                onClick={() => {
-                  const res = session.startPlayV2();
-                  if (!res.ok && res.error) setControlBanner(res.error);
-                  else setControlBanner(null);
-                }}
+                disabled={transitionBusy}
+                onClick={startEmission}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-full px-5 py-2 text-xs font-bold uppercase tracking-[0.18em] transition hover:opacity-95"
                 style={{
                   backgroundColor: theme.accentColor,
@@ -405,7 +518,8 @@ export function PlayV2ControlPage() {
             {state.status === 'running' && (
               <button
                 type="button"
-                onClick={() => session.pausePlayV2()}
+                disabled={transitionBusy}
+                onClick={() => void changeOfficialStatus('running', 'paused', session.pausePlayV2)}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-full border border-amber-400/50 bg-amber-500/15 px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-amber-300"
               >
                 <Pause className="h-3.5 w-3.5" />
@@ -416,7 +530,8 @@ export function PlayV2ControlPage() {
             {state.status === 'paused' && (
               <button
                 type="button"
-                onClick={() => session.resumePlayV2()}
+                disabled={transitionBusy}
+                onClick={() => void changeOfficialStatus('paused', 'running', session.resumePlayV2)}
                 className="inline-flex min-h-[42px] items-center gap-2 rounded-full bg-emerald-500 px-5 py-2 text-xs font-bold uppercase tracking-[0.16em] text-stone-950"
               >
                 <Play className="h-3.5 w-3.5" />
@@ -431,7 +546,7 @@ export function PlayV2ControlPage() {
       {controlBanner && (
         <div className="mx-auto mt-4 max-w-7xl px-4 sm:px-6">
           <div className="rounded-2xl border border-rose-500/40 bg-rose-950/60 px-4 py-3 text-xs font-semibold text-rose-200">
-            Inicio bloqueado por validación automática: {controlBanner}
+            Aviso de operación: {controlBanner}
           </div>
         </div>
       )}
@@ -551,6 +666,7 @@ export function PlayV2ControlPage() {
                         <div className="mt-4 flex gap-2">
                           <button
                             type="button"
+                            disabled={transitionBusy || (isRemoteSupabaseEvent && state.status !== 'running')}
                             onClick={() => session.unlockGameManually(gk)}
                             className="min-h-[40px] flex-1 rounded-full px-4 py-2 text-[11px] font-bold uppercase tracking-[0.16em] transition"
                             style={{
@@ -1034,9 +1150,18 @@ export function PlayV2ControlPage() {
                     <div className="mt-4 flex gap-2">
                       <button
                         type="button"
+                        disabled={transitionBusy || (isRemoteSupabaseEvent && state.status !== 'running' && state.status !== 'paused')}
                         onClick={() => {
-                          session.evaluateAndPreparePodium();
-                          setConfirmFreezePodium(false);
+                          if (!isRemoteSupabaseEvent) {
+                            session.evaluateAndPreparePodium();
+                            setConfirmFreezePodium(false);
+                            return;
+                          }
+                          if (state.status !== 'running' && state.status !== 'paused') return;
+                          void changeOfficialStatus(state.status, 'closed', () => {
+                            session.evaluateAndPreparePodium();
+                            setConfirmFreezePodium(false);
+                          });
                         }}
                         className="flex-1 rounded-full py-2 text-xs font-bold uppercase"
                         style={{

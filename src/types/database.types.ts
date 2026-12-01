@@ -360,6 +360,37 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      play_individual_settings: { Args: { p_slug: string }; Returns: unknown };
+      play_individual_configure: { Args: { p_slug: string; p_enabled: boolean; p_start: string; p_award: string | null; p_prize: string; p_client: boolean }; Returns: undefined };
+      play_individual_save_settings: { Args: { p_slug: string; p_trivia: unknown; p_dilemma: unknown; p_phrase: string; p_revision: number }; Returns: undefined };
+      play_individual_claim_prize: { Args: { p_event_id: string; p_token: string }; Returns: undefined };
+      play_individual_public_summary: { Args: { p_event_id: string }; Returns: unknown };
+      play_individual_rehearsal: { Args: { p_slug: string }; Returns: unknown };
+      play_individual_simulate: { Args: { p_slug: string }; Returns: undefined };
+      play_individual_join: { Args: { p_event_id: string; p_name: string }; Returns: undefined };
+      play_individual_save_moment: {
+        Args: { p_event_id: string; p_slot: number; p_media_id: string };
+        Returns: unknown;
+      };
+      play_individual_solve: { Args: { p_event_id: string; p_words: string[] }; Returns: unknown };
+      set_play_individual_phrase: { Args: { p_slug: string; p_phrase: string }; Returns: undefined };
+      play_individual_phrase_editor: { Args: { p_slug: string }; Returns: unknown };
+      play_individual_available: {
+        Args: { p_event_id: string };
+        Returns: boolean;
+      };
+      play_individual_invitation_status: {
+        Args: { p_event_id: string };
+        Returns: unknown;
+      };
+      play_individual_progress: {
+        Args: { p_event_id: string };
+        Returns: unknown;
+      };
+      play_individual_save_answer: {
+        Args: { p_event_id: string; p_game: number; p_question: number; p_choice: number };
+        Returns: unknown;
+      };
       record_media_frame_metadata: {
         Args: {
           p_media_id: string;
@@ -642,6 +673,87 @@ export type Database = {
           p_author_key: string;
         };
         Returns: boolean;
+      };
+      get_play_v2_session_status: {
+        Args: { p_slug: string };
+        Returns: {
+          event_id: string;
+          session_status: 'idle' | 'running' | 'paused' | 'closed';
+          started_at: string | null;
+          paused_at: string | null;
+          closed_at: string | null;
+          updated_at: string | null;
+        };
+      };
+      set_play_v2_session_status: {
+        Args: {
+          p_slug: string;
+          p_next_status: 'idle' | 'running' | 'paused' | 'closed';
+          p_dj_token?: string | null;
+        };
+        Returns: {
+          event_id: string;
+          session_status: 'idle' | 'running' | 'paused' | 'closed';
+          started_at: string | null;
+          paused_at: string | null;
+          closed_at: string | null;
+          updated_at: string | null;
+        };
+      };
+      get_authorized_play_operator_config: {
+        Args: {
+          p_slug: string;
+          p_role: 'dj' | 'tv';
+          p_token?: string | null;
+        };
+        Returns: Record<string, unknown>;
+      };
+      list_event_client_access: {
+        Args: { p_event_id: string };
+        Returns: Array<{
+          user_id: string;
+          email: string;
+          full_name: string;
+          email_verified: boolean;
+          granted_at: string;
+        }>;
+      };
+      grant_event_client_access: {
+        Args: { p_event_id: string; p_email: string };
+        Returns: { user_id: string; email: string; granted_at: string };
+      };
+      revoke_event_client_access: {
+        Args: { p_event_id: string; p_user_id: string };
+        Returns: undefined;
+      };
+      get_client_celebration_portal: {
+        Args: { p_slug: string };
+        Returns: Record<string, unknown>;
+      };
+      get_client_celebration_rsvp: {
+        Args: { p_slug: string };
+        Returns: Record<string, unknown>;
+      };
+      get_admin_play_auto_setup: {
+        Args: { p_slug: string };
+        Returns: Record<string, unknown>;
+      };
+      set_admin_play_auto_setup: {
+        Args: {
+          p_slug: string;
+          p_enabled: boolean;
+          p_start_at: string | null;
+        };
+        Returns: Record<string, unknown>;
+      };
+      save_client_celebration_play_draft: {
+        Args: {
+          p_slug: string;
+          p_expected_updated_at: string | null;
+          p_payload: Record<string, unknown>;
+          p_summary?: string;
+        };
+        Returns: { updated_at: string; preparation_status: string };
       };
     };
     Enums: {

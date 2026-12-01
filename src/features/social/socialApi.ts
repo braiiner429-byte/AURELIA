@@ -68,7 +68,7 @@ export interface SocialEventResolution {
   detailMessage?: string;
 }
 
-const LOCAL_SOCIAL_CACHE_PREFIX = 'aurevia_social_local_v1_';
+const LOCAL_SOCIAL_CACHE_PREFIX = 'aurevia_social_local_v2_';
 
 interface LocalSocialCachePayload {
   photos: Array<Omit<SocialPhotoItem, 'reactionsCount' | 'likedByMe' | 'commentsCount' | 'comments'>>;
@@ -318,6 +318,15 @@ function buildDemoSeedForSlug(slug: string): LocalSocialCachePayload | null {
   const p1Id = `soc-${slug}-1`;
   const p2Id = `soc-${slug}-2`;
   const p3Id = `soc-${slug}-3`;
+  const p4Id = `soc-${slug}-4`;
+  const p5Id = `soc-${slug}-5`;
+  const p6Id = `soc-${slug}-6`;
+  const extraImages = [
+    '/images/steps/step-3-comparte.jpg',
+    '/images/steps/step-4-disfruta.jpg',
+    '/images/steps/step-5-conserva.jpg',
+  ];
+
   return {
     photos: [
       {
@@ -337,7 +346,7 @@ function buildDemoSeedForSlug(slug: string): LocalSocialCachePayload | null {
         allowBigScreen: true,
         moderationStatus: 'approved',
         source: 'editorial_seed',
-        createdAt: new Date(now - 34 * 60_000).toISOString(),
+        createdAt: new Date(now - 42 * 60_000).toISOString(),
       },
       {
         id: p2Id,
@@ -356,7 +365,7 @@ function buildDemoSeedForSlug(slug: string): LocalSocialCachePayload | null {
         allowBigScreen: true,
         moderationStatus: 'approved',
         source: 'editorial_seed',
-        createdAt: new Date(now - 18 * 60_000).toISOString(),
+        createdAt: new Date(now - 28 * 60_000).toISOString(),
       },
       {
         id: p3Id,
@@ -375,7 +384,64 @@ function buildDemoSeedForSlug(slug: string): LocalSocialCachePayload | null {
         allowBigScreen: true,
         moderationStatus: 'approved',
         source: 'editorial_seed',
-        createdAt: new Date(now - 9 * 60_000).toISOString(),
+        createdAt: new Date(now - 19 * 60_000).toISOString(),
+      },
+      {
+        id: p4Id,
+        eventId: cfg.eventId,
+        participantName: cfg.guestB.name,
+        authorKey: cfg.guestB.key,
+        tableLabel: cfg.guestB.table,
+        caption: 'Compartiendo risas y recuerdos inolvidables en nuestra mesa.',
+        thumbUrl: extraImages[0],
+        originalUrl: extraImages[0],
+        originalPath: extraImages[0],
+        thumbPath: extraImages[0],
+        width: 1200,
+        height: 1500,
+        isFeatured: false,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 12 * 60_000).toISOString(),
+      },
+      {
+        id: p5Id,
+        eventId: cfg.eventId,
+        participantName: 'Amigos de siempre',
+        authorKey: `seed_amigos_${slug}`,
+        tableLabel: 'Mesa 5',
+        caption: '¡La energía del salón está increíble esta noche!',
+        thumbUrl: extraImages[1],
+        originalUrl: extraImages[1],
+        originalPath: extraImages[1],
+        thumbPath: extraImages[1],
+        width: 1200,
+        height: 1500,
+        isFeatured: true,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 7 * 60_000).toISOString(),
+      },
+      {
+        id: p6Id,
+        eventId: cfg.eventId,
+        participantName: 'Amigos de siempre',
+        authorKey: `seed_amigos_${slug}`,
+        tableLabel: 'Mesa 5',
+        caption: 'Un recuerdo que guardaremos toda la vida.',
+        thumbUrl: extraImages[2],
+        originalUrl: extraImages[2],
+        originalPath: extraImages[2],
+        thumbPath: extraImages[2],
+        width: 1200,
+        height: 1500,
+        isFeatured: false,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 4 * 60_000).toISOString(),
       },
     ],
     dedications: [
@@ -389,11 +455,25 @@ function buildDemoSeedForSlug(slug: string): LocalSocialCachePayload | null {
         moderationStatus: 'approved',
         createdAt: new Date(now - 22 * 60_000).toISOString(),
       },
+      {
+        id: `ded-${slug}-2`,
+        eventId: cfg.eventId,
+        authorName: cfg.guestA.name,
+        tableLabel: cfg.guestA.table,
+        messageText:
+          'Gracias por hacernos parte de un día tan lleno de alegría, cariño y detalles inolvidables.',
+        isFeatured: true,
+        moderationStatus: 'approved',
+        createdAt: new Date(now - 11 * 60_000).toISOString(),
+      },
     ],
     reactions: {
-      [p1Id]: ['seed_1', 'seed_2', 'seed_3'],
+      [p1Id]: ['seed_1', 'seed_2', 'seed_3', 'seed_4'],
       [p2Id]: ['seed_1', 'seed_2'],
-      [p3Id]: ['seed_1'],
+      [p3Id]: ['seed_1', 'seed_2', 'seed_3'],
+      [p4Id]: ['seed_1'],
+      [p5Id]: ['seed_1', 'seed_2'],
+      [p6Id]: ['seed_1'],
     },
     comments: [
       {
@@ -404,7 +484,17 @@ function buildDemoSeedForSlug(slug: string): LocalSocialCachePayload | null {
         authorName: cfg.comment.author,
         body: cfg.comment.body,
         moderationStatus: 'approved',
-        createdAt: new Date(now - 10 * 60_000).toISOString(),
+        createdAt: new Date(now - 15 * 60_000).toISOString(),
+      },
+      {
+        id: `cmt-${slug}-2`,
+        eventId: cfg.eventId,
+        mediaId: p3Id,
+        authorKey: 'seed_commenter_2',
+        authorName: cfg.guestA.name,
+        body: '¡Nos encanta cómo quedó este recuerdo!',
+        moderationStatus: 'approved',
+        createdAt: new Date(now - 8 * 60_000).toISOString(),
       },
     ],
   };

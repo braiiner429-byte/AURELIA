@@ -138,9 +138,10 @@ export function buildEventPlayAccessLinks(params: {
     ? `${baseOrigin}/play/${cleanSlug}?tab=ranking`
     : null;
 
-  const clientQuery = params.tokens?.clientToken
-    ? `?k=${encodeURIComponent(params.tokens.clientToken)}`
-    : '';
+  const clientQuery =
+    params.isLocalEvent && params.tokens?.clientToken
+      ? `?k=${encodeURIComponent(params.tokens.clientToken)}`
+      : '';
   const djQuery = params.tokens?.djToken
     ? `?dj=${encodeURIComponent(params.tokens.djToken)}`
     : '';

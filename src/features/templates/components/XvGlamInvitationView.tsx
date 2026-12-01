@@ -24,6 +24,7 @@ import {
 } from '@/components/cinematic/LightingEffects';
 import { RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
 import { InvitationPlayV2Section } from '@/features/play-v2/components/InvitationPlayV2Section';
+import type { InvitationPlayStatus } from '@/features/play-individual/playIndividualApi';
 import { EventRSVP } from '@/features/templates/components/EventRSVP';
 import { IntegratedExperiencesHub } from '@/features/templates/components/IntegratedExperiencesHub';
 import { audioManager } from '@/lib/audioManager';
@@ -33,6 +34,8 @@ import type { InvitationConfig } from '@/types/template.types';
 interface XvGlamInvitationViewProps {
   config: InvitationConfig;
   signedUrls: Record<string, string>;
+  playEnabledOverride?: boolean;
+  playStatus?: InvitationPlayStatus | null;
   slug?: string;
   guestToken?: string | null;
   guestContext?: GuestInvitationContext | null;
@@ -58,6 +61,8 @@ function getCountdownParts(targetIso: string | null) {
 export function XvGlamInvitationView({
   config,
   signedUrls,
+  playEnabledOverride,
+  playStatus,
   slug,
   guestToken,
   guestContext,
@@ -87,6 +92,7 @@ export function XvGlamInvitationView({
   const [rsvpMessage, setRsvpMessage] = useState('');
   const [rsvpSongSuggestion, setRsvpSongSuggestion] = useState('');
   const [rsvpSubmitted, setRsvpSubmitted] = useState(false);
+  const isPlayActive = playEnabledOverride ?? Boolean(config.playV2?.enabled && !config.playV2?.standaloneMode);
 
   useEffect(() => {
     if (forceShowIntro) {
@@ -777,11 +783,14 @@ export function XvGlamInvitationView({
         )}
 
         {/* SECCIÓN OFICIAL AUREVIA PLAY V2 CUANDO ESTÁ HABILITADA EN LA INVITACIÓN */}
-        {config.playV2?.enabled && !config.playV2?.standaloneMode && (
+        {isPlayActive && (
           <InvitationPlayV2Section
             slug={slug}
             config={config}
             guestContext={guestContext}
+            guestToken={guestToken}
+            status={playStatus}
+            heroImageUrl={config.heroPhotoPath ? signedUrls[config.heroPhotoPath] : undefined}
             isDraftPreview={isDraftPreview}
           />
         )}
@@ -791,6 +800,7 @@ export function XvGlamInvitationView({
           <IntegratedExperiencesHub
             slug={slug}
             config={config}
+            playEnabled={isPlayActive}
             socialEnabled={true}
             isDraftPreview={isDraftPreview}
             guestContext={guestContext}

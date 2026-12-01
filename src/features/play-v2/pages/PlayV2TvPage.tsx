@@ -9,6 +9,7 @@ import { useParams, useSearchParams } from 'react-router-dom';
 import { CheckCircle2, Clock, Crown, Lock, Sparkles } from 'lucide-react';
 import type { StylePresetId } from '@/lib/stylePresets';
 import { useAuth } from '@/features/auth/AuthContext';
+import { getAuthorizedPlayOperatorConfig } from '../clientPortalApi';
 import {
   createDefaultPlayV2Config,
   PLAY_V2_DEMO_PROFILES,
@@ -194,8 +195,12 @@ export function PlayV2TvPage({
   const [podiumRevealStep, setPodiumRevealStep] = useState<0 | 1 | 2 | 3>(0);
   const [horaLocaBannerVisible, setHoraLocaBannerVisible] = useState(false);
 
-  // Bumper cinematográfico al desbloquear un juego nuevo
+  // Bumper cinematográfico al desbloquear un juego nuevo (omitido en demo embebida para cambio instantáneo de escenas)
   useEffect(() => {
+    if (embeddedInDemo) {
+      prevGameRef.current = state.activeSpotlightGame;
+      return;
+    }
     if (
       state.status === 'running' &&
       state.activeSpotlightGame &&
@@ -321,13 +326,49 @@ export function PlayV2TvPage({
       : 'http://localhost:5173/demo/play';
 
   const expectedTvToken = localEvent?.config.playV2?.accessControl?.tvToken;
+  const isRemoteSupabaseTv =
+    resolvedEvent.source === 'supabase_public' ||
+    resolvedEvent.source === 'supabase_owner_draft';
+  const [remoteTvVerified, setRemoteTvVerified] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    if (!isRealEventRoute || !isRemoteSupabaseTv || embeddedInDemo) {
+      setRemoteTvVerified(false);
+      return;
+    }
+    if (isAdminAuthorized) {
+      setRemoteTvVerified(true);
+      return;
+    }
+    if (!tvTokenParam) {
+      setRemoteTvVerified(false);
+      return;
+    }
+    getAuthorizedPlayOperatorConfig({
+      slug: effectiveSlug,
+      role: 'tv',
+      token: tvTokenParam,
+    })
+      .then(() => {
+        if (active) setRemoteTvVerified(true);
+      })
+      .catch(() => {
+        if (active) setRemoteTvVerified(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [effectiveSlug, embeddedInDemo, isAdminAuthorized, isRealEventRoute, isRemoteSupabaseTv, tvTokenParam]);
+
   const isTvAuthorized =
     !isRealEventRoute ||
     embeddedInDemo ||
     resolvedEvent.source === 'demo_catalog' ||
-    (tvTokenParam
-      ? Boolean(expectedTvToken && tvTokenParam === expectedTvToken)
-      : isAdminAuthorized);
+    isAdminAuthorized ||
+    (isRemoteSupabaseTv
+      ? remoteTvVerified
+      : Boolean(tvTokenParam && expectedTvToken && tvTokenParam === expectedTvToken));
 
   if (isRealEventRoute && resolvedEvent.status === 'loading') {
     return (

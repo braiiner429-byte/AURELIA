@@ -10,6 +10,7 @@ import {
   type GuestEventPayload,
 } from '@/features/events/api/eventsApi';
 import { fetchGuestInvitationByToken } from '@/features/guests/api/guestsApi';
+import { useInvitationPlayStatus } from '@/features/play-individual/useInvitationPlayStatus';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { usePageSeo } from '@/lib/seo';
@@ -36,6 +37,7 @@ export function PublicEventGatePage({
   }, [initialFocus]);
 
   const [payload, setPayload] = useState<GuestEventPayload | null>(null);
+  const accessibleEventId = payload?.access_granted ? payload.event_id : null;
   const [signedUrls, setSignedUrls] = useState<Record<string, string>>({});
   const [guestContext, setGuestContext] = useState<GuestInvitationContext | null>(null);
   const [tokenError, setTokenError] = useState<string | null>(null);
@@ -95,15 +97,15 @@ export function PublicEventGatePage({
   const rawInvitationConfig = payload
     ? resolveInvitationConfig(payload, payload.published_config)
     : null;
+  // La disponibilidad publicada por el motor es la autoridad; el JSON antiguo de la plantilla
+  // no debe ocultar Play si el módulo individual está activo en el evento.
+  const playStatus = useInvitationPlayStatus(accessibleEventId, Boolean(accessibleEventId));
+  const playEnabled = Boolean(playStatus?.enabled);
   // Consistencia comercial estricta: sincronizar Aurevia Play y Aurevia Social con enabled_modules publicados
   // conservando compatibilidad con eventos publicados anteriores que ya tenían gallery = true.
   const invitationConfig = rawInvitationConfig
     ? {
         ...rawInvitationConfig,
-        playV2:
-          payload?.enabled_modules?.games === false && rawInvitationConfig.playV2?.enabled
-            ? { ...rawInvitationConfig.playV2, enabled: false }
-            : rawInvitationConfig.playV2,
         social:
           rawInvitationConfig.social !== undefined
             ? payload?.enabled_modules?.gallery === false && rawInvitationConfig.social.enabled
@@ -211,6 +213,8 @@ export function PublicEventGatePage({
         signedUrls={signedUrls}
         viewportMode="desktop"
         slug={slug}
+        playEnabledOverride={playEnabled}
+        playStatus={playStatus}
         guestToken={tokenParam}
         guestContext={guestContext}
         tokenError={tokenError}

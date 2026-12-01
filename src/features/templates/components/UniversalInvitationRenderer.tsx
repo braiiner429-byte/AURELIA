@@ -30,6 +30,7 @@ import { InvitationBottomNav, type IntegratedNavSection } from './InvitationBott
 import { XvGlamInvitationView } from './XvGlamInvitationView';
 import { CategoryAtmosphereBackdrop, CategoryHighlightSection } from './CategoryDecorations';
 import { InvitationPlayV2Section } from '@/features/play-v2/components/InvitationPlayV2Section';
+import type { InvitationPlayStatus } from '@/features/play-individual/playIndividualApi';
 
 interface UniversalInvitationRendererProps {
   config: InvitationConfig;
@@ -37,6 +38,8 @@ interface UniversalInvitationRendererProps {
   viewportMode?: 'mobile' | 'desktop';
   isDraftPreview?: boolean;
   slug?: string;
+  playEnabledOverride?: boolean;
+  playStatus?: InvitationPlayStatus | null;
   guestToken?: string | null;
   guestContext?: GuestInvitationContext | null;
   tokenError?: string | null;
@@ -55,6 +58,8 @@ export function UniversalInvitationRenderer({
   viewportMode = 'mobile',
   isDraftPreview = false,
   slug,
+  playEnabledOverride,
+  playStatus,
   guestToken,
   guestContext,
   tokenError,
@@ -87,7 +92,7 @@ export function UniversalInvitationRenderer({
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [activeIntegratedSection, setActiveIntegratedSection] = useState<IntegratedNavSection>('home');
 
-  const isPlayActive = Boolean(config.playV2?.enabled && !config.playV2?.standaloneMode);
+  const isPlayActive = playEnabledOverride ?? Boolean(config.playV2?.enabled && !config.playV2?.standaloneMode);
   const isSocialActive = Boolean(config.social?.enabled);
 
   const handleSelectIntegratedSection = (section: IntegratedNavSection | AssistantModuleTarget) => {
@@ -132,6 +137,8 @@ export function UniversalInvitationRenderer({
       <XvGlamInvitationView
         config={config}
         signedUrls={signedUrls}
+        playEnabledOverride={playEnabledOverride}
+        playStatus={playStatus}
         slug={slug}
         guestToken={guestToken}
         guestContext={guestContext}
@@ -382,6 +389,9 @@ export function UniversalInvitationRenderer({
             slug={slug}
             config={config}
             guestContext={guestContext}
+            guestToken={guestToken}
+            status={playStatus}
+            heroImageUrl={config.heroPhotoPath ? signedUrls[config.heroPhotoPath] : undefined}
             isDraftPreview={isDraftPreview}
           />
         )}

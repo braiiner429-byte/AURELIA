@@ -507,11 +507,12 @@ export async function uploadPrivateEventAsset(
 
 export async function resolveSignedUrlsForPaths(
   paths: Array<string | null | undefined>,
+  client?: ReturnType<typeof getSupabaseClient>,
 ): Promise<Record<string, string>> {
   const uniquePaths = Array.from(new Set(paths.filter((p): p is string => Boolean(p))));
   if (uniquePaths.length === 0) return {};
 
-  const supabase = getSupabaseClient();
+  const supabase = client ?? getSupabaseClient();
   const { data, error } = await supabase.storage
     .from(PRIVATE_STORAGE_BUCKET)
     .createSignedUrls(uniquePaths, 3600);
@@ -569,9 +570,8 @@ export async function deletePrivateAssetByPath(eventId: string, storagePath: str
 export async function validateGuestEventAccess(
   slug: string,
   pin?: string,
+  supabase = getSupabaseClient(),
 ): Promise<GuestEventPayload | null> {
-  const supabase = getSupabaseClient();
-
   const { data: sessionData } = await supabase.auth.getSession();
   if (!sessionData.session) {
     const { error: anonError } = await supabase.auth.signInAnonymously();

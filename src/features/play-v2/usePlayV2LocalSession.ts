@@ -783,10 +783,23 @@ export function usePlayV2LocalSession(params: {
           nextParticipants[s.id] = p;
         });
 
+        const tiedPts = nextParticipants['sim-015']?.totalPoints ?? 0;
+
         return {
           ...prev,
-          status: 'running',
+          status: 'closed',
           startedAtMs: prev.startedAtMs ?? Date.now(),
+          podiumFrozenAtMs: Date.now(),
+          podiumRevealed: false,
+          tvOverrideScene: 'auto',
+          tiebreaks: [],
+          activeTiebreakDisplay: {
+            rank: 1,
+            tiedPoints: tiedPts,
+            candidateIds: ['sim-015', 'sim-016'],
+            winnerId: '',
+            step: 'spotlight',
+          },
           manualUnlockedGames: [...PLAY_V2_OFFICIAL_ORDER],
           horaLocaActive: true,
           horaLocaStartedAtMs: prev.horaLocaStartedAtMs ?? Date.now(),
@@ -1038,30 +1051,51 @@ export function usePlayV2LocalSession(params: {
 
   const resetSingleGameInLab = useCallback(
     (gameKey: PlayV2GameKey) => {
-      commit((prev) => ({
-        ...prev,
-        status: prev.status === 'idle' ? 'running' : prev.status,
-        startedAtMs: prev.startedAtMs ?? Date.now(),
-        manualUnlockedGames: Array.from(new Set([...prev.manualUnlockedGames, gameKey])),
-        activeSpotlightGame: gameKey,
-        podiumRevealed: false,
-        activeTiebreakDisplay: null,
-        podiumFrozenAtMs: null,
-        triviaCursor:
-          gameKey === 'trivia'
-            ? { questionIndex: 0, phase: 'open', openedAtMs: Date.now() }
-            : prev.triviaCursor,
-        dilemmaCursor:
-          gameKey === 'dilemma'
-            ? { dilemmaIndex: 0, phase: 'voting', openedAtMs: Date.now() }
-            : prev.dilemmaCursor,
-        secretMessagePhase: gameKey === 'secret_message' ? 'open' : prev.secretMessagePhase,
-        secretMessageOpenedAtMs:
-          gameKey === 'secret_message' ? Date.now() : prev.secretMessageOpenedAtMs,
-        lastAnnouncement: `Juego "${PLAY_V2_GAME_META[gameKey].title}" reiniciado y listo para probar.`,
-      }));
+      commit((prev) => {
+        const nextParticipants = { ...prev.participants };
+        const myId = getStoredParticipantId(slug);
+        if (myId && nextParticipants[myId]) {
+          const me = nextParticipants[myId];
+          nextParticipants[myId] = recalculateParticipantPoints({
+            ...me,
+            triviaAnswers: gameKey === 'trivia' ? [] : me.triviaAnswers,
+            triviaStreak: gameKey === 'trivia' ? 0 : me.triviaStreak,
+            dilemmaVotes: gameKey === 'dilemma' ? [] : me.dilemmaVotes,
+            moments: gameKey === 'four_moments' ? {} : me.moments,
+            secretMessageAttempt: gameKey === 'secret_message' ? null : me.secretMessageAttempt,
+          });
+        }
+
+        return {
+          ...prev,
+          status: 'running',
+          startedAtMs: prev.startedAtMs ?? Date.now(),
+          manualUnlockedGames: Array.from(new Set([...prev.manualUnlockedGames, gameKey])),
+          activeSpotlightGame: gameKey,
+          tvOverrideScene: 'auto',
+          podiumRevealed: false,
+          activeTiebreakDisplay: null,
+          podiumFrozenAtMs: null,
+          horaLocaActive: gameKey === 'four_moments' ? true : prev.horaLocaActive,
+          horaLocaStartedAtMs:
+            gameKey === 'four_moments' ? prev.horaLocaStartedAtMs ?? Date.now() : prev.horaLocaStartedAtMs,
+          participants: nextParticipants,
+          triviaCursor:
+            gameKey === 'trivia'
+              ? { questionIndex: 0, phase: 'open', openedAtMs: Date.now() }
+              : prev.triviaCursor,
+          dilemmaCursor:
+            gameKey === 'dilemma'
+              ? { dilemmaIndex: 0, phase: 'voting', openedAtMs: Date.now() }
+              : prev.dilemmaCursor,
+          secretMessagePhase: gameKey === 'secret_message' ? 'open' : prev.secretMessagePhase,
+          secretMessageOpenedAtMs:
+            gameKey === 'secret_message' ? Date.now() : prev.secretMessageOpenedAtMs,
+          lastAnnouncement: `Juego "${PLAY_V2_GAME_META[gameKey].title}" reiniciado y listo para probar.`,
+        };
+      });
     },
-    [commit],
+    [commit, slug],
   );
 
   const simulateResponsesForCurrentRound = useCallback(() => {

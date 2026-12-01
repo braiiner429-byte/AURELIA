@@ -9,17 +9,19 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
-  Bookmark,
   BookHeart,
+  Bookmark,
   Camera,
   ChevronLeft,
   ChevronRight,
   Download,
+  Gamepad2,
   Heart,
   Home,
   Images,
   Lock,
   MessageCircle,
+  MonitorPlay,
   Send,
   Sparkles,
   Trash2,
@@ -82,12 +84,23 @@ function getCelebrationStatusLabel(eventDateIso: string | null, postAvailability
 }
 
 const DEMO_INVITATION_ROUTES: Record<string, string> = {
+  'valeria-alejandro': '/boda',
   'boda-valeria-alejandro': '/boda',
   'xv-isabella': '/xv',
   'cumpleanos-golden-night': '/cumpleanos',
   'baby-shower-emma': '/demo/baby-shower',
   'graduacion-valentina': '/demo/graduacion',
   'aurevia-business-summit-2027': '/demo/corporativo',
+};
+
+const DEMO_SCREEN_BY_SLUG: Record<string, string> = {
+  'valeria-alejandro': '/boda/pantalla',
+  'boda-valeria-alejandro': '/boda/pantalla',
+  'xv-isabella': '/xv/pantalla',
+  'cumpleanos-golden-night': '/cumpleanos/pantalla',
+  'baby-shower-emma': '/demo/baby-shower-emma/screen',
+  'graduacion-valentina': '/demo/graduacion/pantalla',
+  'aurevia-business-summit-2027': '/demo/corporativo/pantalla',
 };
 
 export function AureviaSocialPage({
@@ -359,6 +372,24 @@ export function AureviaSocialPage({
     };
   }, [resolvedEvent?.invitationConfig]);
 
+  const myPhotos = useMemo(() => {
+    const norm = identity.displayName.trim().toLowerCase();
+    return wallItems.filter(
+      (p) =>
+        p.authorKey === identity.actorKey ||
+        (norm.length >= 2 && p.participantName.trim().toLowerCase() === norm),
+    );
+  }, [identity.actorKey, identity.displayName, wallItems]);
+
+  const myDedications = useMemo(() => {
+    const norm = identity.displayName.trim().toLowerCase();
+    return dedications.filter(
+      (d) =>
+        d.authorKey === identity.actorKey ||
+        (norm.length >= 2 && d.authorName.trim().toLowerCase() === norm),
+    );
+  }, [dedications, identity.actorKey, identity.displayName]);
+
   if (resolution.status === 'loading') {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#FAF8F3] px-6 text-center">
@@ -410,15 +441,24 @@ export function AureviaSocialPage({
   );
   const heroCover =
     resolvedEvent.heroImageUrl || '/images/editorial/demo-wedding-cover.jpg';
-  const invitationBackHref =
-    resolvedEvent.source === 'local_isolated'
+  const isCommercialDemo =
+    resolvedEvent.source === 'demo_catalog' || resolvedEvent.id === 'local-valeria-alejandro';
+  const invitationBackHref = isCommercialDemo
+    ? '/experiencias'
+    : resolvedEvent.source === 'local_isolated'
       ? `/local/invitacion/${resolvedEvent.slug}`
-      : resolvedEvent.source === 'demo_catalog'
-        ? DEMO_INVITATION_ROUTES[resolvedEvent.slug] ?? '/experiencias'
-        : `/e/${resolvedEvent.slug}`;
+      : `/e/${resolvedEvent.slug}`;
+  const demoPlayHref = `/play/${
+    resolvedEvent.slug === 'boda-valeria-alejandro' ? 'valeria-alejandro' : resolvedEvent.slug
+  }`;
+  const demoScreenHref = DEMO_SCREEN_BY_SLUG[resolvedEvent.slug] ?? '/boda/pantalla';
 
   const ensureGuestIdentified = (): boolean => {
     if (isIdentified) return true;
+    if (isCommercialDemo) {
+      updateProfile('Invitado de Prueba', 'Mesa 3 · Ejemplo');
+      return true;
+    }
     setIdentityPromptOpen(true);
     return false;
   };
@@ -515,24 +555,6 @@ export function AureviaSocialPage({
     }
   };
 
-  const myPhotos = useMemo(() => {
-    const norm = identity.displayName.trim().toLowerCase();
-    return wallItems.filter(
-      (p) =>
-        p.authorKey === identity.actorKey ||
-        (norm.length >= 2 && p.participantName.trim().toLowerCase() === norm),
-    );
-  }, [identity.actorKey, identity.displayName, wallItems]);
-
-  const myDedications = useMemo(() => {
-    const norm = identity.displayName.trim().toLowerCase();
-    return dedications.filter(
-      (d) =>
-        d.authorKey === identity.actorKey ||
-        (norm.length >= 2 && d.authorName.trim().toLowerCase() === norm),
-    );
-  }, [dedications, identity.actorKey, identity.displayName]);
-
   const navItems: Array<{
     id: SocialTabId;
     label: string;
@@ -555,6 +577,63 @@ export function AureviaSocialPage({
         fontFamily: themeTokens.fontBody,
       }}
     >
+      {/* Franja superior informativa en demostraciones comerciales (identifica datos simulados + acceso rápido) */}
+      {isCommercialDemo && !embeddedInDemo && (
+        <div
+          className="border-b px-4 py-2 text-[11px]"
+          style={{
+            backgroundColor: themeTokens.primary,
+            color: '#FAF8F3',
+            borderColor: themeTokens.hairline,
+          }}
+        >
+          <div className="mx-auto flex max-w-3xl flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              <Link
+                to="/experiencias"
+                className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/10 px-2.5 py-0.5 font-semibold text-white hover:bg-white/20"
+              >
+                <ArrowLeft className="h-3 w-3" style={{ color: themeTokens.accent }} />
+                <span>Experiencias</span>
+              </Link>
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em]"
+                style={{
+                  backgroundColor: 'rgba(255,255,255,0.1)',
+                  color: themeTokens.accent,
+                }}
+              >
+                <Sparkles className="h-3 w-3" />
+                Demostración · Datos simulados
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <Link
+                to={DEMO_INVITATION_ROUTES[resolvedEvent.slug] ?? '/boda'}
+                className="rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 font-medium text-white/90 hover:bg-white/15"
+              >
+                Invitación
+              </Link>
+              <Link
+                to={demoPlayHref}
+                className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 font-medium text-white/90 hover:bg-white/15"
+              >
+                <Gamepad2 className="h-3 w-3" style={{ color: themeTokens.accent }} />
+                <span>Play</span>
+              </Link>
+              <Link
+                to={demoScreenHref}
+                className="inline-flex items-center gap-1 rounded-full border border-white/20 bg-white/5 px-2.5 py-0.5 font-medium text-white/90 hover:bg-white/15"
+              >
+                <MonitorPlay className="h-3 w-3" style={{ color: themeTokens.accent }} />
+                <span>Pantalla 16:9</span>
+              </Link>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Barra editorial superior discreta */}
       <header
         className="sticky top-0 z-30 border-b px-4 py-3 backdrop-blur-md"
@@ -899,6 +978,9 @@ export function AureviaSocialPage({
                                 src={post.thumbUrl}
                                 alt={post.caption || `Fotografía de ${post.participantName}`}
                                 loading="lazy"
+                                onError={(e) => {
+                                  e.currentTarget.src = '/images/editorial/hero-celebration.jpg';
+                                }}
                                 className="max-h-[540px] w-full object-cover"
                               />
                             )}

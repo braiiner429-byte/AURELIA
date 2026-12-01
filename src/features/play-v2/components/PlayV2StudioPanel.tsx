@@ -73,7 +73,10 @@ export interface PlayV2StudioPanelProps {
   isLocalEvent?: boolean;
   enabledModules?: EnabledModules;
   isDirty?: boolean;
-  onSaveDraft?: (nextConfig?: InvitationConfig, summary?: string) => void;
+  isSavingDraft?: boolean;
+  externalCompetitiveLock?: boolean;
+  externalLockReason?: string | null;
+  onSaveDraft?: (nextConfig?: InvitationConfig, summary?: string) => void | Promise<void>;
   initialSection?: PlayEditorSectionId;
 }
 
@@ -85,6 +88,9 @@ export function PlayV2StudioPanel({
   isLocalEvent = false,
   enabledModules,
   isDirty = false,
+  isSavingDraft = false,
+  externalCompetitiveLock = false,
+  externalLockReason = null,
   onSaveDraft,
   initialSection = 'general',
 }: PlayV2StudioPanelProps) {
@@ -149,6 +155,7 @@ export function PlayV2StudioPanel({
     (liveSession.state.status === 'running' || liveSession.state.status === 'paused');
 
   const isCompetitiveLocked =
+    Boolean(externalCompetitiveLock) ||
     (playConfig.enabled && validation.effectiveStatus === 'in_celebration') ||
     (isClient && playConfig.accessControl?.clientEditingAllowed === false);
 
@@ -200,7 +207,8 @@ export function PlayV2StudioPanel({
     });
   };
 
-  const handleConfirmPreparation = () => {
+  const handleConfirmPreparation = async () => {
+    if (isCompetitiveLocked) return;
     if (!validation.canMarkReady) {
       setStatusFeedback({
         tone: 'warn',
@@ -241,16 +249,25 @@ export function PlayV2StudioPanel({
       },
     };
     onChange(nextConfig);
-    onSaveDraft?.(
-      nextConfig,
-      isClient ? 'Enviado para revisión de Aurevia' : 'Preparación confirmada en Studio',
-    );
-    setStatusFeedback({
-      tone: 'ok',
-      text: isClient
-        ? '¡Tus juegos han sido guardados! El equipo de Aurevia revisará y dejará todo listo para tu celebración.'
-        : 'Preparación confirmada. El evento se encuentra verificado y listo para celebrar.',
-    });
+    try {
+      if (onSaveDraft) {
+        await onSaveDraft(
+          nextConfig,
+          isClient ? 'Enviado para revisión de Aurevia' : 'Preparación confirmada en Studio',
+        );
+      }
+      setStatusFeedback({
+        tone: 'ok',
+        text: isClient
+          ? '¡Tus juegos han sido guardados! El equipo de Aurevia revisará y dejará todo listo para tu celebración.'
+          : 'Preparación confirmada. El evento se encuentra verificado y listo para celebrar.',
+      });
+    } catch (err) {
+      setStatusFeedback({
+        tone: 'warn',
+        text: err instanceof Error ? err.message : 'No fue posible guardar los cambios.',
+      });
+    }
   };
 
   const handleToggleMasterEnabled = (nextEnabled: boolean) => {
@@ -283,7 +300,6 @@ export function PlayV2StudioPanel({
         { id: 'general' as const, label: 'Estado de mis juegos', Icon: LayoutDashboard },
         { id: 'games' as const, label: 'Personalizar juegos', Icon: Gamepad2 },
         { id: 'bank' as const, label: 'Banco de preguntas', Icon: BookOpen },
-        { id: 'prizes' as const, label: 'Premios y podio', Icon: Crown },
         { id: 'preview' as const, label: 'Vista previa', Icon: Eye },
       ];
     }
@@ -378,17 +394,26 @@ export function PlayV2StudioPanel({
                 type="button"
                 variant="outline"
                 size="sm"
+                disabled={(isClient && isCompetitiveLocked) || isSavingDraft}
+                isLoading={isSavingDraft}
                 className={
                   isClient
                     ? ''
                     : 'border-white/30 bg-white/10 text-white hover:bg-white/20'
                 }
-                onClick={() => {
-                  onSaveDraft(config, 'Borrador guardado manualmente');
-                  setStatusFeedback({
-                    tone: 'ok',
-                    text: 'Borrador guardado de forma segura.',
-                  });
+                onClick={async () => {
+                  try {
+                    await onSaveDraft(config, 'Borrador guardado manualmente');
+                    setStatusFeedback({
+                      tone: 'ok',
+                      text: 'Borrador guardado de forma segura.',
+                    });
+                  } catch (err) {
+                    setStatusFeedback({
+                      tone: 'warn',
+                      text: err instanceof Error ? err.message : 'No fue posible guardar el borrador.',
+                    });
+                  }
                 }}
               >
                 <Save className="h-3.5 w-3.5" />
@@ -483,9 +508,11 @@ export function PlayV2StudioPanel({
         <div className="flex items-center gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs font-semibold text-amber-900">
           <Lock className="h-4 w-4 shrink-0 text-amber-700" />
           <span>
-            {validation.effectiveStatus === 'in_celebration'
-              ? 'La celebración se encuentra activa en vivo: las preguntas, respuestas oficiales, tiempos competitivos y puntuaciones están congelados para proteger la equidad de la partida.'
-              : 'La edición por parte del cliente se encuentra cerrada por el organizador.'}
+            {externalLockReason
+              ? externalLockReason
+              : validation.effectiveStatus === 'in_celebration'
+                ? 'La celebración se encuentra activa en vivo: las preguntas, respuestas oficiales, tiempos competitivos y puntuaciones están congelados para proteger la equidad de la partida.'
+                : 'La edición por parte del cliente se encuentra cerrada por el organizador.'}
           </span>
         </div>
       )}

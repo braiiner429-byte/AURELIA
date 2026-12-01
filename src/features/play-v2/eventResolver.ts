@@ -79,7 +79,7 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
       DEMO_EVENTS as Record<string, (typeof DEMO_EVENTS)[keyof typeof DEMO_EVENTS] | undefined>
     )[cleanSlug];
     if (demoEntry) {
-      const playCfg =
+      const rawPlayCfg =
         demoEntry.config.playV2 && demoEntry.config.playV2.enabled
           ? demoEntry.config.playV2
           : createDefaultPlayV2Config(
@@ -87,6 +87,25 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
               demoEntry.config.title || demoEntry.headline,
               { enabled: true },
             );
+      const confirmedPlayCfg = {
+        ...rawPlayCfg,
+        enabled: true,
+        preparationStatus: 'ready' as const,
+        trivia: {
+          ...rawPlayCfg.trivia,
+          questions: rawPlayCfg.trivia.questions.map((q) => ({
+            ...q,
+            correctConfirmed: true,
+          })),
+        },
+        dilemma: {
+          ...rawPlayCfg.dilemma,
+          items: rawPlayCfg.dilemma.items.map((d) => ({
+            ...d,
+            officialConfirmed: true,
+          })),
+        },
+      };
       setRemoteResult({
         status: 'ready',
         source: 'demo_catalog',
@@ -106,7 +125,7 @@ export function useResolvedPlayEvent(eventSlug?: string): PlayEventResolutionRes
           },
           config: {
             ...demoEntry.config,
-            playV2: { ...playCfg, enabled: true },
+            playV2: confirmedPlayCfg,
           },
           updatedAtIso: '2026-11-29T00:00:00.000Z',
         },

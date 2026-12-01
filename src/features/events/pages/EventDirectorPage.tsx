@@ -50,7 +50,12 @@ import { EventQrModal } from '@/features/events/components/EventQrModal';
 import { GuestsManagerTab } from '@/features/guests/components/GuestsManagerTab';
 import { TablesManagerTab } from '@/features/tables/components/TablesManagerTab';
 import { CheckInTab } from '@/features/checkin/components/CheckInTab';
-import { PlayV2StudioPanel } from '@/features/play-v2/components/PlayV2StudioPanel';
+import { PlayAdminSettings } from '@/features/play-individual/PlayOperations';
+import {
+  grantEventClientAccess,
+  listEventClientAccess,
+  revokeEventClientAccess,
+} from '@/features/play-v2/clientPortalApi';
 import { AureviaSocialStudioPanel } from '@/features/social/components/AureviaSocialStudioPanel';
 import { createDefaultSocialConfig } from '@/features/social/types';
 import {
@@ -104,6 +109,12 @@ export function EventDirectorPage() {
 
   const [pinInput, setPinInput] = useState('');
   const [pinMsg, setPinMsg] = useState<string | null>(null);
+  const [clientEmailInput, setClientEmailInput] = useState('');
+  const [clientAccessMsg, setClientAccessMsg] = useState<{
+    tone: 'ok' | 'err';
+    text: string;
+  } | null>(null);
+  const [copiedClientPortal, setCopiedClientPortal] = useState(false);
   const [assetKind, setAssetKind] = useState<EventAssetRecord['asset_kind']>('hero_cover');
   const [assetError, setAssetError] = useState<string | null>(null);
 
@@ -125,6 +136,47 @@ export function EventDirectorPage() {
     enabled: Boolean(eventId) && mainGroup === 'delivery' && deliverySubView === 'versions',
   });
 
+  const clientAccessQuery = useQuery({
+    queryKey: ['events', 'client-access', eventId],
+    queryFn: () => listEventClientAccess(eventId!),
+    enabled: Boolean(eventId) && mainGroup === 'delivery',
+  });
+
+  const grantClientMutation = useMutation({
+    mutationFn: (email: string) => grantEventClientAccess(eventId!, email),
+    onSuccess: (res) => {
+      setClientEmailInput('');
+      setClientAccessMsg({
+        tone: 'ok',
+        text: `Acceso otorgado a ${res.email}. Ya puede ingresar en /mi-celebracion/${eventQuery.data?.slug ?? draftSlug}.`,
+      });
+      void queryClient.invalidateQueries({ queryKey: ['events', 'client-access', eventId] });
+    },
+    onError: (err) => {
+      setClientAccessMsg({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'No fue posible asignar acceso al cliente.',
+      });
+    },
+  });
+
+  const revokeClientMutation = useMutation({
+    mutationFn: (targetUserId: string) => revokeEventClientAccess(eventId!, targetUserId),
+    onSuccess: () => {
+      setClientAccessMsg({
+        tone: 'ok',
+        text: 'Acceso del cliente revocado de inmediato.',
+      });
+      void queryClient.invalidateQueries({ queryKey: ['events', 'client-access', eventId] });
+    },
+    onError: (err) => {
+      setClientAccessMsg({
+        tone: 'err',
+        text: err instanceof Error ? err.message : 'No fue posible revocar el acceso.',
+      });
+    },
+  });
+
   useEffect(() => {
     const ev = eventQuery.data;
     if (!ev) return;
@@ -139,15 +191,6 @@ export function EventDirectorPage() {
       big_screen: ev.enabled_modules?.big_screen ?? false,
       games: ev.enabled_modules?.games ?? false,
     };
-
-    if (baseModules.games === false && resolved.playV2?.enabled) {
-      resolved = {
-        ...resolved,
-        playV2: { ...resolved.playV2, enabled: false },
-      };
-    } else if (baseModules.games === true && resolved.playV2 && !resolved.playV2.enabled) {
-      baseModules.games = false;
-    }
 
     if (resolved.social === undefined) {
       resolved = {
@@ -205,13 +248,12 @@ export function EventDirectorPage() {
       ...prev,
       gallery: Boolean(next.social?.enabled),
       guestbook: Boolean(next.social?.enabled) && next.social?.dedicationsEnabled !== false,
-      games: Boolean(next.playV2?.enabled),
     }));
     setIsDirty(true);
   };
 
   // Añadir o quitar módulos posteriormente sin reconstruir ni borrar datos existentes
-  const handleToggleModule = (modId: 'guest' | 'social' | 'play' | 'live', enabled: boolean) => {
+  const handleToggleModule = (modId: 'guest' | 'social' | 'live', enabled: boolean) => {
     if (!draftConfig) return;
 
     let nextConfig = { ...draftConfig };
@@ -234,14 +276,6 @@ export function EventDirectorPage() {
           ? { ...nextConfig.photoLive, enabled }
           : undefined,
       };
-    } else if (modId === 'play') {
-      nextModules.games = enabled;
-      if (nextConfig.playV2) {
-        nextConfig = {
-          ...nextConfig,
-          playV2: { ...nextConfig.playV2, enabled },
-        };
-      }
     } else if (modId === 'live') {
       nextModules.big_screen = enabled;
     }
@@ -262,13 +296,13 @@ export function EventDirectorPage() {
     if (!draftConfig) return;
     const p = RESTRUCTURED_PLANS[code].permissions;
     const socialOn = p.liveGallery;
-    const playOn = p.games;
     const nextModules: EnabledModules = {
       rsvp: p.rsvp,
       tables: p.tables,
       gallery: socialOn,
       guestbook: p.guestbook,
-      games: playOn,
+      // Aurevia Play Individual se configura y activa desde su motor, no desde el plan antiguo.
+      games: draftModules.games,
       big_screen: p.bigScreen,
     };
     const baseSocial = draftConfig.social ?? createDefaultSocialConfig({ enabled: socialOn });
@@ -278,9 +312,6 @@ export function EventDirectorPage() {
       photoLive: draftConfig.photoLive
         ? { ...draftConfig.photoLive, enabled: socialOn }
         : undefined,
-      playV2: draftConfig.playV2
-        ? { ...draftConfig.playV2, enabled: playOn }
-        : draftConfig.playV2,
     };
     setDraftConfig(nextConfig);
     setDraftModules(nextModules);
@@ -292,7 +323,8 @@ export function EventDirectorPage() {
     const socialActive = Boolean(cfg.social?.enabled);
     return {
       ...draftModules,
-      games: Boolean(cfg.playV2?.enabled),
+      // `games` se conserva solo por compatibilidad con eventos antiguos; no habilita Play Individual.
+      games: draftModules.games,
       gallery: socialActive,
       guestbook: socialActive && cfg.social?.dedicationsEnabled !== false,
     };
@@ -475,7 +507,6 @@ export function EventDirectorPage() {
   const isPublished = ev.status === 'published' || ev.status === 'live';
 
   const socialEnabled = Boolean(draftConfig.social?.enabled && draftModules.gallery);
-  const playEnabled = Boolean(draftConfig.playV2?.enabled && draftModules.games);
   const liveEnabled = Boolean(draftModules.big_screen);
   const guestTablesEnabled = Boolean(draftModules.tables);
 
@@ -486,7 +517,7 @@ export function EventDirectorPage() {
       label: guestTablesEnabled ? 'Aurevia Guest (RSVP, Mesas & QR)' : 'Invitados & RSVP',
     },
     ...(socialEnabled ? [{ id: 'social' as const, label: 'Aurevia Social' }] : []),
-    ...(playEnabled ? [{ id: 'play' as const, label: 'Aurevia Play' }] : []),
+    { id: 'play' as const, label: 'Aurevia Play' },
     ...(liveEnabled ? [{ id: 'live' as const, label: 'Aurevia Live' }] : []),
   ];
 
@@ -744,12 +775,6 @@ export function EventDirectorPage() {
                       checked: socialEnabled,
                     },
                     {
-                      id: 'play' as const,
-                      label: 'Aurevia Play',
-                      desc: 'Cuatro desafíos interactivos en vivo',
-                      checked: playEnabled,
-                    },
-                    {
                       id: 'live' as const,
                       label: 'Aurevia Live',
                       desc: 'Proyección 16:9 y centro audiovisual',
@@ -798,7 +823,7 @@ export function EventDirectorPage() {
               ))}
             </div>
 
-            {!showModuleManager && (!socialEnabled || !playEnabled || !liveEnabled) && (
+            {!showModuleManager && (!socialEnabled || !liveEnabled) && (
               <button
                 type="button"
                 onClick={() => setShowModuleManager(true)}
@@ -864,17 +889,10 @@ export function EventDirectorPage() {
           )}
 
           {/* MÓDULO: AUREVIA PLAY */}
-          {moduleTab === 'play' && playEnabled && (
-            <Card className="p-5 sm:p-7">
-              <PlayV2StudioPanel
-                config={draftConfig}
-                onChange={handleConfigChange}
-                mode="studio"
-                slug={draftSlug}
-                enabledModules={buildSynchronizedModules(draftConfig)}
-                isDirty={isDirty}
-                onSaveDraft={(cfg) => saveDraftMutation.mutate(cfg)}
-              />
+          {moduleTab === 'play' && (
+            <Card className="space-y-5 p-5 sm:p-7">
+              <PlayAdminSettings key={ev.id} slug={ev.slug} />
+              <Button variant="outline" onClick={() => { setMainGroup('delivery'); setDeliverySubView('links'); }}>Autorizar cliente</Button>
             </Card>
           )}
 
@@ -965,6 +983,7 @@ export function EventDirectorPage() {
             <div className="space-y-5">
               <Card className="p-5 sm:p-7">
                 <LinkStudioPanel
+                  hideLegacyPlay
                   eventId={ev.id}
                   userId={user.id}
                   slug={draftSlug}
@@ -982,20 +1001,139 @@ export function EventDirectorPage() {
                 />
               </Card>
 
-              {playEnabled && (
-                <Card className="p-5 sm:p-7">
-                  <PlayV2StudioPanel
-                    config={draftConfig}
-                    onChange={handleConfigChange}
-                    mode="studio"
-                    slug={draftSlug}
-                    enabledModules={buildSynchronizedModules(draftConfig)}
-                    isDirty={isDirty}
-                    onSaveDraft={(cfg) => saveDraftMutation.mutate(cfg)}
-                    initialSection="delivery"
-                  />
-                </Card>
-              )}
+              {/* Gestión verificada de acceso al portal «Mi celebración» */}
+              <Card className="p-5 sm:p-7">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-champagne-dark">
+                      Portal Privado del Cliente
+                    </p>
+                    <h2 className="mt-0.5 font-serif text-2xl font-bold text-emeraldDeep">
+                      Acceso verificado a «Mi celebración»
+                    </h2>
+                    <p className="mt-1 text-xs leading-relaxed text-graphite-muted">
+                      Vincula el correo autenticado y confirmado del cliente para que consulte sus confirmaciones RSVP reales y personalice únicamente las preguntas autorizadas de sus juegos.
+                    </p>
+                  </div>
+
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => {
+                        const url = `${window.location.origin}/mi-celebracion/${ev.slug}`;
+                        void navigator.clipboard.writeText(url);
+                        setCopiedClientPortal(true);
+                        window.setTimeout(() => setCopiedClientPortal(false), 2000);
+                      }}
+                    >
+                      {copiedClientPortal ? (
+                        <Check className="h-3.5 w-3.5" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      {copiedClientPortal ? 'Enlace copiado' : 'Copiar enlace del cliente'}
+                    </Button>
+                    <a
+                      href={`/mi-celebracion/${ev.slug}`}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-champagne/45 bg-ivory-soft px-3.5 py-2 text-xs font-semibold text-emeraldDeep hover:bg-champagne/20"
+                    >
+                      <span>Abrir portal</span>
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  </div>
+                </div>
+
+                <form
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    setClientAccessMsg(null);
+                    if (!clientEmailInput.trim()) return;
+                    grantClientMutation.mutate(clientEmailInput.trim());
+                  }}
+                  className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end"
+                >
+                  <div className="flex-1">
+                    <Input
+                      label="Correo verificado del cliente"
+                      type="email"
+                      required
+                      value={clientEmailInput}
+                      onChange={(e) => setClientEmailInput(e.target.value)}
+                      placeholder="cliente@ejemplo.com"
+                    />
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    isLoading={grantClientMutation.isPending}
+                  >
+                    <ShieldCheck className="h-3.5 w-3.5" />
+                    Autorizar cliente
+                  </Button>
+                </form>
+
+                {clientAccessMsg && (
+                  <div
+                    className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
+                      clientAccessMsg.tone === 'ok'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                        : 'border-red-200 bg-red-50 text-red-700'
+                    }`}
+                  >
+                    {clientAccessMsg.text}
+                  </div>
+                )}
+
+                <div className="mt-5 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-graphite-muted">
+                    Clientes autorizados en este evento ({(clientAccessQuery.data ?? []).length})
+                  </p>
+                  {clientAccessQuery.isLoading ? (
+                    <p className="text-xs text-graphite-muted">Consultando accesos...</p>
+                  ) : (clientAccessQuery.data ?? []).length === 0 ? (
+                    <p className="rounded-xl border border-dashed border-champagne/45 bg-ivory-soft px-4 py-3 text-xs text-graphite-muted">
+                      Ningún cliente vinculado todavía. Comparte primero <code className="font-mono">/mi-celebracion/{ev.slug}</code> para que el cliente cree y confirme su correo, y luego autorízalo aquí.
+                    </p>
+                  ) : (
+                    <div className="divide-y divide-champagne/25 rounded-2xl border border-champagne/35 bg-ivory-soft">
+                      {(clientAccessQuery.data ?? []).map((item) => (
+                        <div
+                          key={item.user_id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                        >
+                          <div>
+                            <p className="font-semibold text-emeraldDeep">
+                              {item.email}
+                              {item.full_name ? ` · ${item.full_name}` : ''}
+                            </p>
+                            <p className="text-[11px] text-graphite-muted">
+                              {item.email_verified ? 'Correo verificado' : 'Pendiente de verificar'} · Autorizado el{' '}
+                              {new Date(item.granted_at).toLocaleDateString('es-CO')}
+                            </p>
+                          </div>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            isLoading={revokeClientMutation.isPending}
+                            onClick={() => revokeClientMutation.mutate(item.user_id)}
+                            className="border-red-200 text-red-700 hover:bg-red-50"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                            Revocar acceso
+                          </Button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+
+              </Card>
+
             </div>
           )}
 
@@ -1017,17 +1155,40 @@ export function EventDirectorPage() {
                 . El PIN se almacena con hash SHA-256 en <code className="font-mono">event_security_settings</code>.
               </p>
 
+              <div className="mb-5 grid max-w-xl gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={pinMutation.isPending || !ev.require_guest_pin}
+                  onClick={() => pinMutation.mutate(null)}
+                  className={`rounded-2xl border p-4 text-left transition ${!ev.require_guest_pin ? 'border-emeraldDeep bg-emeraldDeep/5' : 'border-gray-200 hover:border-emeraldDeep/40'}`}
+                >
+                  <span className="block text-sm font-semibold text-emeraldDeep">Acceso libre</span>
+                  <span className="mt-1 block text-xs text-graphite-muted">Enlace o QR, sin PIN para visualizar.</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => document.getElementById('event-access-pin')?.focus()}
+                  className={`rounded-2xl border p-4 text-left transition ${ev.require_guest_pin ? 'border-emeraldDeep bg-emeraldDeep/5' : 'border-gray-200 hover:border-emeraldDeep/40'}`}
+                >
+                  <span className="block text-sm font-semibold text-emeraldDeep">Acceso privado</span>
+                  <span className="mt-1 block text-xs text-graphite-muted">Solicita el PIN que configures abajo.</span>
+                </button>
+              </div>
+
               <form onSubmit={handlePinSubmit} className="max-w-md space-y-4">
                 <Input
+                  id="event-access-pin"
                   label="Nuevo PIN del Evento (4 a 12 caracteres)"
                   value={pinInput}
                   onChange={(e) => setPinInput(e.target.value)}
                   placeholder="Ej. BODA2027"
+                  minLength={4}
+                  maxLength={12}
                 />
                 <div className="flex flex-wrap gap-2">
                   <Button type="submit" variant="primary" isLoading={pinMutation.isPending}>
                     <Lock className="h-3.5 w-3.5" />
-                    Activar / Cambiar PIN
+                    Activar acceso privado
                   </Button>
                   {ev.require_guest_pin && (
                     <Button

@@ -10,6 +10,16 @@ export function EventCover({
   config,
   signedUrls,
 }: EventCoverProps) {
+  const cleanLabel = (value: string) => value
+    .split(/\s*[·•|]\s*/)
+    .filter((part, index, parts) => index === 0 || part.trim().toLocaleLowerCase('es-CO') !== parts[index - 1].trim().toLocaleLowerCase('es-CO'))
+    .join(' · ')
+    .trim();
+  const displayTitle = cleanLabel(config.title);
+  const displayHonorees = cleanLabel(config.honorees).replace(
+    new RegExp(`^${displayTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[·•|:]\\s*`, 'i'),
+    '',
+  ).trim();
   const heroUrl = config.heroPhotoPath
     ? signedUrls[config.heroPhotoPath] ||
       (config.heroPhotoPath.startsWith('/') || config.heroPhotoPath.startsWith('http')
@@ -33,7 +43,7 @@ export function EventCover({
       {logoUrl ? (
         <img
           src={logoUrl}
-          alt={config.monogram || config.honorees}
+          alt={config.monogram || displayHonorees}
           className="mx-auto mb-4 h-14 w-auto object-contain"
         />
       ) : config.monogram ? (
@@ -52,7 +62,7 @@ export function EventCover({
         className="text-[10px] font-bold uppercase tracking-[0.3em]"
         style={{ color: 'var(--ev-accent)' }}
       >
-        {config.title}
+          {displayTitle}
       </p>
 
       <h1
@@ -62,7 +72,7 @@ export function EventCover({
           fontFamily: 'var(--ev-font-heading)',
         }}
       >
-        {config.honorees}
+        {displayHonorees || config.honorees}
       </h1>
 
       <TemplateOrnament templateId={config.templateId} />

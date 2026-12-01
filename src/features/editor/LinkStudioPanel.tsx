@@ -29,6 +29,7 @@ import type { EnabledModules } from '@/types/event.types';
 import type { InvitationConfig } from '@/types/template.types';
 
 interface LinkStudioPanelProps {
+  hideLegacyPlay?: boolean;
   eventId: string;
   userId: string;
   slug: string;
@@ -41,6 +42,7 @@ interface LinkStudioPanelProps {
 }
 
 export function LinkStudioPanel({
+  hideLegacyPlay,
   eventId,
   userId,
   slug,
@@ -131,7 +133,7 @@ export function LinkStudioPanel({
         config.honorees || config.title,
         config.eventType,
         {
-          playV2Enabled: Boolean(config.playV2?.enabled),
+          playV2Enabled: !hideLegacyPlay && Boolean(config.playV2?.enabled),
           socialEnabled: Boolean(config.social?.enabled),
         },
       ),
@@ -142,6 +144,7 @@ export function LinkStudioPanel({
       config.title,
       config.eventType,
       config.playV2?.enabled,
+      hideLegacyPlay,
       config.social?.enabled,
     ],
   );

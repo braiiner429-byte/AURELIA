@@ -6,6 +6,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowRight, Heart, Sparkles } from 'lucide-react';
+import { DEMO_EVENTS } from '@/features/demo/demoEventsData';
 import { listSocialFeed, type ResolvedSocialEvent } from '@/features/social/socialApi';
 import { createDefaultSocialConfig, type SocialPhotoItem } from '@/features/social/types';
 import type { IntegratedNavSection } from '@/features/templates/components/InvitationBottomNav';
@@ -47,12 +48,19 @@ export function IntegratedExperiencesHub({
     }
 
     const socialCfg = config.social ?? createDefaultSocialConfig({ enabled: true });
+    const isDemoCatalogSlug = Boolean(
+      slug && (DEMO_EVENTS as Record<string, unknown>)[slug],
+    );
     const ev: ResolvedSocialEvent = {
-      id: slug,
+      id: isDemoCatalogSlug ? `demo-${slug}` : slug,
       slug,
       title: config.title,
       eventDate: config.eventDate,
-      source: isLocalEvent ? 'local_isolated' : 'supabase_public',
+      source: isDemoCatalogSlug
+        ? 'demo_catalog'
+        : isLocalEvent || slug === 'valeria-alejandro'
+          ? 'local_isolated'
+          : 'supabase_public',
       enabledModules: {
         rsvp: true,
         tables: true,
@@ -92,9 +100,10 @@ export function IntegratedExperiencesHub({
   if (guestName) queryParts.push(`guest=${encodeURIComponent(guestName)}`);
   if (tableNum) queryParts.push(`table=${encodeURIComponent(`Mesa ${tableNum}`)}`);
 
-  const baseSocialHref = slug
-    ? `/social/${slug}${queryParts.length > 0 ? `?${queryParts.join('&')}` : ''}`
-    : '#';
+  const targetSocialSlug = slug || 'valeria-alejandro';
+  const baseSocialHref = `/social/${targetSocialSlug}${
+    queryParts.length > 0 ? `?${queryParts.join('&')}` : ''
+  }`;
 
   return (
     <section id="aurevia-integrated-experiences" className="mx-4 my-8">

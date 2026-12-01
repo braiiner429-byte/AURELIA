@@ -52,8 +52,9 @@ export async function uploadProcessedMemoryPhoto(params: {
   unframedFile?: File | null;
   onProgress?: (pct: number) => void;
   signal?: AbortSignal;
+  client?: ReturnType<typeof getSupabaseClient>;
 }): Promise<{ media_id: string; moderation_status: string }> {
-  const supabase = await ensureSession();
+  const supabase = params.client ?? await ensureSession();
   params.onProgress?.(10);
 
   if (params.signal?.aborted) {
@@ -162,12 +163,13 @@ export async function uploadProcessedMemoryPhoto(params: {
 export async function signMemoriesPaths(
   paths: string[],
   expiresInSeconds = 1800,
+  client?: ReturnType<typeof getSupabaseClient>,
 ): Promise<Map<string, string>> {
   const clean = Array.from(new Set(paths.filter(Boolean)));
   const map = new Map<string, string>();
   if (clean.length === 0) return map;
 
-  const supabase = getSupabaseClient();
+  const supabase = client ?? getSupabaseClient();
   const { data, error } = await supabase.storage
     .from(MEMORIES_BUCKET)
     .createSignedUrls(clean, expiresInSeconds);
@@ -183,12 +185,13 @@ export async function signMemoriesPaths(
 
 export async function listApprovedGalleryMedia(params: {
   slug: string;
+  client?: ReturnType<typeof getSupabaseClient>;
   tableId?: string | null;
   featuredOnly?: boolean;
   limit?: number;
   offset?: number;
 }): Promise<{ items: GalleryMediaItem[]; total: number; expired?: boolean }> {
-  const supabase = await ensureSession();
+  const supabase = params.client ?? await ensureSession();
   const { data, error } = await supabase.rpc('list_approved_gallery_media', {
     p_slug: params.slug,
     p_table_id: params.tableId ?? null,
@@ -205,7 +208,7 @@ export async function listApprovedGalleryMedia(params: {
   };
 
   const thumbPaths = payload.items.map((i) => i.thumb_path);
-  const signedMap = await signMemoriesPaths(thumbPaths, 1800);
+  const signedMap = await signMemoriesPaths(thumbPaths, 1800, supabase);
 
   return {
     total: payload.total,
@@ -229,8 +232,8 @@ export async function getSignedOriginalUrl(originalPath: string): Promise<string
   return data.signedUrl;
 }
 
-export async function listApprovedGuestMessages(eventId: string): Promise<GuestMessageRecord[]> {
-  const supabase = await ensureSession();
+export async function listApprovedGuestMessages(eventId: string, client?: ReturnType<typeof getSupabaseClient>): Promise<GuestMessageRecord[]> {
+  const supabase = client ?? await ensureSession();
   const { data, error } = await supabase
     .from('messages')
     .select('*')

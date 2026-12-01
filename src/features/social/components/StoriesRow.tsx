@@ -170,6 +170,9 @@ export function StoriesRow({
                       src={group.latestPhoto.thumbUrl}
                       alt={group.participantName}
                       loading="lazy"
+                      onError={(e) => {
+                        e.currentTarget.src = '/images/editorial/hero-celebration.jpg';
+                      }}
                       className="h-full w-full rounded-full object-cover"
                     />
                   ) : (

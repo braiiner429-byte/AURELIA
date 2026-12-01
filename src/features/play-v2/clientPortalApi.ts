@@ -1,0 +1,279 @@
+/**
+ * API segura de servidor para «Mi celebración», gestión de acceso del cliente desde Studio
+ * y bloqueo competitivo persistente de Aurevia Play V2 en Supabase.
+ */
+import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
+import type { EnabledModules } from '@/types/event.types';
+import { createDefaultInvitationConfig, invitationConfigSchema, type InvitationConfig } from '@/types/template.types';
+import type { PlayV2Config } from './types';
+
+export type ServerPlaySessionStatus = 'idle' | 'running' | 'paused' | 'closed';
+
+export interface EventClientAccessItem {
+  user_id: string;
+  email: string;
+  full_name: string;
+  email_verified: boolean;
+  granted_at: string;
+}
+
+export interface ClientPortalGuestRow {
+  guest_id: string;
+  full_name: string;
+  group_name: string;
+  group_quota: number;
+  attendance_status: 'confirmed' | 'pending' | 'declined';
+  group_status: 'confirmed' | 'partial' | 'pending' | 'declined';
+  is_minor: boolean;
+  updated_at: string;
+}
+
+export interface ClientPortalRsvpStats {
+  total_guests: number;
+  confirmed_guests: number;
+  pending_guests: number;
+  declined_guests: number;
+  partial_guests: number;
+  total_groups: number;
+  partial_groups: number;
+}
+
+export interface ClientCelebrationPortalPayload {
+  event: {
+    id: string;
+    slug: string;
+    title: string;
+    subtitle: string;
+    status: 'draft' | 'published' | 'live' | 'archived';
+    event_date: string | null;
+    venue_name: string;
+    enabled_modules: EnabledModules;
+    rsvp_enabled: boolean;
+    play_enabled: boolean;
+    play_session_status: ServerPlaySessionStatus;
+    play_editing_locked: boolean;
+    lock_reason: string | null;
+    updated_at: string;
+  };
+  config: InvitationConfig;
+  rsvp_guests: ClientPortalGuestRow[];
+  rsvp_stats: ClientPortalRsvpStats | null;
+}
+
+export async function listEventClientAccess(eventId: string): Promise<EventClientAccessItem[]> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('list_event_client_access', {
+    p_event_id: eventId,
+  });
+  if (error) throw new Error(error.message);
+  return Array.isArray(data) ? (data as EventClientAccessItem[]) : [];
+}
+
+export async function grantEventClientAccess(
+  eventId: string,
+  email: string,
+): Promise<{ user_id: string; email: string; granted_at: string }> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('grant_event_client_access', {
+    p_event_id: eventId,
+    p_email: email.trim(),
+  });
+  if (error) throw new Error(error.message);
+  return data as { user_id: string; email: string; granted_at: string };
+}
+
+export async function revokeEventClientAccess(eventId: string, userId: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.rpc('revoke_event_client_access', {
+    p_event_id: eventId,
+    p_user_id: userId,
+  });
+  if (error) throw new Error(error.message);
+}
+
+export async function getClientCelebrationPortal(
+  slug: string,
+): Promise<ClientCelebrationPortalPayload> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('get_client_celebration_portal', {
+    p_slug: slug.trim().toLowerCase(),
+  });
+  if (error) throw Object.assign(new Error(error.message), { code: error.code });
+  if (!data || typeof data !== 'object') {
+    throw new Error('Celebración no disponible.');
+  }
+
+  const raw = data as {
+    event: ClientCelebrationPortalPayload['event'];
+    config: Record<string, unknown>;
+    rsvp_guests: ClientPortalGuestRow[];
+    rsvp_stats: ClientPortalRsvpStats | null;
+  };
+
+  // The authorized RPC deliberately returns a partial invitation projection.
+  // Build a valid base using the same factory as Studio, not parse({}).
+  if (!raw.event || typeof raw.event.id !== 'string' ||
+      raw.event.slug !== slug.trim().toLowerCase() ||
+      !raw.config || typeof raw.config !== 'object' || Array.isArray(raw.config)) {
+    throw new Error('La respuesta del portal no tiene el formato esperado.');
+  }
+
+  const template = invitationConfigSchema.shape.templateId.safeParse(raw.config.templateId);
+  if (!template.success) throw new Error('La plantilla de la celebración no es compatible.');
+
+  const base = createDefaultInvitationConfig(template.data, {
+    schedule: [],
+    galleryPhotos: [],
+  });
+  const projected = { ...raw.config };
+  // Optional Zod fields accept undefined, not SQL JSON null.
+  for (const key of ['stylePresetId', 'templateCategory']) {
+    if (projected[key] === null) delete projected[key];
+  }
+  if (raw.event.play_enabled === false) {
+    delete projected.playV2;
+  } else if (raw.event.play_enabled !== true || !projected.playV2) {
+    throw new Error('No se pudo verificar la configuración de Aurevia Play.');
+  }
+  const parsedConfig = invitationConfigSchema.safeParse({
+    ...base,
+    ...projected,
+    theme: { ...base.theme, ...(raw.config.theme as object | undefined) },
+    location: { ...base.location, venueName: raw.event.venue_name ?? '' },
+  });
+  if (!parsedConfig.success) {
+    throw new Error('La configuración de la celebración no es compatible con el portal.');
+  }
+  const resolvedCfg: InvitationConfig = parsedConfig.data;
+
+  return {
+    event: raw.event,
+    config: resolvedCfg,
+    rsvp_guests: Array.isArray(raw.rsvp_guests) ? raw.rsvp_guests : [],
+    rsvp_stats: raw.rsvp_stats ?? null,
+  };
+}
+
+export async function saveClientCelebrationPlayDraft(params: {
+  slug: string;
+  expectedUpdatedAt: string | null;
+  playConfig: PlayV2Config;
+  summary?: string;
+}): Promise<{ updated_at: string; preparation_status: string }> {
+  const supabase = getSupabaseClient();
+
+  // Enviar únicamente los campos autorizados para el cliente (el servidor vuelve a filtrar y validar)
+  const payload = {
+    questions: params.playConfig.trivia.questions.map((q) => ({
+      id: q.id,
+      prompt: q.prompt,
+      options: q.options,
+      correctIndex: q.correctIndex,
+      correctConfirmed: Boolean(q.correctConfirmed),
+    })),
+    dilemmas: params.playConfig.dilemma.items.map((d) => ({
+      id: d.id,
+      prompt: d.prompt,
+      optionALabel: d.optionALabel,
+      optionBLabel: d.optionBLabel,
+      officialIndex: d.officialIndex,
+      officialConfirmed: Boolean(d.officialConfirmed),
+      explanation: d.explanation ?? '',
+    })),
+    missions: params.playConfig.fourMoments.missions.map((m) => ({
+      key: m.key,
+      title: m.title,
+      description: m.description,
+      guestInstructions: m.guestInstructions ?? '',
+    })),
+    secretMessage: {
+      phrase: params.playConfig.secretMessage.phrase,
+      signature: params.playConfig.secretMessage.signature,
+    },
+  };
+
+  const { data, error } = await supabase.rpc('save_client_celebration_play_draft', {
+    p_slug: params.slug.trim().toLowerCase(),
+    p_expected_updated_at: params.expectedUpdatedAt,
+    p_payload: payload,
+    p_summary: params.summary ?? 'Personalización guardada desde Mi celebración',
+  });
+  if (error) throw new Error(error.message);
+  return data as { updated_at: string; preparation_status: string };
+}
+
+export async function getServerPlaySessionStatus(
+  slug: string,
+): Promise<ServerPlaySessionStatus | null> {
+  if (!isSupabaseConfigured) return null;
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('get_play_v2_session_status', {
+    p_slug: slug.trim().toLowerCase(),
+  });
+  if (error || !data) return null;
+  return (data as { session_status: ServerPlaySessionStatus }).session_status;
+}
+
+export async function setServerPlaySessionStatus(params: {
+  slug: string;
+  nextStatus: ServerPlaySessionStatus;
+  djToken?: string | null;
+}): Promise<ServerPlaySessionStatus> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('set_play_v2_session_status', {
+    p_slug: params.slug.trim().toLowerCase(),
+    p_next_status: params.nextStatus,
+    p_dj_token: params.djToken ?? null,
+  });
+  if (error) throw new Error(error.message);
+  return (data as { session_status: ServerPlaySessionStatus }).session_status;
+}
+
+export async function getAuthorizedPlayOperatorConfig(params: {
+  slug: string;
+  role: 'dj' | 'tv';
+  token?: string | null;
+}): Promise<{
+  event_id: string;
+  slug: string;
+  title: string;
+  event_type: string;
+  status: string;
+  event_date: string | null;
+  enabled_modules: EnabledModules;
+  config: InvitationConfig;
+  session_status: ServerPlaySessionStatus;
+  updated_at: string;
+}> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('get_authorized_play_operator_config', {
+    p_slug: params.slug.trim().toLowerCase(),
+    p_role: params.role,
+    p_token: params.token ?? null,
+  });
+  if (error || !data) {
+    throw new Error(error?.message ?? 'No autorizado para acceder a la consola del evento.');
+  }
+  const raw = data as {
+    event_id: string;
+    slug: string;
+    title: string;
+    event_type: string;
+    status: string;
+    event_date: string | null;
+    enabled_modules: EnabledModules;
+    config: Record<string, unknown>;
+    session_status: ServerPlaySessionStatus;
+    updated_at: string;
+  };
+  const parsed = invitationConfigSchema.safeParse(raw.config);
+  return {
+    ...raw,
+    config: parsed.success
+      ? parsed.data
+      : ({
+          ...invitationConfigSchema.parse({}),
+          ...(raw.config as Partial<InvitationConfig>),
+        } as InvitationConfig),
+  };
+}

@@ -1,232 +1,539 @@
 /**
- * ClientCelebrationPortalPage — Portal Privado del Cliente «Mi celebración» (Fase 7 — Secciones 20 y 21)
- * Ruta: /mi-celebracion/:eventSlug?k=<clientToken>
- * - Estética editorial cálida Quiet Luxury (nunca apariencia de oficina ni back-office global).
- * - Valida estrictamente que el token pertenezca a ESTE evento (aislamiento contra accesos cruzados).
- * - Muestra únicamente los módulos contratados en el evento.
- * - Reutiliza exactamente el mismo editor compartido `<PlayV2StudioPanel mode="client" />` con permisos limitados.
+ * ClientCelebrationPortalPage — Portal Privado «Mi celebración»
+ * Ruta oficial: /mi-celebracion/:eventSlug
+ * - Eventos reales: autenticación obligatoria con Supabase Auth (correo confirmado + asignación
+ *   verificada en `event_client_access`), cero credenciales en URL/localStorage.
+ * - Estructura simplificada en 3 secciones: Resumen · Mis invitados (RSVP real) · Mis juegos.
+ * - Usa el editor sencillo de Aurevia Play guardando exclusivamente campos autorizados
+ *   mediante `save_client_celebration_play_draft` con bloqueo transaccional y control de conflictos.
+ * - Conserva intacta únicamente la demostración aislada `valeria-alejandro`.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type FormEvent } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import QRCode from 'qrcode';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
-  Camera,
+  AlertCircle,
+  Calendar,
   Check,
+  CheckCircle2,
+  Clock,
   Copy,
   Download,
   ExternalLink,
   Gamepad2,
-  HeartHandshake,
+  LayoutDashboard,
   Lock,
-  MailOpen,
-  QrCode,
-  Radio,
+  LogOut,
+  Mail,
+  MapPin,
+  RefreshCw,
+  Search,
   Sparkles,
-  Tv,
+  User as UserIcon,
   Users,
+  XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/features/auth/AuthContext';
-import { buildEventPlayAccessLinks } from '@/lib/publicLinks';
+import { isSupabaseConfigured } from '@/lib/supabase';
 import { usePageSeo } from '@/lib/seo';
 import type { InvitationConfig } from '@/types/template.types';
-import { PlayV2StudioPanel } from '../components/PlayV2StudioPanel';
+import {
+  getClientCelebrationPortal,
+  saveClientCelebrationPlayDraft,
+  type ClientPortalGuestRow,
+} from '../clientPortalApi';
+import { PlayAutoClientEditor } from '../components/PlayAutoClientEditor';
+import { getPlaySettings, PlayContentEditor } from '@/features/play-individual/PlayOperations';
 import { SignatureMonogramCrest } from '../components/SignaturePrimitives';
 import {
   saveLocalManagedEvent,
   useLocalEventBySlugOrId,
 } from '../localEventStore';
-import {
-  PREPARATION_STATUS_LABELS,
-  validatePlayV2Configuration,
-} from '../playV2Validator';
 import { resolvePlayV2Theme } from '../themeAdapter';
 import { createDefaultPlayV2Config } from '../types';
-import { usePlayV2LocalSession } from '../usePlayV2LocalSession';
 
-type ClientModuleTab =
-  | 'mis_juegos'
-  | 'mi_invitacion'
-  | 'mis_invitados'
-  | 'mis_recuerdos'
-  | 'control_fiesta'
-  | 'pantalla_gigante'
-  | 'mis_qr';
+type ClientPortalTab = 'resumen' | 'mis_invitados' | 'mis_juegos';
+type RsvpFilter = 'all' | 'confirmed' | 'pending' | 'partial' | 'declined';
+
+function escapeCsvCell(value: string | number): string {
+  const str = String(value ?? '').replace(/"/g, '""');
+  return `"${str}"`;
+}
 
 export function ClientCelebrationPortalPage() {
   usePageSeo({ title: 'Mi celebración · Portal Privado Aurevia', noindex: true });
-  const { eventSlug } = useParams<{ eventSlug: string }>();
+  const { eventSlug = '' } = useParams<{ eventSlug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
-  const { isAdminAuthorized } = useAuth();
+  const queryClient = useQueryClient();
 
-  const localEvent = useLocalEventBySlugOrId(eventSlug);
-  const tokenFromUrl = searchParams.get('k') ?? '';
-  const [manualKeyInput, setManualKeyInput] = useState('');
-  const [activeModule, setActiveModule] = useState<ClientModuleTab>('mis_juegos');
+  const {
+    user,
+    isLoading: authLoading,
+    isAdminAuthorized,
+    isVerifiedClientUser,
+    signInWithEmail,
+    signUpClientAccount,
+    signOut,
+  } = useAuth();
+
+  const cleanSlug = eventSlug.trim().toLowerCase();
+  const isIsolatedDemoSlug = cleanSlug === 'valeria-alejandro';
+
+  const [activeTab, setActiveTab] = useState<ClientPortalTab>('resumen');
   const [draftConfig, setDraftConfig] = useState<InvitationConfig | null>(null);
+  const [expectedUpdatedAt, setExpectedUpdatedAt] = useState<string | null>(null);
   const [isDirty, setIsDirty] = useState(false);
-  const [playQrUrl, setPlayQrUrl] = useState('');
-  const [invQrUrl, setInvQrUrl] = useState('');
-  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [isSavingGames, setIsSavingGames] = useState(false);
+  const [conflictBanner, setConflictBanner] = useState<string | null>(null);
+  const [copiedInvite, setCopiedInvite] = useState(false);
+
+  // Búsqueda y filtros de RSVP real
+  const [rsvpSearch, setRsvpSearch] = useState('');
+  const [rsvpFilter, setRsvpFilter] = useState<RsvpFilter>('all');
+
+  // Estado de inicio de sesión / creación de cuenta de cliente en el portal
+  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  const [authName, setAuthName] = useState('');
+  const [authEmail, setAuthEmail] = useState('');
+  const [authPassword, setAuthPassword] = useState('');
+  const [authError, setAuthError] = useState<string | null>(null);
+  const [authInfo, setAuthInfo] = useState<string | null>(null);
+  const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * A. MODO DEMOSTRACIÓN LOCAL AISLADA (EXCLUSIVO PARA `valeria-alejandro`)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  const demoLocalEvent = useLocalEventBySlugOrId(isIsolatedDemoSlug ? cleanSlug : undefined);
+  const demoTokenFromUrl = searchParams.get('k') ?? '';
+  const [demoKeyInput, setDemoKeyInput] = useState('');
 
   useEffect(() => {
-    if (localEvent) {
-      setDraftConfig(localEvent.config);
+    if (isIsolatedDemoSlug && demoLocalEvent) {
+      setDraftConfig(demoLocalEvent.config);
       setIsDirty(false);
     }
-  }, [localEvent?.id, localEvent?.updatedAtIso]);
+  }, [demoLocalEvent?.id, demoLocalEvent?.updatedAtIso, isIsolatedDemoSlug]);
 
-  const effectiveConfig = draftConfig ?? localEvent?.config ?? null;
-  const playConfig = useMemo(
-    () =>
-      effectiveConfig?.playV2 ??
-      createDefaultPlayV2Config(
-        effectiveConfig?.honorees || 'Anfitriones',
-        effectiveConfig?.title || 'Mi celebración',
-        { enabled: false },
-      ),
-    [effectiveConfig?.honorees, effectiveConfig?.playV2, effectiveConfig?.title],
+  /* ───────────────────────────────────────────────────────────────────────────
+   * B. MODO OFICIAL EN SERVIDOR (SUPABASE AUTH + EVENT_CLIENT_ACCESS)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  const canQueryRemotePortal = Boolean(
+    !isIsolatedDemoSlug &&
+      isSupabaseConfigured &&
+      cleanSlug.length >= 2 &&
+      !authLoading &&
+      user &&
+      !user.is_anonymous &&
+      (isAdminAuthorized || isVerifiedClientUser),
   );
 
-  const isPlayContracted = Boolean(
-    playConfig.enabled && localEvent?.enabledModules.games !== false,
-  );
-  const isSocialContracted = Boolean(
-    effectiveConfig?.social?.enabled && localEvent?.enabledModules.gallery !== false,
-  );
-
-  useEffect(() => {
-    if (!localEvent) return;
-    if (!isPlayContracted && (activeModule === 'mis_juegos' || activeModule === 'control_fiesta')) {
-      setActiveModule(playConfig.standaloneMode ? 'mis_qr' : 'mi_invitacion');
-    }
-  }, [activeModule, isPlayContracted, localEvent, playConfig.standaloneMode]);
-
-  const liveSession = usePlayV2LocalSession({
-    slug: localEvent?.slug || eventSlug || 'evento',
-    eventTitle: effectiveConfig?.title || 'Mi celebración',
-    honorees: effectiveConfig?.honorees || 'Anfitriones',
-    eventDateLabel: 'Celebración Aurevia',
-    config: playConfig,
-    pausedPolling: !isPlayContracted,
+  const portalQuery = useQuery({
+    queryKey: ['client-celebration-portal', user?.id ?? 'anon', cleanSlug],
+    queryFn: () => getClientCelebrationPortal(cleanSlug),
+    enabled: canQueryRemotePortal,
+    retry: false,
+    staleTime: 15_000,
   });
 
-  const origin =
-    typeof window !== 'undefined' ? window.location.origin : 'http://localhost:5173';
-  const safeSlug = localEvent?.slug || eventSlug || '';
-  const accessLinks = useMemo(
-    () =>
-      buildEventPlayAccessLinks({
-        slug: safeSlug,
-        origin,
-        isLocalEvent: true,
-        standaloneMode: playConfig.standaloneMode,
-        playEnabled: isPlayContracted,
-        tokens: {
-          clientToken: playConfig.accessControl?.clientToken,
-          djToken: playConfig.accessControl?.djToken,
-          tvToken: playConfig.accessControl?.tvToken,
-        },
-      }),
-    [
-      isPlayContracted,
-      origin,
-      playConfig.accessControl?.clientToken,
-      playConfig.accessControl?.djToken,
-      playConfig.accessControl?.tvToken,
-      playConfig.standaloneMode,
-      safeSlug,
-    ],
-  );
-
-  const publicPlayUrl = accessLinks.publicPlayUrl ?? '';
-  const publicInvUrl = accessLinks.publicInvitationUrl ?? '';
-  const djUrl = accessLinks.djControlUrl ?? '';
-  const tvUrl = accessLinks.tvBroadcastUrl ?? '';
-
   useEffect(() => {
-    if (!safeSlug) return;
-    if (isPlayContracted && publicPlayUrl) {
-      void QRCode.toDataURL(publicPlayUrl, {
-        width: 560,
-        margin: 2,
-        color: { dark: '#193B32', light: '#FAF8F3' },
-      }).then(setPlayQrUrl);
-    } else {
-      setPlayQrUrl('');
+    if (isIsolatedDemoSlug) return;
+    if (!portalQuery.data) {
+      setDraftConfig(null);
+      setExpectedUpdatedAt(null);
+      setIsDirty(false);
+      return;
     }
-    if (!playConfig.standaloneMode && publicInvUrl) {
-      void QRCode.toDataURL(publicInvUrl, {
-        width: 560,
-        margin: 2,
-        color: { dark: '#193B32', light: '#FAF8F3' },
-      }).then(setInvQrUrl);
-    } else {
-      setInvQrUrl('');
-    }
-  }, [isPlayContracted, playConfig.standaloneMode, publicInvUrl, publicPlayUrl, safeSlug]);
+    setDraftConfig(portalQuery.data.config);
+    setExpectedUpdatedAt(portalQuery.data.event.updated_at);
+    setIsDirty(false);
+    setConflictBanner(null);
+  }, [isIsolatedDemoSlug, portalQuery.data]);
 
-  if (!localEvent || !effectiveConfig) {
+  // Limpiar borrador local al cerrar o cambiar de usuario
+  useEffect(() => {
+    if (!isIsolatedDemoSlug && !user) {
+      setDraftConfig(null);
+      setExpectedUpdatedAt(null);
+      setIsDirty(false);
+    }
+  }, [isIsolatedDemoSlug, user]);
+
+  async function handleClientAuthSubmit(e: FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthInfo(null);
+
+    if (!isSupabaseConfigured) {
+      setAuthError('Falta configurar la conexión a Supabase.');
+      return;
+    }
+
+    setAuthSubmitting(true);
+    try {
+      if (authMode === 'login') {
+        await signInWithEmail(authEmail.trim(), authPassword);
+      } else {
+        if (authName.trim().length < 2) {
+          throw new Error('Ingresa tu nombre completo.');
+        }
+        const redirectUrl =
+          typeof window !== 'undefined'
+            ? `${window.location.origin}/mi-celebracion/${cleanSlug}`
+            : undefined;
+        const { needsEmailConfirm } = await signUpClientAccount(
+          authEmail.trim(),
+          authPassword,
+          authName.trim(),
+          redirectUrl,
+        );
+        if (needsEmailConfirm) {
+          setAuthInfo(
+            'Cuenta creada correctamente. Abre el correo de confirmación que acabamos de enviarte y avísale a tu asesor de Aurevia para vincular tu evento.',
+          );
+          setAuthMode('login');
+        }
+      }
+    } catch (err) {
+      setAuthError(
+        err instanceof Error ? err.message : 'No fue posible iniciar sesión.',
+      );
+    } finally {
+      setAuthSubmitting(false);
+    }
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+   * RENDERIZADO DE DEMOSTRACIÓN LOCAL AISLADA (`valeria-alejandro`)
+   * ═══════════════════════════════════════════════════════════════════════════ */
+  if (isIsolatedDemoSlug && demoLocalEvent) {
+    const demoCfg = draftConfig ?? demoLocalEvent.config;
+    const demoPlay =
+      demoCfg.playV2 ??
+      createDefaultPlayV2Config(demoCfg.honorees || 'Valeria & Alejandro', demoCfg.title, {
+        enabled: true,
+      });
+    const expectedDemoToken = demoPlay.accessControl?.clientToken;
+    const demoAuthorized = demoTokenFromUrl
+      ? Boolean(expectedDemoToken && demoTokenFromUrl === expectedDemoToken)
+      : isAdminAuthorized;
+
+    if (!demoAuthorized) {
+      return (
+        <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3] px-6 py-12">
+          <div className="w-full max-w-md rounded-[32px] border border-[#B99A61]/40 bg-white p-8 text-center shadow-lg">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#193B32]/10 text-[#193B32]">
+              <Lock className="h-5 w-5" />
+            </div>
+            <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
+              Demostración Local Aislada · Mi celebración
+            </p>
+            <h1 className="mt-2 font-serif text-3xl font-semibold text-[#193B32]">
+              Valeria & Alejandro
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed text-[#202320]/75">
+              Entorno local de demostración. Ingresa la clave de demostración (
+              <code className="font-mono">cl_valeria_alejandro_2027</code>).
+            </p>
+            <div className="mt-6 space-y-3 text-left">
+              <input
+                type="password"
+                value={demoKeyInput}
+                onChange={(e) => setDemoKeyInput(e.target.value)}
+                placeholder="cl_valeria_alejandro_2027"
+                className="w-full rounded-2xl border border-[#B99A61]/45 bg-[#FAF8F3] px-4 py-3 text-sm outline-none focus:border-[#193B32]"
+              />
+              <Button
+                type="button"
+                variant="primary"
+                className="w-full"
+                onClick={() => {
+                  if (demoKeyInput.trim()) setSearchParams({ k: demoKeyInput.trim() });
+                }}
+              >
+                Abrir demostración local
+              </Button>
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    const demoTheme = resolvePlayV2Theme(demoCfg, demoPlay);
+    const demoGuests: ClientPortalGuestRow[] = [
+      {
+        guest_id: 'dg-1',
+        full_name: 'Camila Mendoza',
+        group_name: 'Familia Mendoza',
+        group_quota: 2,
+        attendance_status: 'confirmed',
+        group_status: 'confirmed',
+        is_minor: false,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        guest_id: 'dg-2',
+        full_name: 'Andrés Vallejo',
+        group_name: 'Familia Mendoza',
+        group_quota: 2,
+        attendance_status: 'confirmed',
+        group_status: 'confirmed',
+        is_minor: false,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        guest_id: 'dg-3',
+        full_name: 'Mariana López',
+        group_name: 'Familia López',
+        group_quota: 2,
+        attendance_status: 'confirmed',
+        group_status: 'partial',
+        is_minor: false,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        guest_id: 'dg-4',
+        full_name: 'Santiago López',
+        group_name: 'Familia López',
+        group_quota: 2,
+        attendance_status: 'declined',
+        group_status: 'partial',
+        is_minor: false,
+        updated_at: new Date().toISOString(),
+      },
+      {
+        guest_id: 'dg-5',
+        full_name: 'Sofía Pardo',
+        group_name: 'Invitación Sofía Pardo',
+        group_quota: 1,
+        attendance_status: 'pending',
+        group_status: 'pending',
+        is_minor: false,
+        updated_at: new Date().toISOString(),
+      },
+    ];
+
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3] px-6">
-        <div className="max-w-md rounded-[30px] border border-[#B99A61]/40 bg-white p-8 text-center shadow-sm">
-          <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
-            Mi celebración · Aurevia
-          </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold text-[#193B32]">
-            Celebración no encontrada
-          </h1>
-          <p className="mt-2 text-xs leading-relaxed text-[#202320]/70">
-            Verifica que el enlace privado enviado por tu asesor de Aurevia esté completo.
-          </p>
+      <PortalContentShell
+        isDemoSandbox={true}
+        slug={demoLocalEvent.slug}
+        title={demoCfg.honorees || demoLocalEvent.title}
+        subtitle={demoCfg.title || 'Demostración Local'}
+        eventDate={demoCfg.eventDate || null}
+        venueName={demoCfg.location.venueName || 'Hacienda Santa Bárbara'}
+        eventStatus="published"
+        rsvpEnabled={true}
+        playEnabled={Boolean(demoPlay.enabled)}
+        playEditingLocked={demoPlay.accessControl?.clientEditingAllowed === false}
+        lockReason={
+          demoPlay.accessControl?.clientEditingAllowed === false
+            ? 'Edición bloqueada en configuración de demostración.'
+            : null
+        }
+        config={demoCfg}
+        onConfigChange={(next) => {
+          setDraftConfig(next);
+          setIsDirty(true);
+        }}
+        isDirty={isDirty}
+        isSavingGames={false}
+        onSaveGames={(nextCfg) => {
+          const saved = saveLocalManagedEvent({
+            ...demoLocalEvent,
+            config: nextCfg ?? demoCfg,
+          });
+          setDraftConfig(saved.config);
+          setIsDirty(false);
+        }}
+        guests={demoGuests}
+        stats={{
+          total_guests: 5,
+          confirmed_guests: 3,
+          pending_guests: 1,
+          declined_guests: 1,
+          partial_guests: 2,
+          total_groups: 3,
+          partial_groups: 1,
+        }}
+        activeTab={activeTab}
+        setActiveTab={setActiveTab}
+        rsvpSearch={rsvpSearch}
+        setRsvpSearch={setRsvpSearch}
+        rsvpFilter={rsvpFilter}
+        setRsvpFilter={setRsvpFilter}
+        copiedInvite={copiedInvite}
+        setCopiedInvite={setCopiedInvite}
+        theme={demoTheme}
+        userEmail={user?.email ?? 'Demostración local'}
+        onSignOut={user ? () => void signOut() : undefined}
+        conflictBanner={null}
+        onReloadRemote={undefined}
+      />
+    );
+  }
+
+  /* ═══════════════════════════════════════════════════════════════════════════
+   * PANTALLAS DE AUTENTICACIÓN Y VERIFICACIÓN ESTRICTA PARA EVENTOS REALES
+   * ═══════════════════════════════════════════════════════════════════════════ */
+  if (authLoading) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF8F3] px-6 text-center">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#B99A61] border-t-[#193B32]" />
+        <p className="mt-4 text-xs font-semibold uppercase tracking-[0.24em] text-[#193B32]">
+          Verificando acceso seguro…
+        </p>
+      </div>
+    );
+  }
+
+  // 1. Sin sesión autenticada (o sesión anónima de invitado): pedir inicio de sesión o registro de cuenta de cliente
+  if (!user || user.is_anonymous) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3] px-4 py-12">
+        <div className="w-full max-w-md rounded-[32px] border border-[#B99A61]/45 bg-white p-7 shadow-lg sm:p-9">
+          <div className="text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#193B32] text-[#B99A61]">
+              <Sparkles className="h-5 w-5" />
+            </div>
+            <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
+              Mi celebración · Aurevia
+            </p>
+            <h1 className="mt-1.5 font-serif text-3xl font-semibold text-[#193B32]">
+              Portal privado de anfitriones
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed text-[#202320]/75">
+              Ingresa con tu correo autorizado para consultar tus confirmaciones de asistencia y personalizar tus juegos.
+            </p>
+          </div>
+
+          <div className="mt-6 grid grid-cols-2 rounded-2xl bg-[#FAF8F3] p-1 border border-[#EDE5D8]">
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('login');
+                setAuthError(null);
+              }}
+              className={`rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition ${
+                authMode === 'login'
+                  ? 'bg-[#193B32] text-[#FAF8F3] shadow-sm'
+                  : 'text-[#585E58] hover:text-[#193B32]'
+              }`}
+            >
+              Iniciar sesión
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setAuthMode('signup');
+                setAuthError(null);
+              }}
+              className={`rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition ${
+                authMode === 'signup'
+                  ? 'bg-[#193B32] text-[#FAF8F3] shadow-sm'
+                  : 'text-[#585E58] hover:text-[#193B32]'
+              }`}
+            >
+              Activar mi correo
+            </button>
+          </div>
+
+          <form onSubmit={handleClientAuthSubmit} className="mt-5 space-y-4">
+            {authMode === 'signup' && (
+              <div className="relative">
+                <Input
+                  label="Tu nombre completo"
+                  type="text"
+                  required
+                  value={authName}
+                  onChange={(e) => setAuthName(e.target.value)}
+                  placeholder="Ej. Valeria Restrepo"
+                />
+                <UserIcon className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-graphite-light" />
+              </div>
+            )}
+
+            <div className="relative">
+              <Input
+                label="Correo electrónico"
+                type="email"
+                required
+                autoComplete="email"
+                value={authEmail}
+                onChange={(e) => setAuthEmail(e.target.value)}
+                placeholder="tu-correo@ejemplo.com"
+              />
+              <Mail className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-graphite-light" />
+            </div>
+
+            <div className="relative">
+              <Input
+                label="Contraseña"
+                type="password"
+                required
+                minLength={6}
+                autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                value={authPassword}
+                onChange={(e) => setAuthPassword(e.target.value)}
+                placeholder="••••••••"
+              />
+              <Lock className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-graphite-light" />
+            </div>
+
+            {authError && (
+              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+                {authError}
+              </div>
+            )}
+
+            {authInfo && (
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
+                {authInfo}
+              </div>
+            )}
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="w-full"
+              isLoading={authSubmitting}
+            >
+              {authMode === 'login' ? 'Entrar a Mi celebración' : 'Crear cuenta y verificar correo'}
+            </Button>
+          </form>
         </div>
       </div>
     );
   }
 
-  // Validación estricta de permiso de ESTE evento (Secciones 27 y 28: sin accesos cruzados ni sesiones anónimas)
-  const expectedToken = playConfig.accessControl?.clientToken;
-  const isAuthorized = tokenFromUrl
-    ? Boolean(expectedToken && tokenFromUrl === expectedToken)
-    : isAdminAuthorized;
-
-  if (!isAuthorized) {
+  // 2. Cuenta creada pero correo aún sin confirmar
+  if (!isAdminAuthorized && !isVerifiedClientUser) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3] px-6 py-12">
-        <div className="w-full max-w-md rounded-[32px] border border-[#B99A61]/40 bg-white p-8 text-center shadow-lg">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#193B32]/10 text-[#193B32]">
-            <Lock className="h-5 w-5" />
-          </div>
-          <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
-            Mi celebración · Acceso Privado
-          </p>
-          <h1 className="mt-2 font-serif text-3xl font-semibold text-[#193B32]">
-            Espacio exclusivo para anfitriones
+        <div className="w-full max-w-md rounded-[32px] border border-[#B99A61]/45 bg-white p-8 text-center shadow-lg">
+          <Mail className="mx-auto h-8 w-8 text-[#B99A61]" />
+          <h1 className="mt-3 font-serif text-3xl font-semibold text-[#193B32]">
+            Confirma tu correo electrónico
           </h1>
           <p className="mt-2 text-xs leading-relaxed text-[#202320]/75">
-            Ingresa tu clave privada de anfitrión para consultar y personalizar únicamente los
-            detalles autorizados de tu evento.
+            La cuenta <strong>{user.email}</strong> aún tiene pendiente la verificación de correo.
+            Abre el enlace enviado a tu bandeja de entrada y recarga esta página.
           </p>
-
-          <div className="mt-6 space-y-3 text-left">
-            <input
-              type="password"
-              value={manualKeyInput}
-              onChange={(e) => setManualKeyInput(e.target.value)}
-              placeholder="Clave privada del evento (ej. cl_...)"
-              className="w-full rounded-2xl border border-[#B99A61]/45 bg-[#FAF8F3] px-4 py-3 text-sm outline-none focus:border-[#193B32]"
-            />
+          <div className="mt-6 flex flex-col gap-2">
             <Button
               type="button"
               variant="primary"
-              className="w-full"
-              onClick={() => {
-                if (manualKeyInput.trim()) {
-                  setSearchParams({ k: manualKeyInput.trim() });
-                }
-              }}
+              onClick={() => window.location.reload()}
             >
-              Ingresar a Mi celebración
+              Ya confirmé mi correo
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => void signOut()}
+            >
+              Cerrar sesión
             </Button>
           </div>
         </div>
@@ -234,168 +541,366 @@ export function ClientCelebrationPortalPage() {
     );
   }
 
-  const theme = resolvePlayV2Theme(effectiveConfig, playConfig);
-  const validation = validatePlayV2Configuration(playConfig, liveSession.state, localEvent.slug);
-  const statusMeta = PREPARATION_STATUS_LABELS[validation.effectiveStatus];
-  const mods = localEvent.enabledModules;
-  const standalone = playConfig.standaloneMode;
+  // 3. Verificando membresía en servidor
+  if (portalQuery.isLoading || (!portalQuery.isError && portalQuery.data && !draftConfig)) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF8F3] px-6 text-center">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#B99A61] border-t-[#193B32]" />
+        <p className="mt-4 text-xs font-semibold uppercase tracking-[0.24em] text-[#193B32]">
+          Abriendo tu celebración…
+        </p>
+      </div>
+    );
+  }
 
-  // Módulos disponibles exclusivamente según contratación autorizada por el administrador (Sección 5 y 20)
-  const allPossibleTabs: Array<{
-    id: ClientModuleTab;
-    label: string;
-    Icon: typeof Gamepad2;
-    available: boolean;
-  }> = [
-    { id: 'mis_juegos', label: 'Mis juegos', Icon: Gamepad2, available: isPlayContracted },
-    { id: 'mi_invitacion', label: 'Mi invitación', Icon: MailOpen, available: !standalone },
-    {
-      id: 'mis_invitados',
-      label: 'Mis invitados',
-      Icon: Users,
-      available: !standalone && Boolean(mods.rsvp),
-    },
-    {
-      id: 'mis_recuerdos',
-      label: 'Aurevia Social',
-      Icon: Camera,
-      available: isSocialContracted,
-    },
-    {
-      id: 'control_fiesta',
-      label: 'Control de la fiesta',
-      Icon: Radio,
-      available: isPlayContracted,
-    },
-    {
-      id: 'pantalla_gigante',
-      label: 'Pantalla gigante',
-      Icon: Tv,
-      available: isPlayContracted && Boolean(mods.big_screen),
-    },
-    { id: 'mis_qr', label: 'Mis códigos QR', Icon: QrCode, available: true },
-  ];
-  const contractedTabs = allPossibleTabs.filter((m) => m.available);
+  // 4. Acceso denegado / revocado / evento de otro cliente (sin filtrar ningún dato del evento)
+  if (portalQuery.isError || !portalQuery.data || !draftConfig) {
+    const denied = (portalQuery.error as { code?: string } | null)?.code === '42501';
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3] px-6 py-12">
+        <div className="w-full max-w-md rounded-[32px] border border-[#B99A61]/45 bg-white p-8 text-center shadow-lg">
+          <Lock className="mx-auto h-8 w-8 text-[#193B32]" />
+          <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.26em] text-[#B99A61]">
+            {denied ? 'Acceso restringido' : 'No se pudo cargar el portal'}
+          </p>
+          <h1 className="mt-1.5 font-serif text-3xl font-semibold text-[#193B32]">
+            {denied ? 'Celebración no autorizada para esta cuenta' : 'No fue posible abrir tu celebración'}
+          </h1>
+          <p className="mt-2 text-xs leading-relaxed text-[#202320]/75">
+            {denied ? (<>Has iniciado sesión como <strong>{user.email}</strong>, pero esta cuenta aún no tiene acceso activo a este evento (o fue revocado). Solicita a tu asesor de Aurevia autorizar tu correo en Studio.</>) : (<>No pudimos cargar la configuración de tu celebración. Intenta verificar de nuevo. Si el problema continúa, contacta a tu asesor de Aurevia.</>)}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => void portalQuery.refetch()}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Verificar de nuevo
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              size="sm"
+              onClick={() => void signOut()}
+            >
+              <LogOut className="h-3.5 w-3.5" />
+              Cambiar de cuenta
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
-  const handlePersistClientChanges = (
+  const portal = portalQuery.data;
+  const playCfg =
+    draftConfig.playV2 ??
+    createDefaultPlayV2Config(draftConfig.honorees || portal.event.title, draftConfig.title, {
+      enabled: false,
+    });
+  const theme = resolvePlayV2Theme(draftConfig, playCfg);
+
+  // Regla 10: si no puede verificarse el estado o si está activo/pausado/cerrado, denegar edición
+  const strictEditingLocked =
+    portal.event.play_editing_locked || portal.event.play_session_status !== 'idle';
+
+  const handleSaveRemoteGames = async (
     nextInvConfig?: InvitationConfig,
     summary = 'Personalización guardada desde Mi celebración',
   ) => {
-    const cfgToSave = nextInvConfig ?? effectiveConfig;
-    const currentPlay = cfgToSave.playV2 ?? playConfig;
-    const nextHistory = [
-      {
-        version: (currentPlay.accessControl?.versionHistory?.length ?? 0) + 1,
-        savedAtIso: new Date().toISOString(),
-        actor: 'client' as const,
+    if (strictEditingLocked) {
+      throw new Error(
+        portal.event.lock_reason ||
+          'La edición de juegos está bloqueada durante o después de la celebración.',
+      );
+    }
+    const cfgToSave = nextInvConfig ?? draftConfig;
+    if (!cfgToSave.playV2) return;
+
+    setIsSavingGames(true);
+    setConflictBanner(null);
+    try {
+      const res = await saveClientCelebrationPlayDraft({
+        slug: portal.event.slug,
+        expectedUpdatedAt,
+        playConfig: cfgToSave.playV2,
         summary,
-      },
-      ...(currentPlay.accessControl?.versionHistory ?? []).slice(0, 14),
-    ];
-
-    const saved = saveLocalManagedEvent({
-      ...localEvent,
-      config: {
-        ...cfgToSave,
-        playV2: {
-          ...currentPlay,
-          accessControl: {
-            clientToken: currentPlay.accessControl?.clientToken ?? expectedToken ?? '',
-            djToken: currentPlay.accessControl?.djToken ?? '',
-            tvToken: currentPlay.accessControl?.tvToken ?? '',
-            clientEditingAllowed: currentPlay.accessControl?.clientEditingAllowed ?? true,
-            lastApprovedAtIso: currentPlay.accessControl?.lastApprovedAtIso,
-            versionHistory: nextHistory,
-          },
-        },
-      },
-    });
-    setDraftConfig(saved.config);
-    setIsDirty(false);
-  };
-
-  const copyUrl = async (id: string, text: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopiedKey(id);
-    window.setTimeout(() => setCopiedKey(null), 2000);
+      });
+      setExpectedUpdatedAt(res.updated_at);
+      setIsDirty(false);
+      await queryClient.invalidateQueries({
+        queryKey: ['client-celebration-portal', user.id, cleanSlug],
+      });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'No fue posible guardar tus juegos.';
+      if (msg.includes('CONFLICT:')) {
+        setConflictBanner(msg.replace('CONFLICT:', '').trim());
+      }
+      throw err;
+    } finally {
+      setIsSavingGames(false);
+    }
   };
 
   return (
-    <div className="min-h-screen overflow-x-hidden bg-[#FAF8F3] text-[#202320]">
-      {/* Cabecera editorial cálida Quiet Luxury (sin barra administrativa) */}
-      <header className="border-b border-[#B99A61]/25 bg-gradient-to-b from-[#F4EFE4] to-[#FAF8F3] px-5 py-8 sm:px-8">
-        <div className="mx-auto max-w-6xl">
-          <div className="flex flex-col justify-between gap-6 md:flex-row md:items-center">
-            <div className="flex items-center gap-4">
-              <SignatureMonogramCrest monogram={theme.monogram} theme={theme} size="md" />
-              <div>
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
-                    <HeartHandshake className="h-3.5 w-3.5" />
-                    Mi celebración
-                  </span>
-                  <span className="rounded-full border border-[#B99A61]/40 bg-white px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#193B32]">
-                    {statusMeta.label}
-                  </span>
-                  {isDirty && (
-                    <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-900">
-                      Cambios sin guardar
-                    </span>
-                  )}
-                </div>
+    <PortalContentShell
+      isDemoSandbox={false}
+      slug={portal.event.slug}
+      title={draftConfig.honorees || portal.event.title}
+      subtitle={portal.event.title}
+      eventDate={portal.event.event_date}
+      venueName={portal.event.venue_name}
+      eventStatus={portal.event.status}
+      rsvpEnabled={portal.event.rsvp_enabled}
+      playEnabled={portal.event.play_enabled}
+      playEditingLocked={strictEditingLocked}
+      lockReason={portal.event.lock_reason}
+      config={draftConfig}
+      onConfigChange={(next) => {
+        setDraftConfig(next);
+        setIsDirty(true);
+      }}
+      isDirty={isDirty}
+      isSavingGames={isSavingGames}
+      onSaveGames={handleSaveRemoteGames}
+      guests={portal.rsvp_guests}
+      stats={portal.rsvp_stats}
+      activeTab={activeTab}
+      setActiveTab={setActiveTab}
+      rsvpSearch={rsvpSearch}
+      setRsvpSearch={setRsvpSearch}
+      rsvpFilter={rsvpFilter}
+      setRsvpFilter={setRsvpFilter}
+      copiedInvite={copiedInvite}
+      setCopiedInvite={setCopiedInvite}
+      theme={theme}
+      userEmail={user.email ?? ''}
+      onSignOut={() => void signOut()}
+      conflictBanner={conflictBanner}
+      onReloadRemote={() => void portalQuery.refetch()}
+    />
+  );
+}
 
-                <h1 className="mt-1 font-serif text-3xl font-semibold text-[#193B32] sm:text-4xl">
-                  {effectiveConfig.honorees || localEvent.title}
-                </h1>
-                <p className="mt-1 text-xs text-[#202320]/70">
-                  {effectiveConfig.eventDate
-                    ? new Date(effectiveConfig.eventDate).toLocaleDateString('es-CO', {
-                        weekday: 'long',
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })
-                    : 'Fecha especial en preparación'}{' '}
-                  · Identidad visual: <strong>{theme.presetName}</strong>
+/* ─────────────────────────────────────────────────────────────────────────────
+ * INTERFAZ SIMPLIFICADA DE 3 PESTAÑAS: RESUMEN · MIS INVITADOS · MIS JUEGOS
+ * ───────────────────────────────────────────────────────────────────────────── */
+function PortalContentShell({
+  isDemoSandbox,
+  slug,
+  title,
+  subtitle,
+  eventDate,
+  venueName,
+  eventStatus,
+  rsvpEnabled,
+  playEnabled,
+  playEditingLocked,
+  config,
+  onConfigChange,
+  isDirty,
+  isSavingGames,
+  onSaveGames,
+  guests,
+  stats,
+  activeTab,
+  setActiveTab,
+  rsvpSearch,
+  setRsvpSearch,
+  rsvpFilter,
+  setRsvpFilter,
+  copiedInvite,
+  setCopiedInvite,
+  theme,
+  userEmail,
+  onSignOut,
+  conflictBanner,
+  onReloadRemote,
+}: {
+  isDemoSandbox: boolean;
+  slug: string;
+  title: string;
+  subtitle: string;
+  eventDate: string | null;
+  venueName: string;
+  eventStatus: 'draft' | 'published' | 'live' | 'archived';
+  rsvpEnabled: boolean;
+  playEnabled: boolean;
+  playEditingLocked: boolean;
+  lockReason: string | null;
+  config: InvitationConfig;
+  onConfigChange: (next: InvitationConfig) => void;
+  isDirty: boolean;
+  isSavingGames: boolean;
+  onSaveGames: (nextCfg?: InvitationConfig, summary?: string) => void | Promise<void>;
+  guests: ClientPortalGuestRow[];
+  stats: {
+    total_guests: number;
+    confirmed_guests: number;
+    pending_guests: number;
+    declined_guests: number;
+    partial_guests: number;
+    total_groups: number;
+    partial_groups: number;
+  } | null;
+  activeTab: ClientPortalTab;
+  setActiveTab: (t: ClientPortalTab) => void;
+  rsvpSearch: string;
+  setRsvpSearch: (s: string) => void;
+  rsvpFilter: RsvpFilter;
+  setRsvpFilter: (f: RsvpFilter) => void;
+  copiedInvite: boolean;
+  setCopiedInvite: (v: boolean) => void;
+  theme: ReturnType<typeof resolvePlayV2Theme>;
+  userEmail: string;
+  onSignOut?: () => void;
+  conflictBanner: string | null;
+  onReloadRemote?: () => void;
+}) {
+  const [individualEditing, setIndividualEditing] = useState(false);
+  useEffect(() => {
+    if (isDemoSandbox) return;
+    let current = true;
+    void getPlaySettings(slug).then((settings) => {
+      if (current) setIndividualEditing(Boolean(settings?.trivia));
+    }).catch(() => { if (current) setIndividualEditing(false); });
+    return () => { current = false; };
+  }, [slug, isDemoSandbox]);
+  const tabs = useMemo(() => {
+    const list: Array<{ id: ClientPortalTab; label: string; Icon: typeof LayoutDashboard }> = [
+      { id: 'resumen', label: 'Resumen', Icon: LayoutDashboard },
+    ];
+    if (rsvpEnabled) {
+      list.push({ id: 'mis_invitados', label: 'Mis invitados', Icon: Users });
+    }
+    if (isDemoSandbox ? playEnabled : individualEditing) {
+      list.push({ id: 'mis_juegos', label: 'Mis juegos', Icon: Gamepad2 });
+    }
+    return list;
+  }, [playEnabled, rsvpEnabled, isDemoSandbox, individualEditing]);
+
+  useEffect(() => {
+    if (!tabs.some((t) => t.id === activeTab)) {
+      setActiveTab('resumen');
+    }
+  }, [activeTab, setActiveTab, tabs]);
+
+  const filteredGuests = useMemo(() => {
+    const q = rsvpSearch.trim().toLowerCase();
+    return guests.filter((g) => {
+      if (rsvpFilter === 'confirmed' && g.attendance_status !== 'confirmed') return false;
+      if (rsvpFilter === 'pending' && g.attendance_status !== 'pending') return false;
+      if (rsvpFilter === 'declined' && g.attendance_status !== 'declined') return false;
+      if (rsvpFilter === 'partial' && g.group_status !== 'partial') return false;
+      if (!q) return true;
+      return (
+        g.full_name.toLowerCase().includes(q) || g.group_name.toLowerCase().includes(q)
+      );
+    });
+  }, [guests, rsvpFilter, rsvpSearch]);
+
+  const handleDownloadLimitedCsv = () => {
+    const header = [
+      'Invitado',
+      'Grupo o Familia',
+      'Cupo del Grupo',
+      'Asistencia Individual',
+      'Estado del Grupo',
+    ];
+    const statusLabel: Record<string, string> = {
+      confirmed: 'Confirmado',
+      pending: 'Pendiente',
+      partial: 'Confirmación parcial',
+      declined: 'No asiste',
+    };
+    const rows = filteredGuests.map((g) =>
+      [
+        escapeCsvCell(g.full_name),
+        escapeCsvCell(g.group_name),
+        escapeCsvCell(g.group_quota),
+        escapeCsvCell(statusLabel[g.attendance_status] ?? g.attendance_status),
+        escapeCsvCell(statusLabel[g.group_status] ?? g.group_status),
+      ].join(','),
+    );
+    const csv = '\uFEFF' + [header.join(','), ...rows].join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `confirmaciones-${slug}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const publicInviteHref = isDemoSandbox ? `/local/invitacion/${slug}` : `/e/${slug}`;
+  const isPublished = eventStatus === 'published' || eventStatus === 'live';
+
+  return (
+    <div className="min-h-screen bg-[#FAF8F3] text-[#202320]">
+      {/* Cabecera editorial cálida */}
+      <header className="border-b border-[#B99A61]/30 bg-white/95 backdrop-blur-md">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
+          <div className="flex items-center gap-4">
+            <SignatureMonogramCrest monogram={theme.monogram} theme={theme} size="sm" />
+            <div>
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
+                  Mi celebración · Aurevia
                 </p>
-              </div>
-            </div>
-
-            {/* Módulos contratados visibles */}
-            <div className="rounded-2xl border border-[#B99A61]/30 bg-white/80 px-4 py-3">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-[#B99A61]">
-                 Experiencias incluidas en tu plan
-              </p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {contractedTabs.map((m) => (
-                  <span
-                    key={m.id}
-                    className="rounded-full bg-[#EDE5D8]/70 px-2.5 py-0.5 text-[11px] font-medium text-[#193B32]"
-                  >
-                    {m.label}
+                {isDemoSandbox && (
+                  <span className="rounded-full border border-[#B99A61]/50 bg-[#FAF8F3] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#826735]">
+                    Demostración local aislada
                   </span>
-                ))}
+                )}
               </div>
+              <h1 className="font-serif text-2xl font-semibold text-[#193B32] sm:text-3xl">
+                {title}
+              </h1>
             </div>
           </div>
 
-          {/* Navegación serena entre módulos contratados */}
-          <nav className="play-no-scrollbar mt-7 flex gap-2 overflow-x-auto pb-1">
-            {contractedTabs.map(({ id, label, Icon }) => {
-              const active = activeModule === id;
+          <div className="flex flex-wrap items-center gap-2.5 text-xs">
+            {userEmail && (
+              <span className="rounded-full border border-[#EDE5D8] bg-[#FAF8F3] px-3 py-1.5 font-medium text-[#585E58]">
+                {userEmail}
+              </span>
+            )}
+            {onSignOut && (
+              <button
+                type="button"
+                onClick={onSignOut}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#193B32]/20 bg-white px-3.5 py-1.5 font-semibold text-[#193B32] transition hover:bg-[#FAF8F3]"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>Salir</span>
+              </button>
+            )}
+          </div>
+        </div>
+
+        {/* Navegación simplificada: Resumen · Mis invitados · Mis juegos */}
+        <div className="mx-auto max-w-6xl px-5 pb-3 sm:px-8">
+          <nav
+            aria-label="Secciones de Mi celebración"
+            className="play-no-scrollbar flex gap-2 overflow-x-auto"
+          >
+            {tabs.map(({ id, label, Icon }) => {
+              const active = activeTab === id;
               return (
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setActiveModule(id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition ${
+                  onClick={() => setActiveTab(id)}
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold transition ${
                     active
                       ? 'bg-[#193B32] text-[#FAF8F3] shadow-sm'
-                      : 'border border-[#B99A61]/35 bg-white text-[#193B32] hover:bg-[#EDE5D8]/60'
+                      : 'border border-[#B99A61]/35 bg-[#FAF8F3] text-[#202320]/80 hover:border-[#193B32]'
                   }`}
                 >
-                  <Icon className="h-3.5 w-3.5" />
-                  {label}
+                  <Icon className="h-4 w-4" />
+                  <span>{label}</span>
                 </button>
               );
             })}
@@ -403,264 +908,362 @@ export function ClientCelebrationPortalPage() {
         </div>
       </header>
 
-      {/* Contenido del módulo seleccionado */}
-      <main className="mx-auto max-w-6xl px-5 py-8 sm:px-8">
-        {/* 1. MIS JUEGOS — REUTILIZA EXACTAMENTE EL MISMO EDITOR CON MODO CLIENTE */}
-        {activeModule === 'mis_juegos' && (
-          <PlayV2StudioPanel
-            config={effectiveConfig}
-            onChange={(next) => {
-              setDraftConfig(next);
-              setIsDirty(true);
-            }}
-            mode="client"
-            slug={localEvent.slug}
-            isLocalEvent={true}
-            enabledModules={localEvent.enabledModules}
-            isDirty={isDirty}
-            onSaveDraft={(cfg, summary) => handlePersistClientChanges(cfg, summary)}
-          />
+      <main className="mx-auto max-w-6xl px-5 py-7 sm:px-8">
+        {conflictBanner && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 px-5 py-4 text-xs text-amber-950">
+            <div className="flex items-center gap-2.5 font-medium">
+              <AlertCircle className="h-4 w-4 shrink-0 text-amber-700" />
+              <span>{conflictBanner}</span>
+            </div>
+            {onReloadRemote && (
+              <Button type="button" variant="outline" size="sm" onClick={onReloadRemote}>
+                <RefreshCw className="h-3.5 w-3.5" />
+                Recargar versión actual de Studio
+              </Button>
+            )}
+          </div>
         )}
 
-        {/* 2. MI INVITACIÓN */}
-        {activeModule === 'mi_invitacion' && !standalone && (
-          <div className="grid gap-6 rounded-[30px] border border-[#B99A61]/35 bg-white p-6 sm:p-8 lg:grid-cols-12">
-            <div className="space-y-4 lg:col-span-5">
-              <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#B99A61]">
-                Mi Invitación Digital
-              </span>
-              <h2 className="font-serif text-3xl font-semibold text-[#193B32]">
-                {effectiveConfig.title}
-              </h2>
-              <p className="text-xs leading-relaxed text-[#202320]/75">
-                Tu invitación incluye el acceso integrado a tus juegos, confirmación de asistencia y
-                estética <strong>{theme.presetName}</strong>.
-              </p>
-              <div className="flex flex-wrap gap-2 pt-2">
-                <a href={publicInvUrl} target="_blank" rel="noreferrer">
-                  <Button type="button" variant="primary" size="sm">
-                    <ExternalLink className="h-3.5 w-3.5" />
-                    Abrir mi invitación
-                  </Button>
-                </a>
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => void copyUrl('inv', publicInvUrl)}
-                >
-                  <Copy className="h-3.5 w-3.5" />
-                  {copiedKey === 'inv' ? 'Enlace copiado' : 'Copiar enlace para invitados'}
-                </Button>
+        {/* ═════════════════════════════════════════════════════════════════════
+         * 1. RESUMEN
+         * ═════════════════════════════════════════════════════════════════════ */}
+        {activeTab === 'resumen' && (
+          <div className="space-y-6">
+            <div className="grid gap-5 md:grid-cols-3">
+              <div className="rounded-[28px] border border-[#B99A61]/35 bg-white p-6 shadow-sm md:col-span-2">
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#826735]">
+                  {subtitle}
+                </p>
+                <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+                  {title}
+                </h2>
+
+                <div className="mt-4 flex flex-wrap gap-4 text-xs text-[#585E58]">
+                  {eventDate && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <Calendar className="h-4 w-4 text-[#B99A61]" />
+                      {new Date(eventDate).toLocaleDateString('es-CO', {
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  )}
+                  {venueName && (
+                    <span className="inline-flex items-center gap-1.5">
+                      <MapPin className="h-4 w-4 text-[#B99A61]" />
+                      {venueName}
+                    </span>
+                  )}
+                </div>
+
+                <div className="mt-6 flex flex-wrap items-center gap-2.5">
+                  <span
+                    className={`rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider ${
+                      isPublished
+                        ? 'bg-emerald-500/15 text-emerald-800'
+                        : 'bg-amber-500/15 text-amber-900'
+                    }`}
+                  >
+                    {isPublished ? 'Invitación publicada' : 'Invitación en preparación'}
+                  </span>
+
+                  {isPublished && (
+                    <>
+                      <a
+                        href={publicInviteHref}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="inline-flex items-center gap-1.5 rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3] transition hover:opacity-95"
+                      >
+                        <span>Ver mi invitación</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const fullUrl = `${window.location.origin}${publicInviteHref}`;
+                          void navigator.clipboard.writeText(fullUrl);
+                          setCopiedInvite(true);
+                          window.setTimeout(() => setCopiedInvite(false), 2000);
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#193B32]/25 bg-white px-4 py-2 text-xs font-semibold text-[#193B32] transition hover:bg-[#FAF8F3]"
+                      >
+                        {copiedInvite ? (
+                          <Check className="h-3.5 w-3.5" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        <span>{copiedInvite ? 'Enlace copiado' : 'Copiar enlace'}</span>
+                      </button>
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex flex-col justify-between rounded-[28px] border border-[#B99A61]/35 bg-white p-6 shadow-sm">
+                <div>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#826735]">
+                    Accesos contratados
+                  </p>
+                  <ul className="mt-3 space-y-2 text-xs font-medium text-[#193B32]">
+                    <li className="flex items-center justify-between">
+                      <span>Confirmaciones RSVP</span>
+                      <strong>{rsvpEnabled ? 'Activo' : 'No incluido'}</strong>
+                    </li>
+                    <li className="flex items-center justify-between">
+                      <span>Aurevia Play</span>
+                      <strong>
+                        {isDemoSandbox ? (playEnabled
+                          ? playEditingLocked
+                            ? 'Bloqueado'
+                            : 'Disponible'
+                          : 'No incluido') : individualEditing ? 'Mis juegos disponibles' : 'Edición no habilitada'}
+                      </strong>
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {rsvpEnabled && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setActiveTab('mis_invitados')}
+                    >
+                      Ver invitados
+                    </Button>
+                  )}
+                  {(isDemoSandbox ? playEnabled : individualEditing) && (
+                    <Button
+                      type="button"
+                      variant="primary"
+                      size="sm"
+                      onClick={() => setActiveTab('mis_juegos')}
+                    >
+                      Personalizar juegos
+                    </Button>
+                  )}
+                </div>
               </div>
             </div>
-            <div className="flex justify-center rounded-3xl bg-[#F4EFE4] p-5 lg:col-span-7">
-              <iframe
-                title="Vista previa Mi invitación"
-                src={publicInvUrl}
-                className="h-[620px] w-[360px] rounded-[26px] border-4 border-[#202320] bg-white shadow-xl"
-              />
-            </div>
+
+            {rsvpEnabled && stats && (
+              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+                <div className="rounded-3xl border border-emerald-200 bg-white p-5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                    Confirmados
+                  </p>
+                  <p className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+                    {stats.confirmed_guests}
+                  </p>
+                </div>
+                <div className="rounded-3xl border border-amber-200 bg-white p-5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                    Pendientes
+                  </p>
+                  <p className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+                    {stats.pending_guests}
+                  </p>
+                </div>
+                <div className="rounded-3xl border border-[#B99A61]/45 bg-white p-5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#826735]">
+                    Grupos parciales
+                  </p>
+                  <p className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+                    {stats.partial_groups}
+                  </p>
+                </div>
+                <div className="rounded-3xl border border-rose-200 bg-white p-5">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                    No asistentes
+                  </p>
+                  <p className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+                    {stats.declined_guests}
+                  </p>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
-        {/* 3. MIS INVITADOS */}
-        {activeModule === 'mis_invitados' && !standalone && (
-          <div className="rounded-[30px] border border-[#B99A61]/35 bg-white p-6 sm:p-8">
-            <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#B99A61]">
-              Confirmaciones y Mesas
-            </span>
-            <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-              Recepción de tus invitados
-            </h2>
-            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#202320]/75">
-              Cada invitado que ingrese desde su invitación digital o escanee el código QR conservará
-              automáticamente su nombre y mesa durante los cuatro desafíos de la noche.
-            </p>
-            <div className="mt-5 rounded-2xl bg-[#FAF8F3] p-4 text-xs">
-              Participantes acreditados actualmente en Aurevia Play:{' '}
-              <strong className="text-[#193B32]">{liveSession.leaderboard.length}</strong>
-            </div>
-          </div>
-        )}
-
-        {/* 4. AUREVIA SOCIAL DEL CLIENTE */}
-        {activeModule === 'mis_recuerdos' && isSocialContracted && (
-          <div className="rounded-[30px] border border-[#B99A61]/35 bg-white p-6 sm:p-8">
-            <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#B99A61]">
-              Aurevia Social · Red Privada del Evento
-            </span>
-            <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-              Una celebración. Cientos de historias.
-            </h2>
-            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#202320]/75">
-              Consulta el muro social privado, la gran galería de tus invitados, las reacciones, los comentarios y el libro de dedicatorias de tu evento.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <a href={`${origin}/social/${localEvent.slug}`} target="_blank" rel="noreferrer">
-                <Button type="button" variant="primary" size="sm">
-                  <ExternalLink className="h-3.5 w-3.5" />
-                  Abrir Aurevia Social
-                </Button>
-              </a>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void copyUrl('soc', `${origin}/social/${localEvent.slug}`)}
-              >
-                <Copy className="h-3.5 w-3.5" />
-                {copiedKey === 'soc' ? 'Copiado' : 'Copiar enlace para invitados'}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* 5. CONTROL DE LA FIESTA */}
-        {activeModule === 'control_fiesta' && (
-          <div className="rounded-[30px] border border-[#B99A61]/35 bg-white p-6 sm:p-8">
-            <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#B99A61]">
-              Coordinación con tu DJ o Presentador
-            </span>
-            <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-              Control de la fiesta en vivo
-            </h2>
-            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#202320]/75">
-              Comparte este enlace autorizado únicamente con tu DJ, maestro de ceremonias o
-              coordinador para iniciar los juegos, encender la Hora Loca y presentar el podio desde un
-              iPad o computador.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <a href={djUrl} target="_blank" rel="noreferrer">
-                <Button type="button" variant="primary" size="sm">
-                  <Radio className="h-3.5 w-3.5" />
-                  Abrir Play Control
-                </Button>
-              </a>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void copyUrl('dj', djUrl)}
-              >
-                <Copy className="h-3.5 w-3.5" />
-                {copiedKey === 'dj' ? 'Copiado' : 'Copiar enlace para mi DJ'}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* 6. PANTALLA GIGANTE */}
-        {activeModule === 'pantalla_gigante' && (
-          <div className="rounded-[30px] border border-[#B99A61]/35 bg-white p-6 sm:p-8">
-            <span className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#B99A61]">
-              Proyección 16:9 en el Salón
-            </span>
-            <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-              Pantalla gigante de tu celebración
-            </h2>
-            <p className="mt-2 max-w-2xl text-xs leading-relaxed text-[#202320]/75">
-              Conecta un computador o televisor 16:9 a este enlace de lectura segura para proyectar el
-              código QR de bienvenida, las preguntas en vivo, la clasificación y la ceremonia final.
-            </p>
-            <div className="mt-5 flex flex-wrap gap-2">
-              <a href={tvUrl} target="_blank" rel="noreferrer">
-                <Button type="button" variant="champagne" size="sm">
-                  <Tv className="h-3.5 w-3.5" />
-                  Abrir Pantalla Gigante 16:9
-                </Button>
-              </a>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => void copyUrl('tv', tvUrl)}
-              >
-                <Copy className="h-3.5 w-3.5" />
-                {copiedKey === 'tv' ? 'Copiado' : 'Copiar enlace de TV'}
-              </Button>
-            </div>
-          </div>
-        )}
-
-        {/* 7. MIS CÓDIGOS QR */}
-        {activeModule === 'mis_qr' && (
-          <div className={`grid gap-6 ${isPlayContracted && !standalone ? 'md:grid-cols-2' : ''}`}>
-            {isPlayContracted && publicPlayUrl && (
-              <div className="flex flex-col items-center rounded-[30px] border border-[#B99A61]/35 bg-white p-7 text-center">
-                <Sparkles className="h-5 w-5 text-[#B99A61]" />
-                <h3 className="mt-2 font-serif text-2xl font-semibold text-[#193B32]">
-                  QR de Aurevia Play (Para mesas y recepción)
-                </h3>
-                <p className="mt-1 text-xs text-[#202320]/70">
-                  Tus invitados escanearán este código para entrar directamente a los cuatro juegos.
+        {/* ═════════════════════════════════════════════════════════════════════
+         * 2. MIS INVITADOS (RSVP REAL DE SUPABASE SIN TOKENS NI DATOS PRIVADOS)
+         * ═════════════════════════════════════════════════════════════════════ */}
+        {activeTab === 'mis_invitados' && rsvpEnabled && (
+          <div className="space-y-5 rounded-[30px] border border-[#B99A61]/35 bg-white p-6 shadow-sm sm:p-8">
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+              <div>
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#B99A61]">
+                  Confirmaciones de Asistencia en Tiempo Real
                 </p>
-                {playQrUrl && (
-                  <img
-                    src={playQrUrl}
-                    alt="QR Aurevia Play"
-                    className="my-5 h-52 w-52 rounded-2xl border border-[#B99A61]/40 p-2"
-                  />
-                )}
-                <div className="flex flex-wrap justify-center gap-2">
-                  <Button
-                    type="button"
-                    variant="primary"
-                    size="sm"
-                    onClick={() => {
-                      const a = document.createElement('a');
-                      a.href = playQrUrl;
-                      a.download = `qr-juegos-${localEvent.slug}.png`;
-                      a.click();
-                    }}
-                  >
-                    <Download className="h-3.5 w-3.5" />
-                    Descargar QR en alta calidad
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void copyUrl('qr-play', publicPlayUrl)}
-                  >
-                    {copiedKey === 'qr-play' ? <Check className="h-3.5 w-3.5" /> : <Copy className="h-3.5 w-3.5" />}
-                    {copiedKey === 'qr-play' ? 'Copiado' : 'Copiar enlace'}
-                  </Button>
+                <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+                  Mis invitados ({stats?.total_guests ?? guests.length})
+                </h2>
+              </div>
+
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={filteredGuests.length === 0}
+                onClick={handleDownloadLimitedCsv}
+              >
+                <Download className="h-3.5 w-3.5" />
+                Descargar lista CSV ({filteredGuests.length})
+              </Button>
+            </div>
+
+            {stats && (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                <div className="rounded-2xl bg-[#FAF8F3] p-4">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
+                    Confirmados
+                  </span>
+                  <p className="mt-1 font-serif text-2xl font-semibold text-[#193B32]">
+                    {stats.confirmed_guests}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#FAF8F3] p-4">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                    Pendientes
+                  </span>
+                  <p className="mt-1 font-serif text-2xl font-semibold text-[#193B32]">
+                    {stats.pending_guests}
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#FAF8F3] p-4">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#826735]">
+                    Confirmaciones parciales
+                  </span>
+                  <p className="mt-1 font-serif text-2xl font-semibold text-[#193B32]">
+                    {stats.partial_groups}{' '}
+                    <span className="text-xs font-normal text-[#585E58]">
+                      ({stats.partial_guests} inv.)
+                    </span>
+                  </p>
+                </div>
+                <div className="rounded-2xl bg-[#FAF8F3] p-4">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                    No asistentes
+                  </span>
+                  <p className="mt-1 font-serif text-2xl font-semibold text-[#193B32]">
+                    {stats.declined_guests}
+                  </p>
                 </div>
               </div>
             )}
 
-            {!standalone && invQrUrl && (
-              <div className="flex flex-col items-center rounded-[30px] border border-[#B99A61]/35 bg-white p-7 text-center">
-                <MailOpen className="h-5 w-5 text-[#B99A61]" />
-                <h3 className="mt-2 font-serif text-2xl font-semibold text-[#193B32]">
-                  QR de Mi Invitación Digital
-                </h3>
-                <p className="mt-1 text-xs text-[#202320]/70">
-                  Ideal para tarjetas físicas o recordatorios previos a la fecha del evento.
-                </p>
-                <img
-                  src={invQrUrl}
-                  alt="QR Invitación"
-                  className="my-5 h-52 w-52 rounded-2xl border border-[#B99A61]/40 p-2"
+            {/* Barra de búsqueda y filtros */}
+            <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
+              <div className="relative flex-1">
+                <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#585E58]" />
+                <input
+                  type="search"
+                  value={rsvpSearch}
+                  onChange={(e) => setRsvpSearch(e.target.value)}
+                  placeholder="Buscar por invitado o familia…"
+                  className="w-full rounded-full border border-[#EDE5D8] bg-[#FAF8F3] py-2.5 pl-10 pr-4 text-xs outline-none focus:border-[#193B32]"
                 />
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    const a = document.createElement('a');
-                    a.href = invQrUrl;
-                    a.download = `qr-invitacion-${localEvent.slug}.png`;
-                    a.click();
-                  }}
-                >
-                  <Download className="h-3.5 w-3.5" />
-                  Descargar QR de Invitación
-                </Button>
+              </div>
+
+              <div className="play-no-scrollbar flex items-center gap-1.5 overflow-x-auto">
+                {(
+                  [
+                    { id: 'all', label: 'Todos' },
+                    { id: 'confirmed', label: 'Confirmados' },
+                    { id: 'pending', label: 'Pendientes' },
+                    { id: 'partial', label: 'Parciales' },
+                    { id: 'declined', label: 'No asisten' },
+                  ] as const
+                ).map((f) => {
+                  const active = rsvpFilter === f.id;
+                  return (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setRsvpFilter(f.id)}
+                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                        active
+                          ? 'bg-[#193B32] text-[#FAF8F3]'
+                          : 'border border-[#EDE5D8] bg-white text-[#585E58] hover:border-[#B99A61]'
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {filteredGuests.length === 0 ? (
+              <p className="rounded-2xl bg-[#FAF8F3] p-6 text-center text-xs text-[#585E58]">
+                {guests.length === 0
+                  ? 'Aún no hay invitados cargados en la lista de esta celebración.'
+                  : 'Ningún invitado coincide con la búsqueda o filtro seleccionado.'}
+              </p>
+            ) : (
+              <div className="divide-y divide-[#EDE5D8] rounded-2xl border border-[#EDE5D8]">
+                {filteredGuests.map((g) => (
+                  <div
+                    key={g.guest_id}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-xs"
+                  >
+                    <div>
+                      <p className="font-semibold text-[#193B32]">{g.full_name}</p>
+                      <p className="mt-0.5 text-[11px] text-[#585E58]">
+                        {g.group_name} · Cupo familiar: {g.group_quota}
+                        {g.group_status === 'partial' && (
+                          <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
+                            Confirmación parcial en el grupo
+                          </span>
+                        )}
+                      </p>
+                    </div>
+
+                    <div>
+                      {g.attendance_status === 'confirmed' && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-800">
+                          <CheckCircle2 className="h-3.5 w-3.5" />
+                          Confirmado
+                        </span>
+                      )}
+                      {g.attendance_status === 'pending' && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-800">
+                          <Clock className="h-3.5 w-3.5" />
+                          Pendiente
+                        </span>
+                      )}
+                      {g.attendance_status === 'declined' && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-3 py-1 text-[11px] font-bold text-rose-800">
+                          <XCircle className="h-3.5 w-3.5" />
+                          No asiste
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             )}
           </div>
+        )}
+
+        {/* ═════════════════════════════════════════════════════════════════════
+         * 3. MIS JUEGOS (EDITOR SIMPLIFICADO)
+         * ═════════════════════════════════════════════════════════════════════ */}
+        {activeTab === 'mis_juegos' && !isDemoSandbox && <PlayContentEditor key={slug} slug={slug} />}
+        {activeTab === 'mis_juegos' && isDemoSandbox && playEnabled && (
+          <PlayAutoClientEditor
+            key={slug}
+            config={config}
+            onChange={onConfigChange}
+            isDirty={isDirty}
+            isSaving={isSavingGames}
+            locked={playEditingLocked}
+            isDemo={isDemoSandbox}
+            onSave={onSaveGames}
+          />
         )}
       </main>
     </div>

@@ -53,6 +53,14 @@ const PlayV2GuestPortal = lazy(() =>
     default: m.PlayV2GuestPortal,
   })),
 );
+const PlayIndividualPage = lazy(() =>
+  import('@/features/play-individual/PlayIndividualPage').then((m) => ({
+    default: m.PlayIndividualPage,
+  })),
+);
+const PlayAutomaticLive = lazy(() =>
+  import('@/features/play-individual/PlayAutomaticLive').then((m) => ({ default: m.PlayAutomaticLive })),
+);
 const PlayV2ControlPage = lazy(() =>
   import('@/features/play-v2/pages/PlayV2ControlPage').then((m) => ({
     default: m.PlayV2ControlPage,
@@ -319,6 +327,14 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/demo/live',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="boda-valeria-alejandro" />
+      </RouteLoader>
+    ),
+  },
+  {
     path: '/demo/play',
     element: (
       <RouteLoader>
@@ -390,6 +406,14 @@ export const router = createBrowserRouter([
         <PlayV2GuestPortal />
       </RouteLoader>
     ),
+  },
+  {
+    path: '/play/:eventSlug/individual',
+    element: <RouteLoader><PlayIndividualPage /></RouteLoader>,
+  },
+  {
+    path: '/play/:eventSlug/individual/live',
+    element: <RouteLoader><PlayAutomaticLive /></RouteLoader>,
   },
   {
     path: '/play/:eventSlug/control',

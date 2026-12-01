@@ -6,8 +6,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
+  ArrowLeft,
   ArrowRight,
   Award,
+  Camera,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -16,6 +18,10 @@ import {
   Layers,
   Lock,
   LogOut,
+  MonitorPlay,
+  Play,
+  RotateCcw,
+  Shuffle,
   Sparkles,
   User,
   Volume2,
@@ -27,7 +33,9 @@ import {
   PLAY_V2_DEMO_PROFILES,
   PLAY_V2_GAME_META,
   PLAY_V2_OFFICIAL_ORDER,
+  type PlayV2Config,
   type PlayV2GameKey,
+  type PlayV2MissionKey,
 } from '../types';
 import { getParticipantGameProgress } from '../playV2LocalEngine';
 import { projectPublicPlayConfig } from '../localEventStore';
@@ -51,6 +59,123 @@ import {
 
 type GuestTab = 'inicio' | 'juegos' | 'ranking' | 'perfil';
 type EntryPhase = 'cover' | 'register';
+type DemoShowcaseKey = PlayV2GameKey | 'finale';
+
+const DEMO_SAMPLE_MISSION_PHOTOS: Record<PlayV2MissionKey, string> = {
+  protagonist: '/images/editorial/demo-wedding-cover.jpg',
+  my_people: '/images/editorial/hero-celebration.jpg',
+  new_connection: '/images/steps/step-4-disfruta.jpg',
+  hora_loca: '/images/demo/xv-glam-closing.jpg',
+};
+
+const DEMO_CARDS_SPEC: ReadonlyArray<{
+  key: DemoShowcaseKey;
+  title: string;
+  oneLineDescription: string;
+  instructions: string;
+  coverUrl: string;
+  badge: string;
+}> = [
+  {
+    key: 'trivia',
+    title: '¿Cuánto me conoces?',
+    oneLineDescription:
+      'Responde tres preguntas de ejemplo sobre la historia de los protagonistas y suma puntos por racha.',
+    instructions:
+      'Instrucciones: elige una de las 4 opciones y pulsa «Confirmar respuesta» para ver al instante el resultado y pasar a la siguiente pregunta (3 en total).',
+    coverUrl: '/images/editorial/demo-wedding-cover.jpg',
+    badge: '3 preguntas de ejemplo',
+  },
+  {
+    key: 'dilemma',
+    title: 'El gran dilema',
+    oneLineDescription:
+      'Elige entre dos opciones enfrentadas, descubre los porcentajes del salón y conoce la respuesta oficial.',
+    instructions:
+      'Instrucciones: selecciona una opción y pulsa «Sellar mi predicción» para revelar de inmediato los porcentajes simulados del salón y el veredicto oficial (2 dilemas).',
+    coverUrl: '/images/editorial/hero-celebration.jpg',
+    badge: '2 dilemas + porcentajes',
+  },
+  {
+    key: 'four_moments',
+    title: 'Cuatro momentos',
+    oneLineDescription:
+      'Completa las cuatro misiones con fotografías de ejemplo o con tu cámara y descarga el collage oficial.',
+    instructions:
+      'Instrucciones: pulsa «Usar fotografía de ejemplo» en cada misión (o «Completar las 4 con fotos de ejemplo») para desbloquear y previsualizar el collage descargable.',
+    coverUrl: '/images/steps/step-4-disfruta.jpg',
+    badge: '4 misiones + collage',
+  },
+  {
+    key: 'secret_message',
+    title: 'El mensaje secreto',
+    oneLineDescription:
+      'Ordena las palabras de una frase de agradecimiento para abrir la carta sellada de los anfitriones.',
+    instructions:
+      'Instrucciones: toca cada palabra en orden (o usa «Ordenar ejemplo») y pulsa «Verificar dedicatoria» para desplegar la carta oficial.',
+    coverUrl: '/images/steps/step-5-conserva.jpg',
+    badge: 'Frase de gratitud',
+  },
+  {
+    key: 'finale',
+    title: 'Gran final',
+    oneLineDescription:
+      'Explora con participantes simulados cómo se detecta un empate, se ejecuta la selección aleatoria y se revela el podio.',
+    instructions:
+      'Instrucciones: utiliza los botones superiores para simular un empate en el 1° puesto, ejecutar el sorteo aleatorio transparente y abrir el podio cinematográfico.',
+    coverUrl: '/images/demo/xv-glam-closing.jpg',
+    badge: 'Empate · Sorteo · Podio',
+  },
+];
+
+const DEMO_SCREEN_ROUTES: Record<string, string> = {
+  'valeria-alejandro': '/boda/pantalla',
+  'boda-valeria-alejandro': '/boda/pantalla',
+  'xv-isabella': '/xv/pantalla',
+  'cumpleanos-golden-night': '/cumpleanos/pantalla',
+  'baby-shower-emma': '/demo/baby-shower-emma/screen',
+  'graduacion-valentina': '/demo/graduacion/pantalla',
+  'aurevia-business-summit-2027': '/demo/corporativo/pantalla',
+};
+
+function buildCommercialDemoPlayConfig(raw: PlayV2Config): PlayV2Config {
+  const baseQuestions = raw.trivia.questions.slice(0, 3).map((q, idx) => ({
+    ...q,
+    prompt: q.prompt.replace(/^Pregunta Final \(×2\):\s*/i, ''),
+    correctConfirmed: true,
+    id: q.id || `demo-tr-${idx + 1}`,
+  }));
+
+  const fallbackPhotos: Array<[string, string]> = [
+    ['/images/editorial/demo-wedding-cover.jpg', '/images/editorial/hero-celebration.jpg'],
+    ['/images/steps/step-2-personalizamos.jpg', '/images/steps/step-4-disfruta.jpg'],
+  ];
+
+  const baseDilemmas = raw.dilemma.items.slice(0, 2).map((d, idx) => ({
+    ...d,
+    optionAPhotoUrl: d.optionAPhotoUrl || fallbackPhotos[idx]?.[0],
+    optionBPhotoUrl: d.optionBPhotoUrl || fallbackPhotos[idx]?.[1],
+    officialConfirmed: true,
+    explanation:
+      d.explanation ||
+      'Los anfitriones dejaron sellada esta respuesta antes de comenzar la recepción.',
+  }));
+
+  return {
+    ...raw,
+    enabled: true,
+    preparationStatus: 'ready',
+    autoUnlockEnabled: false,
+    trivia: {
+      ...raw.trivia,
+      questions: baseQuestions,
+    },
+    dilemma: {
+      ...raw.dilemma,
+      items: baseDilemmas,
+    },
+  };
+}
 
 function formatCountdown(ms: number): string {
   const totalSec = Math.max(0, Math.ceil(ms / 1000));
@@ -61,8 +186,10 @@ function formatCountdown(ms: number): string {
 
 export function PlayV2GuestPortal({
   slugOverride,
+  embeddedInDemo = false,
 }: {
   slugOverride?: string;
+  embeddedInDemo?: boolean;
 } = {}) {
   const { eventSlug: routeSlug } = useParams<{ eventSlug?: string }>();
   const eventSlug = slugOverride ?? routeSlug;
@@ -78,17 +205,23 @@ export function PlayV2GuestPortal({
   const coverSeenKey = `aurevia_play_v2_cover_seen_${effectiveSlug}`;
   const unlockCelebratedKey = `aurevia_play_v2_celebrated_${effectiveSlug}`;
   const requestedTab = searchParams.get('tab') as GuestTab | null;
+  const forceRealRulesMode = searchParams.get('real') === '1';
 
-  // Inicializar perfil base (usa el evento real cuando existe :eventSlug, o demo comercial en /demo/play)
+  const isIsolatedDemoEvent =
+    !forceRealRulesMode &&
+    (!isRealEventRoute ||
+      resolvedEvent.source === 'demo_catalog' ||
+      localEvent?.id === 'local-valeria-alejandro');
+
+  // Inicializar perfil base (usa el evento real cuando existe :eventSlug, o demo comercial recortada a 3 preguntas + 2 dilemas)
   const baseConfig = useMemo(() => {
-    if (isRealEventRoute) {
-      return (
-        localEvent?.config.playV2 ??
+    const raw = isRealEventRoute
+      ? localEvent?.config.playV2 ??
         createDefaultPlayV2Config('Anfitriones', 'Celebración Aurevia', { enabled: false })
-      );
-    }
-    return createDefaultPlayV2Config('Isabella Restrepo', 'Mis XV Años', { enabled: true });
-  }, [isRealEventRoute, localEvent?.config.playV2]);
+      : createDefaultPlayV2Config('Isabella Restrepo', 'Mis XV Años', { enabled: true });
+
+    return isIsolatedDemoEvent ? buildCommercialDemoPlayConfig(raw) : raw;
+  }, [isIsolatedDemoEvent, isRealEventRoute, localEvent?.config.playV2]);
 
   const realDateLabel = useMemo(() => {
     if (localEvent?.config.eventDate) {
@@ -158,18 +291,22 @@ export function PlayV2GuestPortal({
 
   // Configuración autoritativa vs Proyección pública con respuestas ocultas antes de revelar (Sección 28)
   const authoritativeConfig = useMemo(() => {
-    if (isRealEventRoute) {
-      return (
-        localEvent?.config.playV2 ??
+    const raw = isRealEventRoute
+      ? localEvent?.config.playV2 ??
         createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
           enabled: false,
         })
-      );
-    }
-    return createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
-      enabled: true,
-    });
-  }, [activeProfile.honorees, activeProfile.occasionTag, isRealEventRoute, localEvent?.config.playV2]);
+      : createDefaultPlayV2Config(activeProfile.honorees, activeProfile.occasionTag, {
+          enabled: true,
+        });
+    return isIsolatedDemoEvent ? buildCommercialDemoPlayConfig(raw) : raw;
+  }, [
+    activeProfile.honorees,
+    activeProfile.occasionTag,
+    isIsolatedDemoEvent,
+    isRealEventRoute,
+    localEvent?.config.playV2,
+  ]);
 
   const config = useMemo(
     () => projectPublicPlayConfig(authoritativeConfig, state),
@@ -218,6 +355,7 @@ export function PlayV2GuestPortal({
       : 'inicio',
   );
   const [selectedGameOverride, setSelectedGameOverride] = useState<PlayV2GameKey | null>(null);
+  const [activeDemoCard, setActiveDemoCard] = useState<DemoShowcaseKey | null>(null);
   const [soundMuted, setSoundMuted] = useState(false);
 
   // Registro sin fricción
@@ -257,29 +395,93 @@ export function PlayV2GuestPortal({
     session,
   ]);
 
-  const isIsolatedDemoEvent =
-    !isRealEventRoute ||
-    resolvedEvent.source === 'demo_catalog' ||
-    localEvent?.id === 'local-valeria-alejandro';
-
-  // En demostraciones comerciales aisladas, iniciar sesión de ejemplo automáticamente para probar sin esperas
+  // En demostraciones comerciales aisladas: acreditar invitado de prueba e iniciar sesión automáticamente sin esperas
   useEffect(() => {
     if (!isIsolatedDemoEvent) return;
-    if (resolvedEvent.status !== 'ready') return;
+    if (isRealEventRoute && resolvedEvent.status !== 'ready') return;
+
+    if (!myParticipant && !editingProfile) {
+      const demoName =
+        prefilledGuest && prefilledGuest.trim().length >= 2
+          ? prefilledGuest.trim()
+          : 'Invitado de Prueba';
+      const demoTable = prefilledTable?.trim() || 'Mesa 3 · Ejemplo';
+      session.registerParticipant(demoName, demoTable);
+    }
+
     if (state.status === 'idle') {
       session.startPlayV2();
-      if (Object.keys(state.participants).length === 0) {
+      if (Object.keys(state.participants).length <= 1) {
         session.simulateLabParticipants({ count: 10, tieMode: 'none' });
       }
       session.setDemoAutoApprovePhotos(true);
     }
   }, [
+    editingProfile,
     isIsolatedDemoEvent,
+    isRealEventRoute,
+    myParticipant,
+    prefilledGuest,
+    prefilledTable,
     resolvedEvent.status,
     session,
     state.participants,
     state.status,
   ]);
+
+  const handleLaunchDemoCard = (cardKey: DemoShowcaseKey) => {
+    setActiveDemoCard(cardKey);
+    setTab('inicio');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+
+    if (cardKey === 'finale') {
+      session.seedTieScenarioDemo(theme.heroImageUrl || '/images/editorial/demo-wedding-cover.jpg');
+      return;
+    }
+
+    // Si venía de Gran Final o el juego ya había cerrado, dejarlo abierto y listo para probar
+    if (
+      state.podiumRevealed ||
+      state.activeTiebreakDisplay ||
+      state.status === 'closed' ||
+      (cardKey === 'trivia' && state.triviaCursor.phase === 'finished') ||
+      (cardKey === 'dilemma' && state.dilemmaCursor.phase === 'finished') ||
+      (cardKey === 'secret_message' && state.secretMessagePhase === 'revealed')
+    ) {
+      session.resetSingleGameInLab(cardKey);
+    } else {
+      session.unlockGameManually(cardKey);
+      if (cardKey === 'trivia' && state.triviaCursor.phase !== 'open') {
+        session.setTriviaStep(state.triviaCursor.questionIndex, 'open');
+      }
+      if (cardKey === 'dilemma' && state.dilemmaCursor.phase !== 'voting') {
+        session.setDilemmaStep(state.dilemmaCursor.dilemmaIndex, 'voting');
+      }
+      if (cardKey === 'four_moments' && !state.horaLocaActive) {
+        session.triggerHoraLoca();
+      }
+      if (cardKey === 'secret_message' && state.secretMessagePhase !== 'open') {
+        session.setSecretMessagePhase('open');
+      }
+    }
+
+    setSelectedGameOverride(cardKey);
+  };
+
+  const handleFullDemoReset = () => {
+    const currentName = myParticipant?.displayName || 'Invitado de Prueba';
+    const currentTable = myParticipant?.tableName || 'Mesa 3 · Ejemplo';
+    session.resetPlayV2();
+    setActiveDemoCard(null);
+    setSelectedGameOverride(null);
+    setTab('inicio');
+    window.setTimeout(() => {
+      session.registerParticipant(currentName, currentTable);
+      session.startPlayV2();
+      session.simulateLabParticipants({ count: 10, tieMode: 'none' });
+      session.setDemoAutoApprovePhotos(true);
+    }, 30);
+  };
 
   const handleEnterFromCover = () => {
     try {
@@ -730,6 +932,76 @@ export function PlayV2GuestPortal({
         </div>
       )}
 
+      {/* BARRA SUPERIOR DE DEMOSTRACIÓN COMERCIAL AISLADA (CON REGRESO Y REINICIO) */}
+      {isIsolatedDemoEvent && (
+        <div
+          className="sticky top-0 z-40 border-b px-4 py-2.5 backdrop-blur-xl"
+          style={{
+            backgroundColor: theme.stageBg,
+            color: theme.stageText,
+            borderColor: theme.stageBorder,
+          }}
+        >
+          <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center gap-2">
+              {!embeddedInDemo && (
+                <Link
+                  to="/experiencias"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white transition hover:border-[#B99A61] hover:bg-white/10"
+                >
+                  <ArrowLeft className="h-3.5 w-3.5" style={{ color: theme.accentColor }} />
+                  <span>Experiencias</span>
+                </Link>
+              )}
+              <span
+                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em]"
+                style={{
+                  backgroundColor: `${theme.accentColor}22`,
+                  color: theme.accentColor,
+                  border: `1px solid ${theme.accentColor}55`,
+                }}
+              >
+                <Sparkles className="h-3 w-3" />
+                Demostración · Datos simulados
+              </span>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {!embeddedInDemo && (
+                <>
+                  <Link
+                    to={`/social/${effectiveSlug === 'xv-isabella' ? 'xv-isabella' : effectiveSlug}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white/90 transition hover:bg-white/15"
+                  >
+                    <Camera className="h-3 w-3" style={{ color: theme.accentColor }} />
+                    <span>Social</span>
+                  </Link>
+                  <Link
+                    to={DEMO_SCREEN_ROUTES[effectiveSlug] ?? '/boda/pantalla'}
+                    className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white/90 transition hover:bg-white/15"
+                  >
+                    <MonitorPlay className="h-3 w-3" style={{ color: theme.accentColor }} />
+                    <span>Pantalla 16:9</span>
+                  </Link>
+                </>
+              )}
+              <button
+                type="button"
+                onClick={handleFullDemoReset}
+                className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[11px] font-bold transition hover:opacity-90"
+                style={{
+                  backgroundColor: theme.accentColor,
+                  color: theme.accentButtonTextColor,
+                }}
+              >
+                <RotateCcw className="h-3 w-3" />
+                <span>Reiniciar</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* 1. CABECERA EDITORIAL (SIN CAJAS DE BACK-OFFICE) */}
       <header className="relative z-10 mx-auto max-w-xl px-5 pt-5 pb-3">
         <div className="flex items-center justify-between">
@@ -772,9 +1044,370 @@ export function PlayV2GuestPortal({
 
       <main className="relative z-10 mx-auto max-w-xl px-5 pt-2">
         {/* ═════════════════════════════════════════════════════════════════════
-         * PESTAÑA 1: INICIO — EXPERIENCE HUB (JERARQUÍA EDITORIAL ESTRICTA)
+         * MODO DEMOSTRATIVO COMERCIAL OFICIAL (TARJETAS INDIVIDUALES SIN ESPERAS)
          * ═════════════════════════════════════════════════════════════════════ */}
-        {tab === 'inicio' && (
+        {isIsolatedDemoEvent && (tab === 'inicio' || tab === 'juegos') && (
+          <div className="space-y-6">
+            {activeDemoCard === null || tab === 'juegos' ? (
+              <>
+                <section className="pt-1">
+                  <p
+                    className="text-[10px] font-bold uppercase tracking-[0.26em]"
+                    style={{ color: theme.accentColor }}
+                  >
+                    Aurevia Play · Demostración Interactiva
+                  </p>
+                  <h1
+                    className="mt-1 text-3xl font-semibold leading-[1.15] sm:text-4xl"
+                    style={{ fontFamily: theme.fontEditorial }}
+                  >
+                    Explora cada dinámica a tu ritmo
+                  </h1>
+                  <p className="mt-1.5 text-xs leading-relaxed" style={{ color: theme.mutedTextColor }}>
+                    Prueba individualmente cualquiera de los juegos oficiales y la Gran Final sin esperar tiempos de evento ni completar fases previas.
+                  </p>
+                </section>
+
+                <div className="grid gap-4">
+                  {DEMO_CARDS_SPEC.map((card) => {
+                    const isDone =
+                      card.key === 'trivia'
+                        ? myProgress?.triviaDone
+                        : card.key === 'dilemma'
+                          ? myProgress?.dilemmaDone
+                          : card.key === 'four_moments'
+                            ? myProgress?.fourMomentsDone
+                            : card.key === 'secret_message'
+                              ? myProgress?.secretMessageDone
+                              : state.podiumRevealed;
+
+                    return (
+                      <article
+                        key={card.key}
+                        className="group overflow-hidden rounded-[26px] transition-all duration-200"
+                        style={{
+                          backgroundColor: theme.elevatedSurfaceColor,
+                          border: `1px solid ${isDone ? theme.accentColor : theme.strongBorder}`,
+                          boxShadow: theme.cardShadow,
+                        }}
+                      >
+                        <div className="relative aspect-[16/9] w-full overflow-hidden">
+                          <img
+                            src={card.coverUrl}
+                            alt={card.title}
+                            loading="lazy"
+                            className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                          />
+                          <div
+                            className="absolute inset-0"
+                            style={{
+                              background:
+                                'linear-gradient(180deg, rgba(10,12,14,0.22) 0%, rgba(10,12,14,0.75) 100%)',
+                            }}
+                          />
+                          <div className="absolute left-3.5 right-3.5 top-3.5 flex items-center justify-between gap-2">
+                            <span
+                              className="rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.18em] backdrop-blur-md"
+                              style={{
+                                backgroundColor: 'rgba(10,12,14,0.68)',
+                                color: theme.accentColor,
+                                border: `1px solid ${theme.accentColor}55`,
+                              }}
+                            >
+                              {card.badge}
+                            </span>
+                            {isDone && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/90 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white">
+                                <CheckCircle2 className="h-3 w-3" />
+                                Probado
+                              </span>
+                            )}
+                          </div>
+                          <div className="absolute bottom-3.5 left-4 right-4 text-white">
+                            <h2
+                              className="text-2xl font-semibold leading-tight sm:text-3xl"
+                              style={{ fontFamily: theme.fontEditorial }}
+                            >
+                              {card.title}
+                            </h2>
+                          </div>
+                        </div>
+
+                        <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+                          <p className="text-xs leading-relaxed sm:text-sm" style={{ color: theme.mutedTextColor }}>
+                            {card.oneLineDescription}
+                          </p>
+                          <button
+                            type="button"
+                            onClick={() => handleLaunchDemoCard(card.key)}
+                            className="inline-flex min-h-[44px] shrink-0 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] transition hover:opacity-95 active:scale-[0.99]"
+                            style={{
+                              backgroundColor: theme.primaryColor,
+                              color: theme.primaryButtonTextColor,
+                            }}
+                          >
+                            <Play className="h-3.5 w-3.5 fill-current" />
+                            <span>Probar juego</span>
+                          </button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-4">
+                {/* Navegación interna de la demostración individual */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setActiveDemoCard(null)}
+                    className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
+                    style={{
+                      backgroundColor: theme.elevatedSurfaceColor,
+                      border: `1px solid ${theme.strongBorder}`,
+                    }}
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" style={{ color: theme.accentColor }} />
+                    <span>Todos los juegos</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (activeDemoCard === 'finale') {
+                        session.seedTieScenarioDemo(
+                          theme.heroImageUrl || '/images/editorial/demo-wedding-cover.jpg',
+                        );
+                      } else {
+                        session.resetSingleGameInLab(activeDemoCard);
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition hover:opacity-90"
+                    style={{
+                      border: `1px solid ${theme.accentColor}66`,
+                      color: theme.accentColor,
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Reiniciar juego</span>
+                  </button>
+                </div>
+
+                {/* Instrucciones breves antes de comenzar */}
+                {(() => {
+                  const spec = DEMO_CARDS_SPEC.find((c) => c.key === activeDemoCard);
+                  if (!spec) return null;
+                  return (
+                    <div
+                      className="rounded-2xl px-4 py-3 text-xs leading-relaxed"
+                      style={{
+                        backgroundColor: `${theme.accentColor}14`,
+                        border: `1px solid ${theme.accentColor}45`,
+                      }}
+                    >
+                      <strong style={{ color: theme.accentColor }}>{spec.title} · </strong>
+                      <span>{spec.instructions}</span>
+                    </div>
+                  );
+                })()}
+
+                {/* Renderizado 100% sobre componentes oficiales */}
+                {activeDemoCard === 'trivia' && (
+                  <PlayV2TriviaGame
+                    state={state}
+                    config={config}
+                    participant={myParticipant}
+                    onSubmitAnswer={(qId, idx) =>
+                      session.submitTriviaAnswer(participantId, qId, idx)
+                    }
+                    theme={theme}
+                    demoControls={{
+                      onAfterAnswer: () => {
+                        session.simulateResponsesForCurrentRound();
+                        session.setTriviaStep(state.triviaCursor.questionIndex, 'reveal');
+                      },
+                      hasNext:
+                        state.triviaCursor.questionIndex < config.trivia.questions.length - 1,
+                      onNextQuestion: () => {
+                        const nextIdx = Math.min(
+                          state.triviaCursor.questionIndex + 1,
+                          config.trivia.questions.length - 1,
+                        );
+                        session.setTriviaStep(nextIdx, 'open');
+                      },
+                      onBackToHub: () => setActiveDemoCard(null),
+                      onResetGame: () => session.resetSingleGameInLab('trivia'),
+                    }}
+                  />
+                )}
+
+                {activeDemoCard === 'dilemma' && (
+                  <PlayV2DilemmaGame
+                    state={state}
+                    config={config}
+                    participant={myParticipant}
+                    onSubmitVote={(dId, idx) =>
+                      session.submitDilemmaVote(participantId, dId, idx)
+                    }
+                    theme={theme}
+                    demoControls={{
+                      onAfterVote: () => {
+                        session.simulateResponsesForCurrentRound();
+                        session.setDilemmaStep(state.dilemmaCursor.dilemmaIndex, 'reveal');
+                      },
+                      hasNext: state.dilemmaCursor.dilemmaIndex < config.dilemma.items.length - 1,
+                      onNextDilemma: () => {
+                        const nextIdx = Math.min(
+                          state.dilemmaCursor.dilemmaIndex + 1,
+                          config.dilemma.items.length - 1,
+                        );
+                        session.setDilemmaStep(nextIdx, 'voting');
+                      },
+                      onBackToHub: () => setActiveDemoCard(null),
+                      onResetGame: () => session.resetSingleGameInLab('dilemma'),
+                    }}
+                  />
+                )}
+
+                {activeDemoCard === 'four_moments' && (
+                  <PlayV2FourMomentsGame
+                    slug={effectiveSlug}
+                    state={state}
+                    config={config}
+                    participant={myParticipant}
+                    onUploadMissionPhoto={(mk, url, frame, auto) =>
+                      session.submitMomentPhoto(
+                        participantId,
+                        mk,
+                        url,
+                        frame,
+                        auto ?? state.demoAutoApprovePhotos ?? true,
+                      )
+                    }
+                    demoSamplePhotos={DEMO_SAMPLE_MISSION_PHOTOS}
+                    theme={theme}
+                  />
+                )}
+
+                {activeDemoCard === 'secret_message' && (
+                  <PlayV2SecretMessageGame
+                    state={state}
+                    config={config}
+                    participant={myParticipant}
+                    onSubmitAttempt={(words) =>
+                      session.submitSecretMessageAttempt(participantId, words)
+                    }
+                    theme={theme}
+                    demoControls={{
+                      targetPhraseWords: authoritativeConfig.secretMessage.phrase
+                        .trim()
+                        .split(/\s+/),
+                      onRevealEnvelope: () => session.setSecretMessagePhase('revealed'),
+                      onBackToHub: () => setActiveDemoCard(null),
+                      onResetGame: () => session.resetSingleGameInLab('secret_message'),
+                    }}
+                  />
+                )}
+
+                {activeDemoCard === 'finale' && (
+                  <div className="space-y-4">
+                    {/* Selector didáctico de fases de la Gran Final */}
+                    <div
+                      className="flex flex-wrap items-center gap-2 rounded-2xl p-3"
+                      style={{
+                        backgroundColor: theme.elevatedSurfaceColor,
+                        border: `1px solid ${theme.hairlineBorder}`,
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() =>
+                          session.seedTieScenarioDemo(
+                            theme.heroImageUrl || '/images/editorial/demo-wedding-cover.jpg',
+                          )
+                        }
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition"
+                        style={{
+                          backgroundColor:
+                            state.activeTiebreakDisplay && !state.podiumRevealed
+                              ? theme.primaryColor
+                              : 'transparent',
+                          color:
+                            state.activeTiebreakDisplay && !state.podiumRevealed
+                              ? theme.primaryButtonTextColor
+                              : theme.textColor,
+                          border: `1px solid ${theme.strongBorder}`,
+                        }}
+                      >
+                        <span>1. Ver empate</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (!state.activeTiebreakDisplay) {
+                            session.seedTieScenarioDemo(
+                              theme.heroImageUrl || '/images/editorial/demo-wedding-cover.jpg',
+                            );
+                            window.setTimeout(() => session.executeTiebreakDraw(), 60);
+                          } else {
+                            session.executeTiebreakDraw();
+                          }
+                        }}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-bold transition"
+                        style={{
+                          backgroundColor: theme.accentColor,
+                          color: theme.accentButtonTextColor,
+                        }}
+                      >
+                        <Shuffle className="h-3.5 w-3.5" />
+                        <span>2. Selección aleatoria</span>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          if (Object.keys(state.participants).length < 3) {
+                            session.simulateLabParticipants({ count: 10, tieMode: 'none' });
+                          }
+                          if (state.activeTiebreakDisplay && state.activeTiebreakDisplay.step !== 'resolved') {
+                            session.executeTiebreakDraw();
+                          } else {
+                            session.evaluateAndPreparePodium();
+                          }
+                        }}
+                        className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-full px-3.5 py-2 text-xs font-semibold transition"
+                        style={{
+                          backgroundColor: state.podiumRevealed ? theme.primaryColor : 'transparent',
+                          color: state.podiumRevealed
+                            ? theme.primaryButtonTextColor
+                            : theme.textColor,
+                          border: `1px solid ${theme.strongBorder}`,
+                        }}
+                      >
+                        <Crown className="h-3.5 w-3.5" />
+                        <span>3. Ver podio</span>
+                      </button>
+                    </div>
+
+                    <PlayV2PodiumDisplay
+                      state={state}
+                      podium={podiumEvaluation.podium}
+                      myParticipantId={participantId}
+                      theme={theme}
+                    />
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* ═════════════════════════════════════════════════════════════════════
+         * PESTAÑA 1: INICIO — EXPERIENCE HUB REAL DE EVENTOS EN VIVO
+         * ═════════════════════════════════════════════════════════════════════ */}
+        {!isIsolatedDemoEvent && tab === 'inicio' && (
           <div className="space-y-6">
             {/* 2. Bienvenida editorial */}
             <section className="pt-1">
@@ -1173,9 +1806,9 @@ export function PlayV2GuestPortal({
         )}
 
         {/* ═════════════════════════════════════════════════════════════════════
-         * PESTAÑA 2: JUEGOS — GALERÍA INTERACTIVA DE CAPÍTULOS
+         * PESTAÑA 2: JUEGOS — GALERÍA INTERACTIVA DE CAPÍTULOS (EVENTOS REALES)
          * ═════════════════════════════════════════════════════════════════════ */}
-        {tab === 'juegos' && (
+        {!isIsolatedDemoEvent && tab === 'juegos' && (
           <div className="play-reveal space-y-4">
             <div>
               <p
@@ -1449,6 +2082,14 @@ export function PlayV2GuestPortal({
                               }}
                             >
                               Tú
+                            </span>
+                          )}
+                          {isIsolatedDemoEvent && !isMe && p.id.startsWith('sim-') && (
+                            <span
+                              className="rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wider opacity-70"
+                              style={{ border: `1px solid ${theme.hairlineBorder}` }}
+                            >
+                              Simulado
                             </span>
                           )}
                         </div>
@@ -1732,7 +2373,12 @@ export function PlayV2GuestPortal({
               <button
                 key={key}
                 type="button"
-                onClick={() => setTab(key)}
+                onClick={() => {
+                  if (isIsolatedDemoEvent && key === 'juegos') {
+                    setActiveDemoCard(null);
+                  }
+                  setTab(key);
+                }}
                 className="relative flex min-h-[58px] flex-col items-center justify-center gap-1 py-2 transition-colors"
                 style={{
                   color: active ? theme.accentColor : theme.mutedTextColor,

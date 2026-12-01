@@ -7,12 +7,15 @@
   "scripts": {
     "dev": "vite",
     "dev:lan": "vite --host 0.0.0.0 --port 5173",
+    "dev:play-local": "vite --mode play-local",
+    "dev:aurevia-dev": "vite --mode aurevia-dev --port 5174",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "preview:lan": "vite preview --host 0.0.0.0 --port 4173",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@noble/hashes": "^1.8.0",
     "@supabase/supabase-js": "^2.46.1",
     "@tanstack/react-query": "^5.60.2",
     "clsx": "^2.1.1",

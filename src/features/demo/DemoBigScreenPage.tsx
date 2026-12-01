@@ -1,21 +1,24 @@
 /**
  * DemoBigScreenPage — Demostración Unificada 16:9 de Aurevia Live + Aurevia Play TV.
- * - Elimina pantallas antiguas (ruleta/cabina DJ V1) y reutiliza los motores actuales:
- *   1. Aurevia Live 16:9 alimentado en tiempo real por las fotos y dedicatorias de Aurevia Social.
- *   2. Aurevia Play TV 16:9 oficial (PlayV2TvPage) para preguntas, resultados, desempates y podio.
- * - Estrictamente aislado al entorno de demostración.
+ * - Reutiliza los motores oficiales actuales:
+ *   1. Aurevia Live 16:9 alimentado por las fotografías y dedicatorias de Aurevia Social.
+ *   2. Aurevia Play TV 16:9 oficial (PlayV2TvPage) para preguntas, resultados, desempate y podio cinematográfico.
+ * - Estrictamente aislado al entorno de demostración con datos simulados identificados.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
   ArrowLeft,
+  Camera,
+  Gamepad2,
   Heart,
   Maximize2,
   Minimize2,
+  RotateCcw,
+  Shuffle,
   Sparkles,
 } from 'lucide-react';
-import { RESTRUCTURED_PLANS } from '@/features/commercial/commercialCatalog';
 import { DEMO_EVENTS, type DemoSlug } from '@/features/demo/demoEventsData';
 import type { CelebrationCategoryId } from '@/features/demo/experiencesCatalog';
 import { PlayV2TvPage } from '@/features/play-v2/pages/PlayV2TvPage';
@@ -34,13 +37,12 @@ import {
 } from '@/features/social/types';
 
 type UnifiedScreenScene =
-  | 'welcome'
-  | 'gallery_slideshow'
   | 'live_mosaic'
+  | 'play_questions'
   | 'dedications'
-  | 'play_games'
   | 'play_tiebreak'
-  | 'play_podium';
+  | 'play_podium'
+  | 'welcome';
 
 const SLUG_TO_PORTAL_ROUTE: Record<DemoSlug, string> = {
   'boda-valeria-alejandro': '/boda',
@@ -72,25 +74,36 @@ export function DemoBigScreenPage({
       : 'boda-valeria-alejandro';
 
   const def = DEMO_EVENTS[resolvedSlug];
-  const perms = RESTRUCTURED_PLANS[def.recommendedPackageCode].permissions;
   const theme = def.config.theme;
 
-  const [scene, setScene] = useState<UnifiedScreenScene>('welcome');
+  const [scene, setScene] = useState<UnifiedScreenScene>('live_mosaic');
+  const [questionSubMode, setQuestionSubMode] = useState<'open' | 'results' | 'dilemma'>('open');
   const [photos, setPhotos] = useState<SocialPhotoItem[]>([]);
   const [dedications, setDedications] = useState<SocialDedicationItem[]>([]);
-  const [slideIdx, setSlideIdx] = useState(0);
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [isFs, setIsFs] = useState(false);
   const rootRef = useRef<HTMLDivElement | null>(null);
 
-  const playConfig = useMemo(
-    () =>
+  const playConfig = useMemo(() => {
+    const raw =
       def.config.playV2 ??
       createDefaultPlayV2Config(def.coupleOrHonoree, def.config.title || def.headline, {
-        enabled: perms.games,
-      }),
-    [def.config.playV2, def.config.title, def.coupleOrHonoree, def.headline, perms.games],
-  );
+        enabled: true,
+      });
+    return {
+      ...raw,
+      enabled: true,
+      preparationStatus: 'ready' as const,
+      trivia: {
+        ...raw.trivia,
+        questions: raw.trivia.questions.map((q) => ({ ...q, correctConfirmed: true })),
+      },
+      dilemma: {
+        ...raw.dilemma,
+        items: raw.dilemma.items.map((d) => ({ ...d, officialConfirmed: true })),
+      },
+    };
+  }, [def.config.playV2, def.config.title, def.coupleOrHonoree, def.headline]);
 
   const playSession = usePlayV2LocalSession({
     slug: resolvedSlug,
@@ -98,7 +111,7 @@ export function DemoBigScreenPage({
     honorees: def.coupleOrHonoree,
     eventDateLabel: def.dateLabel,
     config: playConfig,
-    pausedPolling: !perms.games,
+    pausedPolling: false,
   });
 
   const resolvedSocialEvent: ResolvedSocialEvent = useMemo(
@@ -110,22 +123,21 @@ export function DemoBigScreenPage({
       source: 'demo_catalog',
       enabledModules: {
         rsvp: true,
-        tables: perms.tables,
-        gallery: perms.liveGallery,
-        guestbook: perms.guestbook,
+        tables: true,
+        gallery: true,
+        guestbook: true,
         big_screen: true,
-        games: perms.games,
+        games: true,
       },
       invitationConfig: def.config,
-      socialConfig: createDefaultSocialConfig({ enabled: perms.liveGallery }),
+      socialConfig: createDefaultSocialConfig({ enabled: true }),
       heroImageUrl: def.coverPhotoUrl,
       signedFrameUrls: {},
     }),
-    [def, perms, resolvedSlug],
+    [def, resolvedSlug],
   );
 
   const refreshSocialMedia = useCallback(async () => {
-    if (!perms.liveGallery) return;
     const [feedRes, dedRes] = await Promise.all([
       listSocialFeed({
         event: resolvedSocialEvent,
@@ -137,7 +149,7 @@ export function DemoBigScreenPage({
     ]);
     setPhotos(feedRes.items.filter((p) => p.allowBigScreen !== false));
     setDedications(dedRes);
-  }, [perms.liveGallery, resolvedSocialEvent]);
+  }, [resolvedSocialEvent]);
 
   useEffect(() => {
     void refreshSocialMedia();
@@ -156,39 +168,48 @@ export function DemoBigScreenPage({
     }).then(setQrDataUrl);
   }, [resolvedSlug]);
 
-  // Avance suave del carrusel fotográfico
-  useEffect(() => {
-    if (scene !== 'gallery_slideshow' || photos.length <= 1) return;
-    const id = window.setInterval(() => {
-      setSlideIdx((i) => (i + 1) % photos.length);
-    }, 4500);
-    return () => window.clearInterval(id);
-  }, [photos.length, scene]);
+  const openQuestionsScene = (mode: 'open' | 'results' | 'dilemma') => {
+    setQuestionSubMode(mode);
+    if (Object.keys(playSession.state.participants).length < 5) {
+      playSession.simulateLabParticipants({ count: 10, tieMode: 'none' });
+    }
+    if (mode === 'dilemma') {
+      playSession.resetSingleGameInLab('dilemma');
+      window.setTimeout(() => {
+        playSession.simulateResponsesForCurrentRound();
+        playSession.setDilemmaStep(0, 'reveal');
+      }, 40);
+      return;
+    }
+    playSession.resetSingleGameInLab('trivia');
+    if (mode === 'results') {
+      window.setTimeout(() => {
+        playSession.simulateResponsesForCurrentRound();
+        playSession.setTriviaStep(0, 'reveal');
+      }, 40);
+    }
+  };
 
   const handleSelectScene = (next: UnifiedScreenScene) => {
     setScene(next);
-    if (!perms.games) return;
 
-    if (next === 'play_games') {
-      if (playSession.state.status === 'idle') {
-        playSession.startPlayV2();
-      }
-      if (Object.keys(playSession.state.participants).length === 0) {
-        playSession.simulateLabParticipants({ count: 10, tieMode: 'none' });
-      }
-      playSession.unlockGameManually('trivia');
-      playSession.setTriviaStep(0, 'open');
-      playSession.setTvOverrideScene('auto');
+    if (next === 'play_questions') {
+      openQuestionsScene('open');
     } else if (next === 'play_tiebreak') {
-      playSession.seedTieScenarioDemo();
-      playSession.setTvOverrideScene('auto');
+      playSession.seedTieScenarioDemo(def.coverPhotoUrl);
     } else if (next === 'play_podium') {
-      if (Object.keys(playSession.state.participants).length === 0) {
-        playSession.simulateLabParticipants({ count: 10, tieMode: 'none' });
-      }
-      playSession.evaluateAndPreparePodium();
-      playSession.setTvOverrideScene('podium');
+      playSession.seedTieScenarioDemo(def.coverPhotoUrl);
+      window.setTimeout(() => {
+        playSession.executeTiebreakDraw();
+        playSession.setTvOverrideScene('podium');
+      }, 50);
     }
+  };
+
+  const handleResetDemoScreen = () => {
+    playSession.resetPlayV2();
+    setScene('live_mosaic');
+    setQuestionSubMode('open');
   };
 
   const toggleFs = async () => {
@@ -205,34 +226,47 @@ export function DemoBigScreenPage({
     }
   };
 
-  const sceneOptions: Array<{ id: UnifiedScreenScene; label: string; visible: boolean }> = [
-    { id: 'welcome', label: 'Bienvenida', visible: true },
-    { id: 'gallery_slideshow', label: 'Galería fotográfica', visible: perms.liveGallery },
-    { id: 'live_mosaic', label: 'Mosaico en vivo', visible: perms.liveGallery },
-    { id: 'dedications', label: 'Dedicatorias', visible: perms.guestbook },
-    { id: 'play_games', label: 'Preguntas y juegos', visible: perms.games },
-    { id: 'play_tiebreak', label: 'Desempates', visible: perms.games },
-    { id: 'play_podium', label: 'Podio final', visible: perms.games },
+  const sceneOptions: ReadonlyArray<{ id: UnifiedScreenScene; label: string }> = [
+    { id: 'live_mosaic', label: 'Mosaico fotográfico' },
+    { id: 'play_questions', label: 'Preguntas y resultados' },
+    { id: 'dedications', label: 'Dedicatorias' },
+    { id: 'play_tiebreak', label: 'Desempate' },
+    { id: 'play_podium', label: 'Podio cinematográfico' },
+    { id: 'welcome', label: 'Bienvenida' },
   ];
 
   const isPlayTvActive =
-    scene === 'play_games' || scene === 'play_tiebreak' || scene === 'play_podium';
-  const currentSlide = photos[slideIdx % Math.max(1, photos.length)];
+    scene === 'play_questions' || scene === 'play_tiebreak' || scene === 'play_podium';
 
   return (
     <div
       ref={rootRef}
       className="relative flex h-screen w-screen flex-col justify-between overflow-hidden bg-[#090D0B] text-[#FAF8F3] select-none"
     >
+      {/* Sello discreto superior de datos simulados */}
+      <div className="pointer-events-none fixed left-6 top-4 z-50 hidden sm:block">
+        <span
+          className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-bold uppercase tracking-[0.2em] backdrop-blur-md"
+          style={{
+            backgroundColor: 'rgba(9,13,11,0.72)',
+            borderColor: `${theme.accentColor}55`,
+            color: theme.accentColor,
+          }}
+        >
+          <Sparkles className="h-3 w-3" />
+          Demostración 16:9 · Datos simulados
+        </span>
+      </div>
+
       {/* ESCENAS DE AUREVIA PLAY TV 16:9 OFICIAL */}
-      {isPlayTvActive && perms.games ? (
+      {isPlayTvActive ? (
         <div className="absolute inset-0">
           <PlayV2TvPage slugOverride={resolvedSlug} embeddedInDemo />
         </div>
       ) : (
         /* ESCENAS AUDIOVISUALES DE AUREVIA LIVE 16:9 */
         <div
-          className="relative flex flex-1 flex-col justify-between p-8 sm:p-12"
+          className="relative flex flex-1 flex-col justify-between p-6 pt-12 sm:p-12 sm:pt-14"
           style={{
             background: `radial-gradient(circle at 50% 0%, ${theme.primaryColor} 0%, #090D0B 82%)`,
           }}
@@ -272,7 +306,69 @@ export function DemoBigScreenPage({
             )}
           </div>
 
-          {/* 1. BIENVENIDA PERSONALIZADA */}
+          {/* 1. MOSAICO FOTOGRÁFICO EN VIVO */}
+          {scene === 'live_mosaic' && (
+            <div className="relative z-10 my-auto mx-auto grid w-full max-w-6xl grid-cols-2 gap-4 sm:grid-cols-3">
+              {photos.slice(0, 6).map((p) => (
+                <div
+                  key={p.id}
+                  className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-white/15 bg-black/40 shadow-lg"
+                >
+                  {p.thumbUrl && (
+                    <img
+                      src={p.thumbUrl}
+                      alt={p.participantName}
+                      onError={(e) => {
+                        e.currentTarget.src = '/images/editorial/hero-celebration.jpg';
+                      }}
+                      className="h-full w-full object-cover"
+                    />
+                  )}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/15 to-transparent" />
+                  <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between gap-2 text-xs">
+                    <div className="min-w-0">
+                      <p className="truncate font-semibold text-white">{p.participantName}</p>
+                      {p.tableLabel && (
+                        <p className="truncate text-[10px] text-white/70">{p.tableLabel}</p>
+                      )}
+                    </div>
+                    <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-black/50 px-2 py-0.5 text-rose-300">
+                      <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />
+                      {p.reactionsCount}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* 2. DEDICATORIAS ("PALABRAS QUE SE QUEDAN") */}
+          {scene === 'dedications' && (
+            <div className="relative z-10 my-auto mx-auto grid w-full max-w-5xl gap-6 md:grid-cols-2">
+              {dedications.slice(0, 4).map((d) => (
+                <article
+                  key={d.id}
+                  className="rounded-3xl border border-white/15 bg-black/35 p-7 backdrop-blur-md"
+                >
+                  <p
+                    className="text-2xl italic leading-relaxed text-white sm:text-3xl"
+                    style={{ fontFamily: `"${theme.fontHeading}", Georgia, serif` }}
+                  >
+                    “{d.messageText}”
+                  </p>
+                  <p
+                    className="mt-4 text-xs font-bold uppercase tracking-[0.22em]"
+                    style={{ color: theme.accentColor }}
+                  >
+                    {d.authorName}
+                    {d.tableLabel ? ` · ${d.tableLabel}` : ''}
+                  </p>
+                </article>
+              ))}
+            </div>
+          )}
+
+          {/* 3. BIENVENIDA PERSONALIZADA */}
           {scene === 'welcome' && (
             <div className="relative z-10 my-auto mx-auto grid w-full max-w-6xl items-center gap-10 lg:grid-cols-12">
               <div className="space-y-4 lg:col-span-7">
@@ -316,138 +412,119 @@ export function DemoBigScreenPage({
             </div>
           )}
 
-          {/* 2. GALERÍA FOTOGRÁFICA EN ALTA CALIDAD */}
-          {scene === 'gallery_slideshow' && currentSlide && (
-            <div className="relative z-10 my-auto mx-auto flex w-full max-w-5xl flex-col items-center text-center">
-              <div className="max-h-[62vh] overflow-hidden rounded-3xl border border-white/15 bg-black/50 p-2 shadow-2xl">
-                <img
-                  src={currentSlide.originalUrl || currentSlide.thumbUrl || def.coverPhotoUrl}
-                  alt={currentSlide.caption}
-                  className="max-h-[58vh] rounded-2xl object-contain"
-                />
-              </div>
-              <div className="mt-4 space-y-1">
-                <p
-                  className="text-2xl font-semibold"
-                  style={{ fontFamily: `"${theme.fontHeading}", Georgia, serif` }}
-                >
-                  {currentSlide.participantName}
-                  {currentSlide.tableLabel ? ` · ${currentSlide.tableLabel}` : ''}
-                </p>
-                {currentSlide.caption && (
-                  <p className="text-sm text-white/80">“{currentSlide.caption}”</p>
-                )}
-              </div>
-            </div>
-          )}
-
-          {/* 3. MOSAICO EN VIVO */}
-          {scene === 'live_mosaic' && (
-            <div className="relative z-10 my-auto mx-auto grid w-full max-w-6xl grid-cols-2 gap-4 sm:grid-cols-3">
-              {photos.slice(0, 6).map((p) => (
-                <div
-                  key={p.id}
-                  className="relative aspect-[16/10] overflow-hidden rounded-2xl border border-white/15 bg-black/40 shadow-lg"
-                >
-                  {p.thumbUrl && (
-                    <img
-                      src={p.thumbUrl}
-                      alt={p.participantName}
-                      className="h-full w-full object-cover"
-                    />
-                  )}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-transparent to-transparent" />
-                  <div className="absolute inset-x-3 bottom-2.5 flex items-center justify-between text-xs">
-                    <span className="truncate font-semibold">{p.participantName}</span>
-                    <span className="inline-flex items-center gap-1 text-rose-300">
-                      <Heart className="h-3 w-3 fill-rose-400 text-rose-400" />
-                      {p.reactionsCount}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* 4. DEDICATORIAS ("PALABRAS QUE SE QUEDAN") */}
-          {scene === 'dedications' && (
-            <div className="relative z-10 my-auto mx-auto grid w-full max-w-5xl gap-6 md:grid-cols-2">
-              {dedications.slice(0, 4).map((d) => (
-                <article
-                  key={d.id}
-                  className="rounded-3xl border border-white/15 bg-black/35 p-7 backdrop-blur-md"
-                >
-                  <p
-                    className="text-2xl italic leading-relaxed text-white sm:text-3xl"
-                    style={{ fontFamily: `"${theme.fontHeading}", Georgia, serif` }}
-                  >
-                    “{d.messageText}”
-                  </p>
-                  <p
-                    className="mt-4 text-xs font-bold uppercase tracking-[0.22em]"
-                    style={{ color: theme.accentColor }}
-                  >
-                    {d.authorName}
-                    {d.tableLabel ? ` · ${d.tableLabel}` : ''}
-                  </p>
-                </article>
-              ))}
-            </div>
-          )}
-
-          <div className="h-10" />
+          <div className="h-14" />
         </div>
       )}
 
       {/* BARRA FLOTANTE DE NAVEGACIÓN DE ESCENAS 16:9 (EXCLUSIVA DE DEMOSTRACIÓN) */}
-      <div className="fixed inset-x-0 bottom-4 z-50 mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4">
-        <div className="flex items-center gap-2 rounded-full border border-white/15 bg-black/75 px-3 py-1.5 backdrop-blur-xl">
+      <div className="fixed inset-x-0 bottom-3 z-50 mx-auto flex max-w-7xl flex-col items-center gap-2 px-3 lg:flex-row lg:justify-between">
+        <div className="flex flex-wrap items-center gap-2 rounded-full border border-white/15 bg-black/80 px-3 py-1.5 backdrop-blur-xl">
           <Link
-            to={SLUG_TO_PORTAL_ROUTE[resolvedSlug]}
-            className="inline-flex items-center gap-1 text-xs font-semibold text-white/90 hover:text-white"
+            to={`/experiencias?cat=${SLUG_TO_CATEGORY[resolvedSlug]}`}
+            className="inline-flex items-center gap-1 text-xs font-semibold text-white/95 hover:text-white"
           >
             <ArrowLeft className="h-3.5 w-3.5 text-[#B99A61]" />
-            <span>Invitación</span>
+            <span>Experiencias</span>
           </Link>
           <span className="text-white/25">|</span>
           <Link
-            to={`/experiencias?cat=${SLUG_TO_CATEGORY[resolvedSlug]}`}
-            className="text-xs font-medium text-white/75 hover:text-white"
+            to={SLUG_TO_PORTAL_ROUTE[resolvedSlug]}
+            className="text-xs font-medium text-white/80 hover:text-white"
           >
-            Experiencias
+            Invitación
+          </Link>
+          <Link
+            to={`/social/${resolvedSlug}`}
+            className="inline-flex items-center gap-1 text-xs font-medium text-white/80 hover:text-white"
+          >
+            <Camera className="h-3 w-3 text-[#B99A61]" />
+            <span>Social</span>
+          </Link>
+          <Link
+            to={`/play/${resolvedSlug === 'boda-valeria-alejandro' ? 'valeria-alejandro' : resolvedSlug}`}
+            className="inline-flex items-center gap-1 text-xs font-medium text-white/80 hover:text-white"
+          >
+            <Gamepad2 className="h-3 w-3 text-[#B99A61]" />
+            <span>Play</span>
           </Link>
         </div>
 
-        <div className="play-no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-white/15 bg-black/75 p-1.5 backdrop-blur-xl">
-          {sceneOptions
-            .filter((s) => s.visible)
-            .map((opt) => {
-              const active = scene === opt.id;
-              return (
-                <button
-                  key={opt.id}
-                  type="button"
-                  onClick={() => handleSelectScene(opt.id)}
-                  className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition ${
-                    active
-                      ? 'bg-[#B99A61] text-[#14261F]'
-                      : 'text-white/80 hover:bg-white/10 hover:text-white'
-                  }`}
-                >
-                  {opt.label}
-                </button>
-              );
-            })}
+        <div className="play-no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border border-white/15 bg-black/80 p-1.5 backdrop-blur-xl">
+          {sceneOptions.map((opt) => {
+            const active = scene === opt.id;
+            return (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => handleSelectScene(opt.id)}
+                className={`shrink-0 rounded-full px-3.5 py-1.5 text-[11px] font-semibold transition ${
+                  active
+                    ? 'bg-[#B99A61] text-[#14261F]'
+                    : 'text-white/80 hover:bg-white/10 hover:text-white'
+                }`}
+              >
+                {opt.label}
+              </button>
+            );
+          })}
 
-          {scene === 'play_tiebreak' && playSession.state.activeTiebreakDisplay && (
+          {scene === 'play_questions' && (
+            <>
+              <span className="px-1 text-white/25">|</span>
+              <button
+                type="button"
+                onClick={() => openQuestionsScene(questionSubMode === 'open' ? 'results' : 'open')}
+                className="shrink-0 rounded-full bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-black transition hover:bg-emerald-400"
+              >
+                {questionSubMode === 'open' ? 'Revelar resultados' : 'Ver pregunta activa'}
+              </button>
+              <button
+                type="button"
+                onClick={() => openQuestionsScene('dilemma')}
+                className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
+                  questionSubMode === 'dilemma'
+                    ? 'bg-white text-black'
+                    : 'border border-white/25 text-white/90 hover:bg-white/10'
+                }`}
+              >
+                Dilema y %
+              </button>
+            </>
+          )}
+
+          {scene === 'play_tiebreak' && (
             <button
               type="button"
-              onClick={() => playSession.executeTiebreakDraw()}
-              className="shrink-0 rounded-full bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-black"
+              onClick={() => {
+                if (
+                  !playSession.state.activeTiebreakDisplay ||
+                  playSession.state.activeTiebreakDisplay.step === 'resolved'
+                ) {
+                  playSession.seedTieScenarioDemo(def.coverPhotoUrl);
+                } else {
+                  playSession.executeTiebreakDraw();
+                }
+              }}
+              className="inline-flex shrink-0 items-center gap-1 rounded-full bg-emerald-500 px-3 py-1.5 text-[11px] font-bold text-black transition hover:bg-emerald-400"
             >
-              Resolver desempate
+              <Shuffle className="h-3 w-3" />
+              <span>
+                {playSession.state.activeTiebreakDisplay &&
+                playSession.state.activeTiebreakDisplay.step !== 'resolved'
+                  ? 'Selección aleatoria'
+                  : 'Repetir empate'}
+              </span>
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={handleResetDemoScreen}
+            className="rounded-full p-1.5 text-white/80 hover:bg-white/15"
+            title="Reiniciar pantalla de ejemplo"
+          >
+            <RotateCcw className="h-3.5 w-3.5" />
+          </button>
 
           <button
             type="button"

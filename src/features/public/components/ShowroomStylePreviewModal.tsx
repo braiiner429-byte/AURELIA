@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowLeft,
   ArrowRight,
@@ -9,6 +9,7 @@ import {
   Smartphone,
   X,
 } from 'lucide-react';
+import { createDefaultSocialConfig } from '@/features/social/types';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { XvGlamInvitationView } from '@/features/templates/components/XvGlamInvitationView';
 import {
@@ -224,8 +225,22 @@ export function ShowroomStylePreviewModal({
   onClose: () => void;
   onSelectStyle: (item: ShowroomStyleEntry) => void;
 }) {
+  const navigate = useNavigate();
   const [viewportMode, setViewportMode] = useState<'mobile' | 'desktop'>('mobile');
   const [forceShowIntro, setForceShowIntro] = useState(false);
+
+  const demoSlugForCategory = useMemo(() => {
+    if (!styleItem) return 'boda-valeria-alejandro';
+    const byCat: Record<string, string> = {
+      wedding: 'boda-valeria-alejandro',
+      quinceanera: 'xv-isabella',
+      birthday: 'cumpleanos-golden-night',
+      baby_shower: 'baby-shower-emma',
+      graduation: 'graduacion-valentina',
+      corporate: 'aurevia-business-summit-2027',
+    };
+    return byCat[styleItem.category] ?? 'boda-valeria-alejandro';
+  }, [styleItem]);
 
   useEffect(() => {
     if (!styleItem) return;
@@ -245,10 +260,20 @@ export function ShowroomStylePreviewModal({
   const config = useMemo(() => {
     if (!styleItem) return null;
     const base = styleItem.buildPreviewConfig();
-    if (forceShowIntro) return base;
+    const withSocial =
+      styleItem.id === 'xv_glam'
+        ? base
+        : {
+            ...base,
+            social: {
+              ...(base.social ?? createDefaultSocialConfig({ enabled: true })),
+              enabled: true,
+            },
+          };
+    if (forceShowIntro) return withSocial;
     return {
-      ...base,
-      motion: base.motion ? { ...base.motion, introType: 'none' as const } : undefined,
+      ...withSocial,
+      motion: withSocial.motion ? { ...withSocial.motion, introType: 'none' as const } : undefined,
     };
   }, [styleItem, forceShowIntro]);
 
@@ -377,10 +402,15 @@ export function ShowroomStylePreviewModal({
               key={`${styleItem.id}-${forceShowIntro ? 'intro' : 'body'}`}
               config={config}
               signedUrls={{}}
+              slug={demoSlugForCategory}
               viewportMode={viewportMode}
               isDraftPreview={false}
               forceShowIntro={forceShowIntro}
               onIntroDismissed={() => setForceShowIntro(false)}
+              onOpenSocial={() => {
+                document.body.style.overflow = '';
+                navigate(`/social/${demoSlugForCategory}`);
+              }}
             />
           )}
         </div>

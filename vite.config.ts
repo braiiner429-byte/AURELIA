@@ -309,11 +309,18 @@ function aureviaLocalPlaySyncPlugin(): Plugin {
   };
 }
 
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   server: {
     host: true,
     port: 5173,
     strictPort: true,
+    proxy: mode === 'play-local' ? {
+      '/__play_supabase': {
+        target: 'http://127.0.0.1:54321',
+        changeOrigin: true,
+        rewrite: (url) => url.replace(/^\/__play_supabase/, ''),
+      },
+    } : undefined,
   },
   preview: {
     host: true,
@@ -326,4 +333,4 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-});
+}));

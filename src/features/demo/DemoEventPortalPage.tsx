@@ -331,7 +331,7 @@ export function DemoEventPortalPage({
 
       {/* 3. VISTA OFICIAL DE AUREVIA PLAY V2 */}
       {activeView === 'play' && perms.games && (
-        <PlayV2GuestPortal slugOverride={resolvedSlug} />
+        <PlayV2GuestPortal slugOverride={resolvedSlug} embeddedInDemo />
       )}
 
       {/* MODAL DE CONFIRMACIÓN RSVP Y PASE DE MESA EN DEMO */}

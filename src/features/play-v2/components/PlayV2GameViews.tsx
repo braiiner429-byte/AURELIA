@@ -45,12 +45,20 @@ export function PlayV2TriviaGame({
   participant,
   theme,
   onSubmitAnswer,
+  demoControls,
 }: {
   config: PlayV2Config;
   state: PlayV2EngineState;
   participant: PlayV2Participant;
   theme: PlayV2ResolvedTheme;
   onSubmitAnswer: (questionId: string, optionIdx: 0 | 1 | 2 | 3) => void;
+  demoControls?: {
+    onAfterAnswer?: () => void;
+    onNextQuestion: () => void;
+    hasNext: boolean;
+    onBackToHub: () => void;
+    onResetGame: () => void;
+  };
 }) {
   const questions = config.trivia.questions;
   const cursor = state.triviaCursor;
@@ -103,8 +111,9 @@ export function PlayV2TriviaGame({
 
   if (!question) return null;
 
-  const canAnswer = cursor.phase === 'open' && secondsLeft > 0 && !myAnswer;
-  const isUrgent = canAnswer && secondsLeft <= 5;
+  const canAnswer =
+    cursor.phase === 'open' && (secondsLeft > 0 || Boolean(demoControls)) && !myAnswer;
+  const isUrgent = !demoControls && canAnswer && secondsLeft <= 5;
   const isRevealedPhase = cursor.phase === 'reveal' || cursor.phase === 'finished';
   const showOfficialAnswer = isRevealedPhase;
 
@@ -126,6 +135,7 @@ export function PlayV2TriviaGame({
     if (!canAnswer || selectedDraft === null) return;
     playV2Sound.playCue('suspense', config.soundEffectsEnabled);
     onSubmitAnswer(question.id, selectedDraft);
+    demoControls?.onAfterAnswer?.();
   };
 
   return (
@@ -248,7 +258,7 @@ export function PlayV2TriviaGame({
       </h3>
 
       {/* Aviso claro cuando la ronda está esperando apertura */}
-      {cursor.phase === 'open' && secondsLeft === 0 && !myAnswer && (
+      {!demoControls && cursor.phase === 'open' && secondsLeft === 0 && !myAnswer && (
         <div
           className="relative z-10 mt-4 rounded-2xl px-4 py-3 text-xs"
           style={{
@@ -442,6 +452,51 @@ export function PlayV2TriviaGame({
               </span>
             </div>
           )}
+
+          {demoControls && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3" style={{ borderTop: `1px solid ${theme.hairlineBorder}` }}>
+              {demoControls.hasNext ? (
+                <button
+                  type="button"
+                  onClick={demoControls.onNextQuestion}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] transition hover:opacity-95"
+                  style={{
+                    backgroundColor: theme.accentColor,
+                    color: theme.accentButtonTextColor,
+                  }}
+                >
+                  <span>
+                    Siguiente pregunta ({currentIndex + 2} de {questions.length})
+                  </span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={demoControls.onBackToHub}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] transition hover:opacity-95"
+                    style={{
+                      backgroundColor: theme.accentColor,
+                      color: theme.accentButtonTextColor,
+                    }}
+                  >
+                    <span>Explorar otro juego</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={demoControls.onResetGame}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition hover:opacity-90"
+                    style={{
+                      border: `1px solid ${theme.strongBorder}`,
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Repetir</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -457,12 +512,20 @@ export function PlayV2DilemmaGame({
   participant,
   theme,
   onSubmitVote,
+  demoControls,
 }: {
   config: PlayV2Config;
   state: PlayV2EngineState;
   participant: PlayV2Participant;
   theme: PlayV2ResolvedTheme;
   onSubmitVote: (dilemmaId: string, optionIdx: 0 | 1) => void;
+  demoControls?: {
+    onAfterVote?: () => void;
+    onNextDilemma: () => void;
+    hasNext: boolean;
+    onBackToHub: () => void;
+    onResetGame: () => void;
+  };
 }) {
   const items = config.dilemma.items;
   const cursor = state.dilemmaCursor;
@@ -510,13 +573,14 @@ export function PlayV2DilemmaGame({
 
   if (!item) return null;
 
-  const canVote = cursor.phase === 'voting' && secondsLeft > 0 && !myVote;
+  const canVote =
+    cursor.phase === 'voting' && (secondsLeft > 0 || Boolean(demoControls)) && !myVote;
   // Regla estricta: mostrar porcentajes ÚNICAMENTE cuando cierre la votación
   const votingClosed =
     cursor.phase === 'percentages' ||
     cursor.phase === 'reveal' ||
     cursor.phase === 'finished' ||
-    (cursor.phase === 'voting' && secondsLeft === 0);
+    (!demoControls && cursor.phase === 'voting' && secondsLeft === 0);
   const showOfficialAnswer = cursor.phase === 'reveal' || cursor.phase === 'finished';
 
   const allVotes = Object.values(state.participants)
@@ -531,6 +595,7 @@ export function PlayV2DilemmaGame({
     if (!canVote || draftChoice === null) return;
     playV2Sound.playCue('suspense', config.soundEffectsEnabled);
     onSubmitVote(item.id, draftChoice);
+    demoControls?.onAfterVote?.();
   };
 
   return (
@@ -812,6 +877,49 @@ export function PlayV2DilemmaGame({
               )}
             </p>
           )}
+
+          {demoControls && (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 pt-3" style={{ borderTop: `1px solid ${theme.hairlineBorder}` }}>
+              {demoControls.hasNext ? (
+                <button
+                  type="button"
+                  onClick={demoControls.onNextDilemma}
+                  className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] transition hover:opacity-95"
+                  style={{
+                    backgroundColor: theme.accentColor,
+                    color: theme.accentButtonTextColor,
+                  }}
+                >
+                  <span>Siguiente dilema ({idx + 2} de {items.length})</span>
+                </button>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={demoControls.onBackToHub}
+                    className="inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] transition hover:opacity-95"
+                    style={{
+                      backgroundColor: theme.accentColor,
+                      color: theme.accentButtonTextColor,
+                    }}
+                  >
+                    <span>Explorar otro juego</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={demoControls.onResetGame}
+                    className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full px-4 py-2.5 text-xs font-semibold transition hover:opacity-90"
+                    style={{
+                      border: `1px solid ${theme.strongBorder}`,
+                    }}
+                  >
+                    <RotateCcw className="h-3.5 w-3.5" />
+                    <span>Repetir</span>
+                  </button>
+                </>
+              )}
+            </div>
+          )}
         </div>
       )}
     </div>
@@ -828,6 +936,7 @@ export function PlayV2FourMomentsGame({
   participant,
   theme,
   onUploadMissionPhoto,
+  demoSamplePhotos,
 }: {
   slug: string;
   config: PlayV2Config;
@@ -840,6 +949,7 @@ export function PlayV2FourMomentsGame({
     frameName: string,
     autoApproveDemo?: boolean,
   ) => void;
+  demoSamplePhotos?: Record<PlayV2MissionKey, string>;
 }) {
   const [activeMission, setActiveMission] = useState<PlayV2MissionKey | null>(null);
   const [collagePreviewUrl, setCollagePreviewUrl] = useState<string | null>(null);
@@ -1019,6 +1129,31 @@ export function PlayV2FourMomentsGame({
           })}
         </div>
 
+        {demoSamplePhotos && !allFourApproved && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl px-4 py-2.5 text-xs" style={{ backgroundColor: `${theme.accentColor}12`, border: `1px solid ${theme.hairlineBorder}` }}>
+            <span>Prueba con tu cámara o completa las misiones con fotografías de ejemplo.</span>
+            <button
+              type="button"
+              onClick={() => {
+                missions.forEach((m) => {
+                  if (!participant.moments[m.key]) {
+                    const sample = demoSamplePhotos[m.key] ?? '/images/editorial/hero-celebration.jpg';
+                    onUploadMissionPhoto(m.key, sample, 'Marco Aurevia Demo', true);
+                  }
+                });
+                playV2Sound.playCue('correct', config.soundEffectsEnabled);
+              }}
+              className="rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-[0.15em] transition hover:opacity-90"
+              style={{
+                backgroundColor: theme.accentColor,
+                color: theme.accentButtonTextColor,
+              }}
+            >
+              Completar las 4 con fotos de ejemplo
+            </button>
+          </div>
+        )}
+
         {/* Hojas de contacto 2x2 que anticipan el collage */}
         <div className="mt-6 grid grid-cols-1 gap-4 sm:grid-cols-2">
           {missions.map((mission, mIdx) => {
@@ -1133,7 +1268,7 @@ export function PlayV2FourMomentsGame({
                     </p>
                   </div>
 
-                  <div className="mt-4">
+                  <div className="mt-4 space-y-2">
                     <button
                       type="button"
                       disabled={lockedByHoraLoca}
@@ -1170,6 +1305,26 @@ export function PlayV2FourMomentsGame({
                         </>
                       )}
                     </button>
+
+                    {demoSamplePhotos && !lockedByHoraLoca && !submission && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const sample =
+                            demoSamplePhotos[mission.key] ?? '/images/editorial/hero-celebration.jpg';
+                          onUploadMissionPhoto(mission.key, sample, 'Marco Aurevia Demo', true);
+                          playV2Sound.playCue('correct', config.soundEffectsEnabled);
+                        }}
+                        className="inline-flex min-h-[38px] w-full items-center justify-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold transition hover:opacity-90"
+                        style={{
+                          border: `1px solid ${theme.accentColor}66`,
+                          color: theme.accentColor,
+                        }}
+                      >
+                        <Sparkles className="h-3 w-3" />
+                        <span>Usar fotografía de ejemplo</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1321,12 +1476,19 @@ export function PlayV2SecretMessageGame({
   participant,
   theme,
   onSubmitAttempt,
+  demoControls,
 }: {
   config: PlayV2Config;
   state: PlayV2EngineState;
   participant: PlayV2Participant;
   theme: PlayV2ResolvedTheme;
   onSubmitAttempt: (words: string[]) => { solved: boolean };
+  demoControls?: {
+    targetPhraseWords: string[];
+    onRevealEnvelope: () => void;
+    onBackToHub: () => void;
+    onResetGame: () => void;
+  };
 }) {
   const scrambledBank = useMemo(
     () =>
@@ -1364,7 +1526,8 @@ export function PlayV2SecretMessageGame({
   );
 
   const alreadySolved = Boolean(participant.secretMessageAttempt?.isSolved);
-  const isOpen = state.secretMessagePhase === 'open' && secondsLeft > 0;
+  const isOpen =
+    state.secretMessagePhase === 'open' && (secondsLeft > 0 || Boolean(demoControls));
   const isRevealed = state.secretMessagePhase === 'revealed';
 
   const handleToggleToken = (id: string) => {
@@ -1392,6 +1555,9 @@ export function PlayV2SecretMessageGame({
         text: '¡Dedicatoria descifrada! Has asegurado +1.000 puntos.',
         tone: 'success',
       });
+      if (demoControls) {
+        window.setTimeout(() => demoControls.onRevealEnvelope(), 450);
+      }
     } else {
       playV2Sound.playCue('wrong', config.soundEffectsEnabled);
       setFeedback({
@@ -1454,6 +1620,34 @@ export function PlayV2SecretMessageGame({
               Descifraste esta carta antes de su apertura · +1.000 pts
             </div>
           )}
+
+          {demoControls && (
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onClick={demoControls.onBackToHub}
+                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold uppercase tracking-[0.18em]"
+                style={{
+                  backgroundColor: theme.accentColor,
+                  color: theme.accentButtonTextColor,
+                }}
+              >
+                Explorar otro juego
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedIds([]);
+                  setFeedback(null);
+                  demoControls.onResetGame();
+                }}
+                className="inline-flex min-h-[44px] items-center justify-center gap-1.5 rounded-full bg-white/10 px-4 py-2.5 text-xs font-semibold text-white"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Repetir
+              </button>
+            </div>
+          )}
         </div>
       </div>
     );
@@ -1513,21 +1707,50 @@ export function PlayV2SecretMessageGame({
           border: `1.5px solid ${alreadySolved ? '#10B981' : theme.strongBorder}`,
         }}
       >
-        <div className="mb-2 flex items-center justify-between text-[10px] uppercase tracking-[0.18em] opacity-60">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[10px] uppercase tracking-[0.18em] opacity-70">
           <span>Tu composición ({selectedIds.length}/{scrambledBank.length})</span>
-          {selectedIds.length > 0 && isOpen && !alreadySolved && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedIds([]);
-                setFeedback(null);
-              }}
-              className="inline-flex items-center gap-1 font-semibold underline"
-            >
-              <RotateCcw className="h-3 w-3" />
-              Limpiar
-            </button>
-          )}
+          <div className="flex items-center gap-3">
+            {demoControls && isOpen && !alreadySolved && (
+              <button
+                type="button"
+                onClick={() => {
+                  const used = new Set<string>();
+                  const orderedIds: string[] = [];
+                  for (const targetWord of demoControls.targetPhraseWords) {
+                    const match = scrambledBank.find(
+                      (tok) =>
+                        !used.has(tok.id) &&
+                        tok.word.toLowerCase() === targetWord.toLowerCase(),
+                    );
+                    if (match) {
+                      used.add(match.id);
+                      orderedIds.push(match.id);
+                    }
+                  }
+                  setSelectedIds(orderedIds);
+                  setFeedback(null);
+                }}
+                className="inline-flex items-center gap-1 font-bold underline"
+                style={{ color: theme.accentColor }}
+              >
+                <Sparkles className="h-3 w-3" />
+                Ordenar ejemplo
+              </button>
+            )}
+            {selectedIds.length > 0 && isOpen && !alreadySolved && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedIds([]);
+                  setFeedback(null);
+                }}
+                className="inline-flex items-center gap-1 font-semibold underline"
+              >
+                <RotateCcw className="h-3 w-3" />
+                Limpiar
+              </button>
+            )}
+          </div>
         </div>
 
         {alreadySolved ? (
