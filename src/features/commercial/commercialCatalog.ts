@@ -50,6 +50,8 @@ export interface PlanBenefitHighlight {
 export interface StructuredPlanSpec {
   code: PlanCode;
   displayName: string;
+  /** Los códigos históricos pueden conservarse internamente sin aparecer en la oferta pública. */
+  commerciallyVisible: boolean;
   priceCop: number;
   recommended?: boolean;
   commercialTitle: string;
@@ -83,12 +85,13 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
   essential: {
     code: 'essential',
     displayName: 'Invita',
-    priceCop: 49900,
+    commerciallyVisible: true,
+    priceCop: 50000,
     commercialTitle: 'Enamora desde la primera invitación.',
     commercialDescription:
-      'Sorprende a tus invitados con una invitación digital elegante, animada y diseñada especialmente para ese día tan importante.',
-    tagline: 'Tu invitación digital elegante con apertura animada, música y confirmaciones.',
-    idealFor: 'Ideal para celebraciones donde buscas invitar con estilo y confirmar quién te acompañará.',
+      'Sorprende a tus invitados con una invitación digital personalizada, elegante y lista para abrir desde cualquier celular.',
+    tagline: 'Invitación digital personalizada con fotografía, fecha, ubicación e itinerario.',
+    idealFor: 'Ideal para celebraciones donde buscas invitar con estilo sin módulos adicionales.',
     maxGuests: 100,
     framesIncluded: 0,
     storageGb: 0.25,
@@ -104,7 +107,7 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     primaryCtaLabel: 'Ver mi invitación de ejemplo',
     secondaryCtaLabel: 'Quiero mi invitación',
     ogTitle: 'Aurevia Invita — Una invitación que enamora',
-    ogDescription: 'Descubre la invitación digital Aurevia XV Glam por $49.900 COP, un solo pago sin instalar apps.',
+    ogDescription: 'Descubre la invitación digital Aurevia por $50.000 COP, un solo pago sin instalar apps.',
     permissions: {
       rsvp: true,
       photoBooth: false,
@@ -122,7 +125,7 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
       { title: 'Tu canción especial', description: 'Música autorizada que acompaña la historia de tu celebración.', iconKey: 'music' },
       { title: 'Diseñada especialmente para ti', description: 'Fotografías, nombres, colores, tipografías y detalles personalizados.', iconKey: 'palette' },
       { title: 'Que nadie se pierda', description: 'Ubicación de ceremonia y recepción, mapas, horarios y direcciones fáciles de consultar.', iconKey: 'map' },
-      { title: 'Confirma quién te acompañará', description: 'Confirmación de asistencia, control de acompañantes y sugerencia musical opcional.', iconKey: 'check' },
+      { title: 'Confirma quién te acompañará', description: 'Confirmación sencilla Sí o No, con acompañantes cuando estén permitidos.', iconKey: 'check' },
       { title: 'La emoción de la espera', description: 'Cuenta regresiva en tiempo real hasta el gran día.', iconKey: 'clock' },
       { title: 'Todos los detalles importantes', description: 'Cronograma, vestuario, regalos, padres, padrinos y recomendaciones para los invitados.', iconKey: 'heart' },
     ],
@@ -130,7 +133,8 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
       'Apertura cinematográfica con sobre y sello personalizado.',
       'Música de bienvenida y fotografías distribuidas con elegancia.',
       'Ceremonia y recepción independientes con Google Maps y Waze.',
-      'Confirmación de asistencia por familia y sugerencia musical opcional.',
+      'Confirmación sencilla Sí o No, con listado de respuestas y acompañantes según configuración.',
+      'Portal privado Mi celebración para consultar las respuestas.',
       'Hasta 100 invitados y 2 rondas de ajustes incluidas.',
     ],
     coveredServiceIds: ['invitation_digital'],
@@ -138,12 +142,13 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
   memories: {
     code: 'memories',
     displayName: 'Recuerda',
-    priceCop: 119900,
+    commerciallyVisible: true,
+    priceCop: 80000,
     commercialTitle: 'Que ningún momento se pierda.',
     commercialDescription:
-      'Además de una invitación espectacular, reúne las fotografías, las voces y los mensajes de todas las personas que hicieron especial tu celebración.',
-    tagline: 'Invitación completa más cabina de fotos con marcos, galería en vivo y mensajes de voz.',
-    idealFor: 'Ideal para familias que desean reunir las fotos, voces y dedicatorias en un solo álbum.',
+      'Todo lo de Invita, más Aurevia Social y Aurevia Live para compartir y proyectar recuerdos autorizados.',
+    tagline: 'Invitación, confirmación sencilla, Aurevia Social con cámara y marcos, y Aurevia Live.',
+    idealFor: 'Ideal para celebraciones que desean reunir cada foto, historia y dedicatoria en vivo.',
     maxGuests: 150,
     framesIncluded: 3,
     storageGb: 2,
@@ -159,7 +164,7 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     primaryCtaLabel: 'Descubre cómo guardar tus recuerdos',
     secondaryCtaLabel: 'Quiero guardar cada momento',
     ogTitle: 'Aurevia Recuerda — Que ningún momento se pierda',
-    ogDescription: 'Cabina fotográfica con 3 marcos, galería que crece en vivo, mensajes de voz y libro de firmas por $119.900 COP.',
+    ogDescription: 'Invitación, confirmación, Aurevia Social y Aurevia Live por $80.000 COP, un solo pago.',
     permissions: {
       rsvp: true,
       photoBooth: true,
@@ -170,36 +175,36 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
       checkIn: false,
       games: false,
       djBooth: false,
-      bigScreen: false,
+      bigScreen: true,
     },
     benefitHighlights: [
       { title: 'Tu propia cabina de fotografías', description: 'Cada invitado usa su celular como cabina fotográfica con 3 marcos personalizados.', iconKey: 'camera' },
       { title: 'Una galería que crece durante la fiesta', description: 'Las fotos compartidas y autorizadas aparecen dentro de la invitación al instante.', iconKey: 'images' },
-      { title: 'Recuerdos que podrás volver a escuchar', description: 'Tus invitados graban felicitaciones, anécdotas y mensajes de voz especiales.', iconKey: 'mic' },
       { title: 'Un libro lleno de cariño', description: 'Dedicatorias escritas para conservar las palabras de las personas más importantes.', iconKey: 'heart' },
       { title: 'Firmas que quedarán para siempre', description: 'Libro digital de firmas y buenos deseos.', iconKey: 'pen' },
       { title: 'Todos pueden compartir', description: 'Códigos QR listos para colocar en las mesas y diferentes lugares del salón.', iconKey: 'qr' },
-      { title: 'Llévate todos tus recuerdos', description: 'Descarga de fotografías, mensajes y grabaciones autorizadas al finalizar la celebración.', iconKey: 'download' },
+      { title: 'Llévate tus recuerdos', description: 'Descarga las fotografías y dedicatorias autorizadas al finalizar la celebración.', iconKey: 'download' },
     ],
     features: [
       'Todo lo incluido en el plan Invita.',
       'Cabina fotográfica desde el celular con 3 marcos personalizados.',
-      'Galería colaborativa que crece en vivo y mensajes de voz.',
-      'Libro de dedicatorias con firmas digitales y tarjetas QR imprimibles.',
+      'Historias, publicaciones, cámara con marcos y galería privada.',
+      'Dedicatorias autorizadas y proyección automática con Aurevia Live.',
       'Hasta 150 invitados y álbum descargable durante 30 días tras el evento.',
     ],
-    coveredServiceIds: ['invitation_digital', 'memories_qr', 'guestbook_signatures'],
+    coveredServiceIds: ['invitation_digital', 'memories_qr', 'guestbook_signatures', 'big_screen_live'],
   },
   experience: {
     code: 'experience',
     displayName: 'Celebra',
-    priceCop: 199900,
+    commerciallyVisible: true,
+    priceCop: 130000,
     recommended: true,
     commercialTitle: 'Una fiesta donde todos son protagonistas.',
     commercialDescription:
-      'Convierte tu celebración en una experiencia diferente. Tus invitados jugarán, competirán, compartirán y serán parte de ella.',
-    tagline: 'Suma mesas, registro QR, todos los juegos, votaciones musicales y tabla de puntos.',
-    idealFor: 'La opción recomendada para fiestas dinámicas donde todas las mesas participan.',
+      'Todo lo incluido en Recuerda, más Aurevia Play Individual con cuatro experiencias personalizadas y premiación opcional.',
+    tagline: 'Invitación, confirmación, Aurevia Social, Aurevia Live y los cuatro juegos de Aurevia Play.',
+    idealFor: 'La experiencia completa para celebraciones donde todos participan y comparten.',
     maxGuests: 200,
     framesIncluded: 5,
     storageGb: 4,
@@ -215,47 +220,43 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     primaryCtaLabel: 'Prueba una celebración interactiva',
     secondaryCtaLabel: 'Quiero una fiesta diferente',
     ogTitle: 'Aurevia Celebra — Una fiesta donde todos son protagonistas',
-    ogDescription: 'Mesas, pases QR, 5 marcos, juegos en vivo, búsqueda del tesoro y votaciones musicales por $199.900 COP.',
+    ogDescription: 'Experiencia completa con Invitación, Social, Live y Aurevia Play por $130.000 COP.',
     permissions: {
       rsvp: true,
       photoBooth: true,
       liveGallery: true,
       voiceMemories: true,
       guestbook: true,
-      tables: true,
-      checkIn: true,
+      tables: false,
+      checkIn: false,
       games: true,
-      djBooth: true,
-      bigScreen: false,
+      djBooth: false,
+      bigScreen: true,
     },
     benefitHighlights: [
-      { title: 'Cada invitado encuentra su mesa', description: 'Consulta individual de la mesa asignada sin filas ni confusiones.', iconKey: 'table' },
-      { title: 'Una llegada organizada', description: 'Registro ágil de ingreso en recepción mediante códigos QR personales.', iconKey: 'qr' },
-      { title: '¿Quién te conoce mejor?', description: 'Concurso de preguntas personalizado sobre los protagonistas de la celebración.', iconKey: 'sparkles' },
-      { title: 'La gran batalla de mesas', description: 'Competencias colaborativas entre los invitados de cada mesa.', iconKey: 'trophy' },
-      { title: 'Bingo fotográfico y sorteos', description: 'Misiones divertidas tomando fotos y ruleta digital para premiar invitados.', iconKey: 'camera' },
-      { title: '¿Quién es el más rápido? y búsqueda del tesoro', description: 'Concursos de velocidad desde el celular y retos QR por todo el salón.', iconKey: 'zap' },
-      { title: 'Tus invitados también eligen la música', description: 'Solicitudes y votaciones musicales con decisión final del DJ, más clasificación en vivo.', iconKey: 'disc' },
+      { title: '¿Cuánto me conoces?', description: 'Trivia personalizada de diez preguntas sobre los protagonistas.', iconKey: 'sparkles' },
+      { title: 'El gran dilema', description: 'Cinco decisiones divertidas con respuestas oficiales de la celebración.', iconKey: 'heart' },
+      { title: 'Cuatro momentos', description: 'Retos fotográficos individuales que se conservan con autorización.', iconKey: 'camera' },
+      { title: 'El mensaje secreto', description: 'Ordena la frase personalizada y descubre el agradecimiento final.', iconKey: 'trophy' },
     ],
     features: [
-      'Todo lo incluido en el plan Recuerda (con 5 marcos personalizados).',
-      'Consulta de mesa asignada y registro de ingreso con código QR.',
-      'Trivia, batalla de mesas, bingo fotográfico, ruleta, rapidez y búsqueda del tesoro.',
-      'Votaciones musicales para el DJ, reacciones en vivo y tabla de puntos.',
+      'Todo lo incluido en el plan Recuerda.',
+      'Cuatro experiencias individuales: Trivia, El gran dilema, Cuatro momentos y El mensaje secreto.',
+      'Resultados oficiales y premiación opcional sin ventajas por velocidad.',
       'Hasta 200 invitados y álbum descargable durante 60 días tras el evento.',
     ],
     coveredServiceIds: [
       'invitation_digital',
       'memories_qr',
       'guestbook_signatures',
-      'tables_checkin',
       'play_games',
-      'dj_booth',
+      'big_screen_live',
     ],
   },
   signature: {
     code: 'signature',
     displayName: 'Impresiona',
+    commerciallyVisible: false,
     priceCop: 349900,
     commercialTitle: 'Una celebración digna de un gran espectáculo.',
     commercialDescription:
@@ -319,6 +320,9 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
   },
 };
 
+/** Identificadores internos de los tres planes vigentes; mantenerlos estables para contratos existentes. */
+export const PUBLIC_PLAN_CODES: PlanCode[] = ['essential', 'memories', 'experience'];
+
 export interface IndependentServiceItem {
   id: string;
   name: string;
@@ -334,7 +338,7 @@ export const DEFAULT_INDEPENDENT_SERVICES: IndependentServiceItem[] = [
     id: 'invitation_digital',
     name: 'Invitación digital y confirmación',
     description: 'Portada personalizada, música, ubicación y confirmación por WhatsApp (hasta 100 invitados).',
-    priceCop: 49900,
+    priceCop: 50000,
   },
   {
     id: 'memories_qr',
@@ -352,7 +356,7 @@ export const DEFAULT_INDEPENDENT_SERVICES: IndependentServiceItem[] = [
     id: 'tables_checkin',
     name: 'Organización de mesas y control QR',
     description: 'Asignación de mesas y pases QR para agilizar la entrada en recepción.',
-    priceCop: 49900,
+    priceCop: 45000,
   },
   {
     id: 'play_games',
@@ -370,7 +374,7 @@ export const DEFAULT_INDEPENDENT_SERVICES: IndependentServiceItem[] = [
     id: 'big_screen_live',
     name: 'Pantalla gigante y director digital',
     description: 'Mosaico de fotos, dedicatorias, premiaciones y cuenta regresiva proyectados en salón.',
-    priceCop: 129900,
+    priceCop: 80000,
     requires: ['memories_qr', 'play_games'],
     dependencyHint: 'Requiere al menos Fotografías QR o Juegos interactivos para proyectar contenido en vivo.',
   },
@@ -493,7 +497,7 @@ export function findBetterPackageRecommendation(
   );
   if (coreSelected.length === 0) return null;
 
-  const ordered: PlanCode[] = ['essential', 'memories', 'experience', 'signature'];
+  const ordered: PlanCode[] = PUBLIC_PLAN_CODES;
   for (const code of ordered) {
     const plan = RESTRUCTURED_PLANS[code];
     const coversAll = coreSelected.every((id) => plan.coveredServiceIds.includes(id));
@@ -516,81 +520,9 @@ export const COMMERCIAL_EXCLUSIONS = [
   'Requiere conexión a internet estable en el salón y celulares para funciones en vivo.',
 ];
 
-export const COMPARISON_ROWS: Array<{
-  label: string;
-  invita: string;
-  recuerda: string;
-  celebra: string;
-  impresiona: string;
-}> = [
-  {
-    label: 'Invitación digital, música y confirmaciones',
-    invita: 'Incluido',
-    recuerda: 'Incluido',
-    celebra: 'Incluido',
-    impresiona: 'Incluido',
-  },
-  {
-    label: 'Rondas de ajustes de diseño',
-    invita: '2 rondas',
-    recuerda: '2 rondas',
-    celebra: '3 rondas',
-    impresiona: '3 rondas',
-  },
-  {
-    label: 'Capacidad de invitados',
-    invita: 'Hasta 100',
-    recuerda: 'Hasta 150',
-    celebra: 'Hasta 200',
-    impresiona: 'Hasta 300',
-  },
-  {
-    label: 'Fotografías QR, dedicatorias y álbum descargable',
-    invita: '—',
-    recuerda: 'Incluido',
-    celebra: 'Incluido',
-    impresiona: 'Incluido',
-  },
-  {
-    label: 'Almacenamiento de fotografías',
-    invita: 'Portada',
-    recuerda: '2 GB',
-    celebra: '4 GB',
-    impresiona: '8 GB',
-  },
-  {
-    label: 'Galería disponible después del evento',
-    invita: '—',
-    recuerda: '30 días',
-    celebra: '60 días',
-    impresiona: '90 días',
-  },
-  {
-    label: 'Organización de mesas y control de ingreso QR',
-    invita: '—',
-    recuerda: '—',
-    celebra: 'Incluido',
-    impresiona: 'Incluido',
-  },
-  {
-    label: 'Todos los juegos, cabina DJ y clasificación',
-    invita: '—',
-    recuerda: '—',
-    celebra: 'Incluido',
-    impresiona: 'Incluido',
-  },
-  {
-    label: 'Pantalla gigante, mosaico y director digital',
-    invita: '—',
-    recuerda: '—',
-    celebra: '—',
-    impresiona: 'Incluido',
-  },
-  {
-    label: 'Sesión de preparación técnica',
-    invita: '—',
-    recuerda: '—',
-    celebra: '—',
-    impresiona: '1 sesión',
-  },
+export const COMPARISON_ROWS: Array<{ label: string; invita: string; recuerda: string; celebra: string }> = [
+  { label: 'Invitación digital, confirmación sencilla y Mi celebración', invita: 'Incluido', recuerda: 'Incluido', celebra: 'Incluido' },
+  { label: 'Aurevia Social: fotografías, historias y dedicatorias', invita: '—', recuerda: 'Incluido', celebra: 'Incluido' },
+  { label: 'Aurevia Live: proyección automática de recuerdos autorizados', invita: '—', recuerda: 'Incluido', celebra: 'Incluido' },
+  { label: 'Aurevia Play: cuatro experiencias individuales', invita: '—', recuerda: '—', celebra: 'Incluido' },
 ];

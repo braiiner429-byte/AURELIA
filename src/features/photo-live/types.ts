@@ -51,7 +51,14 @@ export const PHOTO_FORMATS: Record<PhotoFormatId, PhotoFormatSpec> = {
   },
 };
 
-export type FrameFamily = 'signature' | 'botanical' | 'editorial' | 'golden_night';
+export type FrameFamily =
+  | 'signature'
+  | 'royal_celebration'
+  | 'golden_night'
+  | 'editorial'
+  | 'botanical'
+  | 'photo_stories'
+  | 'memories_collection';
 
 export type LegacyPresetStyle = 'wedding_ivory' | 'xv_emerald' | 'birthday_gold' | 'minimal_gold';
 

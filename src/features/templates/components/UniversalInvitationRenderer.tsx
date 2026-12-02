@@ -1,14 +1,6 @@
 import { useEffect, useState, type CSSProperties } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
-import {
-  AmbientGlow,
-  CinematicLight,
-  CrystalLight,
-  GoldenBokeh,
-  GoldenDust,
-  PetalFlow,
-  SilkMotion,
-} from '@/components/cinematic/LightingEffects';
+import { AmbientSceneLayer } from '@/components/cinematic/AmbientSceneLayer';
 import { RevealOnScroll, type RevealVariant } from '@/components/cinematic/RevealOnScroll';
 import { audioManager } from '@/lib/audioManager';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
@@ -22,15 +14,16 @@ import { EventGiftInfo } from './EventGiftInfo';
 import { EventIntroOverlay } from './EventIntroOverlay';
 import { EventLocation } from './EventLocation';
 import { EventMessage } from './EventMessage';
-import { EventRSVP } from './EventRSVP';
 import { EventSchedule } from './EventSchedule';
 import { EventAssistantWidget, type AssistantModuleTarget } from './EventAssistantWidget';
 import { IntegratedExperiencesHub } from './IntegratedExperiencesHub';
+import { InvitationRsvp } from './InvitationRsvp';
 import { InvitationBottomNav, type IntegratedNavSection } from './InvitationBottomNav';
 import { XvGlamInvitationView } from './XvGlamInvitationView';
 import { CategoryAtmosphereBackdrop, CategoryHighlightSection } from './CategoryDecorations';
 import { InvitationPlayV2Section } from '@/features/play-v2/components/InvitationPlayV2Section';
 import type { InvitationPlayStatus } from '@/features/play-individual/playIndividualApi';
+import { shouldShowPlay } from '@/features/play-individual/playVisibility.mjs';
 
 interface UniversalInvitationRendererProps {
   config: InvitationConfig;
@@ -39,6 +32,7 @@ interface UniversalInvitationRendererProps {
   isDraftPreview?: boolean;
   slug?: string;
   playEnabledOverride?: boolean;
+  playVisibilitySource?: 'published' | 'draft' | 'demo';
   playStatus?: InvitationPlayStatus | null;
   guestToken?: string | null;
   guestContext?: GuestInvitationContext | null;
@@ -49,7 +43,8 @@ interface UniversalInvitationRendererProps {
   onIntroDismissed?: () => void;
   isLocalEvent?: boolean;
   onOpenSocial?: () => void;
-  onOpenDemoRsvp?: () => void;
+  demoRsvpScope?: string;
+  onStartPlay?: () => Promise<string>;
 }
 
 export function UniversalInvitationRenderer({
@@ -59,6 +54,7 @@ export function UniversalInvitationRenderer({
   isDraftPreview = false,
   slug,
   playEnabledOverride,
+  playVisibilitySource = 'published',
   playStatus,
   guestToken,
   guestContext,
@@ -68,7 +64,8 @@ export function UniversalInvitationRenderer({
   onIntroDismissed,
   isLocalEvent = false,
   onOpenSocial,
-  onOpenDemoRsvp,
+  demoRsvpScope,
+  onStartPlay,
 }: UniversalInvitationRendererProps) {
   const isXvGlam = config.templateId === 'xv_glam';
   const motion = config.motion;
@@ -92,7 +89,10 @@ export function UniversalInvitationRenderer({
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [activeIntegratedSection, setActiveIntegratedSection] = useState<IntegratedNavSection>('home');
 
-  const isPlayActive = playEnabledOverride ?? Boolean(config.playV2?.enabled && !config.playV2?.standaloneMode);
+  const isPlayActive = shouldShowPlay({
+    surface: playVisibilitySource,
+    enabled: playEnabledOverride,
+  });
   const isSocialActive = Boolean(config.social?.enabled);
 
   const handleSelectIntegratedSection = (section: IntegratedNavSection | AssistantModuleTarget) => {
@@ -138,13 +138,17 @@ export function UniversalInvitationRenderer({
         config={config}
         signedUrls={signedUrls}
         playEnabledOverride={playEnabledOverride}
+        playPreviewEnabled={playVisibilitySource !== 'published' && isPlayActive}
         playStatus={playStatus}
         slug={slug}
         guestToken={guestToken}
         guestContext={guestContext}
         tokenError={tokenError}
+        onStartPlay={onStartPlay}
         onRsvpUpdated={onRsvpUpdated}
         isDraftPreview={isDraftPreview}
+        isDemoMode={playVisibilitySource === 'demo'}
+        demoRsvpScope={demoRsvpScope}
         forceShowIntro={forceShowIntro}
         onIntroDismissed={onIntroDismissed}
       />
@@ -256,14 +260,16 @@ export function UniversalInvitationRenderer({
       }
       case 'rsvp':
         content = (
-          <EventRSVP
+          <InvitationRsvp
+            demo={playVisibilitySource === 'demo'}
+            preview={isDraftPreview}
             config={config}
             slug={slug}
             guestToken={guestToken}
             guestContext={guestContext}
             tokenError={tokenError}
             onRsvpUpdated={onRsvpUpdated}
-            onOpenDemoRsvp={onOpenDemoRsvp}
+            demoScope={demoRsvpScope}
           />
         );
         break;
@@ -283,15 +289,12 @@ export function UniversalInvitationRenderer({
     );
   }
 
-  // Si llega un enlace personalizado con token (?t=...) o modo acreditación/demo RSVP y la sección 'rsvp' estaba desactivada en borrador antiguo, asegurar renderizado de RSVP
+  // Compatibilidad con enlaces personalizados avanzados de invitaciones antiguas.
   const hasEnabledRsvp = config.sections.some((s) => s.id === 'rsvp' && s.enabled);
   const effectiveSections =
-    (guestContext || tokenError || onOpenDemoRsvp) && !hasEnabledRsvp
+    playVisibilitySource !== 'demo' && config.guestRsvp?.mode !== 'simple' && (guestContext || tokenError) && !hasEnabledRsvp
       ? config.sections.map((s) => (s.id === 'rsvp' ? { ...s, enabled: true } : s))
       : config.sections;
-
-  const densityCount =
-    motion?.particlesDensity === 'high' ? 24 : motion?.particlesDensity === 'medium' ? 14 : 8;
 
   return (
     <div
@@ -336,25 +339,8 @@ export function UniversalInvitationRenderer({
         </div>
       )}
 
-      {/* Capas audiovisuales configuradas en Motion Studio */}
-      {motion?.lightingEffect === 'ambient_glow' && (
-        <AmbientGlow color={`${motion.lightingColor || config.theme.accentColor}28`} position="top" />
-      )}
-      {motion?.lightingEffect === 'cinematic_light' && (
-        <CinematicLight intensity={motion.lightingIntensity} />
-      )}
-      {motion?.lightingEffect === 'silk_motion' && <SilkMotion tone="ivory" />}
-      {motion?.lightingEffect === 'crystal_light' && <CrystalLight />}
-
-      {motion?.particlesEnabled && motion.particlesType === 'golden_dust' && (
-        <GoldenDust density={densityCount} />
-      )}
-      {motion?.particlesEnabled && motion.particlesType === 'petals' && (
-        <PetalFlow count={densityCount} />
-      )}
-      {motion?.particlesEnabled && motion.particlesType === 'bokeh' && (
-        <GoldenBokeh count={Math.max(3, Math.floor(densityCount / 3))} tone="champagne" />
-      )}
+      {/* Motor compartido de Ambientación Visual (14 efectos + compatibilidad previa) */}
+      <AmbientSceneLayer config={config} />
 
       <div className="relative z-10">
         <CategoryAtmosphereBackdrop config={config} />
@@ -391,8 +377,9 @@ export function UniversalInvitationRenderer({
             guestContext={guestContext}
             guestToken={guestToken}
             status={playStatus}
+            onStartPlay={onStartPlay}
             heroImageUrl={config.heroPhotoPath ? signedUrls[config.heroPhotoPath] : undefined}
-            isDraftPreview={isDraftPreview}
+            previewEnabled={playVisibilitySource !== 'published' && isPlayActive}
           />
         )}
 
@@ -429,6 +416,7 @@ export function UniversalInvitationRenderer({
               navigation={config.navigation}
               playEnabled={isPlayActive}
               socialEnabled={isSocialActive}
+              rsvpEnabled={hasEnabledRsvp}
             />
           )}
         </>

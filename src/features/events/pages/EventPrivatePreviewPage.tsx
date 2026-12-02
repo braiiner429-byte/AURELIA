@@ -8,6 +8,8 @@ import {
   resolveSignedUrlsForPaths,
 } from '@/features/events/api/eventsApi';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
+import { getPlaySettings } from '@/features/play-individual/PlayOperations';
+import { shouldShowPlay } from '@/features/play-individual/playVisibility.mjs';
 import { resolveInvitationConfig } from '@/types/template.types';
 
 export function EventPrivatePreviewPage() {
@@ -23,8 +25,11 @@ export function EventPrivatePreviewPage() {
         config.logoPath,
         ...config.galleryPhotos.map((g) => g.storagePath),
       ];
-      const signedUrls = await resolveSignedUrlsForPaths(paths);
-      return { ev, config, signedUrls };
+      const [signedUrls, playSettings] = await Promise.all([
+        resolveSignedUrlsForPaths(paths),
+        getPlaySettings(ev.slug).catch(() => null),
+      ]);
+      return { ev, config, signedUrls, playEnabled: playSettings?.enabled === true };
     },
     enabled: Boolean(eventId),
   });
@@ -84,6 +89,8 @@ export function EventPrivatePreviewPage() {
         signedUrls={signedUrls}
         viewportMode="desktop"
         isDraftPreview
+        playVisibilitySource="draft"
+        playEnabledOverride={shouldShowPlay({ surface: 'draft', enabled: previewQuery.data.playEnabled })}
       />
     </div>
   );

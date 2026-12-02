@@ -6,7 +6,12 @@ import {
   Check,
   Copy,
   ImagePlus,
+  Layers,
+  Palette,
   Plus,
+  RotateCcw,
+  ShieldCheck,
+  SlidersHorizontal,
   Star,
   Trash2,
   Upload,
@@ -16,6 +21,7 @@ import {
   listEventPhotoFrames,
   listReusablePhotoFrames,
   saveEventPhotoFrames,
+  assignPhotoFrameIds,
   saveReusablePhotoFrame,
 } from '@/features/photo-live/photoFramesApi';
 import {
@@ -40,7 +46,17 @@ interface PhotoFrameEditorProps {
   signedUrls?: Record<string, string>;
   onChange: (next: InvitationConfig) => void;
   onSignedUrlAdded: (path: string, url: string) => void;
+  onSaveDraft?: (config: InvitationConfig) => void | Promise<void>;
 }
+
+type EditorTabId = 'design' | 'customize' | 'format' | 'permissions';
+
+const EDITOR_TABS: Array<{ id: EditorTabId; label: string; Icon: typeof Palette }> = [
+  { id: 'design', label: 'Diseño', Icon: Layers },
+  { id: 'customize', label: 'Personalización', Icon: Palette },
+  { id: 'format', label: 'Formato', Icon: SlidersHorizontal },
+  { id: 'permissions', label: 'Disponibilidad y permisos', Icon: ShieldCheck },
+];
 
 export function PhotoFrameEditor({
   eventId,
@@ -48,6 +64,7 @@ export function PhotoFrameEditor({
   signedUrls = {},
   onChange,
   onSignedUrlAdded,
+  onSaveDraft,
 }: PhotoFrameEditorProps) {
   const settings = config.photoLive ?? {
     enabled: true,
@@ -69,17 +86,20 @@ export function PhotoFrameEditor({
       ? (settings.frames as PhotoFrameDefinition[])
       : defaultList;
 
+  const [activeTab, setActiveTab] = useState<EditorTabId>('design');
   const [selectedFrameId, setSelectedFrameId] = useState<string>(frames[0]?.id ?? '');
   const [testPhotoUrl, setTestPhotoUrl] = useState<string | null>(null);
   const [uploadFormat, setUploadFormat] = useState<PhotoFormatId>('portrait_3_4');
   const [uploadName, setUploadName] = useState('');
   const [uploading, setUploading] = useState(false);
   const [savingDb, setSavingDb] = useState(false);
+  const [hasPendingDbChanges, setHasPendingDbChanges] = useState(false);
+  const [framesChanged, setFramesChanged] = useState(false);
   const [saveFeedback, setSaveFeedback] = useState<string | null>(null);
   const [reusableFrames, setReusableFrames] = useState<PhotoFrameDefinition[]>([]);
   const [error, setError] = useState<string | null>(null);
 
-  const isRealEvent = isSupabaseConfigured && Boolean(eventId) && !eventId.startsWith('demo-');
+  const isRealEvent = isSupabaseConfigured && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(eventId);
 
   useEffect(() => {
     if (!isRealEvent) return;
@@ -91,8 +111,12 @@ export function PhotoFrameEditor({
       if (!active) return;
       setReusableFrames(reusableRows);
       if (eventRows.length > 0 && settings.frames.length === 0) {
-        updateSettings({ frames: eventRows });
+        onChange({
+          ...config,
+          photoLive: { ...settings, frames: eventRows },
+        });
         setSelectedFrameId(eventRows[0].id);
+        setHasPendingDbChanges(false);
       }
     });
     return () => {
@@ -119,6 +143,9 @@ export function PhotoFrameEditor({
     '/images/editorial/demo-xv-cover.jpg';
 
   const updateSettings = (patch: Partial<typeof settings>) => {
+    setHasPendingDbChanges(true);
+    if (patch.frames) setFramesChanged(true);
+    setSaveFeedback(null);
     onChange({
       ...config,
       photoLive: { ...settings, ...patch },
@@ -147,10 +174,10 @@ export function PhotoFrameEditor({
     const newId = `frame-${Date.now()}`;
     const newFrame: PhotoFrameDefinition = {
       id: newId,
-      name: `${FRAME_FAMILY_META[family].label} Nuevo`,
-      format: 'portrait_3_4',
-      width: PHOTO_FORMATS.portrait_3_4.width,
-      height: PHOTO_FORMATS.portrait_3_4.height,
+      name: FRAME_FAMILY_META[family].label,
+      format: family === 'photo_stories' ? 'vertical_9_16' : 'portrait_3_4',
+      width: PHOTO_FORMATS[family === 'photo_stories' ? 'vertical_9_16' : 'portrait_3_4'].width,
+      height: PHOTO_FORMATS[family === 'photo_stories' ? 'vertical_9_16' : 'portrait_3_4'].height,
       storagePath: null,
       family,
       order: frames.length + 1,
@@ -174,7 +201,7 @@ export function PhotoFrameEditor({
     const copy: PhotoFrameDefinition = {
       ...source,
       id: newId,
-      name: `${source.name} (Copia)`,
+      name: `${source.name.slice(0, 72)} (Copia)`,
       isDefault: false,
       order: frames.length + 1,
     };
@@ -207,7 +234,7 @@ export function PhotoFrameEditor({
       const newId = `frame-${Date.now()}`;
       const newFrame: PhotoFrameDefinition = {
         id: newId,
-        name: uploadName.trim() || file.name.replace(/\.png$/i, ''),
+        name: (uploadName.trim() || file.name.replace(/\.png$/i, '')).slice(0, 80),
         eventId,
         format: uploadFormat,
         width: info.width,
@@ -241,26 +268,29 @@ export function PhotoFrameEditor({
     });
   };
 
+  const selectedIndex = Math.max(0, frames.findIndex((f) => f.id === selectedFrame?.id));
   const selectedSpec = PHOTO_FORMATS[selectedFrame.format];
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5 pb-20">
+      {/* Cabecera compacta + estado de cámara */}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-champagne/35 bg-ivory-soft p-4">
         <div>
-          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.16em] text-emeraldDeep">
-            <Camera className="h-4 w-4 text-champagne-dark" />
-            Cámara personalizada y marcos de Aurevia Social
+          <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.18em] text-emeraldDeep">
+            <Camera className="h-4 w-4 text-champagne-dark" aria-hidden="true" />
+            Marcos y cámara de Aurevia Social
           </p>
           <p className="mt-0.5 text-[11px] text-graphite-muted">
-            Personaliza las familias editoriales de tu evento o importa marcos PNG con fondo transparente.
+            Heredan automáticamente los colores, monograma y tipografía de tu invitación.
           </p>
         </div>
-        <label className="inline-flex cursor-pointer items-center gap-2 text-xs font-semibold text-emeraldDeep">
+        <label className="inline-flex min-h-10 cursor-pointer items-center gap-2.5 rounded-full border border-champagne/40 bg-white px-4 py-1.5 text-xs font-semibold text-emeraldDeep">
           <input
             type="checkbox"
             checked={config.social?.cameraEnabled !== false && settings.enabled}
             onChange={(e) => {
               const checked = e.target.checked;
+              setHasPendingDbChanges(true);
               onChange({
                 ...config,
                 photoLive: { ...settings, enabled: checked },
@@ -271,420 +301,78 @@ export function PhotoFrameEditor({
             }}
             className="h-4 w-4 accent-emeraldDeep"
           />
-          Habilitar cámara con marcos
+          Cámara activa
         </label>
       </div>
 
-      {/* Editor + Vista Previa con fotografía de prueba */}
-      <div className="grid gap-5 lg:grid-cols-12">
-        {/* Lista y controles */}
-        <div className="space-y-4 lg:col-span-7">
-          {/* Disponibilidad y resolución */}
-          <div className="grid gap-3 rounded-2xl border border-champagne/30 bg-white p-4 text-xs sm:grid-cols-2">
-            <div>
-              <label className="mb-1 block font-semibold text-emeraldDeep">
-                Disponibilidad en invitación
-              </label>
-              <select
-                value={settings.availability ?? 'always'}
-                onChange={(e) =>
-                  updateSettings({ availability: e.target.value as PhotoLiveAvailability })
-                }
-                className="w-full rounded-xl border border-champagne/35 px-3 py-2"
-              >
-                <option value="always">Antes, durante y después</option>
-                <option value="before">Antes del evento</option>
-                <option value="during">Solo durante el evento</option>
-                <option value="after">Después del evento</option>
-              </select>
-            </div>
-            <div>
-              <label className="mb-1 block font-semibold text-emeraldDeep">
-                Resolución de exportación
-              </label>
-              <select
-                value={settings.maxResolutionPx}
-                onChange={(e) => updateSettings({ maxResolutionPx: Number(e.target.value) })}
-                className="w-full rounded-xl border border-champagne/35 px-3 py-2"
-              >
-                <option value={1920}>1920 px (Óptimo móvil)</option>
-                <option value={2560}>2560 px (Alta definición)</option>
-              </select>
-            </div>
-          </div>
-
-          {/* Lista de marcos */}
-          <div className="space-y-2.5">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-emeraldDeep">
-                Marcos del evento ({frames.length})
-              </p>
-              <button
-                type="button"
-                onClick={() => createNewFrame('signature')}
-                className="inline-flex items-center gap-1 rounded-full bg-emeraldDeep px-3.5 py-1.5 text-[11px] font-semibold text-ivory hover:bg-emeraldDeep/90"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                Nuevo marco
-              </button>
-            </div>
-
-            {frames.map((f, idx) => {
-              const selected = f.id === selectedFrame.id;
-              return (
-                <div
-                  key={f.id}
-                  onClick={() => setSelectedFrameId(f.id)}
-                  className={`cursor-pointer rounded-2xl border p-3 text-xs transition ${
-                    selected
-                      ? 'border-emeraldDeep bg-emeraldDeep/5 shadow-sm'
-                      : 'border-champagne/30 bg-white hover:border-champagne'
-                  }`}
-                >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-emeraldDeep">{f.name}</span>
-                      <span className="rounded-full bg-ivory-muted px-2 py-0.5 text-[10px]">
-                        {PHOTO_FORMATS[f.format].label}
-                      </span>
-                      {f.isDefault && (
-                        <span className="inline-flex items-center gap-0.5 rounded-full bg-[#B99A61]/25 px-2 py-0.5 text-[10px] font-bold text-[#826735]">
-                          <Star className="h-2.5 w-2.5" /> Predeterminado
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          updateFrame(f.id, { active: !f.active });
-                        }}
-                        className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[10px] font-semibold ${
-                          f.active ? 'bg-emerald-100 text-emerald-900' : 'bg-gray-100 text-gray-600'
-                        }`}
-                      >
-                        {f.active && <Check className="h-3 w-3" />}
-                        {f.active ? 'Activo' : 'Oculto'}
-                      </button>
-                      <button
-                        type="button"
-                        title="Duplicar marco"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          duplicateFrame(f);
-                        }}
-                        className="rounded-lg border border-champagne/30 p-1.5 text-emeraldDeep hover:bg-ivory-soft"
-                      >
-                        <Copy className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          moveFrame(idx, -1);
-                        }}
-                        className="rounded-lg border border-champagne/30 p-1.5 disabled:opacity-35"
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === frames.length - 1}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          moveFrame(idx, 1);
-                        }}
-                        className="rounded-lg border border-champagne/30 p-1.5 disabled:opacity-35"
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </button>
-                      {frames.length > 1 && (
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const remaining = frames.filter((item) => item.id !== f.id);
-                            updateSettings({ frames: remaining });
-                            if (selected && remaining[0]) setSelectedFrameId(remaining[0].id);
-                          }}
-                          className="rounded-lg p-1.5 text-red-700 hover:bg-red-50"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Personalización del marco seleccionado */}
-          {selectedFrame && !selectedFrame.storagePath && (
-            <div className="grid gap-3 rounded-2xl border border-champagne/35 bg-white p-4 text-xs sm:grid-cols-2">
-              <p className="font-bold uppercase tracking-wider text-emeraldDeep sm:col-span-2">
-                Personalizar: {selectedFrame.name}
-              </p>
-
-              <div>
-                <label className="mb-1 block font-semibold text-emeraldDeep">Familia</label>
-                <select
-                  value={selectedFrame.family ?? 'signature'}
-                  onChange={(e) =>
-                    updateFrame(selectedFrame.id, {
-                      family: e.target.value as FrameFamily,
-                      name: FRAME_FAMILY_META[e.target.value as FrameFamily].label,
-                    })
-                  }
-                  className="w-full rounded-xl border border-champagne/35 px-3 py-2"
-                >
-                  {(Object.keys(FRAME_FAMILY_META) as FrameFamily[]).map((fam) => (
-                    <option key={fam} value={fam}>
-                      {FRAME_FAMILY_META[fam].label} — {FRAME_FAMILY_META[fam].badge}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-emeraldDeep">Formato</label>
-                <select
-                  value={selectedFrame.format}
-                  onChange={(e) =>
-                    updateFrame(selectedFrame.id, { format: e.target.value as PhotoFormatId })
-                  }
-                  className="w-full rounded-xl border border-champagne/35 px-3 py-2"
-                >
-                  {Object.values(PHOTO_FORMATS).map((fmt) => (
-                    <option key={fmt.id} value={fmt.id}>
-                      {fmt.label}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-emeraldDeep">Nombre editable</label>
-                <input
-                  type="text"
-                  value={selectedFrame.editableText}
-                  onChange={(e) =>
-                    updateFrame(selectedFrame.id, { editableText: e.target.value })
-                  }
-                  className="w-full rounded-xl border border-champagne/35 px-3 py-2"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-emeraldDeep">Fecha / Subtítulo</label>
-                <input
-                  type="text"
-                  value={selectedFrame.subtitleDate ?? ''}
-                  onChange={(e) =>
-                    updateFrame(selectedFrame.id, { subtitleDate: e.target.value })
-                  }
-                  placeholder="14 de Febrero · 2026"
-                  className="w-full rounded-xl border border-champagne/35 px-3 py-2"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-emeraldDeep">Monograma</label>
-                <input
-                  type="text"
-                  value={selectedFrame.monogram ?? ''}
-                  onChange={(e) =>
-                    updateFrame(selectedFrame.id, { monogram: e.target.value })
-                  }
-                  placeholder="XV · I"
-                  className="w-full rounded-xl border border-champagne/35 px-3 py-2"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block font-semibold text-emeraldDeep">Posición de texto</label>
-                <select
-                  value={selectedFrame.textPosition ?? 'bottom'}
-                  onChange={(e) =>
-                    updateFrame(selectedFrame.id, {
-                      textPosition: e.target.value as 'top' | 'bottom',
-                    })
-                  }
-                  className="w-full rounded-xl border border-champagne/35 px-3 py-2"
-                >
-                  <option value="bottom">Inferior (Recomendado)</option>
-                  <option value="top">Superior</option>
-                </select>
-              </div>
-
-              <div className="flex items-center gap-4 sm:col-span-2">
-                <label className="flex items-center gap-2 font-semibold text-emeraldDeep">
-                  <span>Color acento</span>
-                  <input
-                    type="color"
-                    value={selectedFrame.accentColor || config.theme.accentColor}
-                    onChange={(e) =>
-                      updateFrame(selectedFrame.id, { accentColor: e.target.value })
-                    }
-                    className="h-7 w-9 cursor-pointer rounded border border-champagne/40"
-                  />
-                </label>
-
-                <button
-                  type="button"
-                  onClick={() => updateFrame(selectedFrame.id, { isDefault: true })}
-                  className="inline-flex items-center gap-1 rounded-full border border-champagne px-3 py-1.5 text-[11px] font-semibold text-emeraldDeep hover:bg-ivory-soft"
-                >
-                  <Star className="h-3 w-3" />
-                  Usar como predeterminado
-                </button>
-
-                {isRealEvent && (
-                  <button
-                    type="button"
-                    disabled={savingDb}
-                    onClick={async () => {
-                      setSavingDb(true);
-                      setSaveFeedback(null);
-                      try {
-                        const saved = await saveReusablePhotoFrame(selectedFrame);
-                        setReusableFrames((prev) => [saved, ...prev]);
-                        setSaveFeedback(`"${saved.name}" guardado en marcos reutilizables.`);
-                      } catch (err) {
-                        setError(err instanceof Error ? err.message : 'No se pudo guardar como reutilizable.');
-                      } finally {
-                        setSavingDb(false);
-                      }
-                    }}
-                    className="inline-flex items-center gap-1 rounded-full border border-emeraldDeep/25 px-3 py-1.5 text-[11px] font-semibold text-emeraldDeep hover:bg-ivory-soft"
-                  >
-                    <Copy className="h-3 w-3" />
-                    Guardar como reutilizable
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
-
-          {isRealEvent && (
-            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-champagne/35 bg-white p-3.5 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
-                {reusableFrames.length > 0 && (
-                  <select
-                    defaultValue=""
-                    onChange={(e) => {
-                      const picked = reusableFrames.find((r) => r.id === e.target.value);
-                      if (!picked) return;
-                      const imported: PhotoFrameDefinition = {
-                        ...picked,
-                        id: `frame-imp-${Date.now()}`,
-                        eventId,
-                        order: frames.length + 1,
-                        isDefault: false,
-                      };
-                      updateSettings({ frames: [...frames, imported] });
-                      setSelectedFrameId(imported.id);
-                      e.target.value = '';
-                    }}
-                    className="rounded-xl border border-champagne/35 bg-ivory-soft px-3 py-2 text-xs"
-                  >
-                    <option value="">Reutilizar marco de otro evento...</option>
-                    {reusableFrames.map((r) => (
-                      <option key={r.id} value={r.id}>
-                        {r.name} ({PHOTO_FORMATS[r.format].label})
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              <button
-                type="button"
-                disabled={savingDb}
-                onClick={async () => {
-                  setSavingDb(true);
-                  setSaveFeedback(null);
-                  setError(null);
-                  try {
-                    const persisted = await saveEventPhotoFrames(eventId, frames);
-                    updateSettings({ frames: persisted });
-                    if (persisted[0]) setSelectedFrameId(persisted[0].id);
-                    setSaveFeedback('Marcos guardados en PostgreSQL.');
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : 'Error al guardar marcos.');
-                  } finally {
-                    setSavingDb(false);
-                  }
-                }}
-                className="inline-flex items-center gap-1.5 rounded-full bg-emeraldDeep px-4 py-2 text-xs font-semibold text-ivory hover:bg-emeraldDeep/90 disabled:opacity-60"
-              >
-                <Check className="h-3.5 w-3.5" />
-                {savingDb ? 'Guardando...' : 'Guardar marcos en base de datos'}
-              </button>
-            </div>
-          )}
-
-          {saveFeedback && (
-            <p className="rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900">
-              {saveFeedback}
-            </p>
-          )}
-
-          {/* Cargar marco PNG transparente (Canva) */}
-          <div className="space-y-3 rounded-2xl border border-champagne/35 bg-ivory-soft p-4">
-            <p className="text-xs font-bold uppercase tracking-wider text-emeraldDeep">
-              Cargar marco PNG transparente (Canva / Photoshop)
-            </p>
-            <div className="grid gap-2.5 sm:grid-cols-3">
-              <input
-                type="text"
-                value={uploadName}
-                onChange={(e) => setUploadName(e.target.value)}
-                placeholder="Nombre del marco..."
-                className="rounded-xl border border-champagne/35 bg-white px-3 py-2 text-xs"
-              />
-              <select
-                value={uploadFormat}
-                onChange={(e) => setUploadFormat(e.target.value as PhotoFormatId)}
-                className="rounded-xl border border-champagne/35 bg-white px-3 py-2 text-xs"
-              >
-                {Object.values(PHOTO_FORMATS).map((fmt) => (
-                  <option key={fmt.id} value={fmt.id}>
-                    {fmt.label}
-                  </option>
-                ))}
-              </select>
-              <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-emeraldDeep px-4 py-2 text-xs font-semibold text-ivory hover:bg-emeraldDeep/90">
-                <Upload className="h-3.5 w-3.5" />
-                {uploading ? 'Validando PNG...' : 'Subir PNG'}
-                <input
-                  type="file"
-                  accept="image/png"
-                  onChange={(e) => void handleUploadPng(e)}
-                  disabled={uploading}
-                  className="hidden"
-                />
-              </label>
-            </div>
-            {error && <p className="text-xs font-semibold text-red-700">{error}</p>}
-          </div>
+      {/* Carrusel visual rápido de marcos */}
+      <div className="space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emeraldDeep">
+            Marcos del evento ({frames.length})
+          </p>
+          <button
+            type="button"
+            onClick={() => createNewFrame('signature')}
+            className="inline-flex items-center gap-1 rounded-full bg-emeraldDeep px-3.5 py-1.5 text-[11px] font-semibold text-ivory transition hover:bg-emeraldDeep/90"
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Nuevo marco
+          </button>
         </div>
 
-        {/* Columna derecha: Vista previa en tiempo real con fotografía de prueba */}
-        <div className="space-y-3 lg:col-span-5">
-          <div className="rounded-2xl border border-champagne/35 bg-[#0F201B] p-4 text-center text-[#FAF8F3]">
+        <div className="play-no-scrollbar flex items-stretch gap-2.5 overflow-x-auto pb-1">
+          {frames.map((f) => {
+            const selected = f.id === selectedFrame.id;
+            return (
+              <button
+                key={f.id}
+                type="button"
+                onClick={() => setSelectedFrameId(f.id)}
+                className={`flex min-w-[148px] shrink-0 flex-col justify-between rounded-2xl border p-3 text-left transition ${
+                  selected
+                    ? 'border-emeraldDeep bg-emeraldDeep text-ivory shadow-md'
+                    : 'border-champagne/35 bg-white text-emeraldDeep hover:border-champagne'
+                }`}
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span
+                    className={`h-2 w-2 rounded-full ${
+                      f.active ? 'bg-emerald-400' : 'bg-slate-300'
+                    }`}
+                    title={f.active ? 'Activo' : 'Oculto'}
+                  />
+                  {f.isDefault && (
+                    <Star
+                      className={`h-3 w-3 ${selected ? 'fill-[#E5C98B] text-[#E5C98B]' : 'fill-champagne text-champagne-dark'}`}
+                      aria-label="Predeterminado"
+                    />
+                  )}
+                </div>
+                <p className="mt-2 truncate text-xs font-bold">{f.name}</p>
+                <p className={`text-[10px] ${selected ? 'text-ivory/75' : 'text-graphite-muted'}`}>
+                  {PHOTO_FORMATS[f.format].label}
+                </p>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Layout Mobile First: Vista previa siempre visible + Editor por pestañas */}
+      <div className="grid gap-5 lg:grid-cols-12">
+        {/* Vista previa */}
+        <div className="lg:order-2 lg:col-span-5">
+          <div className="sticky top-4 rounded-3xl border border-champagne/35 bg-[#0F201B] p-4 text-center text-[#FAF8F3] shadow-lg">
             <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#D4AF37]">
-              Vista previa del marco
+              Vista previa en vivo
             </p>
             <p className="mt-0.5 text-xs text-white/75">
               {selectedFrame.name} · {selectedSpec.label}
             </p>
 
             <div
-              className="relative mx-auto mt-3 w-full max-w-[270px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl"
+              className="relative mx-auto mt-3 w-full max-w-[230px] overflow-hidden rounded-2xl border border-white/15 bg-black shadow-2xl sm:max-w-[260px]"
               style={{ aspectRatio: `${selectedSpec.width} / ${selectedSpec.height}` }}
             >
               <img
@@ -704,9 +392,9 @@ export function PhotoFrameEditor({
               />
             </div>
 
-            <label className="mt-4 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-[11px] font-semibold text-white transition hover:bg-white/20">
-              <ImagePlus className="h-3.5 w-3.5 text-[#D4AF37]" />
-              Cargar fotografía de prueba (no se guarda en el álbum)
+            <label className="mt-3.5 inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-4 py-2 text-[11px] font-semibold text-white transition hover:bg-white/20">
+              <ImagePlus className="h-3.5 w-3.5 text-[#D4AF37]" aria-hidden="true" />
+              Probar con otra foto
               <input
                 type="file"
                 accept="image/*"
@@ -716,7 +404,515 @@ export function PhotoFrameEditor({
             </label>
           </div>
         </div>
+
+        {/* Pestañas compactas */}
+        <div className="space-y-4 lg:order-1 lg:col-span-7">
+          <div
+            role="tablist"
+            aria-label="Secciones del editor de marcos"
+            className="play-no-scrollbar flex gap-1.5 overflow-x-auto rounded-2xl border border-champagne/35 bg-ivory-soft p-1.5"
+          >
+            {EDITOR_TABS.map(({ id, label, Icon }) => {
+              const active = activeTab === id;
+              return (
+                <button
+                  key={id}
+                  role="tab"
+                  aria-selected={active}
+                  type="button"
+                  onClick={() => setActiveTab(id)}
+                  className={`inline-flex shrink-0 items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition ${
+                    active
+                      ? 'bg-emeraldDeep text-ivory shadow-sm'
+                      : 'text-emeraldDeep/80 hover:bg-white/70'
+                  }`}
+                >
+                  <Icon className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* ── PESTAÑA 1: DISEÑO ─────────────────────────────────────────────── */}
+          {activeTab === 'design' && (
+            <div className="space-y-4 rounded-2xl border border-champagne/35 bg-white p-4 text-xs sm:p-5">
+              {/* Acciones rápidas del marco seleccionado */}
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-champagne/20 pb-3">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => updateFrame(selectedFrame.id, { active: !selectedFrame.active })}
+                    className={`inline-flex items-center gap-1 rounded-full px-3 py-1.5 text-[11px] font-semibold ${
+                      selectedFrame.active
+                        ? 'bg-emerald-100 text-emerald-900'
+                        : 'bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {selectedFrame.active && <Check className="h-3 w-3" />}
+                    {selectedFrame.active ? 'Activo' : 'Oculto'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => updateFrame(selectedFrame.id, { isDefault: true })}
+                    className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-semibold ${
+                      selectedFrame.isDefault
+                        ? 'border-champagne bg-champagne/20 text-emeraldDeep'
+                        : 'border-champagne/35 text-graphite-muted hover:text-emeraldDeep'
+                    }`}
+                  >
+                    <Star className="h-3 w-3" />
+                    {selectedFrame.isDefault ? 'Predeterminado' : 'Usar por defecto'}
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    title="Duplicar"
+                    onClick={() => duplicateFrame(selectedFrame)}
+                    className="rounded-lg border border-champagne/30 p-2 text-emeraldDeep hover:bg-ivory-soft"
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedIndex === 0}
+                    onClick={() => moveFrame(selectedIndex, -1)}
+                    className="rounded-lg border border-champagne/30 p-2 disabled:opacity-35"
+                    title="Mover antes"
+                  >
+                    <ArrowUp className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    disabled={selectedIndex >= frames.length - 1}
+                    onClick={() => moveFrame(selectedIndex, 1)}
+                    className="rounded-lg border border-champagne/30 p-2 disabled:opacity-35"
+                    title="Mover después"
+                  >
+                    <ArrowDown className="h-3.5 w-3.5" />
+                  </button>
+                  {frames.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const remaining = frames.filter((item) => item.id !== selectedFrame.id);
+                        updateSettings({ frames: remaining });
+                        if (remaining[0]) setSelectedFrameId(remaining[0].id);
+                      }}
+                      className="rounded-lg p-2 text-red-700 hover:bg-red-50"
+                      title="Eliminar marco"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              {!selectedFrame.storagePath ? (
+                <div className="space-y-2.5">
+                  <p className="font-bold uppercase tracking-wider text-emeraldDeep">
+                    Familia editorial
+                  </p>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {(Object.keys(FRAME_FAMILY_META) as FrameFamily[]).map((fam) => {
+                      const meta = FRAME_FAMILY_META[fam];
+                      const active = (selectedFrame.family ?? 'signature') === fam;
+                      return (
+                        <button
+                          key={fam}
+                          type="button"
+                          onClick={() =>
+                            updateFrame(selectedFrame.id, {
+                              family: fam,
+                              name: meta.label,
+                            })
+                          }
+                          className={`rounded-2xl border p-3 text-left transition ${
+                            active
+                              ? 'border-emeraldDeep bg-emeraldDeep/5 shadow-sm'
+                              : 'border-champagne/30 bg-ivory/40 hover:border-champagne'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-emeraldDeep">{meta.label}</span>
+                            <span className="rounded-full bg-champagne/20 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-champagne-dark">
+                              {meta.badge}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-[11px] leading-snug text-graphite-muted">
+                            {meta.description}
+                          </p>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              ) : (
+                <p className="rounded-xl bg-ivory-soft p-3 text-graphite-muted">
+                  Este marco utiliza una plantilla PNG transparente importada. Puedes editar su nombre, formato o reemplazarlo desde Personalización.
+                </p>
+              )}
+            </div>
+          )}
+
+          {/* ── PESTAÑA 2: PERSONALIZACIÓN ────────────────────────────────────── */}
+          {activeTab === 'customize' && (
+            <div className="space-y-4 rounded-2xl border border-champagne/35 bg-white p-4 text-xs sm:p-5">
+              {!selectedFrame.storagePath && (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <div>
+                    <label className="mb-1 block font-semibold text-emeraldDeep">
+                      Nombre del marco
+                    </label>
+                    <input
+                      type="text"
+                      value={selectedFrame.name}
+                      maxLength={80}
+                      onChange={(e) => updateFrame(selectedFrame.id, { name: e.target.value })}
+                      className="w-full rounded-xl border border-champagne/35 px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-emeraldDeep">
+                      Posición del texto
+                    </label>
+                    <select
+                      value={selectedFrame.textPosition ?? 'bottom'}
+                      onChange={(e) =>
+                        updateFrame(selectedFrame.id, {
+                          textPosition: e.target.value as 'top' | 'bottom',
+                        })
+                      }
+                      className="w-full rounded-xl border border-champagne/35 px-3 py-2"
+                    >
+                      <option value="bottom">Inferior (no cubre rostros)</option>
+                      <option value="top">Superior</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-emeraldDeep">
+                      Nombres / Título
+                    </label>
+                    <input
+                      type="text"
+                      value={selectedFrame.editableText}
+                      onChange={(e) =>
+                        updateFrame(selectedFrame.id, { editableText: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-champagne/35 px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-emeraldDeep">
+                      Fecha / Subtítulo
+                    </label>
+                    <input
+                      type="text"
+                      value={selectedFrame.subtitleDate ?? ''}
+                      onChange={(e) =>
+                        updateFrame(selectedFrame.id, { subtitleDate: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-champagne/35 px-3 py-2"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1 block font-semibold text-emeraldDeep">Monograma</label>
+                    <input
+                      type="text"
+                      value={selectedFrame.monogram ?? ''}
+                      onChange={(e) =>
+                        updateFrame(selectedFrame.id, { monogram: e.target.value })
+                      }
+                      className="w-full rounded-xl border border-champagne/35 px-3 py-2"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-end gap-3">
+                    <div>
+                      <label className="mb-1 block font-semibold text-emeraldDeep">Principal</label>
+                      <input
+                        type="color"
+                        value={selectedFrame.primaryColor || config.theme.primaryColor}
+                        onChange={(e) =>
+                          updateFrame(selectedFrame.id, { primaryColor: e.target.value })
+                        }
+                        className="h-9 w-14 cursor-pointer rounded-lg border border-champagne/35"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1 block font-semibold text-emeraldDeep">Acento</label>
+                      <input
+                        type="color"
+                        value={selectedFrame.accentColor || config.theme.accentColor}
+                        onChange={(e) =>
+                          updateFrame(selectedFrame.id, { accentColor: e.target.value })
+                        }
+                        className="h-9 w-14 cursor-pointer rounded-lg border border-champagne/35"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateFrame(selectedFrame.id, {
+                          primaryColor: config.theme.primaryColor,
+                          accentColor: config.theme.accentColor,
+                        })
+                      }
+                      className="inline-flex h-9 items-center gap-1 rounded-xl border border-champagne/35 px-3 text-[11px] font-medium text-emeraldDeep hover:bg-ivory-soft"
+                    >
+                      <RotateCcw className="h-3 w-3" /> Heredar
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              {/* Importar PNG transparente Canva / Photoshop */}
+              <div className="space-y-2.5 border-t border-champagne/20 pt-4">
+                <p className="font-bold uppercase tracking-wider text-emeraldDeep">
+                  Importar marco PNG transparente (Canva / Photoshop)
+                </p>
+                <div className="grid gap-2.5 sm:grid-cols-3">
+                  <input
+                    type="text"
+                    value={uploadName}
+                    onChange={(e) => setUploadName(e.target.value)}
+                    placeholder="Nombre del marco..."
+                    className="rounded-xl border border-champagne/35 px-3 py-2"
+                  />
+                  <select
+                    value={uploadFormat}
+                    onChange={(e) => setUploadFormat(e.target.value as PhotoFormatId)}
+                    className="rounded-xl border border-champagne/35 px-3 py-2"
+                  >
+                    {Object.values(PHOTO_FORMATS).map((fmt) => (
+                      <option key={fmt.id} value={fmt.id}>
+                        {fmt.label}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-full bg-emeraldDeep px-4 py-2 font-semibold text-ivory hover:bg-emeraldDeep/90">
+                    <Upload className="h-3.5 w-3.5" />
+                    {uploading ? 'Validando PNG...' : 'Subir PNG'}
+                    <input
+                      type="file"
+                      accept="image/png"
+                      onChange={(e) => void handleUploadPng(e)}
+                      disabled={uploading}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </div>
+
+              {isRealEvent && (
+                <div className="flex flex-wrap items-center gap-2 border-t border-champagne/20 pt-3">
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (!selectedFrame) return;
+                      try {
+                        await saveReusablePhotoFrame(selectedFrame);
+                        const rows = await listReusablePhotoFrames();
+                        setReusableFrames(rows);
+                        setSaveFeedback('Guardado en biblioteca reutilizable.');
+                      } catch {
+                        setError('No se pudo guardar en biblioteca reutilizable.');
+                      }
+                    }}
+                    className="rounded-full border border-champagne/45 bg-ivory-soft px-3.5 py-2 font-semibold text-emeraldDeep hover:bg-ivory-muted"
+                  >
+                    Guardar en biblioteca reutilizable
+                  </button>
+                  {reusableFrames.length > 0 && (
+                    <select
+                      defaultValue=""
+                      onChange={(e) => {
+                        const picked = reusableFrames.find((r) => r.id === e.target.value);
+                        if (!picked) return;
+                        const imported: PhotoFrameDefinition = {
+                          ...picked,
+                          id: `frame-imp-${Date.now()}`,
+                          eventId,
+                          order: frames.length + 1,
+                          isDefault: false,
+                        };
+                        updateSettings({ frames: [...frames, imported] });
+                        setSelectedFrameId(imported.id);
+                        e.target.value = '';
+                      }}
+                      className="rounded-xl border border-champagne/35 bg-ivory-soft px-3 py-2"
+                    >
+                      <option value="">Reutilizar marco de otro evento...</option>
+                      {reusableFrames.map((r) => (
+                        <option key={r.id} value={r.id}>
+                          {r.name} ({PHOTO_FORMATS[r.format].label})
+                        </option>
+                      ))}
+                    </select>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+
+          {/* ── PESTAÑA 3: FORMATO ────────────────────────────────────────────── */}
+          {activeTab === 'format' && (
+            <div className="space-y-4 rounded-2xl border border-champagne/35 bg-white p-4 text-xs sm:p-5">
+              <div>
+                <p className="mb-2 font-bold uppercase tracking-wider text-emeraldDeep">
+                  Proporción del marco
+                </p>
+                <div className="grid gap-2 sm:grid-cols-3">
+                  {Object.values(PHOTO_FORMATS).map((fmt) => {
+                    const active = selectedFrame.format === fmt.id;
+                    return (
+                      <button
+                        key={fmt.id}
+                        type="button"
+                        onClick={() => updateFrame(selectedFrame.id, { format: fmt.id })}
+                        className={`rounded-xl border p-3 text-left transition ${
+                          active
+                            ? 'border-emeraldDeep bg-emeraldDeep text-ivory'
+                            : 'border-champagne/35 bg-ivory/40 text-emeraldDeep hover:border-champagne'
+                        }`}
+                      >
+                        <p className="font-bold">{fmt.label}</p>
+                        <p className={`text-[10px] ${active ? 'text-ivory/75' : 'text-graphite-muted'}`}>
+                          {fmt.width} × {fmt.height} px
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+
+              <div className="border-t border-champagne/20 pt-4">
+                <label className="mb-1.5 block font-semibold text-emeraldDeep">
+                  Resolución de exportación
+                </label>
+                <select
+                  value={settings.maxResolutionPx}
+                  onChange={(e) => updateSettings({ maxResolutionPx: Number(e.target.value) })}
+                  className="w-full rounded-xl border border-champagne/35 px-3 py-2.5"
+                >
+                  <option value={1920}>1920 px (Óptimo móvil)</option>
+                  <option value={2560}>2560 px (Alta definición)</option>
+                </select>
+              </div>
+            </div>
+          )}
+
+          {/* ── PESTAÑA 4: DISPONIBILIDAD Y PERMISOS ─────────────────────────── */}
+          {activeTab === 'permissions' && (
+            <div className="space-y-4 rounded-2xl border border-champagne/35 bg-white p-4 text-xs sm:p-5">
+              <div>
+                <label className="mb-1.5 block font-semibold text-emeraldDeep">
+                  Disponibilidad en invitación
+                </label>
+                <select
+                  value={settings.availability ?? 'always'}
+                  onChange={(e) =>
+                    updateSettings({ availability: e.target.value as PhotoLiveAvailability })
+                  }
+                  className="w-full rounded-xl border border-champagne/35 px-3 py-2.5"
+                >
+                  <option value="always">Antes, durante y después</option>
+                  <option value="before">Antes del evento</option>
+                  <option value="during">Solo el día del evento</option>
+                  <option value="after">Después del evento</option>
+                </select>
+              </div>
+
+              <div className="space-y-2.5 border-t border-champagne/20 pt-4">
+                <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-champagne/25 bg-ivory/40 px-3.5 py-2">
+                  <span className="font-medium text-emeraldDeep">
+                    Permitir descarga de fotos con marco
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settings.allowDownloads !== false}
+                    onChange={(e) => updateSettings({ allowDownloads: e.target.checked })}
+                    className="h-4 w-4 accent-emeraldDeep"
+                  />
+                </label>
+                <label className="flex min-h-11 cursor-pointer items-center justify-between gap-3 rounded-xl border border-champagne/25 bg-ivory/40 px-3.5 py-2">
+                  <span className="font-medium text-emeraldDeep">
+                    Permitir elegir fotografía desde galería del teléfono
+                  </span>
+                  <input
+                    type="checkbox"
+                    checked={settings.allowFileFallback !== false}
+                    onChange={(e) => updateSettings({ allowFileFallback: e.target.checked })}
+                    className="h-4 w-4 accent-emeraldDeep"
+                  />
+                </label>
+              </div>
+            </div>
+          )}
+
+          {error && <p className="text-xs font-semibold text-red-700">{error}</p>}
+          {saveFeedback && (
+            <p className="rounded-xl bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-900">
+              {saveFeedback}
+            </p>
+          )}
+        </div>
       </div>
+
+      {/* Barra inferior persistente de guardado */}
+      {onSaveDraft && (
+        <div className="sticky bottom-3 z-20 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#D9C8B3] bg-[#FFFDFA]/95 px-4 py-3 text-[#342D27] shadow-xl backdrop-blur-md">
+          <div className="flex items-center gap-2 text-xs">
+            <span
+              className={`h-2 w-2 rounded-full ${
+                hasPendingDbChanges ? 'bg-amber-400' : 'bg-emerald-400'
+              }`}
+              aria-hidden="true"
+            />
+            <span>
+              {hasPendingDbChanges
+                ? 'Cambios pendientes por guardar'
+                : 'Marcos sincronizados'}
+            </span>
+          </div>
+          <button
+            type="button"
+            disabled={savingDb || !hasPendingDbChanges}
+            onClick={async () => {
+              setSavingDb(true);
+              setSaveFeedback(null);
+              setError(null);
+              try {
+                let next = { ...config, photoLive: settings };
+                if (isRealEvent && framesChanged) {
+                  const withIds = assignPhotoFrameIds(frames);
+                  const selectedIndex = frames.findIndex((frame) => frame.id === selectedFrameId);
+                  if (withIds[selectedIndex]) setSelectedFrameId(withIds[selectedIndex].id);
+                  next = { ...config, photoLive: { ...settings, frames: withIds } };
+                  onChange(next);
+                  const persisted = await saveEventPhotoFrames(eventId, withIds);
+                  next = { ...config, photoLive: { ...settings, frames: persisted } };
+                  onChange(next);
+                  setFramesChanged(false);
+                }
+                await onSaveDraft(next);
+                setHasPendingDbChanges(false);
+                setSaveFeedback(isRealEvent ? 'Borrador guardado. Publica la invitación para aplicar los cambios a invitados.' : 'Cambios guardados en local.');
+              } catch (err) {
+                const detail = err as { code?: string; message?: string } | null;
+                setError(detail?.message ? `${detail.code ? `[${detail.code}] ` : ''}${detail.message}` : 'Error al guardar marcos.');
+              } finally {
+                setSavingDb(false);
+              }
+            }}
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-champagne px-5 py-2 text-xs font-bold text-[#14261F] transition hover:brightness-105 disabled:opacity-60"
+          >
+            <Check className="h-3.5 w-3.5" aria-hidden="true" />
+            {savingDb ? 'Guardando…' : 'Guardar marcos'}
+          </button>
+        </div>
+      )}
     </div>
   );
 }

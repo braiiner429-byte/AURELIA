@@ -1,11 +1,46 @@
 # Estado de base de datos
 
+## Comparación de lanzamiento · 2026-12-02
+
+Consultas de solo lectura con referencias explícitas. El vínculo local de la CLI apunta a `aurevia-platform`.
+
+| Comprobación | aurevia-dev `qyjiqluwzhkyiwvfwepe` | aurevia-platform `xaqlpbtobdnqpooostfd` |
+| --- | --- | --- |
+| Historial registrado | 001–026 | 001–019 |
+| Play Individual | RPC presentes, incluido el pase de ensayo | RPC ausentes |
+| RSVP sencillo | RPC de envío presente y RLS activa en identidades | RPC y tabla de identidades ausentes |
+| Live automático | `automation_config` presente | `automation_config` ausente |
+| Cotizador | $49.900 / $119.900 / $199.900 | $49.900 / $119.900 / $199.900 |
+| Storage | `aurevia-private` y `aurevia-memories` privados | Los mismos dos buckets privados |
+| RLS en tablas revisadas | Activa en eventos, invitados, RSVP, medios y marcos | Activa en las mismas tablas |
+
+Los RPC `get_big_screen_state`, `list_approved_gallery_media` y `get_client_celebration_portal` existen en ambos destinos con cuerpos y grants distintos. Los objetos de 027–033 detectados en desarrollo requieren conciliación contra sus definiciones locales. En producción, la presencia del RPC del portal con un historial hasta 019 exige revisar el esquema y las políticas de 020 antes de decidir qué aplicar. Pasar una prueba con PostgreSQL vacío no valida ese historial.
+
+En desarrollo se confirmó el privilegio `INSERT` de `authenticated` sobre `photo_frames`. Ese resultado aislado no verifica el conjunto de derechos y políticas de 035. El único recorrido con escrituras alojadas fue el ensayo sintético de Play sobre `play-ensayo` en desarrollo. Aprobó cuatro juegos y cinco cargas, después de copiar los objetos preexistentes de Storage.
+
+La 036 prepara el ajuste de los precios oficiales. Supabase reportó lista vacía de respaldos físicos y PITR deshabilitado en ambos proyectos. La lectura del catálogo y los metadatos de los buckets no constituye respaldo de datos.
+
 ## Revisión migración 027 · 2026-12-01
 
 - `20261201000027_play_configuration_lock.sql` continúa pendiente exclusivamente en local. No se ejecutó en ningún proyecto remoto.
 - No hay `psql`/`pg_isready` disponible ni instancia PostgreSQL local expuesta; no fue posible validar la migración en una base aislada ni ejecutar `supabase/tests/play_individual_awards.sql` en esta sesión.
 - Script exacto para revisión/aplicación manual únicamente en `aurevia-dev` (`qyjiqluwzhkyiwvfwepe`): [20261201000027_play_configuration_lock.sql](supabase/migrations/20261201000027_play_configuration_lock.sql). Aplicarlo solo después de validar el destino y versión de esquema; no enviar a `aurevia-platform`.
 - La compilación de frontend no sustituye la prueba SQL. No se afirma que la migración 027 esté validada o aplicada.
+
+## Bloqueo de carga inicial en eventos TEST · migración 028
+
+- Causa reproducible en el SQL de 024: `play_individual_save_settings` solo actualiza cuando `starts_at > clock_timestamp()`. Un TEST no preparado con inicio vencido afecta cero filas y lanza SQLSTATE `55000`, mensaje `La partida inició o alguien guardó otra versión`. La respuesta HTTP original de la instancia no se pudo capturar en esta sesión; el servidor local de Vite está detenido y el puente CUA no está disponible.
+- `20261201000028_play_test_content_seed.sql` permite únicamente al superadmin completar una sola vez el contenido de un evento `is_test_data`, con horario vencido, todavía no preparado y sin participantes, respuestas, fotos ni premio. No cambia inicio, activación, premio ni permisos; instala/actualiza el trigger de bloqueo para conservar la misma excepción estrecha si 027 aún no está aplicada.
+- Para ejecutar manualmente solo en `aurevia-dev` (`qyjiqluwzhkyiwvfwepe`), validar primero el encabezado del SQL Editor y ejecutar el contenido completo de la migración 028. Después ejecutar `supabase/tests/play_test_content_seed.sql`: debe retornar `OK: guardado inicial de TEST vencido, 10/5 contenidos y ensayo inmediato; todo se revierte.` La prueba usa un perfil superadmin y termina en `ROLLBACK`.
+- Ningún SQL remoto se ejecutó. La migración 027 sigue pendiente y debe validarse/aplicarse antes que 028 mediante el procedimiento aprobado; 028 es la corrección para guardar contenido inicial aunque el horario de prueba ya pasó.
+
+## Acceso sin PIN duplicado y pases de ensayo · migración 029
+
+- `20261201000029_play_rehearsal_and_guest_access.sql` conserva la validación del PIN y hace que `validate_and_grant_guest_access` reutilice únicamente una fila `event_guest_access` ya concedida al mismo usuario.
+- Añade handoff aleatorio de 256 bits, de un solo uso y cinco minutos, emitido solo después de que el usuario haga clic en «Comenzar mi experiencia» con acceso ya validado y Play disponible. RLS está habilitada y la tabla no admite acceso directo. El cliente Play canjea el pase para su propia sesión aislada.
+- El pase `play_pass` usa los tokens revocables existentes de invitación y solo se acepta para un ensayo `is_test_data` activo, publicado y dentro de sus cuatro horas. No sustituye PIN en eventos reales. Studio deja de mostrar el PIN; el pase se agrega también al enlace de pantalla/QR de ensayo.
+- La prueba `supabase/tests/play_rehearsal_access.sql` (rollback) comprueba PIN validado una vez, handoff único, token temporal de TEST y guardado de la primera respuesta en el evento de ensayo, sin tocar la celebración origen.
+- Orden de aplicación manual en el SQL Editor confirmado para `aurevia-dev` (`qyjiqluwzhkyiwvfwepe`): validar/aplicar 027, luego 028 y 029; correr pruebas 027, `play_test_content_seed.sql` y `play_rehearsal_access.sql`. Ninguna se ejecutó remotamente en esta sesión.
 
 ## Estado vigente — 2026-12-01
 
@@ -63,3 +98,32 @@
 - Las 21 migraciones ejecutaron en PostgreSQL 19 desechable con contratos mínimos de Auth, Storage y Realtime. Las pruebas del motor y de acceso con el RPC de invitación real pasaron. El motor recuperó una respuesta desde una segunda conexión. El CLI de Supabase local quedó bloqueado por falta de Docker o Podman. Auth por correo, PostgREST y Storage de Supabase siguen pendientes de validación integral.
 - En producción quedan por verificar de forma autorizada el historial, la 020 y los RPC de Play Auto ausentes de las migraciones versionadas. Esta fase trabajó remotamente solo en desarrollo.
 - El proveedor de correo incluido en Free limita los envíos a miembros del equipo y no admite personalizar plantillas. Play usa el enlace estándar con PKCE y acepta códigos cuando la plantilla los incluye. Se probaron dos cuentas sintéticas mediante OTP generado por la API de administración, sin envío por correo. Faltan permisos de edición, ensayo reiniciable por evento, fotos, mensaje y premiación.
+
+## 2026-12-01 · Migración local pendiente para Live
+
+- `20261201000030_live_screen_photo_consent.sql`: actualiza el RPC existente `public.list_approved_gallery_media` con `moderation_status`, `consent_accepted` y `allow_big_screen` en cada item. Mantiene firma, retorno JSONB, `SECURITY DEFINER`, autenticación requerida y grants anteriores. Valida las tablas `media`, `events`, `event_media_settings`, `event_tables` y columnas previas a reemplazar función.
+- Dependencia funcional: el cliente filtra y firma solo las filas aprobadas, consentidas y autorizadas para exhibición. Si la migración no está instalada, el cliente no proyecta fotos de Social (fail closed).
+- Estado: versionada localmente; aplicación en `aurevia-dev` pendiente. No se aplicó en remoto ni se tocó producción.
+
+## Migraciones locales de Aurevia Live
+
+- `20261201000030_live_screen_photo_consent.sql`: extiende el RPC lector de galería con indicadores de consentimiento y autorización; la documentación previa la marca pendiente en `aurevia-dev`.
+- `20261201000031_live_legacy_screen_module_gate.sql`: local, pendiente. Reemplaza `get_big_screen_state` para bloquear Live apagado y respetar los toggles de Social, consentimiento y autorización en pantalla. Valida dependencias y usa `CREATE OR REPLACE` para conservar grants.
+- No se consultó ni modificó producción; no se ejecutaron migraciones remotas en esta fase.
+
+- `20261201000032_live_automatic_configuration.sql`: local, pendiente. Agrega `automation_config JSONB` a `live_program_state`, reutilizando la fila existente y sus políticas owner-only; no crea tablas ni cambia grants/RLS. Dependencias: migración 013 (tabla) y columnas existentes de eventos. La RPC existente serializa el estado, por lo que el campo queda disponible al instalarla.
+
+## Paquete de demo TEST · 2026-12-01
+
+No se aplicó SQL remoto. `AUREVIA_DEMO_30/00_VALIDAR.sql` consulta versiones y estructuras; `01_CREAR_DEMO.sql` aborta antes de escribir si faltan columnas/RPC de Social y Live Auto o si RLS no está activa. Requiere `media.allow_big_screen`, `live_program_state.automation_config`, `get_big_screen_state` y `list_approved_gallery_media`; revisar con 00 en aurevia-dev antes de usar 01. Migraciones 030–032 siguen documentadas localmente como pendientes de verificación/aplicación en el proyecto.
+## Scripts manuales Live 030–032 · 2026-12-01
+
+La carpeta `AUREVIA_DEMO_30` ahora contiene verificador estructural independiente del ledger, validación transaccional con ROLLBACK e instalación atómica en orden 030, 031, 032. La 030 reemplaza el RPC existente `list_approved_gallery_media(text, uuid, boolean, integer, integer)`; la 031 reemplaza `get_big_screen_state(text, text)`; la 032 añade `live_program_state.automation_config JSONB NOT NULL` con default. El instalador no escribe a mano en `supabase_migrations.schema_migrations`. Ningún SQL remoto fue ejecutado; la referencia objetivo sigue siendo aurevia-dev (`qyjiqluwzhkyiwvfwepe`).
+
+## Migración local pendiente · Aurevia Guest Simple 033
+
+- Archivo: `supabase/migrations/20261201000033_guest_simple_rsvp.sql`.
+- Reutiliza `invitation_groups`, `guests` y `rsvp_responses`; añade `simple_rsvp_identities` (RLS activa, lectura directa revocada) y RPCs `get_simple_guest_rsvp`, `submit_simple_guest_rsvp`, `admin_correct_simple_guest_rsvp`.
+- Envío exige Auth, `has_event_guest_access`, evento publicado, RSVP activo, modo simple publicado, consentimiento, fecha válida, límite de acompañantes y cupo configurado. Idempotencia por `(event_id,user_id)` y bloqueo transaccional. El gate actual puede crear sesión anónima al abrir; la tabla de identidad/RSVP solo se escribe al enviar.
+- RPCs concedidas solo a `authenticated`; tabla sin acceso directo para `anon`/`authenticated`. Corrección requiere `is_event_owner` (superadmin). No modifica filas/eventos existentes.
+- No aplicada ni probada en PostgreSQL remoto. Paquete con validación `ROLLBACK`, instalación y comprobación en `AUREVIA_SQL_PENDIENTE_GUEST/`. Ejecutar exclusivamente en aurevia-dev tras verificar la referencia del proyecto.

@@ -74,19 +74,30 @@ export async function listReusablePhotoFrames(): Promise<PhotoFrameDefinition[]>
   return ((data ?? []) as PersistentPhotoFrameRow[]).map(mapRowToFrame);
 }
 
+export function assignPhotoFrameIds(frames: PhotoFrameDefinition[]): PhotoFrameDefinition[] {
+  return frames.map((frame) => {
+    if (/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(frame.id)) return frame;
+    const bytes = crypto.getRandomValues(new Uint8Array(16));
+    bytes[6] = (bytes[6] & 15) | 64;
+    bytes[8] = (bytes[8] & 63) | 128;
+    const hex = Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
+    const id = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join('-');
+    return { ...frame, id };
+  });
+}
+
 export async function saveEventPhotoFrames(
   eventId: string,
   frames: PhotoFrameDefinition[],
 ): Promise<PhotoFrameDefinition[]> {
   const supabase = getSupabaseClient();
-  const { data: userRes } = await supabase.auth.getUser();
-  const ownerId = userRes.user?.id ?? null;
+  const { data: userRes, error: authError } = await supabase.auth.getUser();
+  if (authError) throw authError;
+  const ownerId = userRes.user?.id;
+  if (!ownerId) throw new Error('Sesión administrativa requerida.');
 
-  const isUuid = (id: string) =>
-    /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id);
-
-  const payload = frames.map((f, idx) => ({
-    ...(isUuid(f.id) ? { id: f.id } : {}),
+  const payload = assignPhotoFrameIds(frames).map((f, idx) => ({
+    id: f.id,
     event_id: eventId,
     owner_user_id: ownerId,
     is_reusable: false,
@@ -117,6 +128,7 @@ export async function saveEventPhotoFrames(
     .order('sort_order', { ascending: true });
 
   if (error) throw error;
+  if (data?.length !== payload.length) throw new Error('El servidor no devolvió todos los marcos. Reintenta el guardado.');
   return ((data ?? []) as PersistentPhotoFrameRow[]).map(mapRowToFrame);
 }
 
@@ -134,7 +146,7 @@ export async function saveReusablePhotoFrame(
       event_id: null,
       owner_user_id: ownerId,
       is_reusable: true,
-      name: `${frame.name.trim()} (Plantilla)`,
+      name: `${frame.name.trim().slice(0, 68)} (Plantilla)`,
       family: frame.family ?? 'signature',
       format: frame.format,
       width: frame.width,

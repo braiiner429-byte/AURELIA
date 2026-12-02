@@ -1,5 +1,58 @@
 # Estado de sesión
 
+## Candidato comercial · 2026-12-02
+
+- Los cambios locales de Codex y Antigravity se consolidaron en `feat/aurevia-play-individual`. Las ramas históricas están contenidas en la rama de trabajo. Los respaldos locales y la copia previa de tipos se conservaron.
+- Pasaron TypeScript, compilación, 21 pruebas unitarias, SQL desechable y las pruebas de navegador de las 18 combinaciones comerciales y del material QR. Se ajustaron las dependencias y los esquemas de validación. La auditoría final de npm reportó cero avisos.
+- Play alojado pasó cuatro juegos y cinco cargas de fotos en la celebración sintética de `aurevia-dev`. El ensayo creó exclusivamente datos de prueba después del respaldo de Storage.
+- Invita $50.000, Recuerda $80.000 y Celebra $130.000 COP. La 036 probada en local prepara la sincronización del cotizador alojado. La comparación de Supabase fue de solo lectura.
+- El despliegue vigente de Netlify sigue en `6b0e0706ccd71189da9a23b7`. Se respaldaron 124 objetos privados de Storage, el código, los gráficos y la configuración de Netlify. El candidato queda pendiente de exportación de PostgreSQL, conciliación del esquema y recorrido integral autenticado. Véase [Estado de lanzamiento](RELEASE_REPORT.md).
+
+## Motor de Ambientación Visual y 37 Colecciones Profesionales 2026–2027 · 2026-12-02
+
+- **Motor compartido de ambientación (`src/components/cinematic/AmbientSceneLayer.tsx`):** centraliza 14 efectos decorativos CSS/SVG/Canvas sin librerías externas pesadas (`golden_dust`, `champagne_lights`, `silk_motion`, `floating_petals`, `botanical_motion`, `crystal_glow`, `celestial_dreams`, `floating_clouds`, `editorial_lines`, `aurora_light`, `pearl_reflections`, `celebration_sparkle`, `watercolor_motion`, `luxury_spotlight`) con `pointer-events-none`, reducción de partículas (`0.65`) en móviles `<640px`, pausa automática fuera de viewport (`useViewportVisibility`) y respeto estricto a `prefers-reduced-motion`.
+- **Configurador integrado en Studio (`AMBIENTACIÓN VISUAL`):** integrado dentro del editor visual existente (`src/features/editor/CreativeStudioPanels.tsx` -> `MotionStudioPanel` y `src/features/editor/EventVisualEditor.tsx`), sin duplicar configuradores. Incluye vista previa en vivo, miniaturas animadas de los 14 efectos, efecto principal + secundario opcional, color de ambientación, controles avanzados colapsables (velocidad, opacidad, tamaño, dirección, profundidad), «Restaurar original» y 10 estilos de introducción (incluyendo `floral_reveal` y `particle_reveal` conectados en `EventIntroOverlay.tsx`).
+- **37 colecciones Luxury Light en 6 categorías separadas (`src/lib/stylePresets.ts`):** expandido `UNIVERSAL_STYLE_PRESETS` de 17 a 37 colecciones (Bodas 6, XV Años 6, Cumpleaños 6, Baby Shower 6, Graduaciones 6, Corporativos 7), preservando los 17 IDs históricos y aislando por completo `TEMPLATE_PRESETS` en `src/types/template.types.ts` para no alterar eventos reales ya creados.
+- **Catálogo visual y wizard de creación:** `UniversalStylePanel` en Studio y `EventCreatePage.tsx` (Paso 2) ahora muestran filtros por las 6 categorías separadas, filtros por etiqueta de estilo (`Romántico`, `Moderno`, `Editorial`, `Floral`, `Minimalista`, `Gala`, `Infantil`, `Ceremonial`), miniaturas reales de invitación, vista previa interactiva en modal (`UniversalInvitationRenderer`) y propagación del efecto de ambientación recomendado en `eventsApi.ts`.
+- **Sin conflictos con Codex:** no se modificaron `PhotoFrameEditor.tsx`, `photoFramesApi.ts`, migraciones SQL ni lógica de Auth/RLS/RPC; la herencia de colores/tipografía/identidad en Social, Play, Live, `defaultFrames.ts` y `AdminPrintablesPage.tsx` (estático para impresión) opera de forma automática vía `resolveInvitationConfig`.
+
+## Estudio de material gráfico y marcos de Social · 2026-12-02
+
+- El editor enviaba todos los marcos a `photo_frames` incluso al cambiar solo permisos. El borrador quedaba por guardar y Social forzaba la selección desde galería. El esquema versionado tampoco otorgaba a `authenticated` los privilegios de tabla que requiere la escritura directa; la ausencia quedó reproducida en PostgreSQL desechable.
+- Guardar disponibilidad y permisos usa la RPC existente de borrador. Editar diseños también realiza el upsert con UUID estables para reintentos. El editor muestra los mensajes de error de la operación y conserva los marcos personalizados. La publicación sigue siendo el punto de aplicación al invitado. «Solo el día del evento» se calcula en la zona horaria de la celebración.
+- La migración local `20261202000035_photo_frame_editor_grants.sql` agrega privilegios acotados y conserva RLS. Requiere acceso validado para leer marcos activos y reserva los diseños reutilizables al administrador. La prueba SQL confirmó upsert, relectura, publicación y denegación de escritura desde un invitado.
+- El Estudio de material gráfico usa 18 diseños configurables y un compositor compartido con siete formatos. Los archivos PNG llevan metadatos de 300 DPI, los PDF respetan las medidas físicas, y el ZIP solo incluye acciones disponibles. La entrega comercial exige una celebración publicada y un dominio HTTPS público configurado. El modo local queda explícito en la interfaz y los nombres de archivo.
+- Chrome de prueba validó las seis categorías, los siete formatos, decodificación de cada QR, dimensiones de PNG y PDF, contenido del ZIP y vistas de escritorio y celular. La ruta administrativa respondió HTTP 200 en Vite. La sesión de administrador del evento de referencia en aurevia-dev sigue pendiente; ningún cambio se aplicó al proyecto alojado.
+- Chrome también guardó los permisos en Studio local, recargó la página, leyó los valores persistidos y comprobó en la vista de invitado el horario y el selector de galería desactivado. Pasaron TypeScript, Vite, nueve pruebas de Play y `git diff --check`. Quedó pendiente escanear una impresión física con un celular.
+
+## Corrección de RSVP sencillo · 2026-12-02
+
+- La ruta `/demo/boda-valeria-alejandro?plan=essential` llegaba correctamente a `DemoEventPortalPage`. El callback `onOpenDemoRsvp` hacía elegir `EventRSVP` aunque la superficie fuera una demo. Una versión también suministraba un token y un contexto sintéticos al formulario avanzado. Su envío podía invocar `submit_guest_rsvp` y el manejo genérico de errores de PostgREST mostraba «No fue posible registrar tu confirmación». Los precios y permisos de RSVP de los planes eran correctos.
+- `InvitationRsvp` decide el modo para el renderizador universal y XV Glam. Las demos y el laboratorio local usan el formulario sencillo, con almacenamiento aislado por categoría y plan o por identificador de laboratorio, recuperación tras recarga, vista de anfitrión y reinicio. Las invitaciones reales con modo sencillo publicado usan exclusivamente la 033. Los enlaces avanzados conservan su formulario y RPC.
+- La confirmación afirmativa cambia el botón durante 400 ms, muestra sello y monograma, dibuja el visto y revela el mensaje. El rechazo usa una transición corta. Ambos flujos respetan movimiento reducido.
+- Se validaron las 18 combinaciones en Chrome móvil con las solicitudes de backend bloqueadas y auditadas. Se comprobó el formulario de la ruta de referencia, el botón superior, confirmación y rechazo, nombres con tildes, acompañantes, recargas, vista del anfitrión y reinicio.
+- Se comprobó en PostgreSQL desechable el recorrido de la migración 033 y la proyección del portal, con acceso de invitado, consentimiento, fecha límite, cupo, idempotencia, recuperación, lectura en Studio y Mi celebración y corrección por administrador. Las pruebas usaron roles locales y una transacción revertida.
+- Pasaron TypeScript y Vite con `npm.cmd run build`, las nueve pruebas existentes de Play y `git diff --check`. Sigue la advertencia de Vite sobre tamaño de algunos paquetes.
+- La migración local `20261202000034_client_portal_rsvp_projection.sql` está preparada para autorización manual. Añade a la RPC actual la modalidad publicada, el rol del integrante y la fecha original; conserva firma, autorización y grants. El frontend sigue leyendo la proyección anterior si 034 está pendiente. Supabase alojado, producción y Netlify quedaron sin cambios.
+
+## Continuación local · Aurevia Social y Guest
+
+- La cámara compartida libera el video y cancela el temporizador al salir u ocultar la pestaña. Una solicitud de cámara que termina tarde también libera sus pistas. El visor, los marcos predeterminados de Social y la navegación inferior usan la paleta Luxury Light Editorial.
+- Invita, Recuerda y Celebra comparten el formulario sencillo en demostración, incluido XV Glam. La simulación devuelve la respuesta en memoria sin llamar a Auth ni a Supabase. Las demostraciones con mesas conservan su pase QR de muestra.
+- Comprobaciones funcionales locales aprobadas para confirmación, rechazo y consentimiento en el simulador con red deshabilitada en la prueba, seis rutas HTTP 200 y nueve pruebas existentes de Play. Se revisó el contrato real: Guest escribe en `guests` y `rsvp_responses`, Studio consulta por evento y Mi celebración lee el estado vía `get_client_celebration_portal`.
+- `npm.cmd run build` aprobó TypeScript y Vite. Persiste la advertencia de tamaño de algunos paquetes. `git diff --check` aprobó.
+- Pendiente la inspección visual y el recorrido real autenticado. Computer Use detuvo el control de Chrome al no poder determinar la URL activa. No se ejecutó la migración 033 ni se consultaron servicios remotos.
+
+## Transformación Administrativa Luxury Light, Plantillas y Portal del Cliente · 2026-12-02
+
+- **Alcance completado en local (`feat/aurevia-play-individual`, sin deploy ni cambios remotos en Supabase):**
+  - `tailwind.config.ts`, `src/index.css`, `src/lib/luxuryLightTheme.ts`, `src/components/ui/{Button,Card,Input,Badge}.tsx`: sistema unificado Luxury Light Editorial (`#FFFDFA`, `#FAF7F2`, `#EDE2D2`, `#D9C8B3`, `#B99A65`, `#68574A`, `#342D27`, `#716457`, `#E5D8C5`, `#876637`), retirando verde oscuro y superficies negras de Studio y paneles admin.
+  - `src/components/layout/AdminLayout.tsx` y `src/features/dashboard/DashboardPage.tsx`: cabecera luminosa de Studio + menú móvil responsive + Dashboard Central renombrado a **«Mis celebraciones»** con portadas destacadas, categoría, plan inferido, estado y acciones rápidas.
+  - `src/lib/stylePresets.ts` (`UNIVERSAL_STYLE_PRESETS`) y `src/features/events/pages/EventCreatePage.tsx`: renovadas las 17 plantillas predeterminadas hacia identidades luminosas diferenciadas (Bodas, XV Años, Cumpleaños, Baby Shower, Graduaciones, Corporativos) conservando IDs técnicos y aislando por completo `TEMPLATE_PRESETS` en `src/types/template.types.ts` para no alterar celebraciones ya creadas/publicadas.
+  - Páginas administrativas secundarias y autenticación: `LoginPage.tsx`, `EventDirectorPage.tsx`, `AdminLiveControlCenterPage.tsx`, `AdminCommercialPage.tsx`, `AdminStorageManagerPage.tsx`, `AdminMediaModerationPage.tsx`, `AdminMessagesModerationPage.tsx`, `AdminPrintablesPage.tsx`, `AdminPrivateAlbumPage.tsx`, `DemoInvitationViewPage.tsx`.
+  - Portal privado del cliente: `src/features/play-v2/pages/ClientCelebrationPortalPage.tsx` («Mi celebración») rediseñado en estética clara con bienvenida cálida, accesos directos únicamente a módulos autorizados (`enabled_modules`), vista clara de asistentes/no asistentes/pendientes y conservación estricta de Auth/RLS/RPCs.
+- **Pendiente para siguiente paso:** recorrido manual/autenticado en navegador sobre `/admin`, `/admin/events/new`, `/admin/events/:id` y `/mi-celebracion/:slug` en `aurevia-dev`.
+
 ## Continuación · integración visual de Aurevia Play
 
 - Los seis cambios de Gemini se encontraron como modificaciones locales desde `e87fb7f`, inicialmente en `feat/aurevia-play-visual`; ambas ramas partían del mismo checkpoint. Se conservaron sus estilos, transiciones y componentes.
@@ -8,6 +61,41 @@
 - `aurevia-dev` se fija por código en modo `aurevia-dev` al proyecto `qyjiqluwzhkyiwvfwepe`; la clave pública solo se toma de `.env.aurevia-dev.local` y no se imprime. Vite inició en `http://localhost:5174` y LAN `http://192.168.80.28:5174`.
 - El puente CUA no está disponible; no se afirma inspección visual automatizada. Las rutas de invitación, juego y Live devolvieron HTTP 200 por localhost y LAN. El recorrido autenticado completo y los cuatro estados no se repitieron: requieren configuración y sesión de ensayo válidas en desarrollo. No se reiniciaron ni modificaron datos remotos.
 - Checkpoint `956357f` (`Integrate Aurevia Play visual refinement`) integrado por fast-forward en `feat/aurevia-play-individual`. Se excluye y conserva `src/types/database.types.ts.bak` preexistente.
+
+## Cierre funcional · validación y ensayo comercial
+
+- Preparé `supabase/tests/play_configuration_lock_validation.sql`: aplica dentro de una transacción el DDL exacto de la migración 027, prueba edición previa y bloqueo posterior vía trigger y RPC, usa un evento temporal y termina con `ROLLBACK`. No se ejecutó ni se aplicó la migración; el operador debe confirmar `qyjiqluwzhkyiwvfwepe` en el SQL Editor.
+- Dependencias revisadas: tabla/campos de migraciones 021/022/024, trigger previo 024 y `is_superadmin()`. No se requieren cambios en producción ni en CLI.
+- El recorrido existente se administra desde `/admin/events/new`, `/admin/events/:eventId` y `/mi-celebracion/:eventSlug`. Studio crea el ensayo mediante `play_individual_rehearsal`: copia contenido a un evento `is_test_data`, inicia de inmediato, vence en cuatro horas y entrega PIN + dos invitaciones individuales; el botón de simulación invoca `play_individual_simulate` solo para el ensayo.
+- Antes del inicio, la tarjeta usa la lectura pública de estado; `PlayIndividualPage` solo llama `signInAnonymously()` y `joinPlay()` después de enviar el formulario de nombre y validar disponibilidad. Las respuestas oficiales se guardan por autosave del cliente y la elegibilidad de premio usa token de invitación. El recorrido manual E2E sigue pendiente; no se afirma como probado.
+
+## Corrección universal · visibilidad de Aurevia Play
+
+- `play_individual_events.enabled` leído mediante RPC es la autoridad explícita para superficies públicas y de borrador; la invitación pública además depende de que el estado servidor la devuelva habilitada para un evento publicado y con contenido listo. `enabled_modules.games` y `playV2.enabled` no pueden reactivar la sección en eventos reales.
+- `UniversalInvitationRenderer` y `XvGlamInvitationView` ya no infieren visibilidad de configuración legacy. Studio privado y editor consultan `play_individual_settings`; invitación pública usa `play_individual_invitation_status`. La apariencia se conserva y todas las plantillas pasan por los componentes compartidos.
+- Las rutas reales antiguas `/play/:slug` redirigen a Play Individual; si está apagado, la ruta individual vuelve a la invitación tras resolver estado. El hook representa disponibilidad pendiente por separado de desactivado; no inicia Auth de Play en apagado.
+- Se agregaron pruebas aisladas `src/features/play-individual/playVisibility.test.mjs` y el comando `npm.cmd run test:play-visibility`: 8/8 aprobadas para legacy activado con módulo apagado, public/draft encendido y apagado, y estados publicados. `npm.cmd run build` pasó TypeScript y Vite. `git diff --check` pasó (avisos CRLF únicamente).
+- Cambios solo locales en `feat/aurevia-play-individual`; no se escribieron datos ni se aplicaron migraciones remotas. Sin prueba E2E autenticada de Supabase/browser en esta sesión.
+
+## Utilidad de contenido para ensayo TEST
+
+- Studio muestra «Cargar contenido de prueba» solo en eventos marcados `is_test_data`; guarda Trivia, dilemas y frase con `play_individual_save_settings`, su revisión optimista y confirmación previa si detecta contenido existente. No cambia el flujo del ensayo: reutiliza `play_individual_rehearsal`, que inicia su evento aislado en `clock_timestamp()` sin esperar el horario de la celebración original.
+- Los cuatro retos fotográficos reutilizan las consignas compartidas con el juego actual. Fixture verificado como UTF-8/NFC: 10 preguntas con cuatro opciones, 5 dilemas con dos y frase dentro de los límites del motor.
+- Comprobaciones: `npm.cmd run test:play-fixtures` (1/1), `npm.cmd run typecheck` y `npm.cmd run build` aprobados; `git diff --check` sin errores (avisos de normalización CRLF). Solo local; sin escrituras remotas.
+
+## Bloqueo reportado · guardado de contenido TEST
+
+- La migración 024 filtra el `UPDATE` del RPC por `starts_at > clock_timestamp()`. En un TEST sin contenido con fecha vencida, el servidor produce SQLSTATE `55000` (`La partida inició o alguien guardó otra versión`); la migración 027 pendiente añade otro bloqueo general al mismo cambio.
+- Añadí migración local 028: excepción de inicialización limitada a superadmin + evento TEST + contenido aún no listo + cero participación/datos de juego; no permite cambiar horario ni parámetros competitivos. Añadí prueba SQL transaccional para verificar persistencia 10/5, frase y creación inmediata del ensayo con rollback.
+- No se ejecutó SQL remoto. Vite no está escuchando en 5174 y CUA no está disponible, por lo que no se capturó la respuesta HTTP de la instancia ni se confirmó el RPC tras aplicar 028. Verificación manual pendiente exclusivamente en `aurevia-dev` con los dos archivos SQL documentados en `DATABASE_STATUS.md`.
+
+## Corrección de acceso al ensayo y PIN duplicado
+
+- Causa del doble PIN: el ensayo crea un evento privado (`require_guest_pin=true`) y sus enlaces `t=` eran tokens RSVP, no autorizaciones de Play; además, Play usa un cliente Auth aislado, por lo que no heredaba la fila `event_guest_access` de la invitación. Migración 029 agrega validación de `play_pass` exclusiva para ensayos y un handoff de un solo uso para transferir al cliente Play una autorización existente; el PIN real sigue siendo obligatorio sin concesión vigente.
+- `PlayIndividualPage` usa la sesión aislada para validar acceso y jugar; el enlace temporal del ensayo autoriza la misma sesión en celular/PC/iPad. El token se propaga al QR de participación y Aurevia Live. El botón de invitación crea handoff solamente al pulsarlo y cuando Play está disponible. Studio ya no solicita ni muestra el PIN del ensayo.
+- El error 55000 previo era anterior a la creación: el RPC de contenido filtra por horario vencido y 027 bloquea el cambio; migration 028 resuelve el seed inicial solo en TEST vacío. `play_individual_rehearsal` ya crea un evento separado con inicio inmediato y copia su contenido. El sorteo/prueba de cierre siguen en el RPC existente.
+- Verificaciones locales: typecheck, build, fixtures 1/1, visibilidad 8/8 y `git diff --check` aprobados. No se publicó ni ejecutó SQL remoto. La prueba SQL de primera pregunta quedó preparada en `supabase/tests/play_rehearsal_access.sql`; falta aplicarla en dev y completar recorrido visual E2E (el puente de navegador no está disponible).
+- Estado vigente del servidor: Vite responde en `http://localhost:5174`; LAN `http://192.168.80.28:5174`. El intento de iniciar otro proceso se detuvo porque el puerto ya estaba ocupado; no se modificó ni reinició el proceso existente. Studio: `/admin`.
 
 ## Estado consolidado de Aurevia Play — 2026-12-01
 
@@ -121,3 +209,117 @@ El administrador confirmó visualmente que el teaser de Play ya aparece en la in
   - Aurevia Play Demo: `http://localhost:5173/play/valeria-alejandro`
   - Aurevia Social Demo: `http://localhost:5173/social/valeria-alejandro`
   - Pantalla Gigante 16:9 Demo: `http://localhost:5173/boda/pantalla`
+# 2026-12-01 · Corrección de navegación de Aurevia Play
+
+- Se corrigió `useInvitationPlayStatus`: ahora vincula el resultado al ID del evento consultado y expone `undefined` durante el cambio de evento. Evita que el `null` inicial del estado anterior dispare el `Navigate` de `PlayIndividualPage` y devuelva al invitado a la invitación antes de consultar el evento actual.
+- El botón ya era `type="button"`, sin enlace/ancla contenedor; usa `navigate()` con una ruta generada después de crear el pase temporal. Se conserva el pase de invitación y la validación existente; no se debilitaron permisos ni se tocó el diseño.
+- `npm.cmd run build`: aprobado (TypeScript + Vite; permanece la advertencia preexistente de chunks grandes). No se repitieron pruebas SQL.
+- Verificación visual/recorrido de navegador pendiente: el canal de automatización de Windows falló al conectar su native pipe. Vite de `aurevia-dev` quedó iniciado en `http://127.0.0.1:5174/`; Playwright no está instalado. Debe comprobarse en navegador una vez disponible la automatización; no se afirma como verificado el guardado de respuesta en UI.
+
+
+## 2026-12-01 · Validación funcional de acceso y módulos
+
+- Revisión del flujo: «Vive la experiencia» es un `button` independiente; el callback genera `play_access` con la RPC protegida y navega a `/play/:slug/individual`. Play consume el pase de un solo uso y vuelve a validar acceso antes de cargar estado/progreso. El PIN no se vuelve a pedir si la autorización pasó correctamente.
+- Corrección adicional: un error transitorio de red/RPC al consultar disponibilidad ya no se convierte en «deshabilitado» ni redirige al invitado; el estado queda pendiente y se reintenta. El evento deshabilitado sigue sin permitir progreso ni Auth de Play.
+- Cuatro momentos usa `uploadProcessedMemoryPhoto` existente, consentimiento explícito, ID de media y RPC oficial de progreso; crea el collage con URLs firmadas de las fotos del participante. Live usa `listApprovedGalleryMedia` y `listApprovedGuestMessages`; resumen y ranking solo se consultan cuando el estado oficial permite jugar. El progreso existente se recupera por `play_individual_progress` tras restaurar la sesión Auth de Play.
+- `npm.cmd run build`: aprobado con acceso local elevado después de que el sandbox bloqueara `vite.config.ts`; queda la advertencia conocida de chunks grandes. No se repitieron pruebas SQL.
+- Sin prueba visual de punta a punta: el canal CUA no conecta. El puerto 5174 está ocupado y su proceso no fue identificable con permisos actuales; no lo reinicié ni afirmo que el enlace servido sea el build actual. PC/LAN y dispositivos requieren comprobación manual en el navegador una vez confirmado el servidor.
+
+## 2026-12-01 · Aurevia Live fotográfico
+
+- Live ahora gatea su contenido con `enabled_modules.big_screen`; consulta Social/Photo Live solo cuando `enabled_modules.gallery` está activo, y dedicatorias solo si `guestbook` también está activo. QR y resultados de Play se omiten cuando Play está apagado, sin bloquear Social/Live.
+- Las fotos de Social usan el lector de galería existente, paginado, y solo se firman si `moderation_status=approved`, `consent_accepted=true` y `allow_big_screen=true`. Realtime escucha cambios de `events`, `media` y, con `guestbook` activo, `messages`; hay actualización de respaldo cada 60 s, sincronización de Social cada 15 min para renovar URLs y actualización al volver la conexión.
+- Se implementó una programación ponderada por recencia/featured sin excluir fotos antiguas, sin duplicados en cada ciclo, con escenas individual/duo/tríptico/mosaico, adaptación horizontal/vertical, precarga, filtro de imágenes fallidas y alternativas desde assets firmados de la invitación.
+- Nueva vista reutilizable `LivePhotoSceneView`; la SQL 030 amplía el JSON del RPC existente sin cambiar RLS, grants ni el comportamiento de Social. No se aplicó SQL remoto. La 030 debe instalarse en `aurevia-dev` para que Live vea los flags; antes de ello el filtro falla de forma cerrada.
+- Pruebas `node --test src/features/play-individual/livePhotoSchedule.test.mjs`: 4 aprobadas. `npm.cmd run build`: aprobado; permanece advertencia de chunks grandes. Navegador físico/automatizado pendiente; CUA no conecta. No se repitieron pruebas SQL previas.
+
+- Ajuste de consolidación: `socialRealtime.ts` mantiene una suscripción compartida y con conteo de referencias por cliente/evento. `AureviaSocialPage` y Live comparten el mismo canal para cambios de `media`, `messages` y `events`; la limpieza diferida evita duplicados durante el ciclo de montaje de React. La compilación final pasó después del ajuste.
+
+## 2026-12-01 · Aurevia Live independiente
+
+- Studio ya habilitaba `big_screen` de forma independiente; se conserva ese contrato y el CTA de proyección ahora abre la ruta propia `/live/:eventSlug`.
+- `src/features/live/pages/AureviaLivePage.tsx` reutiliza el orquestador automático existente; no duplica escenas, consultas, galería ni permisos. `/play/:eventSlug/individual/live` redirige a `/live/:eventSlug`, preservando query y hash, incluido el pase temporal de ensayo.
+- Live detiene la suscripción Social cuando `gallery` está apagado y la restaura al habilitarlo. Sin Social/Play usa bienvenida, fotografías autorizadas de la invitación y cierre; QR/resultados dependen de Play y fotos/dedicatorias de sus permisos Social correspondientes.
+- Se agregó la migración local `20261201000031_live_legacy_screen_module_gate.sql`: la RPC de pantalla emparejada bloquea proyección cuando `big_screen` está apagado y filtra fotos por aprobación, consentimiento y permiso de pantalla. No crea tablas ni cambia grants/RLS. No aplicada a Supabase.
+- Pendiente validar migraciones 030/031 en `aurevia-dev` y probar navegador. Esta sesión no ejecutó SQL remoto ni publicó.
+- Validación de esta consolidación: `npm.cmd run build` aprobó TypeScript y Vite; `git diff --check` no reportó errores (solo avisos de conversión CRLF de Git). La prueba de navegador y la aplicación de 030/031 siguen pendientes.
+
+## 2026-12-01 · Aurevia Live Auto
+
+- El Centro de Control incorpora un panel principal con activación independiente, modo automático predeterminado, inicio/fin opcionales, contenidos, ritmo, vista previa y apertura/copia del enlace público de solo proyección. El programador manual, biblioteca, pairing, historial y control de escenas quedan agrupados en «Controles avanzados»; se conservaron las funciones existentes.
+- `PlayAutomaticLive` consume la configuración guardada, usa escenas reales disponibles y ajusta el ritmo (6/9/14 s). Antes del inicio conserva bienvenida; al finalizar presenta únicamente premio oficial disponible y despedida. Social/Play se filtran por flags y el contenido de invitados no se consulta ni se proyecta sin un resumen agregado autorizado.
+- Reutiliza Photo Live/Social, Realtime compartido y signed URLs. Conserva la última proyección en memoria por máximo 120 s ante desconexión; la elimina al vencer. Los mensajes de voz siguen solo bajo reproducción manual avanzada.
+- La configuración usa `live_program_state.automation_config` y RLS existente; migración local `20261201000032_live_automatic_configuration.sql`, pendiente de aplicar en `aurevia-dev`. No se cambió RLS ni se ejecutó SQL remoto.
+- Validación final de Live Auto: `npm.cmd run build` aprobó TypeScript y Vite (advertencia existente por chunks grandes); 8 pruebas automatizadas de estados por módulos, horarios/zona horaria/ritmo y programación fotográfica aprobaron. No fue posible abrir el navegador local: el native pipe de Computer Use no está disponible; no se inició otro servidor. No se validó el panel con datos reales ni una sesión prolongada.
+- Cobertura pendiente antes de declarar Live Auto terminado: prueba E2E del panel con combinaciones reales Social/Play, retiro realtime, expiración de caché y sesión prolongada; requiere migraciones 030–032 en `aurevia-dev` y navegador disponible. No usar datos reales fuera de celebraciones de ensayo.
+
+## 2026-12-01 · Demostración integral 30 invitados · bloqueo de entorno
+
+- Verificación de solo lectura: no hay servidor escuchando en 5173, 5174 ni 5175. `.env.local` apunta a Supabase `xaqlpbtobdnqpooostfd`, que no coincide con el desarrollo autorizado `qyjiqluwzhkyiwvfwepe`; no se inició Vite ni se ejecutó ninguna escritura remota para evitar conectar al proyecto equivocado.
+- Preparado `supabase/fixtures/valeria_alejandro_30_invitados.csv`: 30 invitados sintéticos, 5 grupos de mesa de 6, UTF-8 con BOM, compatible con el importador existente. No contiene teléfonos ni correos; la importación queda pendiente hasta corregir el destino.
+- Evento, estados de RSVP/check-in, módulos, fotos en Storage, contenidos persistidos de Play y enlaces reales todavía no creados ni verificados. No se ejecutó SQL ni se autenticó Supabase CLI.
+- Siguiente paso bloqueado: corregir `.env.local` para que use exclusivamente el URL y la anon key pública de `aurevia-dev` (`qyjiqluwzhkyiwvfwepe`), sin compartir claves por chat. Después confirmar el servidor y continuar con la preparación vía Studio/importador oficial.
+
+## 2026-12-01 · Entorno de demostración (corrección)
+
+- `npm run dev:aurevia-dev` fija `https://qyjiqluwzhkyiwvfwepe.supabase.co` y lee la clave pública desde `.env.aurevia-dev.local`; `.env.local` no se usa en este modo. La variable existe y permanece ignorada por Git; no se imprimió ni modificó. No se requirieron claves nuevas.
+- CSV de 30 invitados sintéticos listo en `supabase/fixtures/valeria_alejandro_30_invitados.csv` (5 mesas de 6, compatible con importador existente).
+- El puerto 5174 estaba libre al consultar, pero otro proceso tomó el puerto antes de iniciar Vite; el arranque intentado falló por puerto ocupado. No se detuvo ningún proceso ni se lanzó un servidor duplicado. Aún falta verificar la identidad de ese listener.
+- No se creó ni modificó una celebración en remoto: no hay una sesión administrativa comprobable disponible para operar Studio y no se ejecutó SQL. Faltan evento, importación del CSV, estados Guest, contenido Social autorizado, Play/Live y acceso Mi celebración. La nota anterior que atribuía el bloqueo a `.env.local` queda reemplazada por esta configuración confirmada.
+
+## 2026-12-01 · Paquete SQL de demostración Valeria & Alejandro
+
+- Preparada y abierta en el Escritorio la carpeta `C:\Users\braiiner\Desktop\AUREVIA_DEMO_30` con `00_VALIDAR.sql`, `01_CREAR_DEMO.sql`, `02_COMPROBAR.sql`, `LEEME.txt` y el asset editorial de portada preexistente.
+- El SQL usa el slug `valeria-alejandro-demo-30` y UUID reservado `d30a0000-2026-4a30-8e30-000000000030`; inserta únicamente datos TEST, no actualiza ni elimina eventos ajenos. Los 30 invitados y cinco mesas reflejan el fixture CSV existente.
+- Las guardas exigen superadmin único, tablas/RPCs oficiales, RLS activa y dependencias de fotografía/Live Auto. 01 crea un borrador para conservar el versionado oficial; debe publicarse desde Studio. No crea sesiones, tokens, resultados, check-ins, fotos ni mensajes.
+- Validación local realizada: cuatro archivos pasan decodificación UTF-8 estricta; fixture = 31 líneas (cabecera + 30 filas); script de creación tiene BEGIN/COMMIT, serie de 30 invitados y no contiene DELETE. No se ejecutó SQL remoto ni se probó ejecución PostgreSQL.
+- El puerto 5175 ya tiene listener, pero no inicié ni reinicié proceso. Enlaces de rutas incluidos en LEEME; todavía no son funcionales hasta ejecutar SQL, publicar el borrador y verificar el servidor/sesión. La identidad del listener no se pudo comprobar con el permiso actual.
+## 2026-12-01 · Paquete de migraciones Live 030–032
+
+- Añadidos en `AUREVIA_DEMO_30`: `00_VERIFICAR_MIGRACIONES.sql` (solo lectura, verifica estructura/RLS/grants/triggers efectivos); `00_VALIDAR_MIGRACIONES.sql` (ejecuta 030→032 dentro de transacción y revierte); `00_INSTALAR_MIGRACIONES.sql` (misma secuencia idempotente y atómica, commit al final).
+- Los cuerpos SQL provienen de las tres migraciones locales. Se valida el lector de fotos con su firma real de cinco argumentos y se reaplican únicamente los grants previstos (authenticated, sin anon).
+- Se conservaron los tres scripts de la demo. Ajuste puntual en `01_CREAR_DEMO.sql` para comprobar la firma real de `list_approved_gallery_media` (5 argumentos), evitando un falso bloqueo después de instalar 030.
+- Copia en Escritorio cotejada por hash. No se ejecutó SQL remoto. Validación disponible solo estática (UTF-8, orden, ROLLBACK/COMMIT); falta ejecución manual en aurevia-dev.
+## 2026-12-01 · Fecha inválida en demostración TEST
+
+- Causa localizada en `AUREVIA_DEMO_30/01_CREAR_DEMO.sql`: `draft_config.eventDate` se serializaba con `to_char(...OF)`, cuyo sufijo no necesariamente cumple ISO para JavaScript. `event_date` SQL es el timestamp real; `timezone` es `America/Bogota`; `published_config` se deja NULL porque el evento se crea como borrador. `EventCover` llamaba `Intl.DateTimeFormat.format(new Date(...))` sin validar y lanzaba `RangeError`.
+- Agregado parser/formateador común que normaliza fecha ausente, incompleta o inválida a NULL/“Fecha por confirmar”, valida zona horaria y rechaza guardar fechas inválidas. `EventCover`, portada XV, editor de enlaces, panel Play y portal de Mi celebración usan tratamiento seguro.
+- Preparado `AUREVIA_DEMO_30/03_CORREGIR_FECHA_TEST.sql`: acotado al UUID+slug TEST, confirma 30 invitados, 5 mesas y módulos existentes; copia `event_date` real a JSON ISO UTC en borrador/publicado y no publica ni cambia otros campos. No se ejecutó remoto.
+- Pruebas: `node --test src/lib/eventDate.test.mjs` (4/4); suite de visibilidad existente + fechas (12/12); `npm run build` (TypeScript/Vite aprobado; aviso existente de bundle grande). SQL correctivo solo validado estáticamente.
+- Invitación, Social, Play y Live filtran eventos draft; Studio debe publicar mediante `publish_event`. Mi celebración requiere cliente autorizado. Sin sesión navegador/SQL no se verificó E2E; no se creó evento duplicado.
+
+## 2026-12-01 · Centro de demostración Valeria & Alejandro
+
+- Añadida la ruta protegida `/admin/demo-experience`, restringida en lectura al UUID y slug TEST existentes. Muestra estado real de publicación, módulos, Guest, fotos/dedicatorias autorizadas, resumen oficial de Play y acceso a Studio, Social, Play, Live y Mi celebración.
+- Los indicadores vuelven a consultarse cada 15 s y provienen de tablas/RPC existentes; si faltan permisos o migraciones se informa el error, sin cifras de reemplazo. No se crean datos, usuarios, sesiones ni archivos sintéticos desde el navegador.
+- `npm.cmd run typecheck`: aprobado. `npm.cmd run build`: aprobado con advertencia preexistente de chunks grandes. La primera ejecución de Vite fue bloqueada por acceso del sandbox a `vite.config.ts`; compilación local elevada completó correctamente.
+- Sin navegador autenticado ni acceso a sesión de Supabase no se verificaron el estado remoto del evento, la publicación, la ruta funcional ni las métricas. No se ejecutó SQL remoto ni se cambió el evento.
+- Verificación local posterior: `http://127.0.0.1:5175` sirve Vite con `MODE=aurevia-dev`; el cliente efectivo selecciona referencia `qyjiqluwzhkyiwvfwepe`. No se imprimen ni se modifican claves. La ruta responde con la SPA, pero el puerto se encontraba ocupado y no se reinició. La sesión administrativa/evento no se comprobó dentro de la aplicación.
+- Pendiente real: la simulación progresiva de tres minutos no está implementada. Requiere backend TEST-only con identificador de ejecución y limpieza acotada; hoy no hay RPC que genere identidades y actividad sintética mediante los flujos oficiales. La premiación simulada tampoco debe forzarse con la RPC normal. No habilitar botones que aparenten simular antes de disponer de esos mecanismos.
+
+## 2026-12-01 · Aurevia Guest Simple · RSVP
+
+- Eventos nuevos parten con `guestRsvp.mode=simple`, acompañantes permitidos y sección RSVP visible. Configuraciones anteriores sin la propiedad se resuelven como `advanced`; no se cambia su modalidad automáticamente. Studio permite seleccionar modo, permitir acompañantes, definir cupo previsto y mensaje de gracias.
+- La invitación usa `EventSimpleRSVP`: nombre, sí/no, acompañantes, consentimiento, cierre por fecha límite, persistencia y bloqueo tras respuesta. Solo consulta el envío previo si ya existe una sesión; no inserta RSVP al abrir ni crea filas de Play/Social. El servidor asocia Auth anónimo con `invitation_groups`, `guests` y `rsvp_responses`, con unicidad event/user, bloqueo transaccional y cupo.
+- Studio muestra respuestas reales, filtro/búsqueda, acompañantes, fecha original, corrección superadmin y exportación dentro de Gestión avanzada. Mi celebración conserva su vista autorizada existente y refresca cada 30 s.
+- Migración 033 local: `supabase/migrations/20261201000033_guest_simple_rsvp.sql`. No aplicada remotamente. Paquete manual: `AUREVIA_SQL_PENDIENTE_GUEST/00_VALIDAR.sql`, `01_INSTALAR.sql`, `02_COMPROBAR.sql`, `LEEME.txt`. No se modificó Supabase ni producción.
+- `npm.cmd run typecheck` y `npm.cmd run build`: aprobados; continúa advertencia preexistente de bundle grande. E2E RSVP, dos dispositivos, PIN, cliente y aislamiento quedan pendientes de aplicar/validar la 033 en aurevia-dev y probar con sesión real. No se borraron ni alteraron invitados TEST existentes.
+- Limitación: la identidad es el usuario Auth anónimo persistido por navegador. Borrar sus datos o usar otro dispositivo puede producir otra identidad; no se usa IP ni fingerprinting y una respuesta familiar agrupa acompañantes.
+
+## 2026-12-01 · Visibilidad del modo Guest en Studio
+
+- Causa: el selector estaba en `AssistantAndRsvpEditor` dentro del editor de invitación; `GuestsManagerTab` solo consultaba `event.draft_config.guestRsvp.mode` y si faltaba el campo mostraba el flujo avanzado, sin selector para cambiarlo.
+- Corrección: selector visible al inicio de Aurevia Guest (Confirmación sencilla/Gestión avanzada), guardado explícito por `saveEventDraft` oficial, indicador borrador/publicado y aviso para publicar desde Studio. El cambio solo modifica `guestRsvp` de la configuración y conserva `enabled_modules`, fecha del evento y registros; simple/avanzado cambia la vista principal sin borrar las herramientas.
+- Confirmación técnica del servidor existente `5175`: Vite entrega `MODE=aurevia-dev`, referencia efectiva `qyjiqluwzhkyiwvfwepe`, y el módulo transformado contiene ambas opciones y la mutación de guardado. No reinicié servidor.
+- `npm.cmd run typecheck` y `npm.cmd run build`: aprobados; advertencia conocida de chunks grandes.
+- Prueba visual/E2E pendiente: Computer Use falló repetidamente al conectar su native pipe (error del sistema 2). No pude comprobar login, clic, publicación ni respuesta tras recargar en navegador. No hubo escritura remota ni se añadieron respuestas a los 30 invitados.
+- Enlace de Studio: `http://localhost:5175/admin/events/d30a0000-2026-4a30-8e30-000000000030`. Para aplicar al público: elegir modo → Guardar modalidad → Publicar en Studio. La invitación usa el modo publicado; Mi celebración sigue leyendo la lista compartida existente.
+
+## Consolidación comercial, Guest y RSVP demostrativo · 2026-12-02
+
+- Catálogo en `commercialCatalog.ts`: códigos vigentes centralizados como Invita (`essential`, $50.000), Recuerda (`memories`, $80.000) y Celebra (`experience`, $130.000); `signature` queda interno, con `commerciallyVisible: false`. RSVP ahora es base de Invita; Recuerda habilita Social+Live; Celebra añade Play y ya no ofrece mesas, check-in ni cabina DJ como parte del plan. Las recomendaciones comerciales y comparativas reflejan esas cuatro experiencias.
+- `EventCreatePage` reutiliza `PUBLIC_PLAN_CODES`; Guest avanzado activa mesas sin apagar RSVP sencillo. Dashboard etiqueta el plan usando Social/Live/Play, porque RSVP existe en los tres. Etiquetas de navegación simplificadas en Studio y Event Director.
+- Las demos con `playVisibilitySource="demo"` usan RSVP local simulado: no consultan ni envían a Supabase; muestran Sí/No y aviso explícito. `DemoEventPortalPage` conserva su estado de ensayo local y ya ofrece respuesta negativa simulada. Demos antiguas que recomendaban `signature` ahora recomiendan el plan público Celebra.
+- Mi celebración oculta «Pendientes»/«Parciales» cuando los agregados reales son cero y muestra respuestas recibidas en modo sencillo; preserva la API protegida existente.
+- Validación: `npm.cmd run typecheck` aprobado; `npm.cmd run build` aprobado (advertencia conocida de chunks >500 kB); `test:play-visibility` 8/8 y `test:play-fixtures` 1/1 aprobados. No se ejecutó SQL, no se modificó Supabase ni producción.
+- Pendiente: revisión E2E visual con sesión de `aurevia-dev` y confirmación del catálogo remoto `commercial_packages`; el canal nativo Computer Use falló con `Computer Use native pipe is unavailable` (error del sistema 2). Studio ofrece la acción existente «Aplicar [plan]» para sincronizar el catálogo al entorno autorizado, pero no se ejecutó.

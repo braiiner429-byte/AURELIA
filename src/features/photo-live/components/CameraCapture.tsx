@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type ChangeEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type TouchEvent } from 'react';
 import {
   Camera,
+  ChevronLeft,
+  ChevronRight,
   ImagePlus,
   RefreshCw,
   Timer,
@@ -34,6 +36,10 @@ export function CameraCapture({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const requestRef = useRef(0);
+  const timerRef = useRef<number | null>(null);
+  const startingRef = useRef(false);
+  const touchStartX = useRef<number | null>(null);
 
   const [cameraActive, setCameraActive] = useState(false);
   const [facingMode, setFacingMode] = useState<'user' | 'environment'>('user');
@@ -42,9 +48,16 @@ export function CameraCapture({
   const [camError, setCamError] = useState<string | null>(null);
 
   const isWhatsAppBrowser =
-    typeof navigator !== 'undefined' && /WhatsApp/i.test(navigator.userAgent);
+    typeof navigator !== 'undefined' && /WhatsApp|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
 
   const stopStream = () => {
+    requestRef.current += 1;
+    if (timerRef.current !== null) {
+      window.clearInterval(timerRef.current);
+      timerRef.current = null;
+      setCountdown(null);
+    }
+    if (videoRef.current) videoRef.current.srcObject = null;
     if (streamRef.current) {
       streamRef.current.getTracks().forEach((t) => t.stop());
       streamRef.current = null;
@@ -53,19 +66,30 @@ export function CameraCapture({
   };
 
   useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        stopStream();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
       stopStream();
     };
   }, []);
 
   const startCamera = async (mode: 'user' | 'environment' = facingMode) => {
+    if (startingRef.current) return;
+    startingRef.current = true;
     setCamError(null);
     stopStream();
+    const request = requestRef.current;
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCamError(
-        'Tu navegador no permite cámara web directa. Usa el selector de fotografía abajo.',
+        'Tu navegador no permite cámara web directa. Usa el botón de galería para elegir una fotografía.',
       );
+      startingRef.current = false;
       return;
     }
 
@@ -78,22 +102,39 @@ export function CameraCapture({
         },
         audio: false,
       });
-      streamRef.current = stream;
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        await videoRef.current.play().catch(() => undefined);
+      const video = videoRef.current;
+      if (request !== requestRef.current || !video) {
+        stream.getTracks().forEach((track) => track.stop());
+        return;
       }
-      setCameraActive(true);
-    } catch {
-      setCamError(
-        isWhatsAppBrowser
-          ? 'El navegador de WhatsApp restringió la cámara. Abre en Safari/Chrome o elige una foto de tu galería.'
-          : 'No se otorgó permiso de cámara o no hay cámara disponible. Puedes elegir una foto existente abajo.',
-      );
+      streamRef.current = stream;
+      video.srcObject = stream;
+      await video.play();
+      if (request === requestRef.current) setCameraActive(true);
+    } catch (err) {
+      if (request !== requestRef.current) return;
+      stopStream();
+      const name = err instanceof DOMException ? err.name : '';
+      if (isWhatsAppBrowser) {
+        setCamError(
+          'El navegador interno bloqueó la cámara. Ábrelo en Safari o Chrome, o toca el ícono de galería para subir una foto.',
+        );
+      } else if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
+        setCamError(
+          'Permiso de cámara denegado. Toca el ícono de candado junto a la barra de dirección para permitir la cámara y vuelve a intentar, o elige una foto de tu galería.',
+        );
+      } else {
+        setCamError(
+          'No pudimos acceder a la cámara. Verifica que otra aplicación no la esté usando o elige una foto de tu galería.',
+        );
+      }
+    } finally {
+      startingRef.current = false;
     }
   };
 
   const toggleFacing = () => {
+    if (startingRef.current || countdown !== null) return;
     const next = facingMode === 'user' ? 'environment' : 'user';
     setFacingMode(next);
     if (cameraActive) {
@@ -107,6 +148,28 @@ export function CameraCapture({
     setTimerSec(next);
   };
 
+  const activeFrames = frames.filter((f) => f.active).sort((a, b) => a.order - b.order);
+  const stepFrame = (dir: -1 | 1) => {
+    if (activeFrames.length <= 1) return;
+    const idx = activeFrames.findIndex((f) => f.id === frame.id);
+    const nextIdx = (idx + dir + activeFrames.length) % activeFrames.length;
+    onSelectFrame(activeFrames[nextIdx]);
+  };
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+  };
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (touchStartX.current === null) return;
+    const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
+    const diff = endX - touchStartX.current;
+    touchStartX.current = null;
+    if (Math.abs(diff) > 42) {
+      stepFrame(diff < 0 ? 1 : -1);
+    }
+  };
+
   const captureFrameNow = () => {
     const video = videoRef.current;
     if (!video || !video.videoWidth) return;
@@ -116,9 +179,10 @@ export function CameraCapture({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+    const request = requestRef.current;
     canvas.toBlob(
       (blob) => {
-        if (blob) {
+        if (blob && request === requestRef.current) {
           stopStream();
           onCaptured(blob, facingMode === 'user');
         }
@@ -139,10 +203,11 @@ export function CameraCapture({
     }
     setCountdown(timerSec);
     let left = timerSec;
-    const id = window.setInterval(() => {
+    timerRef.current = window.setInterval(() => {
       left -= 1;
       if (left <= 0) {
-        window.clearInterval(id);
+        if (timerRef.current !== null) window.clearInterval(timerRef.current);
+        timerRef.current = null;
         setCountdown(null);
         captureFrameNow();
       } else {
@@ -165,33 +230,56 @@ export function CameraCapture({
     <div className="flex flex-col items-center gap-4">
       {isWhatsAppBrowser && (
         <div className="w-full max-w-md rounded-2xl border border-amber-400/50 bg-amber-950/70 px-3.5 py-2.5 text-center text-[11px] text-amber-100">
-          Si la cámara no abre dentro de WhatsApp, abre en <strong>Chrome / Safari</strong> o elige una foto abajo.
+          Si la cámara no abre desde este enlace, ábrelo en <strong>Chrome o Safari</strong> o elige una fotografía de tu galería.
         </div>
       )}
 
-      {/* Visor central con marco superpuesto exacto */}
+      {/* Visor central con cambio de marco por deslizamiento */}
       <div
-        className="relative w-full max-w-[360px] overflow-hidden rounded-[1.75rem] border border-white/15 bg-[#0C0E12] shadow-2xl"
-        style={{ aspectRatio: `${formatSpec.width} / ${formatSpec.height}`, maxHeight: '56vh' }}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        className="relative w-full max-w-[360px] touch-pan-y overflow-hidden rounded-[2rem] border border-[#E5D8C5] bg-[#EDE2D2] shadow-2xl"
+        style={{ aspectRatio: `${formatSpec.width} / ${formatSpec.height}`, maxHeight: '58vh' }}
       >
         <video
           ref={videoRef}
           playsInline
           muted
           autoPlay
-          className={`h-full w-full object-cover ${
+          className={`h-full w-full object-cover transition-opacity duration-300 ${
             facingMode === 'user' ? 'scale-x-[-1]' : ''
           } ${cameraActive ? 'opacity-100' : 'opacity-0'}`}
         />
 
         <FrameOverlay frame={frame} framePngUrl={framePngUrl} theme={theme} />
 
+        {activeFrames.length > 1 && cameraActive && (
+          <>
+            <button
+              type="button"
+              onClick={() => stepFrame(-1)}
+              aria-label="Marco anterior"
+              className="absolute left-2 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/35 p-1.5 text-white/80 backdrop-blur-sm transition hover:bg-black/55"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              onClick={() => stepFrame(1)}
+              aria-label="Siguiente marco"
+              className="absolute right-2 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/35 p-1.5 text-white/80 backdrop-blur-sm transition hover:bg-black/55"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </>
+        )}
+
         {!cameraActive && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-black/55 p-6 text-center text-[#FAF8F3] backdrop-blur-[2px]">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#FAF7F2]/90 p-6 text-center text-[#342D27] backdrop-blur-[2px]">
             <button
               type="button"
               onClick={() => void startCamera(facingMode)}
-              className="inline-flex h-16 w-16 items-center justify-center rounded-full border border-[#D4AF37]/60 bg-black/50 text-[#D4AF37] transition hover:scale-105"
+              className="inline-flex h-16 w-16 items-center justify-center rounded-full border border-[#B99A65] bg-[#FFFDFA] text-[#876637] transition hover:scale-105"
               aria-label="Activar cámara"
             >
               <Camera className="h-7 w-7" />
@@ -199,13 +287,13 @@ export function CameraCapture({
             <p className="mt-4 font-serif text-xl font-medium tracking-wide">
               Toca para activar tu cámara
             </p>
-            <p className="mt-1 max-w-[240px] text-[11px] text-white/75">
-              Solo solicitamos acceso al lente, nunca al micrófono.
+            <p className="mt-1 max-w-[240px] text-[11px] text-[#68574A]">
+              Solo solicitamos acceso al lente cuando decides capturar. Desliza para cambiar de marco.
             </p>
             <button
               type="button"
               onClick={() => void startCamera(facingMode)}
-              className="mt-4 rounded-full bg-[#FAF8F3] px-5 py-2.5 text-xs font-semibold text-[#14261F] shadow-lg transition hover:bg-[#D4AF37]"
+              className="mt-4 rounded-full bg-[#68574A] px-5 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:bg-[#4B3D33]"
             >
               Activar cámara
             </button>
@@ -222,11 +310,16 @@ export function CameraCapture({
       </div>
 
       {camError && (
-        <p className="max-w-md text-center text-xs text-amber-200">{camError}</p>
+        <div role="alert" className="max-w-md rounded-2xl border border-amber-300/35 bg-amber-950/60 px-4 py-2.5 text-center text-xs leading-relaxed text-amber-100">
+          {camError}
+        </div>
       )}
 
-      {/* Selector visual de marcos */}
-      <div className="w-full max-w-lg">
+      {/* Selector horizontal de marcos con miniaturas reales */}
+      <div className="w-full max-w-lg space-y-1">
+        <p className="text-center text-[10px] font-medium uppercase tracking-[0.2em] opacity-60">
+          Desliza o elige un marco · {frame.name}
+        </p>
         <FrameSelector
           frames={frames}
           selectedId={frame.id}
@@ -246,10 +339,10 @@ export function CameraCapture({
             className={`flex h-12 w-12 flex-col items-center justify-center rounded-full border transition ${
               dark
                 ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
-                : 'border-[#193B32]/20 bg-white text-[#193B32]'
+                : 'border-[#68574A]/20 bg-white text-[#68574A]'
             }`}
             aria-label="Seleccionar fotografía existente"
-            title="Elegir foto existente"
+            title="Elegir de la galería"
           >
             <ImagePlus className="h-5 w-5" />
           </button>
@@ -265,7 +358,7 @@ export function CameraCapture({
               ? 'border-[#D4AF37] bg-[#D4AF37]/20 text-[#F7E9C4]'
               : dark
                 ? 'border-white/20 bg-white/10 text-white/85 hover:bg-white/20'
-                : 'border-[#193B32]/20 bg-white text-[#193B32]'
+                : 'border-[#68574A]/20 bg-white text-[#68574A]'
           }`}
           aria-label="Temporizador"
           title="Temporizador"
@@ -274,7 +367,7 @@ export function CameraCapture({
           <span>{timerSec === 0 ? 'Off' : `${timerSec}s`}</span>
         </button>
 
-        {/* Botón principal de captura (protagonista) */}
+        {/* Botón principal de captura */}
         <button
           type="button"
           onClick={handleShutter}
@@ -291,7 +384,7 @@ export function CameraCapture({
           className={`flex h-12 w-12 items-center justify-center rounded-full border transition ${
             dark
               ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
-              : 'border-[#193B32]/20 bg-white text-[#193B32]'
+              : 'border-[#68574A]/20 bg-white text-[#68574A]'
           }`}
           aria-label="Cambiar cámara frontal o trasera"
           title="Cambiar cámara"
@@ -299,7 +392,7 @@ export function CameraCapture({
           <RefreshCw className="h-5 w-5" />
         </button>
 
-        <span className="w-12 text-center text-[10px] font-medium uppercase tracking-wider text-white/60">
+        <span className="w-12 text-center text-[10px] font-medium uppercase tracking-wider opacity-65">
           {facingMode === 'user' ? 'Frontal' : 'Trasera'}
         </span>
 

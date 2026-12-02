@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { formatSafeEventDate } from '@/lib/eventDate.mjs';
 import {
   AlertCircle,
   BookOpen,
@@ -129,14 +130,7 @@ export function PlayV2StudioPanel({
     slug,
     eventTitle: config.title || 'Celebración Aurevia',
     honorees: config.honorees || 'Anfitriones',
-    eventDateLabel: config.eventDate
-      ? new Date(config.eventDate).toLocaleDateString('es-CO', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
-        })
-      : 'Noche de Celebración',
-    config: playConfig,
+    eventDateLabel: formatSafeEventDate(config.eventDate, { day: 'numeric', month: 'long', year: 'numeric' }, 'es-CO', config.timezone, 'Fecha por confirmar'),    config: playConfig,
     pausedPolling: !playConfig.enabled,
   });
 
@@ -634,13 +628,7 @@ export function PlayV2StudioPanel({
                         Fecha y Hora Inicio
                       </p>
                       <p className="mt-1 font-serif text-lg font-semibold text-emeraldDeep">
-                        {config.eventDate
-                          ? new Date(config.eventDate).toLocaleDateString('es-CO', {
-                              day: '2-digit',
-                              month: 'short',
-                              year: 'numeric',
-                            })
-                          : 'Por definir'}
+                        {formatSafeEventDate(config.eventDate, { day: '2-digit', month: 'short', year: 'numeric' }, 'es-CO', config.timezone, 'Por definir')}
                       </p>
                       <p className="text-[11px] text-graphite-muted">
                         Play:{' '}

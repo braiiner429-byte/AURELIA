@@ -10,6 +10,7 @@ import type {
   MemoriesPortalContext,
 } from '@/types/memories.types';
 import type { ProcessedMemoryImage } from '@/features/memories/utils/mediaProcessor';
+import { filterLiveDisplayableMedia } from '@/features/memories/liveMediaPolicy.mjs';
 
 const MEMORIES_BUCKET = 'aurevia-memories';
 
@@ -188,6 +189,7 @@ export async function listApprovedGalleryMedia(params: {
   client?: ReturnType<typeof getSupabaseClient>;
   tableId?: string | null;
   featuredOnly?: boolean;
+  forBigScreen?: boolean;
   limit?: number;
   offset?: number;
 }): Promise<{ items: GalleryMediaItem[]; total: number; expired?: boolean }> {
@@ -207,18 +209,43 @@ export async function listApprovedGalleryMedia(params: {
     expired?: boolean;
   };
 
-  const thumbPaths = payload.items.map((i) => i.thumb_path);
+  const items = params.forBigScreen
+    ? filterLiveDisplayableMedia(payload.items)
+    : payload.items;
+  const thumbPaths = items.map((i) => i.thumb_path);
   const signedMap = await signMemoriesPaths(thumbPaths, 1800, supabase);
 
   return {
     total: payload.total,
     expired: payload.expired,
-    items: payload.items.map((i) => ({
+    items: items.map((i) => ({
       ...i,
       thumbUrl: signedMap.get(i.thumb_path) ?? null,
       originalUrl: null, // Se firma bajo demanda al abrir lightbox/descargar para ahorrar tráfico
     })),
   };
+}
+
+/** Lee el archivo autorizado completo para Live, paginando el mismo RPC y sin firmar fotos excluidas. */
+export async function listAllApprovedBigScreenMedia(params: {
+  slug: string;
+  client?: ReturnType<typeof getSupabaseClient>;
+}): Promise<{ items: GalleryMediaItem[]; total: number; expired?: boolean }> {
+  const items: GalleryMediaItem[] = [];
+  const pageSize = 60;
+  let offset = 0;
+  let total = 0;
+  let expired = false;
+  do {
+    const page = await listApprovedGalleryMedia({
+      slug: params.slug, client: params.client, forBigScreen: true, limit: pageSize, offset,
+    });
+    items.push(...page.items);
+    total = page.total;
+    expired = Boolean(page.expired);
+    offset += pageSize;
+  } while (!expired && offset < total);
+  return { items, total, expired };
 }
 
 export async function getSignedOriginalUrl(originalPath: string): Promise<string> {

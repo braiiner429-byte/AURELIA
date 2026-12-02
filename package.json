@@ -9,6 +9,8 @@
     "dev:lan": "vite --host 0.0.0.0 --port 5173",
     "dev:play-local": "vite --mode play-local",
     "dev:aurevia-dev": "vite --mode aurevia-dev --port 5174",
+    "test:play-visibility": "node --test src/features/play-individual/playVisibility.test.mjs",
+    "test:play-fixtures": "node --test src/features/play-individual/playTestContent.test.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "preview:lan": "vite preview --host 0.0.0.0 --port 4173",
@@ -27,10 +29,10 @@
     "qrcode": "^1.5.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-router-dom": "^6.28.0",
+    "react-router-dom": "^7.18.7",
     "tailwind-merge": "^2.5.4",
-    "xlsx": "^0.18.5",
-    "zod": "^3.23.8"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/qrcode": "^1.5.6",
@@ -42,6 +44,6 @@
     "supabase": "^3.4.0",
     "tailwindcss": "^3.4.15",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "^6.4.6"
   }
 }

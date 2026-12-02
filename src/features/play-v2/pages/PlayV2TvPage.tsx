@@ -6,7 +6,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { CheckCircle2, Clock, Crown, Lock, Sparkles } from 'lucide-react';
+import { CheckCircle2, Clock, Crown, Lock, Sparkles, Trophy } from 'lucide-react';
 import type { StylePresetId } from '@/lib/stylePresets';
 import { useAuth } from '@/features/auth/AuthContext';
 import { getAuthorizedPlayOperatorConfig } from '../clientPortalApi';
@@ -45,12 +45,23 @@ type BroadcastScene =
   | 'tiebreak'
   | 'podium';
 
+export interface PlayV2TvPaletteOverride {
+  bg: string;
+  secondary: string;
+  accent: string;
+  soft: string;
+  text: string;
+  isLight: boolean;
+}
+
 export function PlayV2TvPage({
   slugOverride,
   embeddedInDemo = false,
+  paletteOverride,
 }: {
   slugOverride?: string;
   embeddedInDemo?: boolean;
+  paletteOverride?: PlayV2TvPaletteOverride;
 } = {}) {
   const { eventSlug: routeSlug } = useParams<{ eventSlug?: string }>();
   const eventSlug = slugOverride ?? routeSlug;
@@ -159,30 +170,46 @@ export function PlayV2TvPage({
   );
 
   const theme = useMemo(() => {
-    if (isRealEventRoute && localEvent) {
-      const resolved = resolvePlayV2Theme(localEvent.config, config, activePresetId);
+    const base =
+      isRealEventRoute && localEvent
+        ? resolvePlayV2Theme(localEvent.config, config, activePresetId)
+        : resolvePlayV2Theme(
+            {
+              title: activeProfile.eventTitle,
+              honorees: activeProfile.honorees,
+              monogram: activeProfile.monogram,
+              stylePresetId: activePresetId,
+            },
+            config,
+            activePresetId,
+          );
+
+    if (paletteOverride) {
       return {
-        ...resolved,
+        ...base,
         heroImageUrl: activeProfile.heroImageUrl,
         occasionTag: activeProfile.occasionTag,
+        primaryColor: paletteOverride.bg,
+        secondaryColor: paletteOverride.secondary,
+        accentColor: paletteOverride.accent,
+        isDarkSurface: !paletteOverride.isLight,
+        stageBg: paletteOverride.bg,
+        stageSecondaryBg: paletteOverride.secondary,
+        stageSurface: paletteOverride.isLight ? 'rgba(255,252,246,0.88)' : 'rgba(18,16,15,0.68)',
+        stageText: paletteOverride.text,
+        stageMutedText: paletteOverride.isLight ? 'rgba(60,49,40,0.72)' : 'rgba(255,248,237,0.74)',
+        stageBorder: `${paletteOverride.accent}52`,
+        stageSpotlight: `${paletteOverride.accent}33`,
+        ambientGlowColor: `${paletteOverride.accent}24`,
       };
     }
-    const resolved = resolvePlayV2Theme(
-      {
-        title: activeProfile.eventTitle,
-        honorees: activeProfile.honorees,
-        monogram: activeProfile.monogram,
-        stylePresetId: activePresetId,
-      },
-      config,
-      activePresetId,
-    );
+
     return {
-      ...resolved,
+      ...base,
       heroImageUrl: activeProfile.heroImageUrl,
       occasionTag: activeProfile.occasionTag,
     };
-  }, [activeProfile, activePresetId, config, isRealEventRoute, localEvent]);
+  }, [activeProfile, activePresetId, config, isRealEventRoute, localEvent, paletteOverride]);
 
   const prevGameRef = useRef<PlayV2GameKey | null>(state.activeSpotlightGame);
   const prevHoraLocaRef = useRef<boolean>(state.horaLocaActive);
@@ -192,7 +219,7 @@ export function PlayV2TvPage({
   const [triviaSecsLeft, setTriviaSecsLeft] = useState(0);
   const [dilemmaSecsLeft, setDilemmaSecsLeft] = useState(0);
   const [tiebreakCursor, setTiebreakCursor] = useState(0);
-  const [podiumRevealStep, setPodiumRevealStep] = useState<0 | 1 | 2 | 3>(0);
+  const [podiumRevealStep, setPodiumRevealStep] = useState<0 | 1 | 2 | 3 | 4>(0);
   const [horaLocaBannerVisible, setHoraLocaBannerVisible] = useState(false);
 
   // Bumper cinematográfico al desbloquear un juego nuevo (omitido en demo embebida para cambio instantáneo de escenas)
@@ -227,7 +254,7 @@ export function PlayV2TvPage({
     prevHoraLocaRef.current = state.horaLocaActive;
   }, [state.horaLocaActive, config.soundEffectsEnabled]);
 
-  // Revelación progresiva ceremonial 3° -> 2° -> 1°
+  // Revelación progresiva ceremonial: Intro -> 3° -> 2° -> Suspenso -> 1° y Podio Final
   useEffect(() => {
     if (!state.podiumRevealed) {
       setPodiumRevealStep(0);
@@ -238,12 +265,22 @@ export function PlayV2TvPage({
       playV2Sound.playCue('podium', config.soundEffectsEnabled);
       prevPodiumRef.current = true;
     }
-    setPodiumRevealStep(1);
-    const t2 = window.setTimeout(() => setPodiumRevealStep(2), 900);
-    const t3 = window.setTimeout(() => setPodiumRevealStep(3), 1900);
+    setPodiumRevealStep(0);
+    const t1 = window.setTimeout(() => setPodiumRevealStep(1), 450);
+    const t2 = window.setTimeout(() => setPodiumRevealStep(2), 1350);
+    const t3 = window.setTimeout(() => {
+      setPodiumRevealStep(3);
+      playV2Sound.playCue('suspense', config.soundEffectsEnabled);
+    }, 2250);
+    const t4 = window.setTimeout(() => {
+      setPodiumRevealStep(4);
+      playV2Sound.playCue('reveal', config.soundEffectsEnabled);
+    }, 3350);
     return () => {
+      window.clearTimeout(t1);
       window.clearTimeout(t2);
       window.clearTimeout(t3);
+      window.clearTimeout(t4);
     };
   }, [state.podiumRevealed, config.soundEffectsEnabled]);
 
@@ -1307,97 +1344,145 @@ export function PlayV2TvPage({
             );
           })()}
 
-        {/* ── 9. GRAN FINAL — PODIO TEATRAL SINCRONIZADO (3° -> 2° -> 1°) ── */}
+        {/* ── 9. GRAN FINAL — PODIO CINEMATOGRÁFICO SINCRONIZADO (Intro -> 3° -> 2° -> Suspenso -> 1°) ── */}
         {scene === 'podium' && (
-          <div className="play-reveal flex w-full max-w-[82vw] flex-col items-center">
+          <div className="play-reveal relative flex w-full max-w-[84vw] flex-col items-center">
+            {/* Haz de luz focalizada sobre el campeón */}
+            <div
+              className="pointer-events-none absolute -top-24 left-1/2 h-[42vh] w-[34vw] -translate-x-1/2 rounded-full blur-3xl transition-opacity duration-1000"
+              style={{
+                background: `radial-gradient(ellipse at center, ${theme.accentColor}44 0%, transparent 72%)`,
+                opacity: podiumRevealStep >= 3 ? 1 : 0.25,
+              }}
+            />
+
             <p
-              className="text-sm font-bold uppercase tracking-[0.38em]"
+              className="relative z-10 text-sm font-bold uppercase tracking-[0.38em]"
               style={{ color: theme.accentColor }}
             >
               Gran Ceremonia de Premiación
             </p>
             <h2
-              className="mt-1 text-[clamp(2.8rem,4.4vw,4.5rem)] font-semibold"
+              className="relative z-10 mt-1 text-[clamp(2.5rem,4.2vw,4.2rem)] font-semibold"
               style={{ fontFamily: theme.fontEditorial }}
             >
               Podio Oficial · {activeProfile.eventTitle}
             </h2>
+
+            {podiumRevealStep === 3 && (
+              <div
+                className="relative z-10 mt-3 inline-flex items-center gap-2 rounded-full border px-5 py-1.5 text-xs font-bold uppercase tracking-[0.28em] animate-pulse"
+                style={{
+                  borderColor: `${theme.accentColor}88`,
+                  backgroundColor: `${theme.accentColor}22`,
+                  color: theme.accentColor,
+                }}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+                Revelando al Primer Puesto…
+              </div>
+            )}
 
             {podiumEvaluation.podium.length === 0 ? (
               <p className="mt-12 text-2xl opacity-75">
                 Aún no se registran participantes elegibles con los cuatro desafíos completados.
               </p>
             ) : (
-              <div className="mt-10 grid w-full grid-cols-3 items-end gap-8">
-                {/* 2° PUESTO (Izquierda) */}
+              <div className="relative z-10 mt-8 grid w-full grid-cols-3 items-end gap-6 sm:gap-8">
+                {/* 2° PUESTO — PLATA (Izquierda) */}
                 <div
                   className="flex flex-col items-center text-center transition-all duration-700"
                   style={{
-                    opacity: podiumSecond ? (podiumRevealStep >= 2 ? 1 : 0.06) : 0,
-                    transform: podiumRevealStep >= 2 ? 'translateY(0)' : 'translateY(24px)',
+                    opacity: podiumSecond ? (podiumRevealStep >= 2 ? 1 : 0.08) : 0,
+                    transform: podiumRevealStep >= 2 ? 'translateY(0)' : 'translateY(26px)',
                   }}
                 >
                   {podiumSecond && (
                     <>
                       <SignaturePodiumMedallion rank={2} size="md" />
                       <h3
-                        className="mt-3 text-3xl font-semibold"
+                        className="mt-3 text-2xl font-semibold sm:text-3xl"
                         style={{ fontFamily: theme.fontEditorial }}
                       >
                         {podiumSecond.participant.displayName}
                       </h3>
-                      <p className="font-mono text-xs opacity-70">
-                        {podiumSecond.participant.deviceCode} · {podiumSecond.participant.tableName}
+                      <p className="text-xs font-medium tracking-wide opacity-75">
+                        {podiumSecond.participant.tableName}
                       </p>
-                      <p className="play-tabular mt-2 text-2xl font-bold text-slate-200">
+                      <p
+                        className="play-tabular mt-2 text-2xl font-bold"
+                        style={{ color: theme.isDarkSurface ? '#E2E8F0' : '#475569' }}
+                      >
                         {podiumSecond.participant.totalPoints.toLocaleString('es-CO')} pts
                       </p>
-                      <p className="mt-1 text-sm opacity-80">{podiumSecond.prizeTitle}</p>
+                      {podiumSecond.prizeTitle && (
+                        <p className="mt-1 text-sm opacity-80">{podiumSecond.prizeTitle}</p>
+                      )}
                       <div
-                        className="mt-5 flex h-[16vh] w-full items-center justify-center rounded-t-3xl"
+                        className="relative mt-5 flex h-[16vh] w-full flex-col items-center justify-center overflow-hidden rounded-t-3xl shadow-2xl"
                         style={{
                           background:
-                            'linear-gradient(180deg, rgba(220,225,231,0.22), rgba(220,225,231,0.04))',
-                          borderTop: '2px solid #DCE1E7',
+                            'linear-gradient(180deg, rgba(226,232,240,0.30) 0%, rgba(148,163,184,0.12) 60%, rgba(15,23,42,0.08) 100%)',
+                          borderTop: '3px solid #E2E8F0',
+                          boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.45), 0 -10px 28px rgba(226,232,240,0.14)',
                         }}
                       >
+                        <div className="pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-white/25 to-transparent" />
                         <span
-                          className="text-3xl font-semibold tracking-widest text-slate-200"
-                          style={{ fontFamily: `"${theme.fontHeading}", Georgia, serif` }}
+                          className="text-3xl font-semibold tracking-widest"
+                          style={{
+                            fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                            color: theme.isDarkSurface ? '#F1F5F9' : '#334155',
+                          }}
                         >
                           II
+                        </span>
+                        <span className="text-[10px] font-bold uppercase tracking-[0.26em] opacity-70">
+                          Plata
                         </span>
                       </div>
                     </>
                   )}
                 </div>
 
-                {/* 1° CAMPEÓN (Centro Elevado Protagonista) */}
+                {/* 1° CAMPEÓN — ORO (Centro Elevado Protagonista) */}
                 <div
                   className="flex flex-col items-center text-center transition-all duration-1000"
                   style={{
-                    opacity: podiumFirst ? (podiumRevealStep >= 3 ? 1 : 0.06) : 0,
+                    opacity: podiumFirst ? (podiumRevealStep >= 4 ? 1 : podiumRevealStep === 3 ? 0.22 : 0.08) : 0,
                     transform:
-                      podiumRevealStep >= 3 ? 'translateY(0) scale(1)' : 'translateY(30px) scale(0.96)',
+                      podiumRevealStep >= 4 ? 'translateY(0) scale(1)' : 'translateY(32px) scale(0.95)',
                   }}
                 >
                   {podiumFirst && (
                     <>
-                      <SignaturePodiumMedallion rank={1} size="lg" />
+                      <div className="relative flex items-center justify-center">
+                        <SignaturePodiumMedallion rank={1} size="lg" />
+                        <span
+                          className="absolute -right-4 -top-2 flex h-9 w-9 items-center justify-center rounded-full border shadow-lg"
+                          style={{
+                            backgroundColor: theme.stageBg,
+                            borderColor: theme.accentColor,
+                            color: theme.accentColor,
+                          }}
+                        >
+                          <Trophy className="h-4 w-4" />
+                        </span>
+                      </div>
                       <p
                         className="mt-3 text-xs font-bold uppercase tracking-[0.3em]"
                         style={{ color: theme.accentColor }}
                       >
-                        Gran Campeón
+                        Primer Puesto
                       </p>
                       <h3
-                        className="mt-1 text-5xl font-semibold leading-tight"
+                        className="mt-1 text-4xl font-semibold leading-tight sm:text-5xl"
                         style={{ fontFamily: theme.fontEditorial }}
                       >
                         {podiumFirst.participant.displayName}
                       </h3>
-                      <p className="mt-1 font-mono text-sm opacity-80">
-                        {podiumFirst.participant.deviceCode} · {podiumFirst.participant.tableName}
+                      <p className="mt-1 text-sm font-medium tracking-wide opacity-80">
+                        {podiumFirst.participant.tableName}
                       </p>
                       <p
                         className="play-tabular mt-2 text-3xl font-bold"
@@ -1405,28 +1490,31 @@ export function PlayV2TvPage({
                       >
                         {podiumFirst.participant.totalPoints.toLocaleString('es-CO')} pts
                       </p>
-                      <p
-                        className="mt-1.5 rounded-full px-4 py-1 text-sm font-semibold"
-                        style={{
-                          backgroundColor: `${theme.accentColor}26`,
-                          color: theme.accentColor,
-                        }}
-                      >
-                        {podiumFirst.prizeTitle}
-                      </p>
+                      {podiumFirst.prizeTitle && (
+                        <p
+                          className="mt-1.5 rounded-full px-4 py-1 text-sm font-semibold"
+                          style={{
+                            backgroundColor: `${theme.accentColor}26`,
+                            color: theme.accentColor,
+                          }}
+                        >
+                          {podiumFirst.prizeTitle}
+                        </p>
+                      )}
                       {podiumFirst.wonByTiebreak && (
                         <p className="mt-1 text-xs opacity-80" style={{ color: theme.accentColor }}>
                           Ganador por sorteo oficial de desempate
                         </p>
                       )}
                       <div
-                        className="mt-5 flex h-[24vh] w-full items-center justify-center rounded-t-3xl"
+                        className="relative mt-5 flex h-[24vh] w-full flex-col items-center justify-center overflow-hidden rounded-t-3xl shadow-2xl"
                         style={{
-                          background: `linear-gradient(180deg, ${theme.accentColor}40, ${theme.accentColor}08)`,
-                          borderTop: `3px solid ${theme.accentColor}`,
-                          boxShadow: `0 -12px 40px ${theme.stageSpotlight}`,
+                          background: `linear-gradient(180deg, ${theme.accentColor}52 0%, ${theme.accentColor}1C 58%, ${theme.accentColor}08 100%)`,
+                          borderTop: `4px solid ${theme.accentColor}`,
+                          boxShadow: `inset 0 1px 0 rgba(255,248,237,0.5), 0 -16px 48px ${theme.stageSpotlight}`,
                         }}
                       >
+                        <div className="pointer-events-none absolute inset-x-0 top-0 h-8 bg-gradient-to-b from-white/25 to-transparent" />
                         <span
                           className="text-5xl font-semibold tracking-widest"
                           style={{
@@ -1436,48 +1524,67 @@ export function PlayV2TvPage({
                         >
                           I
                         </span>
+                        <span
+                          className="text-[10px] font-bold uppercase tracking-[0.28em]"
+                          style={{ color: theme.accentColor }}
+                        >
+                          Oro
+                        </span>
                       </div>
                     </>
                   )}
                 </div>
 
-                {/* 3° PUESTO (Derecha) */}
+                {/* 3° PUESTO — BRONCE (Derecha) */}
                 <div
                   className="flex flex-col items-center text-center transition-all duration-700"
                   style={{
-                    opacity: podiumThird ? (podiumRevealStep >= 1 ? 1 : 0.06) : 0,
-                    transform: podiumRevealStep >= 1 ? 'translateY(0)' : 'translateY(24px)',
+                    opacity: podiumThird ? (podiumRevealStep >= 1 ? 1 : 0.08) : 0,
+                    transform: podiumRevealStep >= 1 ? 'translateY(0)' : 'translateY(26px)',
                   }}
                 >
                   {podiumThird && (
                     <>
                       <SignaturePodiumMedallion rank={3} size="md" />
                       <h3
-                        className="mt-3 text-3xl font-semibold"
+                        className="mt-3 text-2xl font-semibold sm:text-3xl"
                         style={{ fontFamily: theme.fontEditorial }}
                       >
                         {podiumThird.participant.displayName}
                       </h3>
-                      <p className="font-mono text-xs opacity-70">
-                        {podiumThird.participant.deviceCode} · {podiumThird.participant.tableName}
+                      <p className="text-xs font-medium tracking-wide opacity-75">
+                        {podiumThird.participant.tableName}
                       </p>
-                      <p className="play-tabular mt-2 text-2xl font-bold text-amber-200">
+                      <p
+                        className="play-tabular mt-2 text-2xl font-bold"
+                        style={{ color: theme.isDarkSurface ? '#E6B48A' : '#8C5832' }}
+                      >
                         {podiumThird.participant.totalPoints.toLocaleString('es-CO')} pts
                       </p>
-                      <p className="mt-1 text-sm opacity-80">{podiumThird.prizeTitle}</p>
+                      {podiumThird.prizeTitle && (
+                        <p className="mt-1 text-sm opacity-80">{podiumThird.prizeTitle}</p>
+                      )}
                       <div
-                        className="mt-5 flex h-[11vh] w-full items-center justify-center rounded-t-3xl"
+                        className="relative mt-5 flex h-[11.5vh] w-full flex-col items-center justify-center overflow-hidden rounded-t-3xl shadow-xl"
                         style={{
                           background:
-                            'linear-gradient(180deg, rgba(217,167,130,0.22), rgba(217,167,130,0.04))',
-                          borderTop: '2px solid #D9A782',
+                            'linear-gradient(180deg, rgba(217,167,130,0.30) 0%, rgba(166,110,68,0.12) 65%, rgba(0,0,0,0.06) 100%)',
+                          borderTop: '3px solid #D9A782',
+                          boxShadow: 'inset 0 1px 0 rgba(255,240,225,0.35), 0 -8px 24px rgba(217,167,130,0.14)',
                         }}
                       >
+                        <div className="pointer-events-none absolute inset-x-0 top-0 h-5 bg-gradient-to-b from-white/20 to-transparent" />
                         <span
-                          className="text-2xl font-semibold tracking-widest text-amber-200"
-                          style={{ fontFamily: `"${theme.fontHeading}", Georgia, serif` }}
+                          className="text-3xl font-semibold tracking-widest"
+                          style={{
+                            fontFamily: `"${theme.fontHeading}", Georgia, serif`,
+                            color: theme.isDarkSurface ? '#F2CAA7' : '#7C4D2B',
+                          }}
                         >
                           III
+                        </span>
+                        <span className="text-[10px] font-bold uppercase tracking-[0.26em] opacity-70">
+                          Bronce
                         </span>
                       </div>
                     </>

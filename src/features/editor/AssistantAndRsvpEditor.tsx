@@ -8,6 +8,12 @@ interface AssistantAndRsvpEditorProps {
 }
 
 export function AssistantAndRsvpEditor({ config, onChange }: AssistantAndRsvpEditorProps) {
+  const guestRsvp = config.guestRsvp ?? {
+    mode: 'advanced' as const,
+    allowCompanions: true,
+    plannedCapacity: null,
+    thankYouMessage: 'Gracias por responder. Nos alegra saber de ti.',
+  };
   const rsvpFields = config.rsvpFields ?? {
     allergies: true,
     dietaryRestrictions: true,
@@ -39,6 +45,24 @@ export function AssistantAndRsvpEditor({ config, onChange }: AssistantAndRsvpEdi
 
   return (
     <div className="space-y-6">
+      <div className="rounded-2xl border border-champagne/30 bg-ivory-soft p-4 space-y-3">
+        <div>
+          <h4 className="text-xs font-bold uppercase tracking-wider text-emeraldDeep">Confirmación de asistencia</h4>
+          <p className="text-[11px] text-graphite-muted">El modo sencillo recibe respuestas desde el enlace público, sin crear listas antes de compartir la invitación. Los eventos anteriores conservan su modalidad.</p>
+        </div>
+        <label className="flex items-center gap-2 text-xs font-semibold text-emeraldDeep">
+          <input type="checkbox" checked={guestRsvp.mode === 'simple'} onChange={(e) => onChange({ ...config, guestRsvp: { ...guestRsvp, mode: e.target.checked ? 'simple' : 'advanced' } })} />
+          Confirmación sencilla desde la invitación
+        </label>
+        {guestRsvp.mode === 'simple' && <>
+          <label className="flex items-center gap-2 text-xs text-graphite">
+            <input type="checkbox" checked={guestRsvp.allowCompanions} onChange={(e) => onChange({ ...config, guestRsvp: { ...guestRsvp, allowCompanions: e.target.checked } })} />
+            Permitir nombres de acompañantes
+          </label>
+          <Input label="Cupo previsto (opcional)" type="number" min={1} max={10000} value={guestRsvp.plannedCapacity ?? ''} onChange={(e) => onChange({ ...config, guestRsvp: { ...guestRsvp, plannedCapacity: e.target.value ? Number(e.target.value) : null } })} />
+          <Input label="Mensaje después de responder" value={guestRsvp.thankYouMessage} onChange={(e) => onChange({ ...config, guestRsvp: { ...guestRsvp, thankYouMessage: e.target.value } })} maxLength={240} />
+        </>}
+      </div>
       {/* 1. Navegación móvil integrada */}
       <div className="rounded-2xl border border-champagne/30 bg-ivory-soft p-4 space-y-3">
         <div className="flex items-center justify-between">

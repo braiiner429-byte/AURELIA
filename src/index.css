@@ -3,12 +3,15 @@
 @tailwind utilities;
 
 :root {
-  --aurevia-ivory: #faf8f3;
-  --aurevia-sand: #ede5d8;
-  --aurevia-champagne: #b99a61;
-  --aurevia-champagne-dark: #826735;
+  --aurevia-pearl: #fffdfa;
+  --aurevia-ivory: #faf7f2;
+  --aurevia-champagne-soft: #ede2d2;
+  --aurevia-sand: #d9c8b3;
+  --aurevia-champagne: #b99a65;
+  --aurevia-champagne-dark: #8c6e3f;
+  --aurevia-hazelnut: #68574a;
   --aurevia-emerald: #193b32;
-  --aurevia-graphite: #202320;
+  --aurevia-graphite: #68574a;
 }
 
 @layer base {
@@ -370,6 +373,40 @@
   transform-origin: left;
 }
 
+@keyframes aureviaChapterReveal {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes aureviaChapterProgress {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+
+.home-hero-chapter-enter {
+  animation: aureviaChapterReveal 520ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.home-hero-progress {
+  transform-origin: left center;
+  animation: aureviaChapterProgress 5.2s linear forwards;
+}
+
+.home-hero-paused,
+.home-hero-paused * {
+  animation-play-state: paused !important;
+}
+
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto;
@@ -387,9 +424,63 @@
   .home-logo-entrance,
   .home-title-reveal,
   .home-hero-zoom,
+  .home-hero-chapter-enter,
+  .home-hero-progress,
   .home-metallic-btn::after,
   .home-nav-link::after {
     animation: none !important;
     transition: none !important;
   }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .rsvp-accepted-button {
+    animation: rsvp-accepted 400ms ease-out both;
+  }
+
+  .rsvp-confirmed .rsvp-seal {
+    animation: rsvp-reveal 400ms ease-out both;
+  }
+
+  .rsvp-confirmed .rsvp-seal svg:not(.rsvp-glint) path {
+    stroke-dasharray: 1;
+    animation: rsvp-check 400ms 400ms ease-out both;
+  }
+
+  .rsvp-confirmed .rsvp-glint {
+    animation: rsvp-glint 600ms 800ms ease-in-out both;
+  }
+
+  .rsvp-confirmed .rsvp-message {
+    animation: rsvp-reveal 600ms 800ms ease-out both;
+  }
+
+  .rsvp-declined {
+    animation: rsvp-reveal 400ms ease-out both;
+  }
+}
+
+@keyframes rsvp-accepted {
+  from { transform: scale(1); background-color: #B99A65; }
+  to { transform: scale(0.94); border-radius: 999px; background-color: #EDE2D2; }
+}
+
+@keyframes rsvp-reveal {
+  from { opacity: 0; transform: translateY(0.35rem); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes rsvp-check {
+  from { stroke-dashoffset: 1; }
+  to { stroke-dashoffset: 0; }
+}
+
+@keyframes rsvp-glint {
+  0%, 100% { opacity: 0; transform: scale(0.75); }
+  50% { opacity: 1; transform: scale(1); }
+}
+
+.aurevia-bottom-nav {
+  @apply fixed left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-full border border-[#E5D8C5] bg-[#FFFDFA]/95 px-2 py-1.5 text-[#342D27] shadow-xl backdrop-blur-md;
+  bottom: max(0.75rem, env(safe-area-inset-bottom));
 }

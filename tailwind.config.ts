@@ -5,29 +5,37 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
+        pearl: '#FFFDFA',
         ivory: {
-          DEFAULT: '#FAF8F3',
-          soft: '#FDFCF9',
-          muted: '#EDE5D8',
+          DEFAULT: '#FAF7F2',
+          soft: '#FFFDFA',
+          muted: '#EDE2D2',
         },
         sand: {
-          DEFAULT: '#EDE5D8',
-          deep: '#DFD4C2',
+          DEFAULT: '#EDE2D2',
+          deep: '#D9C8B3',
         },
         champagne: {
-          DEFAULT: '#B99A61',
-          light: '#EFE7D6',
-          dark: '#826735',
+          DEFAULT: '#B99A65',
+          light: '#EDE2D2',
+          dark: '#876637',
         },
+        hazelnut: {
+          DEFAULT: '#68574A',
+          ink: '#342D27',
+          muted: '#716457',
+          border: '#E5D8C5',
+        },
+        // Institucional Studio unificado a Avellana / Oro Satinado (sin verde oscuro dominante)
         emeraldDeep: {
-          DEFAULT: '#193B32',
-          soft: '#235044',
-          dark: '#0F251F',
+          DEFAULT: '#68574A',
+          soft: '#876637',
+          dark: '#342D27',
         },
         graphite: {
-          DEFAULT: '#202320',
-          muted: '#585E58',
-          light: '#868C86',
+          DEFAULT: '#342D27',
+          muted: '#716457',
+          light: '#9A8B7C',
         },
       },
       fontFamily: {
@@ -36,8 +44,8 @@ const config: Config = {
         sans: ['"Manrope"', 'system-ui', 'sans-serif'],
       },
       boxShadow: {
-        luxury: '0 8px 28px rgba(25, 59, 50, 0.06)',
-        goldGlow: '0 6px 20px rgba(185, 154, 97, 0.16)',
+        luxury: '0 12px 32px -12px rgba(104, 87, 74, 0.12)',
+        goldGlow: '0 10px 24px -10px rgba(185, 154, 101, 0.35)',
       },
     },
   },

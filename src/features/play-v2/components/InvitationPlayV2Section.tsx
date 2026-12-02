@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import { ArrowRight, Brain, Camera, CheckCircle2, Clock3, LockKeyhole, Mail, Scale, Sparkles } from 'lucide-react';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig } from '@/types/template.types';
@@ -31,7 +32,8 @@ export function InvitationPlayV2Section({
   guestToken,
   status,
   heroImageUrl,
-  isDraftPreview = false,
+  onStartPlay,
+  previewEnabled = false,
 }: {
   slug?: string;
   config: InvitationConfig;
@@ -39,10 +41,13 @@ export function InvitationPlayV2Section({
   guestToken?: string | null;
   status?: InvitationPlayStatus | null;
   heroImageUrl?: string;
-  isDraftPreview?: boolean;
+  onStartPlay?: () => Promise<string>;
+  previewEnabled?: boolean;
 }) {
-  const draftEnabled = Boolean(isDraftPreview && config.playV2?.enabled && !config.playV2.standaloneMode);
-  const publicStatus = status ?? (draftEnabled
+  const navigate = useNavigate();
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState('');
+  const publicStatus = status ?? (previewEnabled
     ? { enabled: true as const, state: 'scheduled' as const, startsAt: '', closesAt: null }
     : null);
   // En invitaciones publicadas manda el estado servidor; el flag local solo gobierna el borrador.
@@ -54,6 +59,15 @@ export function InvitationPlayV2Section({
   const isFinished = publicStatus.state === 'finished';
   const openingLabel = formatOpeningSchedule(publicStatus.startsAt);
   const playHref = slug ? `${individualPlayPath(slug)}${guestToken && guestContext ? `?t=${encodeURIComponent(guestToken)}` : ''}` : null;
+
+  async function beginPlay() {
+    if (!onStartPlay || starting) return;
+    setStarting(true);
+    setStartError('');
+    try { navigate(await onStartPlay()); }
+    catch { setStartError('No pudimos abrir Aurevia Play. Vuelve a intentarlo.'); }
+    finally { setStarting(false); }
+  }
 
   return (
     <section id="aurevia-play-invitation-section" aria-labelledby="invitation-play-title" className="mx-4 my-12 scroll-mt-24">
@@ -195,22 +209,32 @@ export function InvitationPlayV2Section({
               </p>
             </div>
           ) : playHref ? (
-            <Link
-              to={playHref}
-              className="mx-auto mt-8 inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full px-7 py-3 text-sm font-semibold tracking-wide transition duration-200 hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
-              style={{
-                background: theme.accentColor,
-                color: theme.accentButtonTextColor,
-                border: `1px solid ${theme.accentColor}`,
-              }}
-            >
-              Comenzar mi experiencia <ArrowRight size={17} aria-hidden="true" />
-            </Link>
+            onStartPlay ? (
+              <button
+                type="button"
+                onClick={() => void beginPlay()}
+                disabled={starting}
+                className="mx-auto mt-8 inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full px-7 py-3 text-sm font-semibold tracking-wide transition duration-200 hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4 disabled:opacity-60"
+                style={{ background: theme.accentColor, color: theme.accentButtonTextColor, border: `1px solid ${theme.accentColor}` }}
+              >
+                {starting ? 'Preparando tu acceso…' : 'Comenzar mi experiencia'}
+                <ArrowRight size={17} aria-hidden="true" />
+              </button>
+            ) : (
+              <Link
+                to={playHref}
+                className="mx-auto mt-8 inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full px-7 py-3 text-sm font-semibold tracking-wide transition duration-200 hover:-translate-y-0.5 hover:brightness-110 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-4"
+                style={{ background: theme.accentColor, color: theme.accentButtonTextColor, border: `1px solid ${theme.accentColor}` }}
+              >
+                Comenzar mi experiencia <ArrowRight size={17} aria-hidden="true" />
+              </Link>
+            )
           ) : (
             <p className="mt-8 text-sm" style={{ color: theme.stageMutedText }}>
               Disponible durante la celebración.
             </p>
           )}
+          {startError && <p role="alert" className="mt-3 text-sm">{startError}</p>}
           <p className="mt-5 text-xs tracking-wide" style={{ color: theme.stageMutedText }}>
             Cada persona participa a su propio ritmo.
           </p>

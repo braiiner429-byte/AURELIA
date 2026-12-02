@@ -1,15 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, RotateCcw, Sparkles } from 'lucide-react';
+import { formatCop } from '@/features/commercial/api/commercialApi';
 import { RESTRUCTURED_PLANS } from '@/features/commercial/commercialCatalog';
+import { DemoRsvpHost } from './components/DemoRsvpHost';
 import { XvGlamInvitationView } from '@/features/templates/components/XvGlamInvitationView';
 import { usePageSeo } from '@/lib/seo';
 import { createDefaultInvitationConfig, type InvitationConfig } from '@/types/template.types';
 
 /**
- * Permisos reales del plan Aurevia Invita ($49.900 COP).
- * Excluye galería colaborativa, Photo Live, juegos, ranking, cabina DJ,
- * consulta de mesa, check-in, mensajes de voz y pantalla gigante.
+ * Permisos reales del plan Aurevia Invita ($50.000 COP).
+ * Excluye confirmaciones, galería colaborativa, Photo Live, juegos, ranking,
+ * cabina DJ, consulta de mesa, check-in, mensajes de voz y pantalla gigante.
  */
 export const INVITA_PLAN_PERMISSIONS = {
   rsvp: true,
@@ -120,22 +122,21 @@ export function DemoInvitaXvGlamPage() {
   const [replayKey, setReplayKey] = useState(0);
 
   return (
-    <div className="min-h-screen bg-[#0B0B0D]">
-      {/* Barra superior informativa del ejemplo Plan Invita */}
-      <div className="sticky top-0 z-40 border-b border-[#D4AF37]/30 bg-[#131317]/95 px-4 py-2 text-xs text-[#FAF6EE] backdrop-blur-md">
+    <div className="min-h-screen bg-[#FAF7F2]">
+      {/* Barra superior informativa del ejemplo Plan Invita (Luxury Light) */}
+      <div className="sticky top-0 z-40 border-b border-[#EDE2D2] bg-[#FFFDFA]/92 px-4 py-2.5 text-xs text-[#68574A] backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <Link
-              to="/experiencias?cat=quinceanera"
-              className="inline-flex items-center gap-1.5 font-semibold text-[#E7C873] hover:text-white"
+              to="/experiencias?cat=quinceanera&plan=essential"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#D9C8B3] bg-[#FFFDFA] px-3 py-1 font-semibold text-[#68574A] transition hover:border-[#B99A65]"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
+              <ArrowLeft className="h-3.5 w-3.5 text-[#B99A65]" />
               <span>Experiencias</span>
             </Link>
-            <span className="text-white/25">|</span>
-            <span className="inline-flex items-center gap-1 rounded-full border border-[#D4AF37]/40 bg-[#D4AF37]/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E7C873]">
-              <Sparkles className="h-3 w-3" />
-              Plan Invita · $49.900 COP · XV Glam
+            <span className="inline-flex items-center gap-1 rounded-full border border-[#B99A65]/45 bg-[#EDE2D2]/80 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#68574A]">
+              <Sparkles className="h-3 w-3 text-[#B99A65]" />
+              Plan Invita · {formatCop(plan.priceCop)} COP · XV Glam
             </span>
           </div>
 
@@ -143,9 +144,9 @@ export function DemoInvitaXvGlamPage() {
             <button
               type="button"
               onClick={() => setReplayKey((k) => k + 1)}
-              className="inline-flex items-center gap-1 rounded-full border border-white/20 px-3 py-1 text-[11px] font-medium text-white/85 hover:bg-white/10"
+              className="inline-flex items-center gap-1 rounded-full border border-[#D9C8B3] bg-[#FFFDFA] px-3 py-1 text-[11px] font-medium text-[#68574A] transition hover:border-[#B99A65] hover:bg-[#EDE2D2]/50"
             >
-              <RotateCcw className="h-3 w-3" />
+              <RotateCcw className="h-3 w-3 text-[#B99A65]" />
               <span>Ver apertura</span>
             </button>
             <Link
@@ -159,12 +160,14 @@ export function DemoInvitaXvGlamPage() {
       </div>
 
       {/* Renderizado exclusivo del plan Invita (sin módulos de planes superiores) */}
+      <DemoRsvpHost scope="commercial:xv-isabella:essential" />
       {INVITA_PLAN_PERMISSIONS.rsvp && !INVITA_PLAN_PERMISSIONS.liveGallery && (
         <XvGlamInvitationView
           key={replayKey}
           config={XV_GLAM_DEMO_CONFIG}
           signedUrls={{}}
           isDemoMode
+          demoRsvpScope="commercial:xv-isabella:essential"
           forceShowIntro
         />
       )}

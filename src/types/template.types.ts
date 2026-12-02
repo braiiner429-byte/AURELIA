@@ -2,6 +2,7 @@ import { z } from 'zod';
 import type { EventRecord, EventType } from './event.types';
 import { playV2ConfigSchema } from '@/features/play-v2/types';
 import { socialConfigSchema } from '@/features/social/types';
+import { normalizeEventDate } from '@/lib/eventDate.mjs';
 
 export type TemplateId = 'luxury_classic' | 'royal_emerald' | 'golden_night' | 'xv_glam';
 export type TemplateCategory =
@@ -95,9 +96,31 @@ export const introTypeSchema = z.enum([
   'number_reveal',
   'photo_fade',
   'minimalist',
+  'floral_reveal',
+  'particle_reveal',
 ]);
 
 export type IntroType = z.infer<typeof introTypeSchema>;
+
+export const ambientEffectSchema = z.enum([
+  'none',
+  'golden_dust',
+  'champagne_lights',
+  'silk_motion',
+  'floating_petals',
+  'botanical_motion',
+  'crystal_glow',
+  'celestial_dreams',
+  'floating_clouds',
+  'editorial_lines',
+  'aurora_light',
+  'pearl_reflections',
+  'celebration_sparkle',
+  'watercolor_motion',
+  'luxury_spotlight',
+]);
+
+export type AmbientEffectId = z.infer<typeof ambientEffectSchema>;
 
 export const identityConfigSchema = z.object({
   buttonStyle: z.enum(['pill', 'editorial', 'outline_gold']).default('pill'),
@@ -126,6 +149,14 @@ export const motionConfigSchema = z.object({
   buttonAnimation: z.enum(['subtle', 'shine', 'lift']).default('lift'),
   confettiEnabled: z.boolean().default(true),
   parallaxEnabled: z.boolean().default(false),
+  // Motor ampliado de Ambientación Visual (compatibilidad total con eventos previos)
+  ambientPrimaryEffect: ambientEffectSchema.optional(),
+  ambientSecondaryEffect: ambientEffectSchema.optional(),
+  ambientSpeed: z.enum(['slow', 'balanced', 'lively']).optional(),
+  ambientOpacity: z.number().min(0.1).max(1).optional(),
+  ambientParticleSize: z.enum(['sm', 'md', 'lg']).optional(),
+  ambientDirection: z.enum(['up', 'down', 'diagonal', 'radial']).optional(),
+  ambientDepth: z.enum(['flat', 'layered', 'cinematic']).optional(),
 });
 
 export const audioConfigSchema = z.object({
@@ -154,7 +185,7 @@ export const linkSettingsSchema = z.object({
   ogImagePath: z.string().nullable().default(null),
   ogShowDate: z.boolean().default(true),
   ogIsPrivateGeneric: z.boolean().default(false),
-  whatsappMessages: z.record(z.string().max(600)).default({}),
+  whatsappMessages: z.record(z.string(), z.string().max(600)).default({}),
 });
 
 export type LinkSettingsConfig = z.infer<typeof linkSettingsSchema>;
@@ -166,7 +197,17 @@ export const photoFrameSchema = z.object({
   width: z.number(),
   height: z.number(),
   storagePath: z.string().nullable().default(null),
-  family: z.enum(['signature', 'botanical', 'editorial', 'golden_night']).optional(),
+  family: z
+    .enum([
+      'signature',
+      'royal_celebration',
+      'golden_night',
+      'editorial',
+      'botanical',
+      'photo_stories',
+      'memories_collection',
+    ])
+    .optional(),
   presetStyle: z.enum(['wedding_ivory', 'xv_emerald', 'birthday_gold', 'minimal_gold']).optional(),
   order: z.number().default(1),
   active: z.boolean().default(true),
@@ -203,6 +244,13 @@ export const rsvpFieldsConfigSchema = z.object({
   specialMenu: z.boolean().default(true),
   accessibilityNeeds: z.boolean().default(true),
   observations: z.boolean().default(true),
+});
+
+export const guestRsvpConfigSchema = z.object({
+  mode: z.enum(['simple', 'advanced']),
+  allowCompanions: z.boolean().default(true),
+  plannedCapacity: z.number().int().min(1).max(10000).nullable().default(null),
+  thankYouMessage: z.string().trim().max(240).default('Gracias por responder. Nos alegra saber de ti.'),
 });
 
 export const assistantFaqItemSchema = z.object({
@@ -379,6 +427,27 @@ export const invitationConfigSchema = z.object({
       'executive_black',
       'business_pulse',
       'modern_summit',
+      'something_blue',
+      'tuscan_romance',
+      'crystal_blue',
+      'royal_champagne',
+      'rose_diamond',
+      'emerald_pearl',
+      'vanilla_celebration',
+      'coral_sunset',
+      'lilac_party',
+      'blue_celebration',
+      'milestone_editorial',
+      'butter_baby',
+      'little_safari',
+      'moon_stars',
+      'silver_diploma',
+      'legacy_burgundy',
+      'new_horizons',
+      'innovation_blue',
+      'architectural_silver',
+      'corporate_aqua',
+      'luxury_brand',
     ])
     .optional(),
   templateCategory: z
@@ -388,10 +457,11 @@ export const invitationConfigSchema = z.object({
   identity: identityConfigSchema.optional(),
   motion: motionConfigSchema.optional(),
   audio: audioConfigSchema.optional(),
-  sectionOverrides: z.record(sectionOverrideSchema).optional(),
+  sectionOverrides: z.record(z.string(), sectionOverrideSchema).optional(),
   linkSettings: linkSettingsSchema.optional(),
   photoLive: photoLiveSettingsSchema.optional(),
   rsvpFields: rsvpFieldsConfigSchema.optional(),
+  guestRsvp: guestRsvpConfigSchema.optional(),
   assistant: assistantConfigSchema.optional(),
   navigation: navigationConfigSchema.optional(),
   voiceMemories: voiceMemoriesConfigSchema.optional(),
@@ -414,7 +484,7 @@ export const DEFAULT_SECTIONS_ORDER: Array<{ id: SectionId; enabled: boolean }> 
   { id: 'dress_code', enabled: true },
   { id: 'gift_info', enabled: true },
   { id: 'gallery', enabled: true },
-  { id: 'rsvp', enabled: false },
+  { id: 'rsvp', enabled: true },
   { id: 'footer', enabled: true },
 ];
 
@@ -637,6 +707,12 @@ export function createDefaultInvitationConfig(
     identity: overrides?.identity ?? identityConfigSchema.parse({}),
     motion: overrides?.motion ?? motionConfigSchema.parse({}),
     audio: overrides?.audio ?? audioConfigSchema.parse({}),
+    guestRsvp: overrides?.guestRsvp ?? {
+      mode: 'simple',
+      allowCompanions: true,
+      plannedCapacity: null,
+      thankYouMessage: 'Gracias por responder. Nos alegra saber de ti.',
+    },
     sectionOverrides: overrides?.sectionOverrides ?? {},
     linkSettings: overrides?.linkSettings ?? linkSettingsSchema.parse({}),
     familySection: overrides?.familySection,
@@ -673,7 +749,7 @@ export function resolveInvitationConfig(
     subtitle: event.subtitle,
     honorees: event.title.replace(/^\[TEST\]\s*/i, ''),
     eventType: event.event_type,
-    eventDate: event.event_date,
+    eventDate: normalizeEventDate(event.event_date),
     timezone: event.timezone,
     location: {
       venueName: event.venue_name,
@@ -698,12 +774,16 @@ export function resolveInvitationConfig(
   });
 
   if (!rawConfig || Object.keys(rawConfig).length === 0) {
-    return base;
+    return { ...base, guestRsvp: { ...base.guestRsvp!, mode: 'advanced' } };
   }
 
   const parsed = invitationConfigSchema.safeParse({
     ...base,
     ...rawConfig,
+    guestRsvp: rawConfig.guestRsvp ?? { ...base.guestRsvp, mode: 'advanced' },
+    eventDate: Object.prototype.hasOwnProperty.call(rawConfig, 'eventDate')
+      ? normalizeEventDate(rawConfig.eventDate)
+      : base.eventDate,
     theme: { ...base.theme, ...(rawConfig.theme as object | undefined) },
     location: { ...base.location, ...(rawConfig.location as object | undefined) },
     dressCode: { ...base.dressCode, ...(rawConfig.dressCode as object | undefined) },

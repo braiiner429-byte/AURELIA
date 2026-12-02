@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useEffect, useRef, useState, type FormEvent, type MouseEvent } from 'react';
+import { Link, Navigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft, Brain, Camera, Check, Clock3, Lock, Mail, QrCode, Scale, Sparkles, Trophy,
 } from 'lucide-react';
@@ -9,14 +9,15 @@ import {
   resolveSignedUrlsForPaths, validateGuestEventAccess, type GuestEventPayload,
 } from '@/features/events/api/eventsApi';
 import { SignatureQrCode } from '@/features/play-v2/components/SignaturePrimitives';
-import { getPlaySupabaseClient, getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
+import { getPlaySupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 import { usePageSeo } from '@/lib/seo';
 import { resolveInvitationConfig, type InvitationConfig } from '@/types/template.types';
 import { PlayInvitationTheme } from './PlayInvitationTheme';
 import { PlayMoments, PlaySecret } from './PlayFinalGames';
 import { usePlayParticipationUrl } from './usePlayParticipationUrl';
 import {
-  joinPlay, readPlayProgress, readPlaySummary, savePlayAnswer, type PlayProgress, type PlaySummary,
+  consumePlayAccessHandoff, createPlayAccessHandoff, joinPlay, readPlayProgress, readPlaySummary,
+  savePlayAnswer, validatePlayRehearsalPass, type PlayProgress, type PlaySummary,
 } from './playIndividualApi';
 import { useInvitationPlayStatus } from './useInvitationPlayStatus';
 
@@ -44,10 +45,16 @@ function PlayForEvent({ slug }: { slug: string }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const participationUrl = usePlayParticipationUrl(slug);
   const [search] = useSearchParams();
   const invitationToken = search.get('t');
-  const playStatus = useInvitationPlayStatus(payload?.access_granted ? payload.event_id : null, true);
+  const playAccessToken = search.get('play_access');
+  const rehearsalPass = search.get('play_pass');
+  const baseParticipationUrl = usePlayParticipationUrl(slug);
+  const participationUrl = rehearsalPass
+    ? `${baseParticipationUrl}?play_pass=${encodeURIComponent(rehearsalPass)}`
+    : baseParticipationUrl;
+  const playClient = getPlaySupabaseClient();
+  const playStatus = useInvitationPlayStatus(payload?.access_granted ? payload.event_id : null, true, playClient);
   const available = playStatus?.state === 'available' || playStatus?.state === 'finished';
   const acceptingNewPlayers = playStatus?.state === 'available';
   const [award, setAward] = useState<PlaySummary | null>(null);
@@ -88,8 +95,15 @@ function PlayForEvent({ slug }: { slug: string }) {
 
     async function load() {
       try {
-        const client = getSupabaseClient();
-        const event = await validateGuestEventAccess(slug, accessRequest.pin || undefined, client);
+        const client = playClient;
+        let event = await validateGuestEventAccess(slug, accessRequest.pin || undefined, client);
+        if (!accessRequest.pin && playAccessToken) {
+          const transferred = await consumePlayAccessHandoff(slug, playAccessToken, client);
+          if (transferred) event = await validateGuestEventAccess(slug, undefined, client);
+        } else if (!accessRequest.pin && rehearsalPass) {
+          const authorized = await validatePlayRehearsalPass(slug, rehearsalPass, client);
+          if (authorized) event = await validateGuestEventAccess(slug, undefined, client);
+        }
         if (!current) return;
         setPayload(event);
         if (!event?.access_granted) return;
@@ -204,11 +218,12 @@ function PlayForEvent({ slug }: { slug: string }) {
   }
 
   async function claimPrize() {
-    if (!payload || !invitationToken || busy) return;
+    const claimToken = invitationToken || rehearsalPass;
+    if (!payload || !claimToken || busy) return;
     setBusy(true);
     try {
       const { error: claimError } = await getPlaySupabaseClient().rpc('play_individual_claim_prize', {
-        p_event_id: payload.event_id, p_token: invitationToken,
+        p_event_id: payload.event_id, p_token: claimToken,
       });
       if (claimError) throw claimError;
       setClaimNotice('Inscripción guardada. Completa los cuatro juegos antes del cierre.');
@@ -216,11 +231,34 @@ function PlayForEvent({ slug }: { slug: string }) {
     finally { setBusy(false); }
   }
 
+  async function returnToInvitation(event: MouseEvent<HTMLAnchorElement>) {
+    event.preventDefault();
+    if (rehearsalPass) {
+      window.location.assign(`/e/${encodeURIComponent(slug)}?play_pass=${encodeURIComponent(rehearsalPass)}`);
+      return;
+    }
+    if (payload?.access_granted) {
+      try {
+        const handoff = await createPlayAccessHandoff(payload.event_id, playClient);
+        const query = new URLSearchParams({ play_access: handoff });
+        if (invitationToken) query.set('t', invitationToken);
+        window.location.assign(`/e/${encodeURIComponent(slug)}?${query.toString()}`);
+        return;
+      } catch { /* El enlace de invitación conserva su validación normal. */ }
+    }
+    window.location.assign(`/e/${encodeURIComponent(slug)}`);
+  }
+
   const active = progress && 'game' in progress ? progress : null;
   const unanswered = active?.questions.find((question) => !active.answers.some(
     (item) => item.game === active.game && item.question === question.question,
   ));
   const retry = () => setAccessRequest({ pin: accessRequest.pin });
+
+  if (!loading && payload?.access_granted && playStatus === null) {
+    const query = search.toString();
+    return <Navigate to={`/e/${encodeURIComponent(slug)}${query ? `?${query}` : ''}`} replace />;
+  }
   const activeTotal = active && active.game <= 2 ? questionTotals[active.game - 1] : 0;
   const activePct = activeTotal && unanswered ? Math.round(((unanswered.question - 1) / activeTotal) * 100) : 0;
 
@@ -230,6 +268,7 @@ function PlayForEvent({ slug }: { slug: string }) {
         <Link
           className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium opacity-85 transition hover:opacity-100"
           to={`/e/${encodeURIComponent(slug)}`}
+          onClick={(event) => void returnToInvitation(event)}
         >
           <ArrowLeft size={16} aria-hidden="true" /> Volver a la invitación
         </Link>
@@ -258,6 +297,10 @@ function PlayForEvent({ slug }: { slug: string }) {
       {loading ? (
         <div role="status" className="play-surface px-6 py-10 text-center">
           <p className="play-heading text-xl">Preparando tu experiencia…</p>
+        </div>
+      ) : playStatus === undefined ? (
+        <div role="status" className="play-surface px-6 py-10 text-center">
+          <p className="play-heading text-xl">Verificando la disponibilidad de Aurevia Play…</p>
         </div>
       ) : payload?.require_guest_pin && !payload.access_granted ? (
         <form onSubmit={submitPin} className="play-surface play-reveal space-y-5 p-6 sm:p-8">
@@ -391,7 +434,7 @@ function PlayForEvent({ slug }: { slug: string }) {
                     ? `Ganador: ${award.award.name} · ${award.award.score} puntos`
                     : 'No hubo partidas elegibles.'}
                 </p>
-              ) : invitationToken ? (
+              ) : invitationToken || rehearsalPass ? (
                 <button
                   type="button"
                   className="play-action w-full sm:w-auto"

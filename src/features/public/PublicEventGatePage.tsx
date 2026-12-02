@@ -11,8 +11,12 @@ import {
 } from '@/features/events/api/eventsApi';
 import { fetchGuestInvitationByToken } from '@/features/guests/api/guestsApi';
 import { useInvitationPlayStatus } from '@/features/play-individual/useInvitationPlayStatus';
+import {
+  consumePlayAccessHandoff, createPlayAccessHandoff, individualPlayPath, validatePlayRehearsalPass,
+} from '@/features/play-individual/playIndividualApi';
+import { shouldShowPlay } from '@/features/play-individual/playVisibility.mjs';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 import { usePageSeo } from '@/lib/seo';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import { resolveInvitationConfig } from '@/types/template.types';
@@ -26,15 +30,8 @@ export function PublicEventGatePage({
   const { slug } = useParams<{ slug: string }>();
   const [searchParams] = useSearchParams();
   const tokenParam = searchParams.get('t');
-
-  useEffect(() => {
-    if (!initialFocus) return;
-    const timer = window.setTimeout(() => {
-      const targetId = initialFocus === 'rsvp' ? 'aurevia-rsvp-section' : 'aurevia-rsvp-section';
-      document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
-    }, 500);
-    return () => window.clearTimeout(timer);
-  }, [initialFocus]);
+  const playAccessParam = searchParams.get('play_access');
+  const rehearsalPassParam = searchParams.get('play_pass');
 
   const [payload, setPayload] = useState<GuestEventPayload | null>(null);
   const accessibleEventId = payload?.access_granted ? payload.event_id : null;
@@ -45,6 +42,12 @@ export function PublicEventGatePage({
   const [loading, setLoading] = useState(true);
   const [pin, setPin] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!initialFocus || loading || !accessibleEventId) return;
+    const frame = window.requestAnimationFrame(() => document.getElementById('aurevia-rsvp-section')?.scrollIntoView());
+    return () => window.cancelAnimationFrame(frame);
+  }, [initialFocus, loading, accessibleEventId]);
 
   async function runValidation(inputPin?: string) {
     if (!slug || !isSupabaseConfigured) {
@@ -57,7 +60,17 @@ export function PublicEventGatePage({
     setGuestContext(null);
 
     try {
-      const res = await validateGuestEventAccess(slug, inputPin);
+      const client = getSupabaseClient();
+      let res = await validateGuestEventAccess(slug, inputPin, client);
+      if (!inputPin && !res?.access_granted && playAccessParam) {
+        if (await consumePlayAccessHandoff(slug, playAccessParam, client)) {
+          res = await validateGuestEventAccess(slug, undefined, client);
+        }
+      } else if (!inputPin && !res?.access_granted && rehearsalPassParam) {
+        if (await validatePlayRehearsalPass(slug, rehearsalPassParam, client)) {
+          res = await validateGuestEventAccess(slug, undefined, client);
+        }
+      }
       setPayload(res);
 
       if (res && res.access_granted) {
@@ -92,7 +105,7 @@ export function PublicEventGatePage({
 
   useEffect(() => {
     void runValidation();
-  }, [slug, tokenParam]);
+  }, [slug, tokenParam, playAccessParam, rehearsalPassParam]);
 
   const rawInvitationConfig = payload
     ? resolveInvitationConfig(payload, payload.published_config)
@@ -100,12 +113,15 @@ export function PublicEventGatePage({
   // La disponibilidad publicada por el motor es la autoridad; el JSON antiguo de la plantilla
   // no debe ocultar Play si el módulo individual está activo en el evento.
   const playStatus = useInvitationPlayStatus(accessibleEventId, Boolean(accessibleEventId));
-  const playEnabled = Boolean(playStatus?.enabled);
+  const playEnabled = shouldShowPlay({ surface: 'published', enabled: playStatus?.enabled });
   // Consistencia comercial estricta: sincronizar Aurevia Play y Aurevia Social con enabled_modules publicados
   // conservando compatibilidad con eventos publicados anteriores que ya tenían gallery = true.
   const invitationConfig = rawInvitationConfig
     ? {
         ...rawInvitationConfig,
+        sections: payload?.enabled_modules?.rsvp === false && rawInvitationConfig.guestRsvp?.mode === 'simple'
+          ? rawInvitationConfig.sections.map((section) => section.id === 'rsvp' ? { ...section, enabled: false } : section)
+          : rawInvitationConfig.sections,
         social:
           rawInvitationConfig.social !== undefined
             ? payload?.enabled_modules?.gallery === false && rawInvitationConfig.social.enabled
@@ -138,6 +154,15 @@ export function PublicEventGatePage({
   function handlePinSubmit(e: FormEvent) {
     e.preventDefault();
     void runValidation(pin);
+  }
+
+  async function startAureviaPlay() {
+    if (!slug || !accessibleEventId) throw new Error('El acceso al evento no está disponible.');
+    const handoff = await createPlayAccessHandoff(accessibleEventId);
+    const query = new URLSearchParams({ play_access: handoff });
+    if (tokenParam && guestContext) query.set('t', tokenParam);
+    if (rehearsalPassParam) query.set('play_pass', rehearsalPassParam);
+    return `${individualPlayPath(slug)}?${query.toString()}`;
   }
 
   if (!isSupabaseConfigured) {
@@ -218,7 +243,9 @@ export function PublicEventGatePage({
         guestToken={tokenParam}
         guestContext={guestContext}
         tokenError={tokenError}
+        onStartPlay={startAureviaPlay}
         onRsvpUpdated={(next) => setGuestContext(next)}
+        onIntroDismissed={initialFocus ? () => document.getElementById('aurevia-rsvp-section')?.scrollIntoView() : undefined}
       />
     </div>
   );

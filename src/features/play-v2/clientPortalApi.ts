@@ -24,6 +24,8 @@ export interface ClientPortalGuestRow {
   group_quota: number;
   attendance_status: 'confirmed' | 'pending' | 'declined';
   group_status: 'confirmed' | 'partial' | 'pending' | 'declined';
+  role_in_group?: string;
+  submitted_at?: string | null;
   is_minor: boolean;
   updated_at: string;
 }
@@ -49,6 +51,7 @@ export interface ClientCelebrationPortalPayload {
     venue_name: string;
     enabled_modules: EnabledModules;
     rsvp_enabled: boolean;
+    rsvp_mode?: 'simple' | 'advanced';
     play_enabled: boolean;
     play_session_status: ServerPlaySessionStatus;
     play_editing_locked: boolean;
@@ -138,6 +141,7 @@ export async function getClientCelebrationPortal(
   const parsedConfig = invitationConfigSchema.safeParse({
     ...base,
     ...projected,
+    guestRsvp: raw.event.rsvp_mode ? { ...base.guestRsvp, mode: raw.event.rsvp_mode } : undefined,
     theme: { ...base.theme, ...(raw.config.theme as object | undefined) },
     location: { ...base.location, venueName: raw.event.venue_name ?? '' },
   });

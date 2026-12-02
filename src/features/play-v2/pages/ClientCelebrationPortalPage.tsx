@@ -8,12 +8,15 @@
  *   mediante `save_client_celebration_play_draft` con bloqueo transaccional y control de conflictos.
  * - Conserva intacta únicamente la demostración aislada `valeria-alejandro`.
  */
+import { useDemoRsvp } from '@/features/demo/demoRsvp';
 import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { formatSafeEventDate, normalizeEventDate } from '@/lib/eventDate.mjs';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   AlertCircle,
   Calendar,
+  Camera,
   Check,
   CheckCircle2,
   Clock,
@@ -21,11 +24,13 @@ import {
   Download,
   ExternalLink,
   Gamepad2,
+  Heart,
   LayoutDashboard,
   Lock,
   LogOut,
   Mail,
   MapPin,
+  MonitorPlay,
   RefreshCw,
   Search,
   Sparkles,
@@ -106,6 +111,7 @@ export function ClientCelebrationPortalPage() {
    * A. MODO DEMOSTRACIÓN LOCAL AISLADA (EXCLUSIVO PARA `valeria-alejandro`)
    * ─────────────────────────────────────────────────────────────────────────── */
   const demoLocalEvent = useLocalEventBySlugOrId(isIsolatedDemoSlug ? cleanSlug : undefined);
+  const demoResponse = useDemoRsvp(demoLocalEvent ? `local:${demoLocalEvent.id}` : undefined);
   const demoTokenFromUrl = searchParams.get('k') ?? '';
   const [demoKeyInput, setDemoKeyInput] = useState('');
 
@@ -135,21 +141,24 @@ export function ClientCelebrationPortalPage() {
     enabled: canQueryRemotePortal,
     retry: false,
     staleTime: 15_000,
+    refetchInterval: canQueryRemotePortal ? 30_000 : false,
   });
+  const remoteConfig = portalQuery.data?.config;
+  const remoteVersion = portalQuery.data?.event.updated_at;
 
   useEffect(() => {
     if (isIsolatedDemoSlug) return;
-    if (!portalQuery.data) {
+    if (!remoteConfig || !remoteVersion) {
       setDraftConfig(null);
       setExpectedUpdatedAt(null);
       setIsDirty(false);
       return;
     }
-    setDraftConfig(portalQuery.data.config);
-    setExpectedUpdatedAt(portalQuery.data.event.updated_at);
+    setDraftConfig(remoteConfig);
+    setExpectedUpdatedAt(remoteVersion);
     setIsDirty(false);
     setConflictBanner(null);
-  }, [isIsolatedDemoSlug, portalQuery.data]);
+  }, [isIsolatedDemoSlug, remoteConfig, remoteVersion]);
 
   // Limpiar borrador local al cerrar o cambiar de usuario
   useEffect(() => {
@@ -221,20 +230,20 @@ export function ClientCelebrationPortalPage() {
 
     if (!demoAuthorized) {
       return (
-        <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3] px-6 py-12">
-          <div className="w-full max-w-md rounded-[32px] border border-[#B99A61]/40 bg-white p-8 text-center shadow-lg">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#193B32]/10 text-[#193B32]">
+        <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-6 py-12">
+          <div className="w-full max-w-md rounded-[32px] border border-[#E5D8C5] bg-[#FFFDFA] p-8 text-center shadow-luxury">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#B99A65]/50 bg-[#EDE2D2] text-[#876637]">
               <Lock className="h-5 w-5" />
             </div>
-            <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
+            <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#876637]">
               Demostración Local Aislada · Mi celebración
             </p>
-            <h1 className="mt-2 font-serif text-3xl font-semibold text-[#193B32]">
+            <h1 className="mt-2 font-serif text-3xl font-semibold text-[#342D27]">
               Valeria & Alejandro
             </h1>
-            <p className="mt-2 text-xs leading-relaxed text-[#202320]/75">
+            <p className="mt-2 text-xs leading-relaxed text-[#716457]">
               Entorno local de demostración. Ingresa la clave de demostración (
-              <code className="font-mono">cl_valeria_alejandro_2027</code>).
+              <code className="font-mono text-[#68574A]">cl_valeria_alejandro_2027</code>).
             </p>
             <div className="mt-6 space-y-3 text-left">
               <input
@@ -242,7 +251,7 @@ export function ClientCelebrationPortalPage() {
                 value={demoKeyInput}
                 onChange={(e) => setDemoKeyInput(e.target.value)}
                 placeholder="cl_valeria_alejandro_2027"
-                className="w-full rounded-2xl border border-[#B99A61]/45 bg-[#FAF8F3] px-4 py-3 text-sm outline-none focus:border-[#193B32]"
+                className="w-full rounded-2xl border border-[#E5D8C5] bg-[#FAF7F2] px-4 py-3 text-sm text-[#342D27] outline-none focus:border-[#B99A65]"
               />
               <Button
                 type="button"
@@ -261,58 +270,20 @@ export function ClientCelebrationPortalPage() {
     }
 
     const demoTheme = resolvePlayV2Theme(demoCfg, demoPlay);
-    const demoGuests: ClientPortalGuestRow[] = [
-      {
-        guest_id: 'dg-1',
-        full_name: 'Camila Mendoza',
-        group_name: 'Familia Mendoza',
-        group_quota: 2,
-        attendance_status: 'confirmed',
-        group_status: 'confirmed',
-        is_minor: false,
-        updated_at: new Date().toISOString(),
-      },
-      {
-        guest_id: 'dg-2',
-        full_name: 'Andrés Vallejo',
-        group_name: 'Familia Mendoza',
-        group_quota: 2,
-        attendance_status: 'confirmed',
-        group_status: 'confirmed',
-        is_minor: false,
-        updated_at: new Date().toISOString(),
-      },
-      {
-        guest_id: 'dg-3',
-        full_name: 'Mariana López',
-        group_name: 'Familia López',
-        group_quota: 2,
-        attendance_status: 'confirmed',
-        group_status: 'partial',
-        is_minor: false,
-        updated_at: new Date().toISOString(),
-      },
-      {
-        guest_id: 'dg-4',
-        full_name: 'Santiago López',
-        group_name: 'Familia López',
-        group_quota: 2,
-        attendance_status: 'declined',
-        group_status: 'partial',
-        is_minor: false,
-        updated_at: new Date().toISOString(),
-      },
-      {
-        guest_id: 'dg-5',
-        full_name: 'Sofía Pardo',
-        group_name: 'Invitación Sofía Pardo',
-        group_quota: 1,
-        attendance_status: 'pending',
-        group_status: 'pending',
-        is_minor: false,
-        updated_at: new Date().toISOString(),
-      },
-    ];
+    const demoGuests: ClientPortalGuestRow[] = demoResponse
+      ? [demoResponse.name, ...demoResponse.companions].map((fullName, index) => ({
+          guest_id: `local-rsvp-${index}`,
+          full_name: fullName,
+          group_name: demoResponse.name,
+          group_quota: 1 + demoResponse.companions.length,
+          role_in_group: index === 0 ? 'primary' : 'companion',
+          attendance_status: demoResponse.decision,
+          group_status: demoResponse.decision,
+          is_minor: false,
+          submitted_at: demoResponse.submitted_at,
+          updated_at: demoResponse.submitted_at,
+        }))
+      : [];
 
     return (
       <PortalContentShell
@@ -324,6 +295,8 @@ export function ClientCelebrationPortalPage() {
         venueName={demoCfg.location.venueName || 'Hacienda Santa Bárbara'}
         eventStatus="published"
         rsvpEnabled={true}
+        socialEnabled={Boolean(demoCfg.social?.enabled)}
+        bigScreenEnabled={Boolean(demoCfg.social?.liveProjectionEnabled)}
         playEnabled={Boolean(demoPlay.enabled)}
         playEditingLocked={demoPlay.accessControl?.clientEditingAllowed === false}
         lockReason={
@@ -348,13 +321,13 @@ export function ClientCelebrationPortalPage() {
         }}
         guests={demoGuests}
         stats={{
-          total_guests: 5,
-          confirmed_guests: 3,
-          pending_guests: 1,
-          declined_guests: 1,
-          partial_guests: 2,
-          total_groups: 3,
-          partial_groups: 1,
+          total_guests: demoGuests.length,
+          confirmed_guests: demoResponse?.decision === 'confirmed' ? demoGuests.length : 0,
+          pending_guests: 0,
+          declined_guests: demoResponse?.decision === 'declined' ? demoGuests.length : 0,
+          partial_guests: 0,
+          total_groups: demoResponse ? 1 : 0,
+          partial_groups: 0,
         }}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -378,9 +351,9 @@ export function ClientCelebrationPortalPage() {
    * ═══════════════════════════════════════════════════════════════════════════ */
   if (authLoading) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF8F3] px-6 text-center">
-        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#B99A61] border-t-[#193B32]" />
-        <p className="mt-4 text-xs font-semibold uppercase tracking-[0.24em] text-[#193B32]">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF7F2] px-6 text-center">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#EDE2D2] border-t-[#B99A65]" />
+        <p className="mt-4 text-xs font-semibold uppercase tracking-[0.24em] text-[#68574A]">
           Verificando acceso seguro…
         </p>
       </div>
@@ -390,24 +363,24 @@ export function ClientCelebrationPortalPage() {
   // 1. Sin sesión autenticada (o sesión anónima de invitado): pedir inicio de sesión o registro de cuenta de cliente
   if (!user || user.is_anonymous) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3] px-4 py-12">
-        <div className="w-full max-w-md rounded-[32px] border border-[#B99A61]/45 bg-white p-7 shadow-lg sm:p-9">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4 py-12">
+        <div className="w-full max-w-md rounded-[32px] border border-[#E5D8C5] bg-[#FFFDFA] p-7 shadow-luxury sm:p-9">
           <div className="text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[#193B32] text-[#B99A61]">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#B99A65]/50 bg-[#EDE2D2] text-[#876637]">
               <Sparkles className="h-5 w-5" />
             </div>
-            <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
+            <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#876637]">
               Mi celebración · Aurevia
             </p>
-            <h1 className="mt-1.5 font-serif text-3xl font-semibold text-[#193B32]">
+            <h1 className="mt-1.5 font-serif text-3xl font-semibold text-[#342D27]">
               Portal privado de anfitriones
             </h1>
-            <p className="mt-2 text-xs leading-relaxed text-[#202320]/75">
-              Ingresa con tu correo autorizado para consultar tus confirmaciones de asistencia y personalizar tus juegos.
+            <p className="mt-2 text-xs leading-relaxed text-[#716457]">
+              Ingresa con tu correo autorizado para consultar tus confirmaciones de asistencia y personalizar tu celebración.
             </p>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 rounded-2xl bg-[#FAF8F3] p-1 border border-[#EDE5D8]">
+          <div className="mt-6 grid grid-cols-2 rounded-2xl border border-[#E5D8C5] bg-[#FAF7F2] p-1">
             <button
               type="button"
               onClick={() => {
@@ -416,8 +389,8 @@ export function ClientCelebrationPortalPage() {
               }}
               className={`rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition ${
                 authMode === 'login'
-                  ? 'bg-[#193B32] text-[#FAF8F3] shadow-sm'
-                  : 'text-[#585E58] hover:text-[#193B32]'
+                  ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
+                  : 'text-[#716457] hover:text-[#342D27]'
               }`}
             >
               Iniciar sesión
@@ -430,8 +403,8 @@ export function ClientCelebrationPortalPage() {
               }}
               className={`rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition ${
                 authMode === 'signup'
-                  ? 'bg-[#193B32] text-[#FAF8F3] shadow-sm'
-                  : 'text-[#585E58] hover:text-[#193B32]'
+                  ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
+                  : 'text-[#716457] hover:text-[#342D27]'
               }`}
             >
               Activar mi correo
@@ -449,7 +422,7 @@ export function ClientCelebrationPortalPage() {
                   onChange={(e) => setAuthName(e.target.value)}
                   placeholder="Ej. Valeria Restrepo"
                 />
-                <UserIcon className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-graphite-light" />
+                <UserIcon className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#716457]" />
               </div>
             )}
 
@@ -463,7 +436,7 @@ export function ClientCelebrationPortalPage() {
                 onChange={(e) => setAuthEmail(e.target.value)}
                 placeholder="tu-correo@ejemplo.com"
               />
-              <Mail className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-graphite-light" />
+              <Mail className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#716457]" />
             </div>
 
             <div className="relative">
@@ -477,17 +450,17 @@ export function ClientCelebrationPortalPage() {
                 onChange={(e) => setAuthPassword(e.target.value)}
                 placeholder="••••••••"
               />
-              <Lock className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-graphite-light" />
+              <Lock className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#716457]" />
             </div>
 
             {authError && (
-              <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
                 {authError}
               </div>
             )}
 
             {authInfo && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-900">
+              <div className="rounded-xl border border-[#B99A65]/50 bg-[#EDE2D2]/70 px-3.5 py-2.5 text-xs font-medium text-[#342D27]">
                 {authInfo}
               </div>
             )}
@@ -510,13 +483,13 @@ export function ClientCelebrationPortalPage() {
   // 2. Cuenta creada pero correo aún sin confirmar
   if (!isAdminAuthorized && !isVerifiedClientUser) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3] px-6 py-12">
-        <div className="w-full max-w-md rounded-[32px] border border-[#B99A61]/45 bg-white p-8 text-center shadow-lg">
-          <Mail className="mx-auto h-8 w-8 text-[#B99A61]" />
-          <h1 className="mt-3 font-serif text-3xl font-semibold text-[#193B32]">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-6 py-12">
+        <div className="w-full max-w-md rounded-[32px] border border-[#E5D8C5] bg-[#FFFDFA] p-8 text-center shadow-luxury">
+          <Mail className="mx-auto h-8 w-8 text-[#B99A65]" />
+          <h1 className="mt-3 font-serif text-3xl font-semibold text-[#342D27]">
             Confirma tu correo electrónico
           </h1>
-          <p className="mt-2 text-xs leading-relaxed text-[#202320]/75">
+          <p className="mt-2 text-xs leading-relaxed text-[#716457]">
             La cuenta <strong>{user.email}</strong> aún tiene pendiente la verificación de correo.
             Abre el enlace enviado a tu bandeja de entrada y recarga esta página.
           </p>
@@ -544,9 +517,9 @@ export function ClientCelebrationPortalPage() {
   // 3. Verificando membresía en servidor
   if (portalQuery.isLoading || (!portalQuery.isError && portalQuery.data && !draftConfig)) {
     return (
-      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF8F3] px-6 text-center">
-        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#B99A61] border-t-[#193B32]" />
-        <p className="mt-4 text-xs font-semibold uppercase tracking-[0.24em] text-[#193B32]">
+      <div className="flex min-h-screen flex-col items-center justify-center bg-[#FAF7F2] px-6 text-center">
+        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#EDE2D2] border-t-[#B99A65]" />
+        <p className="mt-4 text-xs font-semibold uppercase tracking-[0.24em] text-[#68574A]">
           Abriendo tu celebración…
         </p>
       </div>
@@ -557,16 +530,16 @@ export function ClientCelebrationPortalPage() {
   if (portalQuery.isError || !portalQuery.data || !draftConfig) {
     const denied = (portalQuery.error as { code?: string } | null)?.code === '42501';
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3] px-6 py-12">
-        <div className="w-full max-w-md rounded-[32px] border border-[#B99A61]/45 bg-white p-8 text-center shadow-lg">
-          <Lock className="mx-auto h-8 w-8 text-[#193B32]" />
-          <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.26em] text-[#B99A61]">
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-6 py-12">
+        <div className="w-full max-w-md rounded-[32px] border border-[#E5D8C5] bg-[#FFFDFA] p-8 text-center shadow-luxury">
+          <Lock className="mx-auto h-8 w-8 text-[#876637]" />
+          <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.26em] text-[#876637]">
             {denied ? 'Acceso restringido' : 'No se pudo cargar el portal'}
           </p>
-          <h1 className="mt-1.5 font-serif text-3xl font-semibold text-[#193B32]">
+          <h1 className="mt-1.5 font-serif text-3xl font-semibold text-[#342D27]">
             {denied ? 'Celebración no autorizada para esta cuenta' : 'No fue posible abrir tu celebración'}
           </h1>
-          <p className="mt-2 text-xs leading-relaxed text-[#202320]/75">
+          <p className="mt-2 text-xs leading-relaxed text-[#716457]">
             {denied ? (<>Has iniciado sesión como <strong>{user.email}</strong>, pero esta cuenta aún no tiene acceso activo a este evento (o fue revocado). Solicita a tu asesor de Aurevia autorizar tu correo en Studio.</>) : (<>No pudimos cargar la configuración de tu celebración. Intenta verificar de nuevo. Si el problema continúa, contacta a tu asesor de Aurevia.</>)}
           </p>
           <div className="mt-6 flex flex-wrap justify-center gap-2">
@@ -576,7 +549,7 @@ export function ClientCelebrationPortalPage() {
               size="sm"
               onClick={() => void portalQuery.refetch()}
             >
-              <RefreshCw className="h-3.5 w-3.5" />
+              <RefreshCw className="h-3.5 w-3.5 text-[#876637]" />
               Verificar de nuevo
             </Button>
             <Button
@@ -585,7 +558,7 @@ export function ClientCelebrationPortalPage() {
               size="sm"
               onClick={() => void signOut()}
             >
-              <LogOut className="h-3.5 w-3.5" />
+              <LogOut className="h-3.5 w-3.5 text-[#876637]" />
               Cambiar de cuenta
             </Button>
           </div>
@@ -654,6 +627,8 @@ export function ClientCelebrationPortalPage() {
       venueName={portal.event.venue_name}
       eventStatus={portal.event.status}
       rsvpEnabled={portal.event.rsvp_enabled}
+      socialEnabled={Boolean(portal.event.enabled_modules.gallery)}
+      bigScreenEnabled={Boolean(portal.event.enabled_modules.big_screen)}
       playEnabled={portal.event.play_enabled}
       playEditingLocked={strictEditingLocked}
       lockReason={portal.event.lock_reason}
@@ -696,6 +671,8 @@ function PortalContentShell({
   venueName,
   eventStatus,
   rsvpEnabled,
+  socialEnabled = false,
+  bigScreenEnabled = false,
   playEnabled,
   playEditingLocked,
   config,
@@ -727,6 +704,8 @@ function PortalContentShell({
   venueName: string;
   eventStatus: 'draft' | 'published' | 'live' | 'archived';
   rsvpEnabled: boolean;
+  socialEnabled?: boolean;
+  bigScreenEnabled?: boolean;
   playEnabled: boolean;
   playEditingLocked: boolean;
   lockReason: string | null;
@@ -760,6 +739,7 @@ function PortalContentShell({
   onReloadRemote?: () => void;
 }) {
   const [individualEditing, setIndividualEditing] = useState(false);
+  const isSimpleRsvp = config.guestRsvp?.mode === 'simple';
   useEffect(() => {
     if (isDemoSandbox) return;
     let current = true;
@@ -800,6 +780,13 @@ function PortalContentShell({
       );
     });
   }, [guests, rsvpFilter, rsvpSearch]);
+  const visibleRsvpFilters: Array<{ id: RsvpFilter; label: string }> = [
+    { id: 'all', label: 'Todos' },
+    { id: 'confirmed', label: isSimpleRsvp ? 'Sí asistirán' : 'Confirmados' },
+    ...(stats?.pending_guests ? [{ id: 'pending' as const, label: 'Pendientes' }] : []),
+    ...(stats?.partial_groups ? [{ id: 'partial' as const, label: 'Parciales' }] : []),
+    { id: 'declined', label: 'No asistirán' },
+  ];
 
   const handleDownloadLimitedCsv = () => {
     const header = [
@@ -835,27 +822,39 @@ function PortalContentShell({
   };
 
   const publicInviteHref = isDemoSandbox ? `/local/invitacion/${slug}` : `/e/${slug}`;
+  const socialGalleryHref = isDemoSandbox ? `/social/boda-valeria-alejandro` : `/e/${slug}/galeria`;
+  const dedicationsHref = isDemoSandbox ? `/social/boda-valeria-alejandro` : `/e/${slug}/dedicatorias`;
+  const liveScreenHref = isDemoSandbox ? `/boda/pantalla` : `/live/${slug}`;
   const isPublished = eventStatus === 'published' || eventStatus === 'live';
 
+  const confirmedNames = useMemo(
+    () => guests.filter((g) => g.attendance_status === 'confirmed'),
+    [guests],
+  );
+  const declinedNames = useMemo(
+    () => guests.filter((g) => g.attendance_status === 'declined'),
+    [guests],
+  );
+
   return (
-    <div className="min-h-screen bg-[#FAF8F3] text-[#202320]">
-      {/* Cabecera editorial cálida */}
-      <header className="border-b border-[#B99A61]/30 bg-white/95 backdrop-blur-md">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-5 sm:px-8">
+    <div className="min-h-screen bg-[#FAF7F2] text-[#342D27]">
+      {/* Cabecera editorial Luxury Light */}
+      <header className="sticky top-0 z-40 border-b border-[#E5D8C5] bg-[#FFFDFA]/94 backdrop-blur-xl">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-5 py-4 sm:px-8">
           <div className="flex items-center gap-4">
             <SignatureMonogramCrest monogram={theme.monogram} theme={theme} size="sm" />
             <div>
               <div className="flex flex-wrap items-center gap-2">
-                <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#B99A61]">
+                <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#876637]">
                   Mi celebración · Aurevia
                 </p>
                 {isDemoSandbox && (
-                  <span className="rounded-full border border-[#B99A61]/50 bg-[#FAF8F3] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#826735]">
+                  <span className="rounded-full border border-[#B99A65]/50 bg-[#EDE2D2]/75 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#876637]">
                     Demostración local aislada
                   </span>
                 )}
               </div>
-              <h1 className="font-serif text-2xl font-semibold text-[#193B32] sm:text-3xl">
+              <h1 className="font-serif text-2xl font-semibold text-[#342D27] sm:text-3xl">
                 {title}
               </h1>
             </div>
@@ -863,7 +862,7 @@ function PortalContentShell({
 
           <div className="flex flex-wrap items-center gap-2.5 text-xs">
             {userEmail && (
-              <span className="rounded-full border border-[#EDE5D8] bg-[#FAF8F3] px-3 py-1.5 font-medium text-[#585E58]">
+              <span className="rounded-full border border-[#E5D8C5] bg-[#FAF7F2] px-3 py-1.5 font-medium text-[#716457]">
                 {userEmail}
               </span>
             )}
@@ -871,9 +870,9 @@ function PortalContentShell({
               <button
                 type="button"
                 onClick={onSignOut}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#193B32]/20 bg-white px-3.5 py-1.5 font-semibold text-[#193B32] transition hover:bg-[#FAF8F3]"
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#E5D8C5] bg-[#FFFDFA] px-3.5 py-1.5 font-semibold text-[#68574A] transition hover:border-[#B99A65] hover:bg-[#FAF7F2]"
               >
-                <LogOut className="h-3.5 w-3.5" />
+                <LogOut className="h-3.5 w-3.5 text-[#876637]" />
                 <span>Salir</span>
               </button>
             )}
@@ -893,13 +892,13 @@ function PortalContentShell({
                   key={id}
                   type="button"
                   onClick={() => setActiveTab(id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-5 py-2.5 text-xs font-semibold transition ${
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-full px-5 py-2 text-xs font-semibold transition ${
                     active
-                      ? 'bg-[#193B32] text-[#FAF8F3] shadow-sm'
-                      : 'border border-[#B99A61]/35 bg-[#FAF8F3] text-[#202320]/80 hover:border-[#193B32]'
+                      ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
+                      : 'border border-[#E5D8C5] bg-[#FFFDFA] text-[#68574A] hover:border-[#B99A65]'
                   }`}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4 text-[#876637]" />
                   <span>{label}</span>
                 </button>
               );
@@ -925,33 +924,32 @@ function PortalContentShell({
         )}
 
         {/* ═════════════════════════════════════════════════════════════════════
-         * 1. RESUMEN
+         * 1. RESUMEN PARA ANFITRIONES
          * ═════════════════════════════════════════════════════════════════════ */}
         {activeTab === 'resumen' && (
           <div className="space-y-6">
             <div className="grid gap-5 md:grid-cols-3">
-              <div className="rounded-[28px] border border-[#B99A61]/35 bg-white p-6 shadow-sm md:col-span-2">
-                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#826735]">
-                  {subtitle}
+              <div className="rounded-[28px] border border-[#E5D8C5] bg-[#FFFDFA] p-6 shadow-luxury md:col-span-2">
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#876637]">
+                  Bienvenidos · {subtitle}
                 </p>
-                <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+                <h2 className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
                   {title}
                 </h2>
+                <p className="mt-1.5 text-xs text-[#716457]">
+                  Consulta tus confirmaciones, recuerdos compartidos y accesos autorizados de forma clara y directa.
+                </p>
 
-                <div className="mt-4 flex flex-wrap gap-4 text-xs text-[#585E58]">
-                  {eventDate && (
+                <div className="mt-4 flex flex-wrap gap-4 text-xs text-[#716457]">
+                  {normalizeEventDate(eventDate) && (
                     <span className="inline-flex items-center gap-1.5">
-                      <Calendar className="h-4 w-4 text-[#B99A61]" />
-                      {new Date(eventDate).toLocaleDateString('es-CO', {
-                        day: 'numeric',
-                        month: 'long',
-                        year: 'numeric',
-                      })}
+                      <Calendar className="h-4 w-4 text-[#B99A65]" />
+                      {formatSafeEventDate(eventDate, { day: 'numeric', month: 'long', year: 'numeric' })}
                     </span>
                   )}
                   {venueName && (
                     <span className="inline-flex items-center gap-1.5">
-                      <MapPin className="h-4 w-4 text-[#B99A61]" />
+                      <MapPin className="h-4 w-4 text-[#B99A65]" />
                       {venueName}
                     </span>
                   )}
@@ -959,10 +957,10 @@ function PortalContentShell({
 
                 <div className="mt-6 flex flex-wrap items-center gap-2.5">
                   <span
-                    className={`rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider ${
+                    className={`rounded-full border px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider ${
                       isPublished
-                        ? 'bg-emerald-500/15 text-emerald-800'
-                        : 'bg-amber-500/15 text-amber-900'
+                        ? 'border-[#B99A65]/55 bg-[#EDE2D2]/80 text-[#342D27]'
+                        : 'border-amber-300 bg-amber-50 text-amber-900'
                     }`}
                   >
                     {isPublished ? 'Invitación publicada' : 'Invitación en preparación'}
@@ -974,10 +972,10 @@ function PortalContentShell({
                         href={publicInviteHref}
                         target="_blank"
                         rel="noreferrer"
-                        className="inline-flex items-center gap-1.5 rounded-full bg-[#193B32] px-4 py-2 text-xs font-semibold text-[#FAF8F3] transition hover:opacity-95"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#B99A65] bg-gradient-to-r from-[#EDE2D2] via-[#E5D3B8] to-[#EDE2D2] px-4 py-2 text-xs font-bold text-[#342D27] shadow-sm transition hover:brightness-[1.03]"
                       >
                         <span>Ver mi invitación</span>
-                        <ExternalLink className="h-3.5 w-3.5" />
+                        <ExternalLink className="h-3.5 w-3.5 text-[#876637]" />
                       </a>
                       <button
                         type="button"
@@ -987,12 +985,12 @@ function PortalContentShell({
                           setCopiedInvite(true);
                           window.setTimeout(() => setCopiedInvite(false), 2000);
                         }}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-[#193B32]/25 bg-white px-4 py-2 text-xs font-semibold text-[#193B32] transition hover:bg-[#FAF8F3]"
+                        className="inline-flex items-center gap-1.5 rounded-full border border-[#E5D8C5] bg-[#FAF7F2] px-4 py-2 text-xs font-semibold text-[#68574A] transition hover:border-[#B99A65]"
                       >
                         {copiedInvite ? (
-                          <Check className="h-3.5 w-3.5" />
+                          <Check className="h-3.5 w-3.5 text-[#876637]" />
                         ) : (
-                          <Copy className="h-3.5 w-3.5" />
+                          <Copy className="h-3.5 w-3.5 text-[#B99A65]" />
                         )}
                         <span>{copiedInvite ? 'Enlace copiado' : 'Copiar enlace'}</span>
                       </button>
@@ -1001,24 +999,36 @@ function PortalContentShell({
                 </div>
               </div>
 
-              <div className="flex flex-col justify-between rounded-[28px] border border-[#B99A61]/35 bg-white p-6 shadow-sm">
+              <div className="flex flex-col justify-between rounded-[28px] border border-[#E5D8C5] bg-[#FFFDFA] p-6 shadow-luxury">
                 <div>
-                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#826735]">
-                    Accesos contratados
+                  <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#876637]">
+                    Experiencias disponibles
                   </p>
-                  <ul className="mt-3 space-y-2 text-xs font-medium text-[#193B32]">
+                  <ul className="mt-3 space-y-2 text-xs font-medium text-[#342D27]">
                     <li className="flex items-center justify-between">
-                      <span>Confirmaciones RSVP</span>
+                      <span className="text-[#716457]">Confirmaciones RSVP</span>
                       <strong>{rsvpEnabled ? 'Activo' : 'No incluido'}</strong>
                     </li>
                     <li className="flex items-center justify-between">
-                      <span>Aurevia Play</span>
+                      <span className="text-[#716457]">Fotos y galería Social</span>
+                      <strong>{socialEnabled ? 'Activo' : 'No incluido'}</strong>
+                    </li>
+                    <li className="flex items-center justify-between">
+                      <span className="text-[#716457]">Pantalla gigante Live</span>
+                      <strong>{bigScreenEnabled ? 'Activo' : 'No incluido'}</strong>
+                    </li>
+                    <li className="flex items-center justify-between">
+                      <span className="text-[#716457]">Aurevia Play</span>
                       <strong>
-                        {isDemoSandbox ? (playEnabled
-                          ? playEditingLocked
-                            ? 'Bloqueado'
-                            : 'Disponible'
-                          : 'No incluido') : individualEditing ? 'Mis juegos disponibles' : 'Edición no habilitada'}
+                        {isDemoSandbox
+                          ? playEnabled
+                            ? playEditingLocked
+                              ? 'Bloqueado'
+                              : 'Disponible'
+                            : 'No incluido'
+                          : individualEditing
+                            ? 'Disponible'
+                            : 'No habilitado'}
                       </strong>
                     </li>
                   </ul>
@@ -1049,41 +1059,185 @@ function PortalContentShell({
               </div>
             </div>
 
-            {rsvpEnabled && stats && (
-              <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-                <div className="rounded-3xl border border-emerald-200 bg-white p-5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                    Confirmados
-                  </p>
-                  <p className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-                    {stats.confirmed_guests}
-                  </p>
-                </div>
-                <div className="rounded-3xl border border-amber-200 bg-white p-5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
-                    Pendientes
-                  </p>
-                  <p className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-                    {stats.pending_guests}
-                  </p>
-                </div>
-                <div className="rounded-3xl border border-[#B99A61]/45 bg-white p-5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-[#826735]">
-                    Grupos parciales
-                  </p>
-                  <p className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-                    {stats.partial_groups}
-                  </p>
-                </div>
-                <div className="rounded-3xl border border-rose-200 bg-white p-5">
-                  <p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
-                    No asistentes
-                  </p>
-                  <p className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
-                    {stats.declined_guests}
-                  </p>
-                </div>
+            {/* Accesos directos autorizados a recuerdos y pantalla en vivo */}
+            {(socialEnabled || bigScreenEnabled) && isPublished && (
+              <div className="grid gap-3 sm:grid-cols-3">
+                {socialEnabled && (
+                  <a
+                    href={socialGalleryHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between rounded-2xl border border-[#E5D8C5] bg-[#FFFDFA] p-4 transition hover:border-[#B99A65]"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EDE2D2] text-[#876637]">
+                        <Camera className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-[#342D27]">Fotografías y galería</p>
+                        <p className="text-[11px] text-[#716457]">Ver fotos y álbum compartido</p>
+                      </div>
+                    </div>
+                    <ExternalLink className="h-3.5 w-3.5 text-[#B99A65]" />
+                  </a>
+                )}
+
+                {socialEnabled && (
+                  <a
+                    href={dedicationsHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between rounded-2xl border border-[#E5D8C5] bg-[#FFFDFA] p-4 transition hover:border-[#B99A65]"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EDE2D2] text-[#876637]">
+                        <Heart className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-[#342D27]">Dedicatorias</p>
+                        <p className="text-[11px] text-[#716457]">Leer mensajes y firmas</p>
+                      </div>
+                    </div>
+                    <ExternalLink className="h-3.5 w-3.5 text-[#B99A65]" />
+                  </a>
+                )}
+
+                {bigScreenEnabled && (
+                  <a
+                    href={liveScreenHref}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="flex items-center justify-between rounded-2xl border border-[#E5D8C5] bg-[#FFFDFA] p-4 transition hover:border-[#B99A65]"
+                  >
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[#EDE2D2] text-[#876637]">
+                        <MonitorPlay className="h-4 w-4" />
+                      </span>
+                      <div>
+                        <p className="text-xs font-bold text-[#342D27]">Aurevia Live 16:9</p>
+                        <p className="text-[11px] text-[#716457]">Abrir pantalla de recuerdos</p>
+                      </div>
+                    </div>
+                    <ExternalLink className="h-3.5 w-3.5 text-[#B99A65]" />
+                  </a>
+                )}
               </div>
+            )}
+
+            {rsvpEnabled && stats && (
+              <>
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
+                  <div className="rounded-3xl border border-[#B99A65]/50 bg-[#FFFDFA] p-5 shadow-sm">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
+                      {isSimpleRsvp ? 'Personas que asistirán' : 'Confirmados'}
+                    </p>
+                    <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
+                      {stats.confirmed_guests}
+                    </p>
+                  </div>
+                  {stats.pending_guests > 0 && <div className="rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 shadow-sm">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#716457]">
+                      Pendientes
+                    </p>
+                    <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
+                      {stats.pending_guests}
+                    </p>
+                  </div>}
+                  {stats.partial_groups > 0 && <div className="rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 shadow-sm">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
+                      Grupos parciales
+                    </p>
+                    <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
+                      {stats.partial_groups}
+                    </p>
+                  </div>}
+                  {isSimpleRsvp && <div className="rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 shadow-sm">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">Respuestas recibidas</p>
+                    <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">{stats.total_groups}</p>
+                  </div>}
+                  <div className="rounded-3xl border border-rose-200 bg-[#FFFDFA] p-5 shadow-sm">
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                      {isSimpleRsvp ? 'Personas que no asistirán' : 'No asistirán'}
+                    </p>
+                    <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
+                      {stats.declined_guests}
+                    </p>
+                  </div>
+                </div>
+
+                {/* Vista directa: Quién viene / Quién no viene */}
+                <div className="grid gap-4 md:grid-cols-2">
+                  <div className="rounded-[26px] border border-[#E5D8C5] bg-[#FFFDFA] p-5 shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#876637]">
+                        Quienes asistirán ({confirmedNames.length})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRsvpFilter('confirmed');
+                          setActiveTab('mis_invitados');
+                        }}
+                        className="text-xs font-semibold text-[#876637] underline underline-offset-4"
+                      >
+                        Ver todos
+                      </button>
+                    </div>
+                    {confirmedNames.length === 0 ? (
+                      <p className="mt-3 text-xs text-[#716457]">
+                        Aún no hay confirmaciones registradas.
+                      </p>
+                    ) : (
+                      <ul className="mt-3 space-y-2 text-xs">
+                        {confirmedNames.slice(0, 5).map((g) => (
+                          <li
+                            key={g.guest_id}
+                            className="flex items-center justify-between rounded-xl bg-[#FAF7F2] px-3 py-2"
+                          >
+                            <span className="font-semibold text-[#342D27]">{g.full_name}</span>
+                            <span className="text-[11px] text-[#716457]">{g.group_name}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+
+                  <div className="rounded-[26px] border border-[#E5D8C5] bg-[#FFFDFA] p-5 shadow-sm">
+                    <div className="flex items-center justify-between">
+                      <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#716457]">
+                        Quienes no asistirán ({declinedNames.length})
+                      </p>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setRsvpFilter('declined');
+                          setActiveTab('mis_invitados');
+                        }}
+                        className="text-xs font-semibold text-[#68574A] underline underline-offset-4"
+                      >
+                        Ver todos
+                      </button>
+                    </div>
+                    {declinedNames.length === 0 ? (
+                      <p className="mt-3 text-xs text-[#716457]">
+                        Ningún invitado ha declinado hasta ahora.
+                      </p>
+                    ) : (
+                      <ul className="mt-3 space-y-2 text-xs">
+                        {declinedNames.slice(0, 5).map((g) => (
+                          <li
+                            key={g.guest_id}
+                            className="flex items-center justify-between rounded-xl bg-[#FAF7F2] px-3 py-2"
+                          >
+                            <span className="font-semibold text-[#342D27]">{g.full_name}</span>
+                            <span className="text-[11px] text-[#716457]">{g.group_name}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                  </div>
+                </div>
+              </>
             )}
           </div>
         )}
@@ -1092,13 +1246,13 @@ function PortalContentShell({
          * 2. MIS INVITADOS (RSVP REAL DE SUPABASE SIN TOKENS NI DATOS PRIVADOS)
          * ═════════════════════════════════════════════════════════════════════ */}
         {activeTab === 'mis_invitados' && rsvpEnabled && (
-          <div className="space-y-5 rounded-[30px] border border-[#B99A61]/35 bg-white p-6 shadow-sm sm:p-8">
+          <div className="space-y-5 rounded-[30px] border border-[#E5D8C5] bg-[#FFFDFA] p-6 shadow-luxury sm:p-8">
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
-                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#B99A61]">
+                <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#876637]">
                   Confirmaciones de Asistencia en Tiempo Real
                 </p>
-                <h2 className="mt-1 font-serif text-3xl font-semibold text-[#193B32]">
+                <h2 className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
                   Mis invitados ({stats?.total_guests ?? guests.length})
                 </h2>
               </div>
@@ -1110,45 +1264,49 @@ function PortalContentShell({
                 disabled={filteredGuests.length === 0}
                 onClick={handleDownloadLimitedCsv}
               >
-                <Download className="h-3.5 w-3.5" />
+                <Download className="h-3.5 w-3.5 text-[#876637]" />
                 Descargar lista CSV ({filteredGuests.length})
               </Button>
             </div>
 
             {stats && (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-2xl bg-[#FAF8F3] p-4">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">
-                    Confirmados
+                <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
+                    {isSimpleRsvp ? 'Personas que asistirán' : 'Confirmados'}
                   </span>
-                  <p className="mt-1 font-serif text-2xl font-semibold text-[#193B32]">
+                  <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
                     {stats.confirmed_guests}
                   </p>
                 </div>
-                <div className="rounded-2xl bg-[#FAF8F3] p-4">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-amber-700">
+                {stats.pending_guests > 0 && <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#716457]">
                     Pendientes
                   </span>
-                  <p className="mt-1 font-serif text-2xl font-semibold text-[#193B32]">
+                  <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
                     {stats.pending_guests}
                   </p>
-                </div>
-                <div className="rounded-2xl bg-[#FAF8F3] p-4">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#826735]">
+                </div>}
+                {stats.partial_groups > 0 && <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
                     Confirmaciones parciales
                   </span>
-                  <p className="mt-1 font-serif text-2xl font-semibold text-[#193B32]">
+                  <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
                     {stats.partial_groups}{' '}
-                    <span className="text-xs font-normal text-[#585E58]">
+                    <span className="text-xs font-normal text-[#716457]">
                       ({stats.partial_guests} inv.)
                     </span>
                   </p>
-                </div>
-                <div className="rounded-2xl bg-[#FAF8F3] p-4">
+                </div>}
+                {isSimpleRsvp && <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">Respuestas recibidas</span>
+                  <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">{stats.total_groups}</p>
+                </div>}
+                <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
-                    No asistentes
+                    {isSimpleRsvp ? 'Personas que no asistirán' : 'No asistirán'}
                   </span>
-                  <p className="mt-1 font-serif text-2xl font-semibold text-[#193B32]">
+                  <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
                     {stats.declined_guests}
                   </p>
                 </div>
@@ -1158,26 +1316,18 @@ function PortalContentShell({
             {/* Barra de búsqueda y filtros */}
             <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
               <div className="relative flex-1">
-                <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#585E58]" />
+                <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[#716457]" />
                 <input
                   type="search"
                   value={rsvpSearch}
                   onChange={(e) => setRsvpSearch(e.target.value)}
                   placeholder="Buscar por invitado o familia…"
-                  className="w-full rounded-full border border-[#EDE5D8] bg-[#FAF8F3] py-2.5 pl-10 pr-4 text-xs outline-none focus:border-[#193B32]"
+                  className="w-full rounded-full border border-[#E5D8C5] bg-[#FAF7F2] py-2.5 pl-10 pr-4 text-xs text-[#342D27] outline-none focus:border-[#B99A65]"
                 />
               </div>
 
               <div className="play-no-scrollbar flex items-center gap-1.5 overflow-x-auto">
-                {(
-                  [
-                    { id: 'all', label: 'Todos' },
-                    { id: 'confirmed', label: 'Confirmados' },
-                    { id: 'pending', label: 'Pendientes' },
-                    { id: 'partial', label: 'Parciales' },
-                    { id: 'declined', label: 'No asisten' },
-                  ] as const
-                ).map((f) => {
+                {visibleRsvpFilters.map((f) => {
                   const active = rsvpFilter === f.id;
                   return (
                     <button
@@ -1186,8 +1336,8 @@ function PortalContentShell({
                       onClick={() => setRsvpFilter(f.id)}
                       className={`shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                         active
-                          ? 'bg-[#193B32] text-[#FAF8F3]'
-                          : 'border border-[#EDE5D8] bg-white text-[#585E58] hover:border-[#B99A61]'
+                          ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27]'
+                          : 'border border-[#E5D8C5] bg-[#FFFDFA] text-[#716457] hover:border-[#B99A65]'
                       }`}
                     >
                       {f.label}
@@ -1198,45 +1348,50 @@ function PortalContentShell({
             </div>
 
             {filteredGuests.length === 0 ? (
-              <p className="rounded-2xl bg-[#FAF8F3] p-6 text-center text-xs text-[#585E58]">
+              <p className="rounded-2xl bg-[#FAF7F2] p-6 text-center text-xs text-[#716457]">
                 {guests.length === 0
                   ? 'Aún no hay invitados cargados en la lista de esta celebración.'
                   : 'Ningún invitado coincide con la búsqueda o filtro seleccionado.'}
               </p>
             ) : (
-              <div className="divide-y divide-[#EDE5D8] rounded-2xl border border-[#EDE5D8]">
+              <div className="divide-y divide-[#EDE2D2] rounded-2xl border border-[#E5D8C5]">
                 {filteredGuests.map((g) => (
                   <div
                     key={g.guest_id}
                     className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-xs"
                   >
                     <div>
-                      <p className="font-semibold text-[#193B32]">{g.full_name}</p>
-                      <p className="mt-0.5 text-[11px] text-[#585E58]">
-                        {g.group_name} · Cupo familiar: {g.group_quota}
+                      <p className="font-semibold text-[#342D27]">{g.full_name}{g.role_in_group === 'companion' && <span className="ml-2 font-normal text-[#716457]">Acompañante</span>}</p>
+                      <p className="mt-0.5 text-[11px] text-[#716457]">
+                        {g.group_name}{!isSimpleRsvp && ` · Cupo familiar: ${g.group_quota}`}
                         {g.group_status === 'partial' && (
                           <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
                             Confirmación parcial en el grupo
                           </span>
                         )}
                       </p>
+                      {g.group_status !== 'pending' && (g.submitted_at || g.updated_at) && (
+                        <time dateTime={g.submitted_at || g.updated_at} className="mt-0.5 block text-[11px] text-[#716457]">
+                          {new Date(g.submitted_at || g.updated_at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' })}
+                        </time>
+                      )}
                     </div>
 
                     <div>
                       {g.attendance_status === 'confirmed' && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/15 px-3 py-1 text-[11px] font-bold text-emerald-800">
-                          <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#B99A65]/55 bg-[#EDE2D2]/80 px-3 py-1 text-[11px] font-bold text-[#342D27]">
+                          <CheckCircle2 className="h-3.5 w-3.5 text-[#876637]" />
                           Confirmado
                         </span>
                       )}
                       {g.attendance_status === 'pending' && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-3 py-1 text-[11px] font-bold text-amber-800">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
                           <Clock className="h-3.5 w-3.5" />
                           Pendiente
                         </span>
                       )}
                       {g.attendance_status === 'declined' && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-500/15 px-3 py-1 text-[11px] font-bold text-rose-800">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-800">
                           <XCircle className="h-3.5 w-3.5" />
                           No asiste
                         </span>

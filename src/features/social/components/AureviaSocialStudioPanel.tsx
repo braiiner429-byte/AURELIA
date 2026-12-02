@@ -53,8 +53,9 @@ interface AureviaSocialStudioPanelProps {
   mode?: 'studio' | 'client';
   isLocalEvent?: boolean;
   enabledModules?: EnabledModules;
-  onSaveDraft?: (nextConfig?: InvitationConfig, summary?: string) => void;
+  onSaveDraft?: (nextConfig?: InvitationConfig, summary?: string) => void | Promise<unknown>;
   onSignedUrlAdded?: (path: string, url: string) => void;
+  signedUrls?: Record<string, string>;
 }
 
 export function AureviaSocialStudioPanel({
@@ -67,6 +68,7 @@ export function AureviaSocialStudioPanel({
   enabledModules,
   onSaveDraft,
   onSignedUrlAdded,
+  signedUrls,
 }: AureviaSocialStudioPanelProps) {
   const isClient = mode === 'client';
   const socialCfg: AureviaSocialConfig = useMemo(
@@ -79,6 +81,7 @@ export function AureviaSocialStudioPanel({
   const [qrDataUrl, setQrDataUrl] = useState('');
   const [copied, setCopied] = useState(false);
   const [feedback, setFeedback] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const [modPhotos, setModPhotos] = useState<SocialPhotoItem[]>([]);
   const [loadingMod, setLoadingMod] = useState(false);
 
@@ -176,21 +179,27 @@ export function AureviaSocialStudioPanel({
   }, [loadModerationItems, socialCfg.enabled, subView]);
 
   const handlePersistAll = async () => {
-    onSaveDraft?.(config, 'Configuración de Aurevia Social guardada');
-    if (!isLocalEvent && isSupabaseConfigured && eventId && !eventId.startsWith('local-')) {
-      await updateEventMediaSettings(eventId, {
-        gallery_enabled: socialCfg.enabled && socialCfg.galleryEnabled,
-        guestbook_enabled: socialCfg.enabled && socialCfg.dedicationsEnabled,
-        moderation_required: socialCfg.moderationRequired,
-        allow_guest_downloads: socialCfg.allowDownloads,
-        max_photos_per_participant: socialCfg.maxPhotosPerParticipant,
-        retention_days: socialCfg.retentionDays,
-        welcome_headline: socialCfg.welcomeHeadline,
-        welcome_subtext: socialCfg.welcomeSubtext,
-      }).catch(() => undefined);
+    setFeedback(null);
+    setSaveError(null);
+    try {
+      await onSaveDraft?.(config, 'Configuración de Aurevia Social guardada');
+      if (!isLocalEvent && isSupabaseConfigured && eventId && !eventId.startsWith('local-')) {
+        await updateEventMediaSettings(eventId, {
+          gallery_enabled: socialCfg.enabled && socialCfg.galleryEnabled,
+          guestbook_enabled: socialCfg.enabled && socialCfg.dedicationsEnabled,
+          moderation_required: socialCfg.moderationRequired,
+          allow_guest_downloads: socialCfg.allowDownloads,
+          max_photos_per_participant: socialCfg.maxPhotosPerParticipant,
+          retention_days: socialCfg.retentionDays,
+          welcome_headline: socialCfg.welcomeHeadline,
+          welcome_subtext: socialCfg.welcomeSubtext,
+        });
+      }
+      setFeedback('Configuración de Aurevia Social guardada correctamente.');
+      window.setTimeout(() => setFeedback(null), 3000);
+    } catch (error) {
+      setSaveError((error as { message?: string } | null)?.message ?? 'No se pudo completar el guardado.');
     }
-    setFeedback('Configuración de Aurevia Social guardada correctamente.');
-    window.setTimeout(() => setFeedback(null), 3000);
   };
 
   return (
@@ -259,6 +268,7 @@ export function AureviaSocialStudioPanel({
           <span>{feedback}</span>
         </div>
       )}
+      {saveError && <p role="alert" className="rounded-xl bg-rose-50 p-3 text-sm text-rose-800">{saveError}</p>}
 
       {/* Interruptor comercial exclusivo del administrador (Sección 2) */}
       {!isClient && (
@@ -428,7 +438,9 @@ export function AureviaSocialStudioPanel({
               <PhotoFrameEditor
                 eventId={eventId}
                 config={config}
+                signedUrls={signedUrls}
                 onChange={onChange}
+                onSaveDraft={onSaveDraft ? async (next) => { await onSaveDraft(next); } : undefined}
                 onSignedUrlAdded={onSignedUrlAdded ?? (() => undefined)}
               />
             </div>
@@ -471,7 +483,7 @@ export function AureviaSocialStudioPanel({
                       Mesas &amp; Recepción
                     </p>
                     <p className="mt-0.5 font-serif text-base font-bold text-emeraldDeep">
-                      Material Imprimible QR
+                      Estudio de material gráfico
                     </p>
                   </Link>
                 </div>

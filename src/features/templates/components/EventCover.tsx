@@ -1,5 +1,6 @@
 import type { InvitationConfig } from '@/types/template.types';
 import { TemplateOrnament } from './TemplateOrnament';
+import { formatSafeEventDate } from '@/lib/eventDate.mjs';
 
 interface EventCoverProps {
   config: InvitationConfig;
@@ -28,12 +29,13 @@ export function EventCover({
     : undefined;
   const logoUrl = config.logoPath ? signedUrls[config.logoPath] : undefined;
 
-  const formattedDate = config.eventDate
-    ? new Intl.DateTimeFormat('es-ES', {
-        dateStyle: 'full',
-        timeZone: config.timezone || 'America/Bogota',
-      }).format(new Date(config.eventDate))
-    : 'Fecha por confirmar';
+  const formattedDate = formatSafeEventDate(
+    config.eventDate,
+    { dateStyle: 'full' },
+    'es-CO',
+    config.timezone,
+    'Fecha por confirmar',
+  );
 
   return (
     <section

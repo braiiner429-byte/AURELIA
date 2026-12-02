@@ -280,6 +280,8 @@ export function NewCategoriesShowroomPage({
                   signedUrls={{}}
                   viewportMode={viewportMode}
                   isDraftPreview={!forceShowIntro}
+                  playVisibilitySource="demo"
+                  playEnabledOverride={Boolean(activeItem.config.playV2?.enabled && !activeItem.config.playV2.standaloneMode)}
                   forceShowIntro={forceShowIntro}
                   onIntroDismissed={() => setForceShowIntro(false)}
                 />

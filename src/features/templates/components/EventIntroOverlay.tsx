@@ -32,6 +32,8 @@ export const INTRO_CATALOG: Array<{
   { id: 'number_reveal', code: 'E', label: 'Revelación de número o edad', description: 'Ideal para XV años o aniversarios (resalta el número especial).' },
   { id: 'photo_fade', code: 'F', label: 'Aparición progresiva de foto', description: 'La fotografía protagonista aparece con nitidez sin alterar rasgos.' },
   { id: 'minimalist', code: 'G', label: 'Apertura minimalista', description: 'Líneas tipográficas limpias con transición discreta y veloz.' },
+  { id: 'floral_reveal', code: 'H', label: 'Composición floral progresiva', description: 'Trazos botánicos y pétalos suaves revelan la portada.' },
+  { id: 'particle_reveal', code: 'I', label: 'Apertura con partículas suaves', description: 'Destellos cálidos y luz ambiental descubren el nombre.' },
 ];
 
 export function EventIntroOverlay({
@@ -88,13 +90,16 @@ export function EventIntroOverlay({
       )}
       {motion?.lightingEffect === 'silk_motion' && <SilkMotion tone="ivory" />}
       {motion?.lightingEffect === 'crystal_light' && <CrystalLight />}
-      {motion?.particlesEnabled && motion.particlesType === 'golden_dust' && (
+      {(introType === 'particle_reveal' ||
+        (motion?.particlesEnabled && motion.particlesType === 'golden_dust')) && (
         <GoldenDust density={18} />
       )}
-      {motion?.particlesEnabled && motion.particlesType === 'petals' && (
+      {(introType === 'floral_reveal' ||
+        (motion?.particlesEnabled && motion.particlesType === 'petals')) && (
         <PetalFlow count={10} />
       )}
-      {motion?.particlesEnabled && motion.particlesType === 'bokeh' && (
+      {(introType === 'particle_reveal' ||
+        (motion?.particlesEnabled && motion.particlesType === 'bokeh')) && (
         <GoldenBokeh count={5} tone="champagne" />
       )}
 

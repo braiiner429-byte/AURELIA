@@ -22,7 +22,6 @@ interface EventRSVPProps {
   guestContext?: GuestInvitationContext | null;
   tokenError?: string | null;
   onRsvpUpdated?: (next: GuestInvitationContext) => void;
-  onOpenDemoRsvp?: () => void;
 }
 
 const RSVP_STATUS_TEXT: Record<RsvpOverallStatus, string> = {
@@ -39,7 +38,6 @@ export function EventRSVP({
   guestContext,
   tokenError,
   onRsvpUpdated,
-  onOpenDemoRsvp,
 }: EventRSVPProps) {
   const [decision, setDecision] = useState<'confirmed' | 'declined'>('confirmed');
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -147,19 +145,6 @@ export function EventRSVP({
         <p className="mt-2 text-xs leading-relaxed opacity-80">
           Para confirmar tus cupos o consultar tu mesa asignada, abre tu enlace personalizado enviado por los anfitriones.
         </p>
-        {onOpenDemoRsvp && (
-          <button
-            type="button"
-            onClick={onOpenDemoRsvp}
-            className="mt-4 inline-flex items-center gap-1.5 rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-wider transition hover:opacity-90"
-            style={{
-              backgroundColor: 'var(--ev-accent)',
-              color: '#14261F',
-            }}
-          >
-            Probar confirmación de asistencia →
-          </button>
-        )}
       </section>
     );
   }

@@ -31,6 +31,9 @@ import {
   uploadPrivateEventAsset,
 } from '@/features/events/api/eventsApi';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
+import { getPlaySettings } from '@/features/play-individual/PlayOperations';
+import { shouldShowPlay } from '@/features/play-individual/playVisibility.mjs';
+import { useQuery } from '@tanstack/react-query';
 import { slugify } from '@/lib/utils';
 import {
   SECTION_LABELS,
@@ -85,6 +88,11 @@ export function EventVisualEditor({
   onSignedUrlAdded,
   onSignedUrlRemoved,
 }: EventVisualEditorProps) {
+  const playSettingsQuery = useQuery({
+    queryKey: ['play-individual-settings', slug],
+    queryFn: () => getPlaySettings(slug),
+    enabled: Boolean(slug),
+  });
   const [subTab, setSubTab] = useState<EditorSubTab>('identity');
   const [viewportMode, setViewportMode] = useState<'mobile' | 'tablet' | 'desktop'>('mobile');
   const [forceShowIntro, setForceShowIntro] = useState(false);
@@ -222,8 +230,8 @@ export function EventVisualEditor({
             {(
               [
                 { id: 'identity', label: 'Identidad' },
-                { id: 'template', label: 'Estilo y colores' },
-                { id: 'motion', label: 'Apertura y música' },
+                { id: 'template', label: 'Colecciones y colores' },
+                { id: 'motion', label: 'Ambientación visual' },
                 { id: 'media', label: 'Fotografías' },
                 { id: 'location', label: 'Lugar y cronograma' },
                 { id: 'sections', label: 'Secciones y RSVP' },
@@ -235,8 +243,8 @@ export function EventVisualEditor({
                 onClick={() => setSubTab(t.id)}
                 className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
                   subTab === t.id
-                    ? 'bg-emeraldDeep text-ivory'
-                    : 'bg-ivory-soft text-graphite-muted hover:text-emeraldDeep'
+                    ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27]'
+                    : 'bg-[#FAF7F2] text-[#716457] hover:text-[#342D27]'
                 }`}
               >
                 {t.label}
@@ -1177,6 +1185,8 @@ export function EventVisualEditor({
               signedUrls={signedUrls}
               viewportMode={viewportMode === 'mobile' ? 'mobile' : 'desktop'}
               isDraftPreview
+              playVisibilitySource="draft"
+              playEnabledOverride={shouldShowPlay({ surface: 'draft', enabled: playSettingsQuery.data?.enabled })}
               forceShowIntro={forceShowIntro}
               onIntroDismissed={() => setForceShowIntro(false)}
             />

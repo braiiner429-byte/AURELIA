@@ -72,6 +72,29 @@ export async function readInvitationPlayStatus(eventId: string, supabase = getSu
   return data === null ? null : invitationStatus.parse(data);
 }
 
+export async function createPlayAccessHandoff(eventId: string, supabase = getSupabaseClient()) {
+  const { data, error } = await supabase.rpc('play_individual_create_access_handoff', { p_event_id: eventId });
+  if (error) throw error;
+  if (typeof data !== 'string' || data.length !== 64) throw new Error('No se pudo autorizar el acceso a Play.');
+  return data;
+}
+
+export async function consumePlayAccessHandoff(slug: string, token: string, supabase = getPlaySupabaseClient()) {
+  const { data, error } = await supabase.rpc('play_individual_consume_access_handoff', {
+    p_slug: slug, p_token: token,
+  });
+  if (error) throw error;
+  return data === true;
+}
+
+export async function validatePlayRehearsalPass(slug: string, token: string, supabase = getPlaySupabaseClient()) {
+  const { data, error } = await supabase.rpc('play_individual_validate_rehearsal_pass', {
+    p_slug: slug, p_token: token,
+  });
+  if (error) throw error;
+  return data === true;
+}
+
 export async function readPlaySummary(eventId: string, supabase = getPlaySupabaseClient()) {
   const { data, error } = await supabase.rpc('play_individual_public_summary', { p_event_id: eventId });
   if (error) throw error;

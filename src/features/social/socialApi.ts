@@ -169,9 +169,9 @@ const DEMO_SOCIAL_SEED_CONFIGS: Record<
     },
     comment: { author: 'Mariana L.', body: '¡Un recuerdo inolvidable para siempre!' },
     images: [
+      '/images/editorial/wedding-moment-1.jpg',
+      '/images/editorial/wedding-moment-2.jpg',
       '/images/editorial/demo-wedding-cover.jpg',
-      '/images/steps/step-4-disfruta.jpg',
-      '/images/editorial/hero-celebration.jpg',
     ],
   },
   'xv-isabella': {
@@ -223,9 +223,9 @@ const DEMO_SOCIAL_SEED_CONFIGS: Record<
     },
     comment: { author: 'Nicolás R.', body: '¡Qué gran noche armaste!' },
     images: [
+      '/images/editorial/birthday-moment-1.jpg',
+      '/images/editorial/birthday-moment-2.jpg',
       '/images/editorial/demo-birthday-cover.jpg',
-      '/images/editorial/hero-celebration.jpg',
-      '/images/steps/step-4-disfruta.jpg',
     ],
   },
   'baby-shower-emma': {
@@ -250,9 +250,9 @@ const DEMO_SOCIAL_SEED_CONFIGS: Record<
     },
     comment: { author: 'Laura V.', body: '¡Qué emoción tan grande compartir esta tarde!' },
     images: [
+      '/images/editorial/baby-shower-moment-1.jpg',
+      '/images/editorial/baby-shower-moment-2.jpg',
       '/images/editorial/baby-shower-cover.jpg',
-      '/images/steps/step-2-personalizamos.jpg',
-      '/images/steps/step-5-conserva.jpg',
     ],
   },
   'graduacion-valentina': {
@@ -304,9 +304,9 @@ const DEMO_SOCIAL_SEED_CONFIGS: Record<
     },
     comment: { author: 'Andrés P.', body: 'Impecable organización y puesta en escena.' },
     images: [
+      '/images/editorial/corporate-moment-1.jpg',
+      '/images/editorial/corporate-moment-2.jpg',
       '/images/editorial/corporate-cover.jpg',
-      '/images/steps/step-3-comparte.jpg',
-      '/images/editorial/hero-celebration.jpg',
     ],
   },
 };

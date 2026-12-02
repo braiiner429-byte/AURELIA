@@ -1,5 +1,7 @@
 # AUREVIA — Reporte de Demostraciones por Plan
 
+La matriz comercial vigente tiene 18 combinaciones de seis categorías y tres planes. Las rutas y su verificación están en [Estado de lanzamiento](RELEASE_REPORT.md). El resto de este reporte conserva la descripción de las demos y los alias de la etapa anterior.
+
 ## 1. Rutas y Eventos de Demostración
 
 | Plan | Ruta Principal | Evento de Demostración | Estilo Visual | Alias Compatibles |

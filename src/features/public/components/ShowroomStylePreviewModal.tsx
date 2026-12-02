@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react';
 import { createDefaultSocialConfig } from '@/features/social/types';
+import { DemoRsvpHost } from '@/features/demo/components/DemoRsvpHost';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { XvGlamInvitationView } from '@/features/templates/components/XvGlamInvitationView';
 import {
@@ -259,7 +260,11 @@ export function ShowroomStylePreviewModal({
 
   const config = useMemo(() => {
     if (!styleItem) return null;
-    const base = styleItem.buildPreviewConfig();
+    const source = styleItem.buildPreviewConfig();
+    const base = {
+      ...source,
+      sections: source.sections.map((section) => section.id === 'rsvp' ? { ...section, enabled: true } : section),
+    };
     const withSocial =
       styleItem.id === 'xv_glam'
         ? base
@@ -390,18 +395,24 @@ export function ShowroomStylePreviewModal({
 
       {/* Invitación real renderizada protagonista */}
       <div className="flex-1 overflow-y-auto bg-[#F4F1EA] p-3 sm:p-6">
+        <DemoRsvpHost scope={`showroom:${styleItem.id}`} />
         <div
           className={`mx-auto overflow-hidden rounded-[1.75rem] border border-black/10 bg-white shadow-xl transition-all ${
             viewportMode === 'mobile' ? 'max-w-[420px]' : 'max-w-5xl'
           }`}
         >
           {styleItem.id === 'xv_glam' ? (
-            <XvGlamInvitationView config={config} signedUrls={{}} />
+            <XvGlamInvitationView config={config} signedUrls={{}} isDemoMode demoRsvpScope={`showroom:${styleItem.id}`}
+              playEnabledOverride={Boolean(config.playV2?.enabled && !config.playV2.standaloneMode)}
+              playPreviewEnabled={Boolean(config.playV2?.enabled && !config.playV2.standaloneMode)} />
           ) : (
             <UniversalInvitationRenderer
               key={`${styleItem.id}-${forceShowIntro ? 'intro' : 'body'}`}
               config={config}
               signedUrls={{}}
+              playVisibilitySource="demo"
+              demoRsvpScope={`showroom:${styleItem.id}`}
+              playEnabledOverride={Boolean(config.playV2?.enabled && !config.playV2.standaloneMode)}
               slug={demoSlugForCategory}
               viewportMode={viewportMode}
               isDraftPreview={false}

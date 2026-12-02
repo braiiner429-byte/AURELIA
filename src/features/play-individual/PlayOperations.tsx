@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { Button } from '@/components/ui/Button';
 import { getSupabaseClient } from '@/lib/supabase';
 import { individualPlayPath } from './playIndividualApi';
+import { PLAY_TEST_DILEMMAS, PLAY_TEST_SECRET_PHRASE, PLAY_TEST_TRIVIA } from './playTestContent.mjs';
 
 const question = z.object({ prompt: z.string(), options: z.array(z.string()), correct: z.number() });
 const settingsSchema = z.object({
@@ -13,10 +14,32 @@ const settingsSchema = z.object({
   trivia: z.array(question).nullable(), dilemma: z.array(question).nullable(), phrase: z.string().nullable(),
   revision: z.number(),
 });
-const rehearsalSchema = z.object({ slug: z.string(), pin: z.string(), passes: z.array(z.string()) });
+const rehearsalSchema = z.object({ slug: z.string(), passes: z.array(z.string()) });
 type Settings = z.infer<typeof settingsSchema>;
 type Question = z.infer<typeof question>;
 const field = 'mt-1.5 block w-full rounded-xl border border-champagne/40 bg-white px-3.5 py-2.5 text-sm text-emeraldDeep transition focus:border-champagne focus:outline-none';
+
+function hasCustomPlayContent(settings: Settings) {
+  const customQuestions = (items: Question[] | null, prefix: string, options: string[]) =>
+    items?.some((item, index) => item.prompt !== `${prefix} ${index + 1}`
+      || item.correct !== 1
+      || item.options.some((option, optionIndex) => option !== options[optionIndex])) ?? false;
+  return settings.ready
+    || Boolean(settings.phrase?.trim())
+    || customQuestions(settings.trivia, 'Pregunta', ['A', 'B', 'C', 'D'])
+    || customQuestions(settings.dilemma, 'Dilema', ['A', 'B']);
+}
+
+function playErrorMessage(error: unknown, fallback: string) {
+  if (error instanceof Error) return error.message;
+  if (error && typeof error === 'object') {
+    const detail = error as { code?: unknown; message?: unknown };
+    if (typeof detail.message === 'string') {
+      return `${typeof detail.code === 'string' ? `[${detail.code}] ` : ''}${detail.message}`;
+    }
+  }
+  return fallback;
+}
 
 export async function getPlaySettings(slug: string) {
   const { data, error } = await getSupabaseClient().rpc('play_individual_settings', { p_slug: slug });
@@ -30,7 +53,7 @@ function localDate(value: string | null) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }
 
-export function PlayAdminSettings({ slug }: { slug: string }) {
+export function PlayAdminSettings({ slug, isTestEvent = false }: { slug: string; isTestEvent?: boolean }) {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
@@ -75,6 +98,39 @@ export function PlayAdminSettings({ slug }: { slug: string }) {
       }
     } catch { setNotice('No se pudo iniciar o cerrar el ensayo. Verifica que los juegos estén completos.'); }
     finally { setBusy(false); }
+  }
+
+  async function loadTestContent() {
+    if (!isTestEvent || busy) return;
+    setBusy(true);
+    setNotice('');
+    try {
+      const current = await getPlaySettings(slug);
+      if (!current || !current.startsAt) {
+        throw new Error('Guarda primero una fecha de inicio en la configuración de Aurevia Play.');
+      }
+      if (current.locked) {
+        throw new Error('La configuración ya está bloqueada porque la partida inició.');
+      }
+      if (hasCustomPlayContent(current) && !window.confirm(
+        'Este evento ya tiene preguntas o un mensaje personalizado. ¿Quieres reemplazarlos por el contenido de prueba?',
+      )) return;
+
+      const { error } = await getSupabaseClient().rpc('play_individual_save_settings', {
+        p_slug: slug,
+        p_trivia: PLAY_TEST_TRIVIA,
+        p_dilemma: PLAY_TEST_DILEMMAS,
+        p_phrase: PLAY_TEST_SECRET_PHRASE,
+        p_revision: current.revision,
+      });
+      if (error) throw error;
+      setSettings(await getPlaySettings(slug));
+      setNotice('Contenido de prueba cargado. Los cuatro desafíos fotográficos predeterminados ya están incluidos.');
+    } catch (error) {
+      setNotice(playErrorMessage(error, 'No se pudo cargar el contenido de prueba.'));
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (!settings) return <p role="status" className="text-sm text-graphite-muted">{notice || 'Cargando Aurevia Play…'}</p>;
@@ -122,6 +178,11 @@ export function PlayAdminSettings({ slug }: { slug: string }) {
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Button type="submit" disabled={busy}>Guardar configuración</Button>
+          {isTestEvent && (
+            <Button type="button" variant="outline" disabled={busy || settings.locked || !settings.startsAt} onClick={() => void loadTestContent()}>
+              Cargar contenido de prueba
+            </Button>
+          )}
           <Button type="button" variant="outline" disabled={busy || !settings.ready} onClick={() => void rehearsal(false)}>
             {trial ? 'Reiniciar ensayo' : 'Crear ensayo'}
           </Button>
@@ -145,7 +206,7 @@ export function PlayAdminSettings({ slug }: { slug: string }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="font-serif text-xl text-emeraldDeep">Entorno de ensayo activo</p>
             <span className="rounded-full bg-emeraldDeep px-3.5 py-1 text-xs font-semibold text-white">
-              PIN: {trial.pin}
+              Acceso temporal · 4 horas
             </span>
           </div>
           <div className="flex flex-wrap gap-2.5">
@@ -153,14 +214,14 @@ export function PlayAdminSettings({ slug }: { slug: string }) {
               <Link
                 key={pass}
                 className="rounded-full border border-champagne/50 bg-white px-4 py-2 text-xs font-semibold text-emeraldDeep transition hover:border-champagne"
-                to={`${individualPlayPath(trial.slug)}?t=${encodeURIComponent(pass)}`}
+                to={`${individualPlayPath(trial.slug)}?play_pass=${encodeURIComponent(pass)}`}
               >
                 Invitación de ensayo {index + 1}
               </Link>
             ))}
             <Link
               className="rounded-full border border-emeraldDeep/30 bg-emeraldDeep/5 px-4 py-2 text-xs font-semibold text-emeraldDeep transition hover:bg-emeraldDeep/10"
-              to={`${individualPlayPath(trial.slug)}/live`}
+              to={`${individualPlayPath(trial.slug)}/live?play_pass=${encodeURIComponent(trial.passes[0] ?? '')}`}
             >
               Pantalla de ensayo
             </Link>

@@ -514,7 +514,7 @@ export function EventDirectorPage() {
   const visibleModuleTabs: Array<{ id: EnabledModuleTabId; label: string }> = [
     {
       id: 'guest',
-      label: guestTablesEnabled ? 'Aurevia Guest (RSVP, Mesas & QR)' : 'Invitados & RSVP',
+      label: guestTablesEnabled ? 'Invitados · gestión avanzada' : 'Confirmaciones de asistencia',
     },
     ...(socialEnabled ? [{ id: 'social' as const, label: 'Aurevia Social' }] : []),
     { id: 'play' as const, label: 'Aurevia Play' },
@@ -550,7 +550,7 @@ export function EventDirectorPage() {
             className="inline-flex items-center gap-1.5 text-xs font-semibold text-emeraldDeep hover:text-champagne-dark"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
-            Todos los Eventos
+            Mis celebraciones
           </Link>
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <h1 className="font-serif text-3xl font-bold text-emeraldDeep">
@@ -637,8 +637,8 @@ export function EventDirectorPage() {
         <div
           className={`mb-5 rounded-xl border px-4 py-2.5 text-xs font-semibold ${
             banner.tone === 'ok'
-              ? 'border-emerald-300 bg-emerald-50 text-emerald-900'
-              : 'border-red-300 bg-red-50 text-red-800'
+              ? 'border-[#B99A65]/55 bg-[#EDE2D2]/70 text-[#342D27]'
+              : 'border-rose-300 bg-rose-50 text-rose-800'
           }`}
         >
           {banner.text}
@@ -650,13 +650,13 @@ export function EventDirectorPage() {
         <div className="flex flex-wrap items-center gap-1.5">
           {(
             [
-              { id: 'design', label: '1. Diseño y contenido', Icon: Palette },
+              { id: 'design', label: '1. Personalizar celebración', Icon: Palette },
               {
                 id: 'modules',
-                label: `2. Módulos habilitados (${visibleModuleTabs.length})`,
+                label: `2. Experiencias (${visibleModuleTabs.length})`,
                 Icon: Layers,
               },
-              { id: 'delivery', label: '3. Entrega del evento', Icon: QrCode },
+              { id: 'delivery', label: '3. Compartir y entregar', Icon: QrCode },
             ] as const
           ).map(({ id, label, Icon }) => {
             const active = mainGroup === id;
@@ -667,8 +667,8 @@ export function EventDirectorPage() {
                 onClick={() => setMainGroup(id)}
                 className={`inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold uppercase tracking-wider transition ${
                   active
-                    ? 'bg-emeraldDeep text-ivory shadow-sm'
-                    : 'text-graphite-muted hover:bg-ivory-soft hover:text-emeraldDeep'
+                    ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
+                    : 'text-[#716457] hover:bg-[#FAF7F2] hover:text-[#342D27]'
                 }`}
               >
                 <Icon className="h-4 w-4" />
@@ -880,7 +880,8 @@ export function EventDirectorPage() {
                 onChange={handleConfigChange}
                 mode="studio"
                 enabledModules={buildSynchronizedModules(draftConfig)}
-                onSaveDraft={(cfg) => saveDraftMutation.mutate(cfg)}
+                signedUrls={signedUrls}
+                onSaveDraft={(cfg) => saveDraftMutation.mutateAsync(cfg)}
                 onSignedUrlAdded={(path, url) =>
                   setSignedUrls((prev) => ({ ...prev, [path]: url }))
                 }
@@ -891,7 +892,7 @@ export function EventDirectorPage() {
           {/* MÓDULO: AUREVIA PLAY */}
           {moduleTab === 'play' && (
             <Card className="space-y-5 p-5 sm:p-7">
-              <PlayAdminSettings key={ev.id} slug={ev.slug} />
+              <PlayAdminSettings key={ev.id} slug={ev.slug} isTestEvent={ev.is_test_data} />
               <Button variant="outline" onClick={() => { setMainGroup('delivery'); setDeliverySubView('links'); }}>Autorizar cliente</Button>
             </Card>
           )}
@@ -920,7 +921,7 @@ export function EventDirectorPage() {
                     </Button>
                   </Link>
 
-                  <Link to={`/screen/${draftSlug || ev.slug}`} target="_blank">
+                  <Link to={`/live/${encodeURIComponent(draftSlug || ev.slug)}`} target="_blank">
                     <Button variant="outline" size="sm">
                       <span>Abrir Pantalla 16:9</span>
                       <ExternalLink className="h-3.5 w-3.5" />
@@ -966,7 +967,7 @@ export function EventDirectorPage() {
             <div className="flex items-center gap-2">
               <Button variant="outline" size="sm" onClick={() => void copyPublicUrl()}>
                 {copiedLink ? (
-                  <Check className="h-3.5 w-3.5 text-emerald-700" />
+                  <Check className="h-3.5 w-3.5 text-[#876637]" />
                 ) : (
                   <Copy className="h-3.5 w-3.5" />
                 )}
@@ -1080,8 +1081,8 @@ export function EventDirectorPage() {
                   <div
                     className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
                       clientAccessMsg.tone === 'ok'
-                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                        : 'border-red-200 bg-red-50 text-red-700'
+                        ? 'border-[#B99A65]/55 bg-[#EDE2D2]/70 text-[#342D27]'
+                        : 'border-rose-200 bg-rose-50 text-rose-700'
                     }`}
                   >
                     {clientAccessMsg.text}

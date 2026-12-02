@@ -98,7 +98,7 @@ export function FrameSelector({
   selectedId,
   onSelect,
   signedFrameUrls = {},
-  theme = { primaryColor: '#193B32', accentColor: '#B99A61' },
+  theme = { primaryColor: '#68574A', accentColor: '#B99A61' },
   dark = false,
 }: {
   frames: PhotoFrameDefinition[];
@@ -124,7 +124,7 @@ export function FrameSelector({
               active
                 ? dark
                   ? 'border-[#D4AF37] bg-white/15 text-white shadow-md'
-                  : 'border-[#B99A61] bg-[#193B32] text-[#FAF8F3] shadow-sm'
+                  : 'border-[#B99A61] bg-[#68574A] text-[#FAF8F3] shadow-sm'
                 : dark
                   ? 'border-white/15 bg-white/5 text-white/80 hover:border-white/40'
                   : 'border-[#EDE5D8] bg-white text-[#202320] hover:border-[#B99A61]'

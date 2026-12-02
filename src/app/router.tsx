@@ -1,5 +1,5 @@
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter, Navigate, useParams } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router-dom';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { HomePage } from '@/features/public/HomePage';
 
@@ -53,14 +53,24 @@ const PlayV2GuestPortal = lazy(() =>
     default: m.PlayV2GuestPortal,
   })),
 );
+function LegacyPlayV2Entry() {
+  const { eventSlug } = useParams<{ eventSlug: string }>();
+  if (eventSlug === 'valeria-alejandro') return <PlayV2GuestPortal />;
+  return <Navigate to={`/play/${encodeURIComponent(eventSlug ?? '')}/individual`} replace />;
+}
 const PlayIndividualPage = lazy(() =>
   import('@/features/play-individual/PlayIndividualPage').then((m) => ({
     default: m.PlayIndividualPage,
   })),
 );
-const PlayAutomaticLive = lazy(() =>
-  import('@/features/play-individual/PlayAutomaticLive').then((m) => ({ default: m.PlayAutomaticLive })),
+const AureviaLivePage = lazy(() =>
+  import('@/features/live/pages/AureviaLivePage').then((m) => ({ default: m.AureviaLivePage })),
 );
+function LegacyAutomaticLiveRedirect() {
+  const { eventSlug = '' } = useParams<{ eventSlug: string }>();
+  const { search, hash } = useLocation();
+  return <Navigate to={`/live/${encodeURIComponent(eventSlug)}${search}${hash}`} replace />;
+}
 const PlayV2ControlPage = lazy(() =>
   import('@/features/play-v2/pages/PlayV2ControlPage').then((m) => ({
     default: m.PlayV2ControlPage,
@@ -133,6 +143,11 @@ const BigScreenPage = lazy(() =>
 const AdminLiveControlCenterPage = lazy(() =>
   import('@/features/live/pages/AdminLiveControlCenterPage').then((m) => ({
     default: m.AdminLiveControlCenterPage,
+  })),
+);
+const AdminDemoExperiencePage = lazy(() =>
+  import('@/features/demo/AdminDemoExperiencePage').then((m) => ({
+    default: m.AdminDemoExperiencePage,
   })),
 );
 const DjAuxiliaryPanelPage = lazy(() =>
@@ -403,7 +418,7 @@ export const router = createBrowserRouter([
     path: '/play/:eventSlug',
     element: (
       <RouteLoader>
-        <PlayV2GuestPortal />
+        <LegacyPlayV2Entry />
       </RouteLoader>
     ),
   },
@@ -413,7 +428,11 @@ export const router = createBrowserRouter([
   },
   {
     path: '/play/:eventSlug/individual/live',
-    element: <RouteLoader><PlayAutomaticLive /></RouteLoader>,
+    element: <RouteLoader><LegacyAutomaticLiveRedirect /></RouteLoader>,
+  },
+  {
+    path: '/live/:eventSlug',
+    element: <RouteLoader><AureviaLivePage /></RouteLoader>,
   },
   {
     path: '/play/:eventSlug/control',
@@ -519,6 +538,14 @@ export const router = createBrowserRouter([
         element: (
           <RouteLoader>
             <DashboardPage />
+          </RouteLoader>
+        ),
+      },
+      {
+        path: '/admin/demo-experience',
+        element: (
+          <RouteLoader>
+            <AdminDemoExperiencePage />
           </RouteLoader>
         ),
       },

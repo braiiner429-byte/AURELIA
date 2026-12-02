@@ -107,12 +107,14 @@ export type GalleryMediaItem = {
   caption: string;
   is_featured: boolean;
   is_minor_protected: boolean;
+  consent_accepted?: boolean;
+  allow_big_screen?: boolean;
+  moderation_status?: ModerationStatus;
   original_path: string;
   thumb_path: string;
   unframed_path?: string | null;
   frame_id?: string | null;
   frame_version?: number | null;
-  allow_big_screen?: boolean;
   width: number;
   height: number;
   table_id: string | null;
@@ -195,6 +197,6 @@ export const guestMessageSchema = z.object({
   author_name: z.string().trim().min(2, 'Ingresa tu nombre o alias').max(80),
   message_text: z.string().trim().min(2, 'Escribe una dedicatoria').max(600, 'Máximo 600 caracteres'),
   consent_accepted: z.literal(true, {
-    errorMap: () => ({ message: 'Debes aceptar el aviso de privacidad.' }),
+    error: 'Debes aceptar el aviso de privacidad.',
   }),
 });

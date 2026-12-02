@@ -8,13 +8,8 @@ import { resolvePlayV2Theme } from '@/features/play-v2/themeAdapter';
 import { getPlaySupabaseClient } from '@/lib/supabase';
 import type { InvitationConfig } from '@/types/template.types';
 import { savePlayMoment, solvePlayPhrase, type ActivePlayProgress, type PlayProgress } from './playIndividualApi';
+import { PLAY_PHOTO_CHALLENGES } from './playTestContent.mjs';
 
-const moments = [
-  'Una sonrisa que quieras recordar',
-  'Un detalle especial de la celebración',
-  'Un momento compartido',
-  'Tu recuerdo favorito de esta noche',
-];
 
 interface GameProps {
   eventId: string;
@@ -31,7 +26,7 @@ export function PlayMoments({ eventId, slug, state, config, onProgress }: GamePr
   const [notice, setNotice] = useState('');
   const [collage, setCollage] = useState('');
   const [pending, setPending] = useState<{ slot: number; id: string } | null>(null);
-  const slot = moments.findIndex((_, index) => !state.photos.some((photo) => photo.slot === index + 1)) + 1;
+  const slot = PLAY_PHOTO_CHALLENGES.findIndex((_, index) => !state.photos.some((photo) => photo.slot === index + 1)) + 1;
   const open = state.game === 3 && state.status === 'open' && slot > 0;
   const hasCollage = state.photos.filter((photo) => photo.path).length === 4;
 
@@ -46,7 +41,7 @@ export function PlayMoments({ eventId, slug, state, config, onProgress }: GamePr
         try {
           const media = await uploadProcessedMemoryPhoto({
             slug, processed, participantName: state.name, consentAccepted: true,
-            caption: moments[slot - 1], client: getPlaySupabaseClient(),
+            caption: PLAY_PHOTO_CHALLENGES[slot - 1], client: getPlaySupabaseClient(),
           });
           saved = { slot, id: media.media_id };
           setPending(saved);
@@ -69,7 +64,7 @@ export function PlayMoments({ eventId, slug, state, config, onProgress }: GamePr
       setCollage(await generateFourMomentsCollage({
         format: 'story_1080_1920', theme: resolvePlayV2Theme(config),
         eventDateLabel: config?.title ?? 'Aurevia Play', participantLabel: state.name,
-        photos: paths.map((path, index) => ({ title: moments[index], dataUrl: urls.get(path)! })),
+        photos: paths.map((path, index) => ({ title: PLAY_PHOTO_CHALLENGES[index], dataUrl: urls.get(path)! })),
       }));
     } catch { setNotice('El collage aún no está disponible. Inténtalo de nuevo.'); }
     finally { setBusy(false); }
@@ -79,7 +74,7 @@ export function PlayMoments({ eventId, slug, state, config, onProgress }: GamePr
     <section className="play-surface space-y-4 p-5">
       <h2 className="play-heading text-2xl">Cuatro momentos</h2>
       <ol className="space-y-2 text-sm">
-        {moments.map((moment, index) => (
+        {PLAY_PHOTO_CHALLENGES.map((moment, index) => (
           <li key={moment} className="flex items-center gap-2">
             {state.photos.some((photo) => photo.slot === index + 1) ? <Check size={17} /> : <Camera size={17} />}
             {moment}

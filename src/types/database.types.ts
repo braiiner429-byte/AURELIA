@@ -366,6 +366,9 @@ export type Database = {
       play_individual_claim_prize: { Args: { p_event_id: string; p_token: string }; Returns: undefined };
       play_individual_public_summary: { Args: { p_event_id: string }; Returns: unknown };
       play_individual_rehearsal: { Args: { p_slug: string }; Returns: unknown };
+      play_individual_create_access_handoff: { Args: { p_event_id: string }; Returns: string };
+      play_individual_consume_access_handoff: { Args: { p_slug: string; p_token: string }; Returns: boolean };
+      play_individual_validate_rehearsal_pass: { Args: { p_slug: string; p_token: string }; Returns: boolean };
       play_individual_simulate: { Args: { p_slug: string }; Returns: undefined };
       play_individual_join: { Args: { p_event_id: string; p_name: string }; Returns: undefined };
       play_individual_save_moment: {
@@ -512,6 +515,44 @@ export type Database = {
           p_data_consent?: boolean;
         };
         Returns: GuestInvitationContext;
+      };
+      get_simple_guest_rsvp: {
+        Args: { p_slug: string };
+        Returns: {
+          deadline: string | null;
+          deadline_passed: boolean;
+          thank_you_message: string;
+          response: {
+            decision: 'confirmed' | 'declined';
+            name: string;
+            companions: string[];
+            submitted_at: string;
+          } | null;
+        };
+      };
+      submit_simple_guest_rsvp: {
+        Args: {
+          p_slug: string;
+          p_name: string;
+          p_decision: string;
+          p_companions?: string[];
+          p_data_consent?: boolean;
+        };
+        Returns: {
+          deadline: string | null;
+          deadline_passed: boolean;
+          thank_you_message: string;
+          response: {
+            decision: 'confirmed' | 'declined';
+            name: string;
+            companions: string[];
+            submitted_at: string;
+          } | null;
+        };
+      };
+      admin_correct_simple_guest_rsvp: {
+        Args: { p_event_id: string; p_group_id: string; p_decision: string };
+        Returns: undefined;
       };
       assign_guest_to_table: {
         Args: {

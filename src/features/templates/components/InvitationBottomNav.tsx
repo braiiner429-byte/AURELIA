@@ -24,6 +24,7 @@ interface InvitationBottomNavProps {
   navigation?: NavigationConfig;
   playEnabled?: boolean;
   socialEnabled?: boolean;
+  rsvpEnabled?: boolean;
 }
 
 export function InvitationBottomNav({
@@ -32,6 +33,7 @@ export function InvitationBottomNav({
   navigation,
   playEnabled = false,
   socialEnabled = false,
+  rsvpEnabled = false,
 }: InvitationBottomNavProps) {
   if (navigation?.enabled === false) return null;
   if (!socialEnabled && !playEnabled) return null;
@@ -58,7 +60,7 @@ export function InvitationBottomNav({
       { id: 'home' as const, label: 'Invitación', icon: Home, enabled: true },
       { id: 'photos' as const, label: 'Social', icon: Sparkles, enabled: Boolean(socialEnabled) },
       { id: 'games' as const, label: 'Play', icon: Gamepad2, enabled: Boolean(playEnabled) },
-      { id: 'rsvp' as const, label: 'Confirmar', icon: CalendarCheck, enabled: stage === 'before' },
+      { id: 'rsvp' as const, label: 'Confirmar', icon: CalendarCheck, enabled: rsvpEnabled && stage === 'before' },
       { id: 'table' as const, label: 'Mesa', icon: Armchair, enabled: mods.table && stage !== 'before' },
     ]
   ).filter((item) => item.enabled);
@@ -66,7 +68,7 @@ export function InvitationBottomNav({
   return (
     <nav
       aria-label="Navegación integrada del evento"
-      className="fixed bottom-3 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-full border border-[#C5A059]/45 bg-[#14261F]/95 px-2 py-1.5 text-[#FAF7F2] shadow-2xl backdrop-blur-md"
+      className="aurevia-bottom-nav"
     >
       <div className="flex items-center justify-around gap-1">
         {items.map((item) => {
@@ -77,11 +79,18 @@ export function InvitationBottomNav({
               key={item.id}
               type="button"
               onClick={() => onSelectSection(item.id)}
-              className={`flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold transition ${
-                active
-                  ? 'bg-[#C5A059] text-[#14261F]'
-                  : 'text-[#FAF7F2]/85 hover:bg-white/10'
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold transition ${
+                active ? 'shadow-sm' : 'text-[#68574A] hover:bg-[#FAF7F2]'
               }`}
+              style={
+                active
+                  ? {
+                      backgroundColor: '#EDE2D2',
+                      color: '#342D27',
+                    }
+                  : undefined
+              }
             >
               <Icon className="h-4 w-4" />
               <span>{item.label}</span>

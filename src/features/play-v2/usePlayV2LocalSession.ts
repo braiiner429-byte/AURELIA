@@ -976,7 +976,7 @@ export function usePlayV2LocalSession(params: {
             id,
             deviceNumber: num,
             deviceCode: formatDeviceCode(num),
-            displayName: `${names[i % names.length]} [SIM]`,
+            displayName: names[i % names.length],
             tableName: tables[i % tables.length],
             joinedAtMs: Date.now() - (opts.count - i) * 1000,
             triviaAnswers,

@@ -6,14 +6,14 @@ import { AdminLayout } from '@/components/layout/AdminLayout';
 import { Card } from '@/components/ui/Card';
 import { useAuth } from '@/features/auth/AuthContext';
 import { formatCop } from '@/features/commercial/api/commercialApi';
-import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
+import { PUBLIC_PLAN_CODES, RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
 import { createEvent } from '@/features/events/api/eventsApi';
 import { EventForm } from '@/features/events/components/EventForm';
 import {
-  getPresetsByCategory,
-  STYLE_CATEGORY_LABELS,
+  COLLECTION_CATEGORY_LABELS,
+  getCollectionsByCategory,
   UNIVERSAL_STYLE_PRESETS,
-  type StyleCategoryGroup,
+  type CollectionCategory,
   type StylePresetId,
 } from '@/lib/stylePresets';
 import type { EnabledModules, EventFormValues, ThemeConfig } from '@/types/event.types';
@@ -44,7 +44,7 @@ export function EventCreatePage() {
   );
 
   // Paso 2: Categoría y plantilla inicial
-  const [categoryGroup, setCategoryGroup] = useState<StyleCategoryGroup>('wedding_xv');
+  const [category, setCategory] = useState<CollectionCategory>('wedding');
   const [selectedPresetId, setSelectedPresetId] = useState<StylePresetId>('romantic_ivory');
   const selectedPreset = UNIVERSAL_STYLE_PRESETS[selectedPresetId];
   const selectedTemplate: TemplateId = selectedPreset.baseTemplateId;
@@ -57,6 +57,7 @@ export function EventCreatePage() {
   const toggleOfficialModule = (moduleId: 'guest' | 'social' | 'play' | 'live', checked: boolean) => {
     setSelectedModules((prev) => {
       if (moduleId === 'guest') {
+        // El RSVP sencillo es base de todos los planes; el control Guest solo activa gestión avanzada.
         return { ...prev, rsvp: true, tables: checked };
       }
       if (moduleId === 'social') {
@@ -93,7 +94,7 @@ export function EventCreatePage() {
     },
   });
 
-  const presets = getPresetsByCategory(categoryGroup);
+  const presets = getCollectionsByCategory(category);
 
   return (
     <AdminLayout>
@@ -127,8 +128,8 @@ export function EventCreatePage() {
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          {(['essential', 'memories', 'experience', 'signature'] as PlanCode[]).map((code) => {
+        <div className="grid gap-3 sm:grid-cols-3">
+          {PUBLIC_PLAN_CODES.map((code) => {
             const plan = RESTRUCTURED_PLANS[code];
             const active = selectedPlan === code;
             return (
@@ -138,29 +139,21 @@ export function EventCreatePage() {
                 onClick={() => handleSelectPlan(code)}
                 className={`flex flex-col justify-between rounded-2xl border p-4 text-left transition ${
                   active
-                    ? 'border-emeraldDeep bg-emeraldDeep text-ivory shadow-md'
-                    : 'border-champagne/35 bg-ivory-soft text-graphite hover:border-champagne'
+                    ? 'border-[#B99A65] bg-[#EDE2D2]/85 text-[#342D27] shadow-sm ring-1 ring-[#B99A65]/45'
+                    : 'border-[#E5D8C5] bg-[#FAF7F2] text-[#68574A] hover:border-[#B99A65]'
                 }`}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <span
-                      className={`text-[11px] font-bold uppercase tracking-wider ${
-                        active ? 'text-champagne' : 'text-champagne-dark'
-                      }`}
-                    >
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-[#876637]">
                       Plan {plan.displayName}
                     </span>
-                    {active && <Check className="h-4 w-4 text-champagne" />}
+                    {active && <Check className="h-4 w-4 text-[#876637]" />}
                   </div>
-                  <p className="mt-2 font-serif text-2xl font-bold">
+                  <p className="mt-2 font-serif text-2xl font-bold text-[#342D27]">
                     {formatCop(plan.priceCop)}
                   </p>
-                  <p
-                    className={`mt-1 text-[11px] leading-snug ${
-                      active ? 'text-ivory/80' : 'text-graphite-muted'
-                    }`}
-                  >
+                  <p className="mt-1 text-[11px] leading-snug text-[#716457]">
                     Hasta {plan.maxGuests} invitados · {plan.tagline}
                   </p>
                 </div>
@@ -170,13 +163,13 @@ export function EventCreatePage() {
         </div>
 
         {/* Interruptores oficiales editables por el administrador */}
-        <div className="border-t border-champagne/25 pt-4">
+        <div className="border-t border-[#E5D8C5] pt-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-emeraldDeep">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#68574A]">
               Módulos autorizados para este evento
             </p>
-            <span className="rounded-full bg-emerald-50 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-emerald-800">
-              Aurevia Invite + RSVP base incluidos
+            <span className="rounded-full border border-[#D9C8B3] bg-[#EDE2D2]/70 px-3 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#68574A]">
+              Invitación digital y confirmación sencilla incluidas
             </span>
           </div>
 
@@ -185,8 +178,8 @@ export function EventCreatePage() {
               [
                 {
                   id: 'guest' as const,
-                  label: 'Aurevia Guest',
-                  desc: 'Asignación de mesas y Check-in con código QR',
+                  label: 'Aurevia Guest · avanzado',
+                  desc: 'Gestión avanzada opcional: listas, mesas y acreditación.',
                   checked: selectedModules.tables,
                 },
                 {
@@ -242,22 +235,31 @@ export function EventCreatePage() {
             Paso 2 · Categoría y Estilo Visual Inicial
           </p>
           <div className="flex flex-wrap gap-1.5">
-            {(['wedding_xv', 'baby_shower', 'graduation', 'corporate'] as const).map((group) => (
+            {(
+              [
+                'wedding',
+                'quinceanera',
+                'birthday',
+                'baby_shower',
+                'graduation',
+                'corporate',
+              ] as const
+            ).map((cat) => (
               <button
-                key={group}
+                key={cat}
                 type="button"
                 onClick={() => {
-                  setCategoryGroup(group);
-                  const first = getPresetsByCategory(group)[0];
+                  setCategory(cat);
+                  const first = getCollectionsByCategory(cat)[0];
                   if (first) setSelectedPresetId(first.id);
                 }}
                 className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  categoryGroup === group
-                    ? 'bg-emeraldDeep text-ivory'
-                    : 'border border-champagne/35 bg-ivory-soft text-emeraldDeep hover:border-champagne'
+                  category === cat
+                    ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
+                    : 'border border-[#E5D8C5] bg-[#FFFDFA] text-[#68574A] hover:border-[#B99A65]'
                 }`}
               >
-                {STYLE_CATEGORY_LABELS[group]}
+                {COLLECTION_CATEGORY_LABELS[cat]}
               </button>
             ))}
           </div>
@@ -271,29 +273,67 @@ export function EventCreatePage() {
                 key={preset.id}
                 type="button"
                 onClick={() => setSelectedPresetId(preset.id)}
-                className={`rounded-2xl border p-4 text-left transition ${
+                className={`overflow-hidden rounded-2xl border text-left transition ${
                   active
-                    ? 'border-champagne bg-champagne-light/40 ring-2 ring-champagne/30'
-                    : 'border-champagne/30 bg-ivory-soft hover:border-champagne'
+                    ? 'border-[#B99A65] bg-[#FAF7F2] ring-2 ring-[#B99A65]/30'
+                    : 'border-[#E5D8C5] bg-[#FFFDFA] hover:border-[#B99A65]'
                 }`}
               >
-                <div className="mb-2 flex gap-1.5">
-                  <span
-                    className="h-4 w-4 rounded-full border border-black/15"
-                    style={{ backgroundColor: preset.theme.backgroundColor }}
+                <div
+                  className="relative h-28 w-full overflow-hidden border-b border-[#E5D8C5]/70"
+                  style={{ backgroundColor: preset.theme.backgroundColor }}
+                >
+                  <img
+                    src={preset.previewPhotoUrl}
+                    alt={preset.name}
+                    className="h-full w-full object-cover opacity-90"
+                    loading="lazy"
                   />
-                  <span
-                    className="h-4 w-4 rounded-full border border-black/15"
-                    style={{ backgroundColor: preset.theme.primaryColor }}
+                  <div
+                    className="absolute inset-0"
+                    style={{
+                      background: `linear-gradient(180deg, transparent 20%, ${preset.theme.backgroundColor}E6 100%)`,
+                    }}
                   />
-                  <span
-                    className="h-4 w-4 rounded-full border border-black/15"
-                    style={{ backgroundColor: preset.theme.accentColor }}
-                  />
+                  <div className="absolute bottom-2 left-3 right-3 flex items-center justify-between gap-2">
+                    <div className="flex gap-1">
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-white/80 shadow-sm"
+                        style={{ backgroundColor: preset.theme.backgroundColor }}
+                      />
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-white/80 shadow-sm"
+                        style={{ backgroundColor: preset.theme.secondaryColor }}
+                      />
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-white/80 shadow-sm"
+                        style={{ backgroundColor: preset.theme.primaryColor }}
+                      />
+                      <span
+                        className="h-3.5 w-3.5 rounded-full border border-white/80 shadow-sm"
+                        style={{ backgroundColor: preset.theme.accentColor }}
+                      />
+                    </div>
+                    <span className="rounded-full bg-[#FFFDFA]/90 px-2 py-0.5 text-[10px] font-medium text-[#68574A]">
+                      {preset.theme.fontHeading}
+                    </span>
+                  </div>
                 </div>
-                <p className="text-sm font-bold text-emeraldDeep">{preset.name}</p>
-                <p className="text-[11px] font-semibold text-champagne-dark">{preset.occasionHint}</p>
-                <p className="mt-1 text-xs text-graphite-muted">{preset.subtitle}</p>
+                <div className="p-3.5">
+                  <p className="text-sm font-bold text-[#342D27]">{preset.name}</p>
+                  <p className="text-[11px] font-semibold text-[#876637]">{preset.occasionHint}</p>
+                  <p className="mt-1 line-clamp-2 text-xs text-[#716457]">{preset.subtitle}</p>
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {preset.styleTags.slice(0, 3).map((tag) => (
+                      <span
+                        key={tag}
+                        className="rounded-full border border-[#E5D8C5] bg-[#FAF7F2] px-2 py-0.5 text-[10px] font-medium text-[#68574A]"
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
               </button>
             );
           })}

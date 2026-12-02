@@ -11,6 +11,7 @@ import type {
   SceneTransition,
   SceneType,
 } from '@/types/live.types';
+import type { LiveAutomationConfig } from '@/features/live/liveAutomation.mjs';
 
 async function ensureSession() {
   const supabase = getSupabaseClient();
@@ -157,6 +158,18 @@ export async function getLiveProgramState(eventId: string): Promise<LiveProgramS
     .maybeSingle();
   if (error) throw error;
   return data as LiveProgramState | null;
+}
+
+export async function saveLiveAutomationConfig(eventId: string, config: LiveAutomationConfig): Promise<LiveProgramState> {
+  const db = dbClient(getSupabaseClient());
+  const { data, error } = await db
+    .from('live_program_state')
+    .update({ automation_config: config, updated_at: new Date().toISOString() })
+    .eq('event_id', eventId)
+    .select('*')
+    .single();
+  if (error) throw error;
+  return data as LiveProgramState;
 }
 
 export async function setLivePreview(

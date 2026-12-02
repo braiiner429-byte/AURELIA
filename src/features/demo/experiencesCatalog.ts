@@ -206,7 +206,7 @@ export const NEW_CATEGORY_EXPERIENCES: readonly NewCategoryExperienceEntry[] = [
     demoSlug: 'aurevia-business-summit-2027',
     invitePath: '/demo/corporativo',
     screenPath: '/demo/corporativo/pantalla',
-    recommendedPackageCode: 'signature',
+    recommendedPackageCode: 'experience',
     eventMetaLabel: 'Aurevia Business Summit',
     modulesPreview: [
       'Apertura Ejecutiva',

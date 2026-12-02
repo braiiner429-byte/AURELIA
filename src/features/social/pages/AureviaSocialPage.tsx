@@ -31,6 +31,7 @@ import {
 import { useAuth } from '@/features/auth/AuthContext';
 import { SignatureCanvas } from '@/features/memories/components/SignatureCanvas';
 import { PhotoBoothExperience } from '@/features/photo-live/components/PhotoBoothExperience';
+import { isPhotoLiveAvailable } from '@/features/photo-live/availability';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 import { usePageSeo } from '@/lib/seo';
 import { StoriesRow, type GuestStoryGroup } from '../components/StoriesRow';
@@ -50,6 +51,7 @@ import {
 } from '../socialApi';
 import { useSocialFavorites, useSocialSeenStories } from '../socialStorage';
 import type { SocialDedicationItem, SocialPhotoItem } from '../types';
+import { subscribeToEventSocialChanges } from '@/features/memories/api/socialRealtime';
 
 export type SocialTabId = 'inicio' | 'galeria' | 'camara' | 'mensajes' | 'perfil';
 type GalleryFilterId = 'recent' | 'popular' | 'featured' | 'mine' | 'favorites';
@@ -280,24 +282,11 @@ export function AureviaSocialPage({
       resolvedEvent.source === 'supabase_owner_draft';
 
     if (isRemote && isSupabaseConfigured) {
-      const supabase = getSupabaseClient();
-      const channel = supabase
-        .channel(`aurevia-social-${resolvedEvent.id}`)
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'media', filter: `event_id=eq.${resolvedEvent.id}` },
-          () => void refreshData(),
-        )
-        .on(
-          'postgres_changes',
-          { event: '*', schema: 'public', table: 'messages', filter: `event_id=eq.${resolvedEvent.id}` },
-          () => void refreshData(),
-        )
-        .subscribe();
-
-      cleanupRealtime = () => {
-        void supabase.removeChannel(channel);
-      };
+      cleanupRealtime = subscribeToEventSocialChanges(
+        resolvedEvent.id,
+        getSupabaseClient(),
+        () => void refreshData(),
+      );
     }
 
     return () => {
@@ -434,7 +423,9 @@ export function AureviaSocialPage({
   const isReadOnly =
     socialCfg.postEventAvailability === 'read_only' ||
     socialCfg.postEventAvailability === 'closed';
-  const canCapture = socialCfg.cameraEnabled && !isReadOnly;
+  const canDownload = socialCfg.allowDownloads && inv.photoLive?.allowDownloads !== false;
+  const canCapture = socialCfg.cameraEnabled && !isReadOnly &&
+    isPhotoLiveAvailable(inv.photoLive, resolvedEvent.eventDate, inv.timezone);
   const celebrationStatus = getCelebrationStatusLabel(
     resolvedEvent.eventDate,
     socialCfg.postEventAvailability,
@@ -512,7 +503,7 @@ export function AureviaSocialPage({
   };
 
   const handleDownloadPhoto = async (item: SocialPhotoItem) => {
-    if (!socialCfg.allowDownloads) return;
+    if (!canDownload) return;
     const url = await resolveSocialOriginalUrl(resolvedEvent, item);
     if (!url) return;
     const a = document.createElement('a');
@@ -714,103 +705,121 @@ export function AureviaSocialPage({
           <div className="space-y-7">
             {/* Portada Editorial */}
             <section
-              className="relative overflow-hidden rounded-[30px] border shadow-lg"
+              className="relative overflow-hidden rounded-[32px] border shadow-xl"
               style={{ borderColor: themeTokens.hairline }}
             >
-              <div className="relative h-72 w-full sm:h-80">
+              <div className="relative min-h-[340px] w-full sm:min-h-[400px]">
                 <img
                   src={heroCover}
                   alt={inv.honorees || resolvedEvent.title}
-                  className="h-full w-full object-cover"
+                  className="absolute inset-0 h-full w-full object-cover object-center"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-black/85 via-black/40 to-black/15" />
+                <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/15" />
 
-                <div className="absolute inset-x-0 top-4 flex items-center justify-between px-5">
-                  <span
-                    className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.22em] backdrop-blur-md"
-                    style={{
-                      backgroundColor: 'rgba(15,20,18,0.68)',
-                      color: themeTokens.accent,
-                      border: `1px solid ${themeTokens.accent}66`,
-                    }}
-                  >
-                    <Sparkles className="h-3 w-3" />
-                    {celebrationStatus}
-                  </span>
-
-                  <span
-                    className="rounded-full border px-3 py-1 text-xs font-semibold tracking-[0.2em] text-white backdrop-blur-md"
-                    style={{
-                      borderColor: 'rgba(255,255,255,0.32)',
-                      fontFamily: themeTokens.fontHeading,
-                    }}
-                  >
-                    {inv.monogram || 'A · S'}
-                  </span>
-                </div>
-
-                <div className="absolute inset-x-0 bottom-0 p-6 text-white">
-                  <p
-                    className="text-[10px] font-semibold uppercase tracking-[0.28em]"
-                    style={{ color: themeTokens.accent }}
-                  >
-                    {inv.title}
-                  </p>
-                  <h1
-                    className="mt-1 text-3xl font-semibold leading-tight sm:text-4xl"
-                    style={{ fontFamily: themeTokens.fontHeading }}
-                  >
-                    {inv.honorees || resolvedEvent.title}
-                  </h1>
-                  <p className="mt-1 text-xs font-medium text-white/95">
-                    {socialCfg.welcomeHeadline || 'Una celebración. Cientos de historias.'}
-                  </p>
-                  <p className="mt-1 max-w-lg text-xs leading-relaxed text-white/80">
-                    {socialCfg.welcomeSubtext}
-                  </p>
-
-                  {/* Contadores reales (nunca inventados) */}
-                  <div className="mt-3 flex flex-wrap items-center gap-3 text-[11px] font-medium text-white/85">
-                    <span>
-                      <strong>{galleryTotal}</strong>{' '}
-                      {galleryTotal === 1 ? 'fotografía autorizada' : 'fotografías autorizadas'}
+                <div className="relative z-10 flex min-h-[340px] flex-col justify-between p-6 text-white sm:min-h-[400px] sm:p-8">
+                  <div className="flex items-center justify-between gap-3">
+                    <span
+                      className="inline-flex items-center gap-1.5 rounded-full px-3.5 py-1 text-[10px] font-bold uppercase tracking-[0.22em] backdrop-blur-md"
+                      style={{
+                        backgroundColor: 'rgba(15,20,18,0.62)',
+                        color: themeTokens.accent,
+                        border: `1px solid ${themeTokens.accent}66`,
+                      }}
+                    >
+                      <Sparkles className="h-3 w-3" aria-hidden="true" />
+                      {celebrationStatus}
                     </span>
-                    {uniqueParticipantsCount > 0 && (
-                      <>
-                        <span aria-hidden="true">·</span>
-                        <span>
-                          <strong>{uniqueParticipantsCount}</strong>{' '}
-                          {uniqueParticipantsCount === 1 ? 'participante' : 'participantes'}
-                        </span>
-                      </>
-                    )}
+
+                    <span
+                      className="rounded-full border px-3.5 py-1 text-xs font-semibold tracking-[0.22em] text-white backdrop-blur-md"
+                      style={{
+                        borderColor: 'rgba(255,255,255,0.34)',
+                        backgroundColor: 'rgba(15,20,18,0.38)',
+                        fontFamily: themeTokens.fontHeading,
+                      }}
+                    >
+                      {inv.monogram || 'A · S'}
+                    </span>
                   </div>
 
-                  <div className="mt-4 flex flex-wrap items-center gap-2.5">
-                    {canCapture && (
-                      <button
-                        type="button"
-                        onClick={() => selectTab('camara')}
-                        className="inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em] shadow-md transition hover:opacity-95"
-                        style={{
-                          backgroundColor: themeTokens.accent,
-                          color: '#14201B',
-                        }}
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                        Capturar momento
-                      </button>
+                  <div className="pt-10">
+                    <p
+                      className="text-[10px] font-semibold uppercase tracking-[0.28em]"
+                      style={{ color: themeTokens.accent }}
+                    >
+                      {inv.title}
+                    </p>
+                    <h1
+                      className="mt-1.5 text-3xl font-semibold leading-[1.08] sm:text-5xl"
+                      style={{ fontFamily: themeTokens.fontHeading }}
+                    >
+                      {inv.honorees || resolvedEvent.title}
+                    </h1>
+                    <p className="mt-2 text-sm font-medium text-white/95 sm:text-base">
+                      {socialCfg.welcomeHeadline &&
+                      socialCfg.welcomeHeadline.trim() !== 'Una celebración. Cientos de historias.'
+                        ? socialCfg.welcomeHeadline
+                        : 'Nuestra celebración también se vive aquí'}
+                    </p>
+                    {socialCfg.welcomeSubtext && (
+                      <p className="mt-1 max-w-xl text-xs leading-relaxed text-white/80 sm:text-sm">
+                        {socialCfg.welcomeSubtext}
+                      </p>
                     )}
-                    {socialCfg.galleryEnabled && (
-                      <button
-                        type="button"
-                        onClick={() => selectTab('galeria')}
-                        className="inline-flex items-center gap-2 rounded-full border border-white/35 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
-                      >
-                        <Images className="h-3.5 w-3.5" />
-                        Gran galería ({galleryTotal})
-                      </button>
-                    )}
+
+                    {/* Contadores reales (nunca inventados) */}
+                    <div className="mt-3.5 flex flex-wrap items-center gap-3 text-[11px] font-medium text-white/85">
+                      <span>
+                        <strong>{galleryTotal}</strong>{' '}
+                        {galleryTotal === 1 ? 'fotografía autorizada' : 'fotografías autorizadas'}
+                      </span>
+                      {uniqueParticipantsCount > 0 && (
+                        <>
+                          <span aria-hidden="true">·</span>
+                          <span>
+                            <strong>{uniqueParticipantsCount}</strong>{' '}
+                            {uniqueParticipantsCount === 1 ? 'participante' : 'participantes'}
+                          </span>
+                        </>
+                      )}
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap items-center gap-2.5">
+                      {canCapture && (
+                        <button
+                          type="button"
+                          onClick={() => selectTab('camara')}
+                          className="inline-flex min-h-11 items-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold uppercase tracking-[0.18em] shadow-lg transition hover:brightness-105 active:scale-[0.98]"
+                          style={{
+                            backgroundColor: themeTokens.accent,
+                            color: '#342D27',
+                          }}
+                        >
+                          <Camera className="h-4 w-4" aria-hidden="true" />
+                          Capturar momento
+                        </button>
+                      )}
+                      {socialCfg.galleryEnabled && (
+                        <button
+                          type="button"
+                          onClick={() => selectTab('galeria')}
+                          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/35 bg-white/10 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-sm transition hover:bg-white/20"
+                        >
+                          <Images className="h-3.5 w-3.5" aria-hidden="true" />
+                          Gran galería ({galleryTotal})
+                        </button>
+                      )}
+                      {socialCfg.dedicationsEnabled && (
+                        <button
+                          type="button"
+                          onClick={() => selectTab('mensajes')}
+                          className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/25 bg-black/25 px-4 py-2.5 text-xs font-medium text-white/90 backdrop-blur-sm transition hover:bg-black/40"
+                        >
+                          <BookHeart className="h-3.5 w-3.5" style={{ color: themeTokens.accent }} aria-hidden="true" />
+                          Dedicatorias
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </div>
               </div>
@@ -1046,7 +1055,7 @@ export function AureviaSocialPage({
                                     />
                                   </button>
                                 )}
-                                {socialCfg.allowDownloads && (
+                                {canDownload && (
                                   <button
                                     type="button"
                                     onClick={() => void handleDownloadPhoto(post)}
@@ -1242,12 +1251,17 @@ export function AureviaSocialPage({
               </div>
             ) : (
               <>
-                {/* Móvil: cuadrícula de 3 columnas · Tablet/Escritorio: distribución adaptable */}
+                {/* Móvil: cuadrícula de 3 columnas · Tablet/Escritorio: mosaico editorial */}
                 <div className="grid grid-cols-3 gap-1.5 sm:gap-3 lg:grid-cols-4">
-                  {displayedGalleryItems.map((item, idx) => (
+                  {displayedGalleryItems.map((item, idx) => {
+                    const editorialFeature =
+                      displayedGalleryItems.length >= 4 && (item.isFeatured || idx === 0);
+                    return (
                     <div
                       key={item.id}
-                      className="group relative overflow-hidden rounded-xl border shadow-sm sm:rounded-2xl"
+                      className={`group relative overflow-hidden rounded-xl border shadow-sm sm:rounded-2xl ${
+                        editorialFeature ? 'sm:col-span-2 sm:row-span-2' : ''
+                      }`}
                       style={{
                         backgroundColor: themeTokens.surface,
                         borderColor: themeTokens.hairline,
@@ -1256,7 +1270,9 @@ export function AureviaSocialPage({
                       <button
                         type="button"
                         onClick={() => setLightboxIndex(idx)}
-                        className="block aspect-[4/5] w-full overflow-hidden text-left"
+                        className={`block w-full overflow-hidden text-left ${
+                          editorialFeature ? 'aspect-[4/5] sm:h-full sm:min-h-[260px]' : 'aspect-[4/5]'
+                        }`}
                       >
                         {item.thumbUrl && (
                           <img
@@ -1273,7 +1289,7 @@ export function AureviaSocialPage({
                           className="absolute left-1.5 top-1.5 rounded-full px-1.5 py-0.5 text-[8px] font-bold uppercase tracking-wider shadow sm:left-2.5 sm:top-2.5 sm:px-2 sm:text-[9px]"
                           style={{
                             backgroundColor: themeTokens.accent,
-                            color: '#14201B',
+                            color: '#342D27',
                           }}
                         >
                           ★
@@ -1318,7 +1334,8 @@ export function AureviaSocialPage({
                         </div>
                       </div>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
 
                 {galleryFilter !== 'favorites' && galleryItems.length < galleryTotal && (
@@ -1344,6 +1361,9 @@ export function AureviaSocialPage({
         {/* ═══════════════════════════════════════════════════════════════════
          * 3. CÁMARA — REUTILIZA PHOTO LIVE (SIN ALTERAR RASGOS FÍSICOS)
          * ═══════════════════════════════════════════════════════════════════ */}
+        {tab === 'camara' && !canCapture && (
+          <p role="status" className="rounded-2xl border p-5 text-sm" style={{ borderColor: themeTokens.hairline }}>La cámara no está disponible en este momento.</p>
+        )}
         {tab === 'camara' && canCapture && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
@@ -1388,14 +1408,14 @@ export function AureviaSocialPage({
                   : undefined
               }
               theme={{
-                primaryColor: themeTokens.primary,
-                accentColor: themeTokens.accent,
+                primaryColor: '#68574A',
+                accentColor: '#B99A65',
               }}
               customFrames={inv.photoLive?.frames}
               signedFrameUrls={resolvedEvent.signedFrameUrls}
-              allowDownloads={socialCfg.allowDownloads}
+              allowDownloads={canDownload}
               moderationRequired={socialCfg.moderationRequired}
-              allowFileFallback={true}
+              allowFileFallback={inv.photoLive?.allowFileFallback !== false}
               onOpenGallery={() => selectTab('galeria')}
               onUploadReadyPhoto={async (composed, caption, frame, onProgress) => {
                 const guestName = identity.displayName.trim() || 'Invitado';
@@ -1499,38 +1519,64 @@ export function AureviaSocialPage({
               </form>
             )}
 
-            <div className="grid gap-4 sm:grid-cols-2">
-              {dedications.map((ded) => (
-                <article
-                  key={ded.id}
-                  className="rounded-[26px] border p-5 shadow-sm"
-                  style={{
-                    backgroundColor: themeTokens.surface,
-                    borderColor: ded.isFeatured ? themeTokens.accent : themeTokens.hairline,
-                  }}
+            {dedications.length === 0 ? (
+              <div
+                className="rounded-[28px] border p-10 text-center"
+                style={{
+                  backgroundColor: themeTokens.surface,
+                  borderColor: themeTokens.hairline,
+                }}
+              >
+                <BookHeart className="mx-auto h-7 w-7" style={{ color: themeTokens.accent }} aria-hidden="true" />
+                <h2
+                  className="mt-3 text-2xl font-semibold"
+                  style={{ fontFamily: themeTokens.fontHeading }}
                 >
-                  <p
-                    className="text-lg leading-relaxed italic"
-                    style={{ fontFamily: themeTokens.fontHeading }}
+                  Las primeras palabras para recordar
+                </h2>
+                <p className="mx-auto mt-1 max-w-sm text-xs leading-relaxed" style={{ color: themeTokens.mutedText }}>
+                  Aún no hay dedicatorias publicadas. Deja un mensaje especial para {inv.honorees || resolvedEvent.title}.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {dedications.map((ded) => (
+                  <article
+                    key={ded.id}
+                    className="flex flex-col justify-between rounded-[26px] border p-6 shadow-sm"
+                    style={{
+                      backgroundColor: themeTokens.surface,
+                      borderColor: ded.isFeatured ? themeTokens.accent : themeTokens.hairline,
+                    }}
                   >
-                    “{ded.messageText}”
-                  </p>
-                  {ded.signatureDataUrl && (
-                    <img
-                      src={ded.signatureDataUrl}
-                      alt={`Firma de ${ded.authorName}`}
-                      className="mt-3 max-h-14 object-contain"
-                    />
-                  )}
-                  <div className="mt-4 flex items-center justify-between text-xs">
-                    <span className="font-semibold">{ded.authorName}</span>
-                    <span style={{ color: themeTokens.mutedText }}>
-                      {formatRelativeTime(ded.createdAt)}
-                    </span>
-                  </div>
-                </article>
-              ))}
-            </div>
+                    <div>
+                      <p
+                        className="text-lg leading-relaxed italic"
+                        style={{ fontFamily: themeTokens.fontHeading }}
+                      >
+                        “{ded.messageText}”
+                      </p>
+                      {ded.signatureDataUrl && (
+                        <img
+                          src={ded.signatureDataUrl}
+                          alt={`Firma de ${ded.authorName}`}
+                          className="mt-3 max-h-14 object-contain"
+                        />
+                      )}
+                    </div>
+                    <div
+                      className="mt-4 flex items-center justify-between border-t pt-3 text-xs"
+                      style={{ borderColor: themeTokens.hairline }}
+                    >
+                      <span className="font-semibold">{ded.authorName}</span>
+                      <span style={{ color: themeTokens.mutedText }}>
+                        {formatRelativeTime(ded.createdAt)}
+                      </span>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            )}
           </div>
         )}
 
@@ -1656,7 +1702,7 @@ export function AureviaSocialPage({
                           className="aspect-square w-full object-cover"
                         />
                       )}
-                      {socialCfg.allowDownloads && (
+                      {canDownload && (
                         <button
                           type="button"
                           onClick={() => void handleDownloadPhoto(p)}
@@ -1721,7 +1767,7 @@ export function AureviaSocialPage({
               </p>
             </div>
             <div className="flex items-center gap-2">
-              {socialCfg.allowDownloads && (
+              {canDownload && (
                 <button
                   type="button"
                   onClick={() => void handleDownloadPhoto(activeLightboxItem)}
@@ -1925,14 +1971,7 @@ export function AureviaSocialPage({
       {/* NAVEGACIÓN INFERIOR MOBILE-FIRST: INICIO / GALERÍA / CÁMARA / MENSAJES / PERFIL */}
       <nav
         aria-label="Navegación Aurevia Social"
-        className="fixed bottom-3 left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-full border px-2 py-1.5 shadow-2xl backdrop-blur-md"
-        style={{
-          backgroundColor: themeTokens.isDark
-            ? 'rgba(18,22,20,0.95)'
-            : 'rgba(20,38,31,0.95)',
-          borderColor: `${themeTokens.accent}66`,
-          color: '#FAF8F3',
-        }}
+        className="aurevia-bottom-nav"
       >
         <div className="flex items-center justify-around gap-1">
           {navItems
@@ -1946,10 +1985,11 @@ export function AureviaSocialPage({
                     key={id}
                     type="button"
                     onClick={() => selectTab(id)}
+                    aria-current={active ? 'page' : undefined}
                     className="-mt-4 flex flex-col items-center justify-center gap-0.5 rounded-full px-4 py-2.5 text-[10px] font-bold shadow-xl transition active:scale-95"
                     style={{
-                      backgroundColor: themeTokens.accent,
-                      color: '#14201B',
+                      backgroundColor: active ? '#D9C8B3' : '#EDE2D2',
+                      color: '#342D27',
                       border: '2px solid rgba(250,248,243,0.45)',
                     }}
                   >
@@ -1963,10 +2003,11 @@ export function AureviaSocialPage({
                   key={id}
                   type="button"
                   onClick={() => selectTab(id)}
-                  className="flex flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold transition"
+                  aria-current={active ? 'page' : undefined}
+                  className="flex flex-1 flex-col items-center justify-center gap-0.5 min-h-11 min-w-0 rounded-full py-1.5 text-[10px] font-semibold transition"
                   style={{
-                    backgroundColor: active ? themeTokens.accent : 'transparent',
-                    color: active ? '#14201B' : 'rgba(250,248,243,0.82)',
+                    backgroundColor: active ? '#EDE2D2' : 'transparent',
+                    color: active ? '#342D27' : '#68574A',
                   }}
                 >
                   <Icon className="h-4 w-4" />

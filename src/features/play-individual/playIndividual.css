@@ -81,6 +81,20 @@
     animation: play-unlock 420ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  .play-ken-burns {
+    animation: play-ken-burns 8.5s ease-out forwards;
+    will-change: transform;
+  }
+
+  @keyframes play-ken-burns {
+    from {
+      transform: scale(1);
+    }
+    to {
+      transform: scale(1.035);
+    }
+  }
+
   @keyframes play-appear {
     from {
       opacity: 0;

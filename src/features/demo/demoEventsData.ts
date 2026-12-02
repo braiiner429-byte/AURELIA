@@ -99,7 +99,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
   'boda-valeria-alejandro': {
     slug: 'boda-valeria-alejandro',
     templateId: 'luxury_classic',
-    recommendedPackageCode: 'signature',
+    recommendedPackageCode: 'experience',
     categoryLabel: 'Boda · Luxury Classic',
     headline: 'Valeria & Alejandro',
     coupleOrHonoree: 'Valeria & Alejandro',
@@ -249,7 +249,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
   'xv-isabella': {
     slug: 'xv-isabella',
     templateId: 'royal_emerald',
-    recommendedPackageCode: 'signature',
+    recommendedPackageCode: 'experience',
     categoryLabel: 'Mis XV Años · Royal Emerald',
     headline: 'Los XV de Isabella',
     coupleOrHonoree: 'Isabella Restrepo',
@@ -414,7 +414,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
   'cumpleanos-golden-night': {
     slug: 'cumpleanos-golden-night',
     templateId: 'golden_night',
-    recommendedPackageCode: 'signature',
+    recommendedPackageCode: 'experience',
     categoryLabel: 'Cumpleaños VIP · Golden Night',
     headline: 'Celebración Golden Night',
     coupleOrHonoree: 'Mateo Valencia · 40 Años',
@@ -633,7 +633,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
     return {
       slug: 'graduacion-valentina',
       templateId: showcase.config.templateId,
-      recommendedPackageCode: 'signature',
+      recommendedPackageCode: 'experience',
       categoryLabel: 'Graduaciones · Golden Achievement',
       headline: showcase.config.title,
       coupleOrHonoree: showcase.config.honorees,
@@ -733,7 +733,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
     return {
       slug: 'aurevia-business-summit-2027',
       templateId: showcase.config.templateId,
-      recommendedPackageCode: 'signature',
+      recommendedPackageCode: 'experience',
       categoryLabel: 'Corporativo · Executive Black',
       headline: showcase.config.title,
       coupleOrHonoree: showcase.config.honorees,

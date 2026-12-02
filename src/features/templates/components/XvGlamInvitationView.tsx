@@ -1,11 +1,10 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { formatSafeEventDate } from '@/lib/eventDate.mjs';
 import {
   Calendar,
-  CheckCircle2,
   Clock,
   Copy,
   Gift,
-  Heart,
   MapPin,
   Music,
   Navigation,
@@ -22,10 +21,10 @@ import {
   CinematicLight,
   GoldenDust,
 } from '@/components/cinematic/LightingEffects';
+import { InvitationRsvp } from './InvitationRsvp';
 import { RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
 import { InvitationPlayV2Section } from '@/features/play-v2/components/InvitationPlayV2Section';
 import type { InvitationPlayStatus } from '@/features/play-individual/playIndividualApi';
-import { EventRSVP } from '@/features/templates/components/EventRSVP';
 import { IntegratedExperiencesHub } from '@/features/templates/components/IntegratedExperiencesHub';
 import { audioManager } from '@/lib/audioManager';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
@@ -35,14 +34,17 @@ interface XvGlamInvitationViewProps {
   config: InvitationConfig;
   signedUrls: Record<string, string>;
   playEnabledOverride?: boolean;
+  playPreviewEnabled?: boolean;
   playStatus?: InvitationPlayStatus | null;
   slug?: string;
   guestToken?: string | null;
   guestContext?: GuestInvitationContext | null;
   tokenError?: string | null;
   onRsvpUpdated?: (next: GuestInvitationContext) => void;
+  onStartPlay?: () => Promise<string>;
   isDraftPreview?: boolean;
   isDemoMode?: boolean;
+  demoRsvpScope?: string;
   forceShowIntro?: boolean;
   onIntroDismissed?: () => void;
 }
@@ -62,14 +64,17 @@ export function XvGlamInvitationView({
   config,
   signedUrls,
   playEnabledOverride,
+  playPreviewEnabled = false,
   playStatus,
   slug,
   guestToken,
   guestContext,
   tokenError,
   onRsvpUpdated,
+  onStartPlay,
   isDraftPreview = false,
   isDemoMode = false,
+  demoRsvpScope,
   forceShowIntro = false,
   onIntroDismissed,
 }: XvGlamInvitationViewProps) {
@@ -82,17 +87,7 @@ export function XvGlamInvitationView({
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [copiedAccount, setCopiedAccount] = useState(false);
 
-  // Modal RSVP para modo demo o enlace general (en enlaces con token ?t=, usa EventRSVP real)
-  const [rsvpModalOpen, setRsvpModalOpen] = useState(false);
-  const [rsvpStatus, setRsvpStatus] = useState<'confirmed' | 'declined' | 'tentative'>('confirmed');
-  const [rsvpName, setRsvpName] = useState('');
-  const [rsvpPhone, setRsvpPhone] = useState('');
-  const [rsvpEmail, setRsvpEmail] = useState('');
-  const [rsvpCompanions, setRsvpCompanions] = useState(1);
-  const [rsvpMessage, setRsvpMessage] = useState('');
-  const [rsvpSongSuggestion, setRsvpSongSuggestion] = useState('');
-  const [rsvpSubmitted, setRsvpSubmitted] = useState(false);
-  const isPlayActive = playEnabledOverride ?? Boolean(config.playV2?.enabled && !config.playV2?.standaloneMode);
+  const isPlayActive = playEnabledOverride === true;
 
   useEffect(() => {
     if (forceShowIntro) {
@@ -145,20 +140,14 @@ export function XvGlamInvitationView({
     : '/images/demo/xv-glam-closing.jpg';
 
   const formattedDate = useMemo(() => {
-    if (!config.eventDate) return 'Sábado, 19 de Junio de 2027 · 7:30 PM';
-    try {
-      return new Intl.DateTimeFormat('es-CO', {
+    return formatSafeEventDate(config.eventDate, {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
         year: 'numeric',
         hour: 'numeric',
         minute: '2-digit',
-        timeZone: config.timezone || 'America/Bogota',
-      }).format(new Date(config.eventDate));
-    } catch {
-      return config.eventDate;
-    }
+      }, 'es-CO', config.timezone, 'Fecha por confirmar');
   }, [config.eventDate, config.timezone]);
 
   const handleOpenSeal = (withSound: boolean) => {
@@ -203,13 +192,6 @@ export function XvGlamInvitationView({
     '#143328',
     '#E8DEC8',
   ];
-
-  const handleDemoRsvpSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    setRsvpSubmitted(true);
-  };
-
-  const hasTokenRsvp = Boolean(guestContext || tokenError) && Boolean(slug && guestToken);
 
   return (
     <div
@@ -740,45 +722,17 @@ export function XvGlamInvitationView({
         {/* 9. CONFIRMACIÓN DE ASISTENCIA */}
         {isSectionEnabled('rsvp') && (
           <RevealOnScroll variant="fade-up">
-            {hasTokenRsvp ? (
-              <EventRSVP
-                config={config}
-                slug={slug}
-                guestToken={guestToken}
-                guestContext={guestContext}
-                tokenError={tokenError}
-                onRsvpUpdated={onRsvpUpdated}
-              />
-            ) : (
-              <section
-                id="aurevia-rsvp-section"
-                className="my-8 rounded-3xl border border-[#D4AF37]/45 bg-gradient-to-b from-[#16161B] to-[#0E0E11] p-8 text-center shadow-2xl"
-              >
-                <Heart className="mx-auto h-6 w-6 text-[#D4AF37]" />
-                <p className="mt-2 text-[11px] font-semibold uppercase tracking-[0.3em] text-[#D4AF37]">
-                  Confirmación
-                </p>
-                <h2
-                  className="mt-1 text-3xl font-bold uppercase tracking-[0.12em] text-[#FAF6EE]"
-                  style={{ fontFamily: `'${config.theme.fontHeading || 'Cinzel'}', serif` }}
-                >
-                  ¿Me Acompañas?
-                </h2>
-                <p className="mx-auto mt-2 max-w-md text-xs text-[#FAF6EE]/75">
-                  Confirma tu asistencia, acompáñame en esta noche mágica y sugiérenos una canción especial.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setRsvpSubmitted(false);
-                    setRsvpModalOpen(true);
-                  }}
-                  className="mt-6 rounded-full bg-gradient-to-r from-[#D4AF37] to-[#E7C873] px-8 py-3 text-xs font-bold uppercase tracking-[0.2em] text-[#0B0B0D] shadow-lg transition hover:scale-105"
-                >
-                  Confirmar Asistencia
-                </button>
-              </section>
-            )}
+            <InvitationRsvp
+              config={config}
+              slug={slug}
+              guestToken={guestToken}
+              guestContext={guestContext}
+              tokenError={tokenError}
+              onRsvpUpdated={onRsvpUpdated}
+              preview={isDraftPreview}
+              demo={isDemoMode}
+              demoScope={demoRsvpScope}
+            />
           </RevealOnScroll>
         )}
 
@@ -790,8 +744,9 @@ export function XvGlamInvitationView({
             guestContext={guestContext}
             guestToken={guestToken}
             status={playStatus}
+            onStartPlay={onStartPlay}
             heroImageUrl={config.heroPhotoPath ? signedUrls[config.heroPhotoPath] : undefined}
-            isDraftPreview={isDraftPreview}
+            previewEnabled={playPreviewEnabled}
           />
         )}
 
@@ -891,165 +846,6 @@ export function XvGlamInvitationView({
       )}
 
       {/* MODAL RSVP (Para demo o enlace general) */}
-      {rsvpModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
-          onClick={() => setRsvpModalOpen(false)}
-        >
-          <div
-            className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-3xl border border-[#D4AF37]/50 bg-[#131317] p-6 text-[#FAF6EE] shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center justify-between">
-              <p className="text-[10px] font-bold uppercase tracking-[0.26em] text-[#D4AF37]">
-                Confirmación
-              </p>
-              <button
-                type="button"
-                onClick={() => setRsvpModalOpen(false)}
-                className="rounded-full p-1 text-white/70 hover:bg-white/10"
-                aria-label="Cerrar confirmación"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <h3
-              className="mt-1 text-2xl font-bold text-[#FAF6EE]"
-              style={{ fontFamily: `'${config.theme.fontHeading || 'Cinzel'}', serif` }}
-            >
-              ¿Me Acompañas?
-            </h3>
-
-            {rsvpSubmitted ? (
-              <div className="mt-5 space-y-3 rounded-2xl border border-emerald-400/35 bg-emerald-500/15 p-5 text-center">
-                <CheckCircle2 className="mx-auto h-8 w-8 text-emerald-300" />
-                <p className="text-sm font-bold text-white">
-                  {rsvpStatus === 'confirmed'
-                    ? `¡Gracias ${rsvpName || 'por confirmar'}! Registramos ${rsvpCompanions} cupo(s).`
-                    : rsvpStatus === 'tentative'
-                      ? 'Registramos tu respuesta provisional. Esperamos poder contar contigo.'
-                      : 'Gracias por avisarnos. Te llevaremos en el corazón.'}
-                </p>
-                {rsvpSongSuggestion && (
-                  <p className="text-xs text-[#E7C873]">
-                    Canción sugerida: “{rsvpSongSuggestion}”
-                  </p>
-                )}
-                {isDemoMode && (
-                  <p className="text-[11px] text-white/70">
-                    Modo demostración: esta prueba no modifica eventos ni registros de clientes reales.
-                  </p>
-                )}
-                <button
-                  type="button"
-                  onClick={() => setRsvpModalOpen(false)}
-                  className="mt-2 rounded-full bg-[#D4AF37] px-6 py-2 text-xs font-bold text-[#0B0B0D]"
-                >
-                  Cerrar
-                </button>
-              </div>
-            ) : (
-              <form onSubmit={handleDemoRsvpSubmit} className="mt-4 space-y-3.5 text-left">
-                <div className="grid grid-cols-3 gap-2">
-                  {(
-                    [
-                      { id: 'confirmed', label: 'Asistiré' },
-                      { id: 'declined', label: 'No podré' },
-                      { id: 'tentative', label: 'Tal vez' },
-                    ] as const
-                  ).map((opt) => (
-                    <button
-                      key={opt.id}
-                      type="button"
-                      onClick={() => setRsvpStatus(opt.id)}
-                      className={`rounded-xl border py-2 text-xs font-bold transition ${
-                        rsvpStatus === opt.id
-                          ? 'border-[#E7C873] bg-[#D4AF37] text-[#0B0B0D]'
-                          : 'border-white/15 bg-[#0B0B0D] text-white/80'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  ))}
-                </div>
-
-                <input
-                  type="text"
-                  required
-                  value={rsvpName}
-                  onChange={(e) => setRsvpName(e.target.value)}
-                  placeholder="Tu nombre completo o familia *"
-                  className="w-full rounded-xl border border-[#D4AF37]/25 bg-[#0B0B0D] px-3.5 py-2.5 text-xs text-white placeholder:text-white/45"
-                />
-
-                <div className="grid grid-cols-2 gap-2">
-                  <input
-                    type="tel"
-                    value={rsvpPhone}
-                    onChange={(e) => setRsvpPhone(e.target.value)}
-                    placeholder="Teléfono"
-                    className="w-full rounded-xl border border-[#D4AF37]/25 bg-[#0B0B0D] px-3.5 py-2.5 text-xs text-white placeholder:text-white/45"
-                  />
-                  <input
-                    type="email"
-                    value={rsvpEmail}
-                    onChange={(e) => setRsvpEmail(e.target.value)}
-                    placeholder="Correo electrónico"
-                    className="w-full rounded-xl border border-[#D4AF37]/25 bg-[#0B0B0D] px-3.5 py-2.5 text-xs text-white placeholder:text-white/45"
-                  />
-                </div>
-
-                {rsvpStatus === 'confirmed' && (
-                  <div>
-                    <label className="mb-1 block text-[11px] text-[#E7C873]">
-                      Acompañantes confirmados (según cupo)
-                    </label>
-                    <select
-                      value={rsvpCompanions}
-                      onChange={(e) => setRsvpCompanions(Number(e.target.value))}
-                      className="w-full rounded-xl border border-[#D4AF37]/25 bg-[#0B0B0D] px-3.5 py-2.5 text-xs text-white"
-                    >
-                      <option value={1}>1 persona</option>
-                      <option value={2}>2 personas</option>
-                      <option value={3}>3 personas</option>
-                      <option value={4}>4 personas</option>
-                    </select>
-                  </div>
-                )}
-
-                <textarea
-                  rows={2}
-                  value={rsvpMessage}
-                  onChange={(e) => setRsvpMessage(e.target.value)}
-                  placeholder="Un mensaje para la quinceañera (opcional)"
-                  className="w-full rounded-xl border border-[#D4AF37]/25 bg-[#0B0B0D] px-3.5 py-2 text-xs text-white placeholder:text-white/45"
-                />
-
-                <div>
-                  <input
-                    type="text"
-                    value={rsvpSongSuggestion}
-                    onChange={(e) => setRsvpSongSuggestion(e.target.value)}
-                    placeholder="Sugiere una canción opcional (no es cabina DJ)"
-                    className="w-full rounded-xl border border-[#D4AF37]/25 bg-[#0B0B0D] px-3.5 py-2.5 text-xs text-white placeholder:text-white/45"
-                  />
-                </div>
-
-                <p className="text-[10px] leading-snug text-white/55">
-                  Al confirmar autorizas el uso de tus datos únicamente para la organización de este evento.
-                </p>
-
-                <button
-                  type="submit"
-                  className="w-full rounded-full bg-gradient-to-r from-[#D4AF37] to-[#E7C873] py-3 text-xs font-bold uppercase tracking-[0.2em] text-[#0B0B0D]"
-                >
-                  Enviar confirmación
-                </button>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
     </div>
   );
 }

@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Check,
+  CheckCircle2,
   Copy,
   Download,
   Edit3,
@@ -30,6 +31,7 @@ import {
   revokeGroupToken,
   updateEventRsvpSettings,
   updateInvitationGroupAndMembers,
+  correctSimpleGuestRsvp,
   type MemberInput,
 } from '@/features/guests/api/guestsApi';
 import { GroupFormModal } from '@/features/guests/components/GroupFormModal';
@@ -37,8 +39,11 @@ import { ImportGuestsModal } from '@/features/guests/components/ImportGuestsModa
 import { exportGuestsToFile, type GuestExportRow } from '@/features/guests/utils/excelCsv';
 import { getTablesBoardData } from '@/features/tables/api/tablesApi';
 import { getReceptionBoardData } from '@/features/checkin/api/checkinApi';
+import { saveEventDraft } from '@/features/events/api/eventsApi';
 import type { EventRecord } from '@/types/event.types';
 import type { EnrichedInvitationGroup, ImportPreviewRow, RsvpOverallStatus } from '@/types/rsvp.types';
+import { invitationConfigSchema, resolveInvitationConfig } from '@/types/template.types';
+import { normalizeEventDate } from '@/lib/eventDate.mjs';
 
 const STATUS_LABEL: Record<RsvpOverallStatus, { label: string; tone: 'slate' | 'emerald' | 'amber' | 'rose' }> = {
   pending: { label: 'Pendiente', tone: 'slate' },
@@ -49,6 +54,10 @@ const STATUS_LABEL: Record<RsvpOverallStatus, { label: string; tone: 'slate' | '
 
 export function GuestsManagerTab({ event }: { event: EventRecord }) {
   const queryClient = useQueryClient();
+  const savedRsvpMode = (event.draft_config?.guestRsvp as { mode?: string } | undefined)?.mode === 'simple' ? 'simple' : 'advanced';
+  const [rsvpMode, setRsvpMode] = useState<'simple' | 'advanced'>(savedRsvpMode);
+
+  useEffect(() => setRsvpMode(savedRsvpMode), [event.id, event.updated_at, savedRsvpMode]);
 
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | RsvpOverallStatus>('all');
@@ -69,11 +78,13 @@ export function GuestsManagerTab({ event }: { event: EventRecord }) {
   const groupsQuery = useQuery({
     queryKey: ['guests', 'groups', event.id],
     queryFn: () => listEnrichedGroups(event.id),
+    refetchInterval: 25_000,
   });
 
   const statsQuery = useQuery({
     queryKey: ['guests', 'stats', event.id],
     queryFn: () => getEventDashboardStats(event.id),
+    refetchInterval: 25_000,
   });
 
   async function refreshAll() {
@@ -161,8 +172,37 @@ export function GuestsManagerTab({ event }: { event: EventRecord }) {
     },
   });
 
+  const correctRsvpMutation = useMutation({
+    mutationFn: ({ groupId, decision }: { groupId: string; decision: 'confirmed' | 'declined' }) =>
+      correctSimpleGuestRsvp(event.id, groupId, decision),
+    onSuccess: async () => { await refreshAll(); setFeedback('Corrección RSVP guardada.'); },
+    onError: (error) => setFeedback(error instanceof Error ? error.message : 'No se pudo corregir la respuesta.'),
+  });
+
+  const saveRsvpModeMutation = useMutation({
+    mutationFn: async () => {
+      const base = resolveInvitationConfig(event, event.draft_config);
+      const config = invitationConfigSchema.parse({
+        ...base,
+        eventDate: base.eventDate ?? normalizeEventDate(event.event_date),
+        guestRsvp: { ...base.guestRsvp, mode: rsvpMode },
+      });
+      return saveEventDraft(event.id, config, {
+        slug: event.slug,
+        enabled_modules: event.enabled_modules,
+      }, true);
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['events', 'detail', event.id] });
+      setFeedback('Modalidad guardada en el borrador. Publícala desde Studio para aplicarla a la invitación y Mi celebración. Los invitados existentes se conservaron.');
+    },
+    onError: (error) => setFeedback(error instanceof Error ? error.message : 'No se pudo guardar la modalidad RSVP.'),
+  });
+
   const groups = groupsQuery.data ?? [];
   const stats = statsQuery.data;
+  const rsvpConfig = event.draft_config?.guestRsvp as { mode?: string; plannedCapacity?: number | null } | undefined;
+  const isSimpleRsvp = rsvpMode === 'simple';
 
   const existingNormalizedNames = new Set<string>();
   groups.forEach((gr) =>
@@ -272,7 +312,57 @@ export function GuestsManagerTab({ event }: { event: EventRecord }) {
   }
 
   return (
-    <div className="space-y-6">
+    <>
+      <Card className="flex flex-col gap-3 border-emeraldDeep/15 p-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h2 className="font-display text-xl font-bold text-emeraldDeep">Aurevia Guest</h2>
+          <p className="mt-1 text-xs text-graphite-muted">Elige cómo recibir respuestas. Cambiar la modalidad conserva todos los invitados y confirmaciones.</p>
+          <p className="mt-1 text-[11px] text-graphite-muted">Borrador: <strong>{savedRsvpMode === 'simple' ? 'Confirmación sencilla' : 'Gestión avanzada'}</strong> · Publicado: <strong>{!event.published_config ? 'Sin publicar' : (event.published_config.guestRsvp as { mode?: string } | undefined)?.mode === 'simple' ? 'Confirmación sencilla' : 'Gestión avanzada'}</strong></p>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <select aria-label="Modalidad de Aurevia Guest" value={rsvpMode} onChange={(e) => setRsvpMode(e.target.value as 'simple' | 'advanced')} className="min-h-11 rounded-xl border border-champagne/50 bg-white px-3 text-sm font-semibold text-emeraldDeep">
+            <option value="simple">Confirmación sencilla</option>
+            <option value="advanced">Gestión avanzada</option>
+          </select>
+          {rsvpMode !== savedRsvpMode && <Button variant="primary" isLoading={saveRsvpModeMutation.isPending} onClick={() => saveRsvpModeMutation.mutate()}>Guardar modalidad</Button>}
+        </div>
+      </Card>
+      {event.published_config && savedRsvpMode !== ((event.published_config.guestRsvp as { mode?: string } | undefined)?.mode === 'simple' ? 'simple' : 'advanced') && <p className="-mt-4 rounded-xl bg-amber-50 p-3 text-xs text-amber-900">El borrador y la invitación publicada tienen modalidades distintas. Guarda y usa Publicar en Studio para sincronizarlas.</p>}
+      {isSimpleRsvp && (() => {
+        const simpleFilter = statusFilter === 'confirmed' || statusFilter === 'declined' ? statusFilter : 'all';
+        const simpleGroups = groups.filter((group) => group.category_label === 'RSVP web');
+        const responses = simpleGroups.filter((group) => group.rsvp && group.guests.length > 0)
+          .filter((group) => simpleFilter === 'all' || group.rsvp?.overall_status === simpleFilter)
+          .filter((group) => {
+            const term = search.trim().toLocaleLowerCase('es-CO');
+            return !term || group.group_name.toLocaleLowerCase('es-CO').includes(term) || group.guests.some((guest) => guest.full_name.toLocaleLowerCase('es-CO').includes(term));
+          })
+          .sort((a, b) => (b.rsvp?.submitted_at ?? '').localeCompare(a.rsvp?.submitted_at ?? ''));
+        const confirmed = simpleGroups.reduce((sum, group) => sum + (group.rsvp?.confirmed_count ?? 0), 0);
+        const declined = simpleGroups.reduce((sum, group) => sum + group.guests.filter((guest) => guest.attendance_status === 'declined').length, 0);
+        return <section className="space-y-4" aria-label="Confirmaciones recibidas">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {[['Asistirán', confirmed], ['No asistirán', declined], ['Respuestas', simpleGroups.filter((group) => group.rsvp).length], ['Cupo previsto', rsvpConfig?.plannedCapacity ?? 'Sin definir']].map(([label, value]) => <Card key={String(label)} className="p-4"><p className="text-xs text-graphite-muted">{label}</p><p className="mt-1 font-display text-2xl font-bold text-emeraldDeep">{value}</p></Card>)}
+          </div>
+          <Card className="space-y-4 p-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div><h3 className="font-semibold text-emeraldDeep">Respuestas de invitados</h3><p className="text-xs text-graphite-muted">Lista privada; se actualiza automáticamente cada 25 segundos.</p></div>
+              <div className="flex flex-wrap gap-2">
+                <input aria-label="Buscar respuesta" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar nombre…" className="rounded-full border border-champagne/40 px-3 py-2 text-sm" />
+                <select aria-label="Filtrar respuestas" value={simpleFilter} onChange={(e) => setStatusFilter(e.target.value as 'all' | RsvpOverallStatus)} className="rounded-full border border-champagne/40 px-3 py-2 text-sm"><option value="all">Todos</option><option value="confirmed">Sí asistirán</option><option value="declined">No asistirán</option></select>
+              </div>
+            </div>
+            {groupsQuery.isLoading ? <p className="text-sm">Consultando respuestas…</p> : responses.length === 0 ? <p className="rounded-xl border border-dashed border-champagne/40 p-5 text-center text-sm text-graphite-muted">Todavía no hay confirmaciones.</p> : <div className="divide-y divide-champagne/25">{responses.map((group) => <article key={group.id} className="flex flex-wrap items-center justify-between gap-3 py-3">
+              <div><p className="flex items-center gap-2 text-sm font-semibold text-emeraldDeep"><CheckCircle2 size={15} />{group.guests.find((guest) => guest.role_in_group === 'primary')?.full_name ?? group.group_name}</p><p className="mt-1 text-xs text-graphite-muted">{group.guests.filter((guest) => guest.role_in_group === 'companion').map((guest) => guest.full_name).join(', ') || 'Sin acompañantes'} · {group.rsvp?.submitted_at ? new Date(group.rsvp.submitted_at).toLocaleString('es-CO') : 'Fecha no disponible'}</p></div>
+              <select aria-label={`Corregir respuesta de ${group.group_name}`} value={group.rsvp?.overall_status === 'declined' ? 'declined' : 'confirmed'} disabled={correctRsvpMutation.isPending} onChange={(e) => correctRsvpMutation.mutate({ groupId: group.id, decision: e.target.value as 'confirmed' | 'declined' })} className="rounded-full border border-champagne/40 px-3 py-2 text-xs"><option value="confirmed">Sí asistiré</option><option value="declined">No podré asistir</option></select>
+            </article>)}</div>}
+            {feedback && <p role="status" className="text-xs text-emerald-800">{feedback}</p>}
+          </Card>
+        </section>;
+      })()}
+      <details open={!isSimpleRsvp} className="rounded-2xl border border-champagne/30 bg-white p-4">
+        <summary className="cursor-pointer select-none text-sm font-semibold text-emeraldDeep">{isSimpleRsvp ? 'Gestión avanzada: invitaciones, importación, cupos y mesas' : 'Gestión de invitaciones y RSVP'}</summary>
+        <div className="mt-5 space-y-6">
       {/* Estadísticas reales del evento */}
       {stats && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5">
@@ -630,6 +720,8 @@ export function GuestsManagerTab({ event }: { event: EventRecord }) {
           onClose={() => setQrGroup(null)}
         />
       )}
-    </div>
+        </div>
+      </details>
+    </>
   );
 }

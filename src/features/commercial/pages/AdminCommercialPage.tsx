@@ -211,7 +211,7 @@ export function AdminCommercialPage() {
         </div>
 
         {banner && (
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-900">
+          <div className="rounded-xl border border-[#B99A65]/55 bg-[#EDE2D2]/70 px-4 py-2.5 text-xs font-semibold text-[#342D27]">
             {banner}
           </div>
         )}
@@ -232,7 +232,14 @@ export function AdminCommercialPage() {
                 <div className="grid grid-cols-3 gap-2 text-xs">
                   <div>
                     <span className="text-graphite-muted">Precio COP</span>
-                    <p className="font-mono font-bold text-emeraldDeep">{formatCop(pkg.price_cop)}</p>
+                    <p className="font-mono font-bold text-emeraldDeep">
+                      {formatCop(RESTRUCTURED_PLANS[pkg.code as PlanCode]?.priceCop ?? pkg.price_cop)}
+                    </p>
+                    {RESTRUCTURED_PLANS[pkg.code as PlanCode] && pkg.price_cop !== RESTRUCTURED_PLANS[pkg.code as PlanCode].priceCop && (
+                      <p className="mt-1 text-[10px] leading-snug text-amber-800">
+                        Cotizador: {formatCop(pkg.price_cop)}. Usa «Aplicar {RESTRUCTURED_PLANS[pkg.code as PlanCode].displayName}» para sincronizar el precio oficial.
+                      </p>
+                    )}
                   </div>
                   <div>
                     <span className="text-graphite-muted">Invitados máx.</span>
@@ -766,10 +773,10 @@ export function AdminCommercialPage() {
               </p>
               <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 text-xs">
                 {[
-                  { name: 'Invita', price: 49900, estCost: 14000 },
-                  { name: 'Recuerda', price: 119900, estCost: 26000 },
-                  { name: 'Celebra', price: 199900, estCost: 39000 },
-                  { name: 'Impresiona', price: 349900, estCost: 68000 },
+                  { name: RESTRUCTURED_PLANS.essential.displayName, price: RESTRUCTURED_PLANS.essential.priceCop, estCost: 14000 },
+                  { name: RESTRUCTURED_PLANS.memories.displayName, price: RESTRUCTURED_PLANS.memories.priceCop, estCost: 26000 },
+                  { name: RESTRUCTURED_PLANS.experience.displayName, price: RESTRUCTURED_PLANS.experience.priceCop, estCost: 39000 },
+                  { name: RESTRUCTURED_PLANS.signature.displayName, price: RESTRUCTURED_PLANS.signature.priceCop, estCost: 68000 },
                 ].map((row) => {
                   const margin = row.price - row.estCost;
                   const pct = Math.round((margin / row.price) * 100);
@@ -778,7 +785,7 @@ export function AdminCommercialPage() {
                       <p className="font-bold text-emeraldDeep">{row.name}</p>
                       <p className="mt-1">Precio: <strong className="font-mono">{formatCop(row.price)}</strong></p>
                       <p>Costo est.: <strong className="font-mono">{formatCop(row.estCost)}</strong></p>
-                      <p className="mt-1 font-semibold text-emerald-800">
+                      <p className="mt-1 font-semibold text-[#876637]">
                         Margen: {formatCop(margin)} ({pct}%)
                       </p>
                     </div>

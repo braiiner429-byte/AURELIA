@@ -88,13 +88,13 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center bg-ivory px-4 py-10">
       <div className="mb-8 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-champagne/60 bg-emeraldDeep text-champagne shadow-luxury">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#B99A65]/55 bg-[#EDE2D2] text-[#876637] shadow-luxury">
           <Crown className="h-6 w-6" />
         </div>
-        <h1 className="font-display text-3xl font-bold tracking-[0.2em] text-emeraldDeep">
+        <h1 className="font-display text-3xl font-bold tracking-[0.2em] text-[#342D27]">
           AUREVIA
         </h1>
-        <p className="mt-1 text-xs uppercase tracking-[0.25em] text-champagne-dark">
+        <p className="mt-1 text-xs uppercase tracking-[0.25em] text-[#876637]">
           Consola Administrativa Exclusiva
         </p>
       </div>
@@ -152,7 +152,7 @@ export function LoginPage() {
               {errorMsg}
             </div>
           )}
-          {successMsg && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-xs font-medium text-emerald-800">{successMsg}</div>}
+          {successMsg && <div role="status" className="rounded-xl border border-[#B99A65]/50 bg-[#EDE2D2]/65 px-3.5 py-2.5 text-xs font-medium text-[#342D27]">{successMsg}</div>}
 
           {hasNonAdminSession && !errorMsg && (
             <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-3.5 text-xs text-amber-900">

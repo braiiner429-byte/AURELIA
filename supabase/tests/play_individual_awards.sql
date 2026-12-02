@@ -111,7 +111,6 @@ BEGIN
  WHERE e.slug='play-ensayo';
  INSERT INTO public.events(owner_id,slug,title,status,published_config,is_test_data)
  VALUES(auth.uid(),'play-editor-assertion','Ensayo del editor','published','{}',true) RETURNING id INTO target;
- PERFORM public.play_individual_configure('play-editor-assertion',true,clock_timestamp()-interval '1 minute',NULL,'',true);
  PERFORM public.play_individual_configure('play-editor-assertion',true,clock_timestamp()+interval '1 hour',NULL,'',true);
  PERFORM public.grant_event_client_access(target,'award-editor@example.test');
  PERFORM set_config('request.jwt.claim.sub','a4000000-0000-0000-0000-000000000005',true);

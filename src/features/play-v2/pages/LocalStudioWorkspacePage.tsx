@@ -27,6 +27,8 @@ import { UniversalInvitationRenderer } from '@/features/templates/components/Uni
 import { usePageSeo } from '@/lib/seo';
 import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets';
 import { slugify } from '@/lib/utils';
+import { useDemoRsvp } from '@/features/demo/demoRsvp';
+import { DemoRsvpHost } from '@/features/demo/components/DemoRsvpHost';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig } from '@/types/template.types';
 import { AureviaSocialStudioPanel } from '@/features/social/components/AureviaSocialStudioPanel';
@@ -530,13 +532,9 @@ export function LocalStudioWorkspacePage() {
 export function LocalInvitationPage() {
   const { eventSlug } = useParams<{ eventSlug: string }>();
   const localEvent = useLocalEventBySlugOrId(eventSlug);
-  const [rsvpModalOpen, setRsvpModalOpen] = useState(false);
-  const [guestNameInput, setGuestNameInput] = useState('');
-  const [guestTableInput, setGuestTableInput] = useState('4');
-  const [confirmedGuest, setConfirmedGuest] = useState<{
-    name: string;
-    table: number;
-  } | null>(null);
+  const rsvpScope = localEvent ? `local:${localEvent.id}` : undefined;
+  const response = useDemoRsvp(rsvpScope);
+  const confirmedGuest = response?.decision === 'confirmed' ? { ...response, table: 4 } : null;
 
   usePageSeo({
     title: localEvent ? `${localEvent.config.honorees} · Invitación Aurevia` : 'Invitación Aurevia',
@@ -626,66 +624,15 @@ export function LocalInvitationPage() {
         config={localEvent.config}
         signedUrls={{}}
         slug={localEvent.slug}
-        guestToken={confirmedGuest ? 'local-accredited' : null}
         guestContext={syntheticGuestContext}
         isDraftPreview={false}
         isLocalEvent={true}
-        onOpenDemoRsvp={() => setRsvpModalOpen(true)}
+        playVisibilitySource="demo"
+        playEnabledOverride={Boolean(localEvent.enabledModules.games && localEvent.config.playV2?.enabled && !localEvent.config.playV2.standaloneMode)}
+        demoRsvpScope={rsvpScope}
       />
 
-      {rsvpModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setRsvpModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-3xl border border-champagne/45 bg-white p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-champagne-dark">
-              Confirmación de Asistencia · {localEvent.config.honorees}
-            </p>
-            <h3 className="mt-1 font-serif text-2xl font-semibold text-emeraldDeep">
-              Confirmar cupo y acreditar pase
-            </h3>
-            <div className="mt-4 space-y-3">
-              <Input
-                label="Tu nombre completo *"
-                value={guestNameInput}
-                onChange={(e) => setGuestNameInput(e.target.value)}
-                placeholder="Ej. Carolina Mejía"
-              />
-              <Input
-                label="Mesa asignada"
-                type="number"
-                min={1}
-                max={50}
-                value={guestTableInput}
-                onChange={(e) => setGuestTableInput(e.target.value)}
-              />
-            </div>
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setRsvpModalOpen(false)}>
-                Cancelar
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  if (!guestNameInput.trim()) return;
-                  setConfirmedGuest({
-                    name: guestNameInput.trim(),
-                    table: Math.max(1, Number(guestTableInput) || 1),
-                  });
-                  setRsvpModalOpen(false);
-                }}
-              >
-                Confirmar asistencia
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
+      {rsvpScope && <DemoRsvpHost scope={rsvpScope} />}
     </div>
   );
 }

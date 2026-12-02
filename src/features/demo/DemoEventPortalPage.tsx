@@ -7,30 +7,25 @@
  * - Entorno estrictamente aislado: nunca toca datos reales ni otorga permisos administrativos.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
-import {
-  ArrowLeft,
-  Camera,
-  CheckCircle2,
-  ExternalLink,
-  Gamepad2,
-  MailOpen,
-  MonitorPlay,
-  QrCode,
-  X,
-} from 'lucide-react';
-import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
+import { CheckCircle2, X } from 'lucide-react';
+import { useDemoRsvp } from './demoRsvp';
+import { DemoRsvpHost } from './components/DemoRsvpHost';
 import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
 import { DEMO_EVENTS, type DemoSlug } from '@/features/demo/demoEventsData';
+import { DemoTopBar } from '@/features/demo/components/DemoTopBar';
 import type { CelebrationCategoryId } from '@/features/demo/experiencesCatalog';
 import { PlayV2GuestPortal } from '@/features/play-v2/pages/PlayV2GuestPortal';
-import { saveUnifiedGuestIdentity } from '@/features/social/guestSession';
 import { AureviaSocialPage } from '@/features/social/pages/AureviaSocialPage';
 import { createDefaultSocialConfig } from '@/features/social/types';
 import { createDefaultPlayV2Config } from '@/features/play-v2/types';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
+import {
+  DEMO_SLUG_LIGHT_IDENTITIES,
+  EXPERIENCE_PLAN_COVERS,
+  type CommercialPlanKey,
+} from '@/lib/luxuryLightTheme';
 import { usePageSeo } from '@/lib/seo';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig } from '@/types/template.types';
@@ -71,16 +66,58 @@ export function DemoEventPortalPage({
       : 'boda-valeria-alejandro';
 
   const def = DEMO_EVENTS[resolvedSlug];
-  const effectivePlanCode: PlanCode = planCode ?? def.recommendedPackageCode;
+  const urlPlan = searchParams.get('plan');
+  const parsedUrlPlan =
+    urlPlan === 'essential' || urlPlan === 'memories' || urlPlan === 'experience' || urlPlan === 'signature'
+      ? (urlPlan as PlanCode)
+      : undefined;
+  const effectivePlanCode: PlanCode = planCode ?? parsedUrlPlan ?? def.recommendedPackageCode;
   const planSpec = RESTRUCTURED_PLANS[effectivePlanCode];
-  const perms = planSpec.permissions;
+  const perms = useMemo(() => {
+    if (effectivePlanCode === 'essential') {
+      return {
+        ...planSpec.permissions,
+        rsvp: true,
+        photoBooth: false,
+        liveGallery: false,
+        guestbook: false,
+        tables: false,
+        checkIn: false,
+        games: false,
+        bigScreen: false,
+      };
+    }
+    if (effectivePlanCode === 'memories') {
+      return {
+        ...planSpec.permissions,
+        rsvp: true,
+        photoBooth: true,
+        liveGallery: true,
+        guestbook: true,
+        games: false,
+        bigScreen: true,
+      };
+    }
+    if (effectivePlanCode === 'experience') {
+      return {
+        ...planSpec.permissions,
+        rsvp: true,
+        photoBooth: true,
+        liveGallery: true,
+        guestbook: true,
+        games: true,
+        bigScreen: true,
+      };
+    }
+    return planSpec.permissions;
+  }, [effectivePlanCode, planSpec.permissions]);
   const showroomCategory = SLUG_TO_SHOWROOM_CATEGORY[resolvedSlug];
 
   usePageSeo({
-    title: planCode
+    title: planCode || parsedUrlPlan
       ? `Plan ${planSpec.displayName} · Demostración Aurevia`
       : `${def.headline} · Demostración Aurevia`,
-    description: planCode
+    description: planCode || parsedUrlPlan
       ? planSpec.ogDescription
       : `Explora la demostración oficial de ${def.categoryLabel} con Aurevia.`,
     noindex: false,
@@ -94,25 +131,19 @@ export function DemoEventPortalPage({
   });
 
   // Acreditación de invitado de ejemplo (RSVP + Pase QR cuando el plan incluye Aurevia Guest)
-  const [rsvpModalOpen, setRsvpModalOpen] = useState(false);
+  const rsvpScope = `commercial:${resolvedSlug}:${effectivePlanCode}`;
+  const answer = useDemoRsvp(rsvpScope);
   const [qrPassModalOpen, setQrPassModalOpen] = useState(false);
-  const [guestName, setGuestName] = useState(def.exampleGuest.members[0] ?? 'Invitado de Honor');
-  const [guestTable, setGuestTable] = useState(String(def.exampleGuest.tableNumber ?? 4));
-  const [confirmedGuest, setConfirmedGuest] = useState<{
-    name: string;
-    table: number;
-  } | null>(null);
+  const confirmedGuest = useMemo(() => answer && { ...answer, table: def.exampleGuest.tableNumber ?? 4 }, [answer, def.exampleGuest.tableNumber]);
   const [passQrUrl, setPassQrUrl] = useState('');
 
   useEffect(() => {
     setActiveView('invitation');
-    setConfirmedGuest(null);
-    setGuestName(def.exampleGuest.members[0] ?? 'Invitado de Honor');
-    setGuestTable(String(def.exampleGuest.tableNumber ?? 4));
+    setQrPassModalOpen(false);
   }, [def.exampleGuest.members, def.exampleGuest.tableNumber, resolvedSlug, effectivePlanCode]);
 
   useEffect(() => {
-    if (!confirmedGuest || !perms.tables) {
+    if (!confirmedGuest || confirmedGuest.decision !== 'confirmed' || !perms.tables) {
       setPassQrUrl('');
       return;
     }
@@ -133,14 +164,31 @@ export function DemoEventPortalPage({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Configuración sincronizada estrictamente con los permisos reales del plan
+  // Configuración sincronizada estrictamente con los permisos reales del plan e identidad Luxury Light
   const effectiveConfig: InvitationConfig = useMemo(() => {
     const base = def.config;
     const socialEnabled = perms.liveGallery;
     const playEnabled = perms.games;
+    const lightIdentity = DEMO_SLUG_LIGHT_IDENTITIES[resolvedSlug];
+    const planKey: CommercialPlanKey =
+      effectivePlanCode === 'essential' || effectivePlanCode === 'memories'
+        ? effectivePlanCode
+        : 'experience';
+    const planCover = EXPERIENCE_PLAN_COVERS[showroomCategory]?.[planKey]?.src;
 
     return {
       ...base,
+      sections: base.sections.map((section) => section.id === 'rsvp' ? { ...section, enabled: perms.rsvp } : section),
+      heroPhotoPath: planCover ?? base.heroPhotoPath,
+      theme: {
+        ...base.theme,
+        primaryColor: lightIdentity.ink,
+        secondaryColor: lightIdentity.softAccent,
+        accentColor: lightIdentity.gold,
+        backgroundColor: lightIdentity.bg,
+        surfaceColor: lightIdentity.surface,
+        textColor: lightIdentity.ink,
+      },
       social: {
         ...(base.social ?? createDefaultSocialConfig({ enabled: socialEnabled })),
         enabled: socialEnabled,
@@ -159,7 +207,18 @@ export function DemoEventPortalPage({
         enabled: playEnabled,
       },
     };
-  }, [def.config, def.coupleOrHonoree, def.headline, perms.bigScreen, perms.games, perms.liveGallery]);
+  }, [
+    def.config,
+    def.coupleOrHonoree,
+    def.headline,
+    effectivePlanCode,
+    perms.bigScreen,
+    perms.games,
+    perms.liveGallery,
+    perms.rsvp,
+    resolvedSlug,
+    showroomCategory,
+  ]);
 
   const syntheticGuestContext: GuestInvitationContext | null = useMemo(() => {
     if (!confirmedGuest) return null;
@@ -181,7 +240,7 @@ export function DemoEventPortalPage({
           full_name: confirmedGuest.name,
           role_in_group: 'primary',
           is_minor: false,
-          attendance_status: 'confirmed',
+          attendance_status: confirmedGuest.decision,
           dietary_notes: '',
           table_number: perms.tables ? confirmedGuest.table : null,
           table_name: perms.tables ? `Mesa ${confirmedGuest.table}` : null,
@@ -189,121 +248,44 @@ export function DemoEventPortalPage({
         },
       ],
       rsvp: {
-        overall_status: 'confirmed',
-        confirmed_count: 1,
+        overall_status: confirmedGuest.decision,
+        confirmed_count: confirmedGuest.decision === 'confirmed' ? 1 + confirmedGuest.companions.length : 0,
         dietary_summary: '',
         guest_message: '',
         data_consent_accepted: true,
-        updated_at: new Date().toISOString(),
+        updated_at: confirmedGuest.submitted_at,
       },
     };
   }, [confirmedGuest, def.coupleOrHonoree, def.exampleGuest, perms.tables, resolvedSlug]);
 
-  const returnHref = `/experiencias?cat=${showroomCategory}${
-    planCode ? `&plan=${planCode}` : ''
-  }`;
+  const returnHref = `/experiencias?cat=${showroomCategory}&plan=${effectivePlanCode}`;
   const screenHref =
     planCode === 'signature'
       ? '/demo/impresiona/pantalla'
-      : SLUG_TO_SCREEN_ROUTE[resolvedSlug];
+      : `${SLUG_TO_SCREEN_ROUTE[resolvedSlug]}?plan=${effectivePlanCode === 'memories' ? 'memories' : 'experience'}`;
 
   return (
-    <div className="min-h-screen bg-[#FAF8F3]">
-      {/* BARRA COMERCIAL SUPERIOR UNIFICADA (MUESTRA ÚNICAMENTE EXPERIENCIAS INCLUIDAS) */}
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#122620]/95 px-4 py-2.5 text-[#FAF8F3] backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2.5">
-          <div className="flex items-center gap-3">
-            <Link
-              to={returnHref}
-              className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1.5 text-xs font-semibold text-[#FAF8F3] transition hover:border-[#B99A61] hover:bg-white/10"
-            >
-              <ArrowLeft className="h-3.5 w-3.5 text-[#B99A61]" />
-              <span>Experiencias</span>
-            </Link>
+    <div className="min-h-screen bg-[#FAF7F2]">
+      <DemoTopBar
+        returnHref={returnHref}
+        celebrationName={def.coupleOrHonoree}
+        planName={planSpec.displayName}
+        activeView={activeView}
+        onSelectView={selectExperienceView}
+        showRsvp={perms.rsvp}
+        onOpenRsvp={() => {
+          if (activeView !== 'invitation') selectExperienceView('invitation');
+          requestAnimationFrame(() => document.getElementById('aurevia-rsvp-section')?.scrollIntoView());
+        }}
+        showSocial={perms.liveGallery}
+        showPlay={perms.games}
+        showBigScreen={perms.bigScreen}
+        screenHref={screenHref}
+        tableNumber={confirmedGuest?.decision === 'confirmed' && perms.tables ? confirmedGuest.table : null}
+        onOpenQrPass={() => setQrPassModalOpen(true)}
+      />
 
-            <div className="hidden sm:block">
-              <p className="text-[9px] font-bold uppercase tracking-[0.24em] text-[#B99A61]">
-                {planCode ? `Demostración · Plan ${planSpec.displayName}` : def.categoryLabel}
-              </p>
-              <p className="font-serif text-base font-semibold leading-none text-white">
-                {def.coupleOrHonoree}
-              </p>
-            </div>
-          </div>
-
-          <nav
-            aria-label="Experiencias de la demostración"
-            className="play-no-scrollbar flex items-center gap-1.5 overflow-x-auto"
-          >
-            <button
-              type="button"
-              onClick={() => selectExperienceView('invitation')}
-              className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                activeView === 'invitation'
-                  ? 'bg-[#B99A61] text-[#14261F]'
-                  : 'border border-white/15 bg-white/5 text-[#EDE5D8] hover:bg-white/15'
-              }`}
-            >
-              <MailOpen className="h-3.5 w-3.5" />
-              <span>Ver invitación</span>
-            </button>
-
-            {perms.liveGallery && (
-              <button
-                type="button"
-                onClick={() => selectExperienceView('social')}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  activeView === 'social'
-                    ? 'bg-[#B99A61] text-[#14261F]'
-                    : 'border border-white/15 bg-white/5 text-[#EDE5D8] hover:bg-white/15'
-                }`}
-              >
-                <Camera className="h-3.5 w-3.5" />
-                <span>Explorar Social</span>
-              </button>
-            )}
-
-            {perms.games && (
-              <button
-                type="button"
-                onClick={() => selectExperienceView('play')}
-                className={`inline-flex shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
-                  activeView === 'play'
-                    ? 'bg-[#B99A61] text-[#14261F]'
-                    : 'border border-white/15 bg-white/5 text-[#EDE5D8] hover:bg-white/15'
-                }`}
-              >
-                <Gamepad2 className="h-3.5 w-3.5" />
-                <span>Probar Play</span>
-              </button>
-            )}
-
-            {perms.bigScreen && (
-              <Link
-                to={screenHref}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#B99A61]/55 bg-white/5 px-3.5 py-1.5 text-xs font-semibold text-[#FAF8F3] transition hover:bg-[#B99A61] hover:text-[#14261F]"
-              >
-                <MonitorPlay className="h-3.5 w-3.5" />
-                <span>Ver pantalla gigante</span>
-                <ExternalLink className="h-3 w-3 opacity-75" />
-              </Link>
-            )}
-
-            {confirmedGuest && perms.tables && activeView === 'invitation' && (
-              <button
-                type="button"
-                onClick={() => setQrPassModalOpen(true)}
-                className="inline-flex shrink-0 items-center gap-1 rounded-full border border-emerald-300/40 bg-emerald-500/20 px-3 py-1.5 text-[11px] font-semibold text-emerald-100"
-              >
-                <QrCode className="h-3.5 w-3.5" />
-                <span>Mesa {confirmedGuest.table}</span>
-              </button>
-            )}
-          </nav>
-        </div>
-      </header>
+      {perms.rsvp && <DemoRsvpHost scope={rsvpScope} />}
 
       {/* 1. VISTA OFICIAL DE INVITACIÓN DIGITAL */}
       {activeView === 'invitation' && (
@@ -313,13 +295,14 @@ export function DemoEventPortalPage({
             config={effectiveConfig}
             signedUrls={{}}
             slug={resolvedSlug}
-            guestToken={confirmedGuest ? 'demo-accredited' : null}
+            playVisibilitySource="demo"
+            playEnabledOverride={Boolean(effectiveConfig.playV2?.enabled && !effectiveConfig.playV2.standaloneMode)}
             guestContext={syntheticGuestContext}
             isDraftPreview={false}
             onOpenSocial={
               perms.liveGallery ? () => selectExperienceView('social') : undefined
             }
-            onOpenDemoRsvp={() => setRsvpModalOpen(true)}
+            demoRsvpScope={rsvpScope}
           />
         </div>
       )}
@@ -332,71 +315,6 @@ export function DemoEventPortalPage({
       {/* 3. VISTA OFICIAL DE AUREVIA PLAY V2 */}
       {activeView === 'play' && perms.games && (
         <PlayV2GuestPortal slugOverride={resolvedSlug} embeddedInDemo />
-      )}
-
-      {/* MODAL DE CONFIRMACIÓN RSVP Y PASE DE MESA EN DEMO */}
-      {rsvpModalOpen && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-          onClick={() => setRsvpModalOpen(false)}
-        >
-          <div
-            className="w-full max-w-md rounded-3xl border border-champagne/45 bg-white p-6 shadow-2xl"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-champagne-dark">
-              Confirmación de Asistencia · Demostración
-            </p>
-            <h3 className="mt-1 font-serif text-2xl font-semibold text-emeraldDeep">
-              {def.coupleOrHonoree}
-            </h3>
-            <p className="mt-1 text-xs text-graphite-muted">
-              Al confirmar, tu nombre quedará acreditado automáticamente en las experiencias activas de esta celebración.
-            </p>
-
-            <div className="mt-4 space-y-3">
-              <Input
-                label="Nombre del invitado *"
-                value={guestName}
-                onChange={(e) => setGuestName(e.target.value)}
-              />
-              {perms.tables && (
-                <Input
-                  label="Mesa asignada"
-                  type="number"
-                  min={1}
-                  max={40}
-                  value={guestTable}
-                  onChange={(e) => setGuestTable(e.target.value)}
-                />
-              )}
-            </div>
-
-            <div className="mt-5 flex justify-end gap-2">
-              <Button variant="outline" size="sm" onClick={() => setRsvpModalOpen(false)}>
-                Cancelar
-              </Button>
-              <Button
-                variant="primary"
-                size="sm"
-                onClick={() => {
-                  const cleanName = guestName.trim();
-                  if (cleanName.length < 2) return;
-                  const tableNum = Math.max(1, Number(guestTable) || 1);
-                  setConfirmedGuest({ name: cleanName, table: tableNum });
-                  saveUnifiedGuestIdentity(resolvedSlug, {
-                    displayName: cleanName,
-                    tableLabel: perms.tables ? `Mesa ${tableNum}` : '',
-                  });
-                  setRsvpModalOpen(false);
-                  if (perms.tables) setQrPassModalOpen(true);
-                }}
-              >
-                Confirmar asistencia
-              </Button>
-            </div>
-          </div>
-        </div>
       )}
 
       {/* MODAL DE PASE QR Y MESA ASIGNADA */}

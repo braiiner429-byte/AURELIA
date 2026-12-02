@@ -17,6 +17,7 @@ import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets'
 import { getShowcaseByPreset } from '@/features/templates/data/newCategoryTemplates';
 import { createDefaultPlayV2Config } from '@/features/play-v2/types';
 import { createDefaultSocialConfig } from '@/features/social/types';
+import { toIsoEventDate } from '@/lib/eventDate.mjs';
 
 export interface EventAssetWithUrl extends EventAssetRecord {
   signedUrl: string | null;
@@ -76,7 +77,7 @@ export async function createEvent(
   stylePresetId?: StylePresetId,
 ): Promise<EventRecord> {
   const supabase = getSupabaseClient();
-  const isoDate = values.event_date ? new Date(values.event_date).toISOString() : null;
+  const isoDate = toIsoEventDate(values.event_date);
   const preset = stylePresetId ? UNIVERSAL_STYLE_PRESETS[stylePresetId] : undefined;
   const showcase = stylePresetId ? getShowcaseByPreset(stylePresetId) : undefined;
   const effectiveTemplateId = preset?.baseTemplateId ?? templateId;
@@ -100,12 +101,22 @@ export async function createEvent(
           introHeadline: values.title,
           titleReveal: 'fade',
           photoMotion: 'soft_zoom',
-          particlesEnabled: preset.recommendedMotion.particlesType !== 'none',
+          particlesEnabled:
+            (preset.recommendedMotion.ambientPrimaryEffect &&
+              preset.recommendedMotion.ambientPrimaryEffect !== 'none') ||
+            preset.recommendedMotion.particlesType !== 'none',
           particlesType: preset.recommendedMotion.particlesType,
           particlesDensity: 'medium',
           lightingEffect: preset.recommendedMotion.lightingEffect,
           lightingColor: preset.recommendedMotion.lightingColor,
           lightingIntensity: 'soft',
+          ambientPrimaryEffect: preset.recommendedMotion.ambientPrimaryEffect ?? 'golden_dust',
+          ambientSecondaryEffect: preset.recommendedMotion.ambientSecondaryEffect ?? 'none',
+          ambientSpeed: 'balanced',
+          ambientOpacity: 0.65,
+          ambientParticleSize: 'md',
+          ambientDirection: 'up',
+          ambientDepth: 'layered',
           sectionTransition: 'fade',
           buttonAnimation: 'lift',
           confettiEnabled: true,
@@ -202,7 +213,7 @@ export async function saveEventDraft(
     subtitle: draftConfig.subtitle,
     slug: metadata.slug,
     event_type: draftConfig.eventType,
-    event_date: draftConfig.eventDate ? new Date(draftConfig.eventDate).toISOString() : '',
+    event_date: toIsoEventDate(draftConfig.eventDate) ?? '',
     timezone: draftConfig.timezone,
     venue_name: draftConfig.location.venueName,
     venue_address: draftConfig.location.address,
