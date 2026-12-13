@@ -42,19 +42,22 @@ export function usePlayV2LocalSession(params: {
   eventDateLabel: string;
   config: PlayV2Config;
   pausedPolling?: boolean;
+  inMemory?: boolean;
 }) {
-  const { slug, eventTitle, honorees, eventDateLabel, config, pausedPolling = false } = params;
+  const { slug, eventTitle, honorees, eventDateLabel, config, pausedPolling = false, inMemory = false } = params;
 
-  const [state, setState] = useState<PlayV2EngineState>(() =>
-    loadPlayV2State({ eventSlug: slug, eventTitle, honorees, eventDateLabel }),
-  );
+  const [state, setState] = useState<PlayV2EngineState>(() => {
+    const defaults = { eventSlug: slug, eventTitle, honorees, eventDateLabel };
+    return inMemory ? createInitialPlayV2State(defaults) : loadPlayV2State(defaults);
+  });
   const [myParticipantId, setMyParticipantId] = useState<string | null>(() =>
-    getStoredParticipantId(slug),
+    inMemory ? null : getStoredParticipantId(slug),
   );
   const [nowMs, setNowMs] = useState<number>(() => Date.now());
 
   // Sincronización en tiempo real entre pestañas (Invitado / Control / TV 16:9) — suspendida si Play está deshabilitado
   useEffect(() => {
+    if (inMemory) return;
     setState(loadPlayV2State({ eventSlug: slug, eventTitle, honorees, eventDateLabel }));
     setMyParticipantId(getStoredParticipantId(slug));
     if (pausedPolling) return;
@@ -103,7 +106,7 @@ export function usePlayV2LocalSession(params: {
       channel?.close();
       if (lanTimer !== null) window.clearInterval(lanTimer);
     };
-  }, [slug, eventTitle, honorees, eventDateLabel, pausedPolling]);
+  }, [slug, eventTitle, honorees, eventDateLabel, pausedPolling, inMemory]);
 
   // Reloj visual local cada 1s únicamente cuando Aurevia Play está activo (sin temporizadores innecesarios cuando está deshabilitado)
   useEffect(() => {
@@ -115,11 +118,13 @@ export function usePlayV2LocalSession(params: {
   const commit = useCallback((updater: (prev: PlayV2EngineState) => PlayV2EngineState) => {
     setState((prev) => {
       const next = { ...updater(prev), updatedAtMs: Date.now() };
-      broadcastPlayV2State(next);
-      void pushSessionStateToLan(next.eventSlug, next);
+      if (!inMemory) {
+        broadcastPlayV2State(next);
+        void pushSessionStateToLan(next.eventSlug, next);
+      }
       return next;
     });
-  }, []);
+  }, [inMemory]);
 
   const effectiveElapsedMs = useMemo(
     () => getEffectiveElapsedMs(state, nowMs),
@@ -143,7 +148,7 @@ export function usePlayV2LocalSession(params: {
         throw new Error('Ingresa tu nombre para identificarte en el evento.');
       }
 
-      const existingId = getStoredParticipantId(slug);
+      const existingId = inMemory ? myParticipantId : getStoredParticipantId(slug);
       if (existingId && state.participants[existingId]) {
         commit((prev) => {
           const existing = prev.participants[existingId];
@@ -192,11 +197,11 @@ export function usePlayV2LocalSession(params: {
           },
         };
       });
-      saveStoredParticipantId(slug, newId);
+      if (!inMemory) saveStoredParticipantId(slug, newId);
       setMyParticipantId(newId);
       return created;
     },
-    [slug, commit, state.participants],
+    [slug, commit, state.participants, inMemory, myParticipantId],
   );
 
   // ── CONTROLES DEL ORGANIZADOR (PLAY CONTROL) ────────────────────────────────
@@ -695,9 +700,9 @@ export function usePlayV2LocalSession(params: {
   );
 
   const logoutParticipant = useCallback(() => {
-    clearStoredParticipantId(slug);
+    if (!inMemory) clearStoredParticipantId(slug);
     setMyParticipantId(null);
-  }, [slug]);
+  }, [slug, inMemory]);
 
   const seedTieScenarioDemo = useCallback(
     (samplePhotoUrl = '/images/demo/xv-glam-portrait.jpg') => {
@@ -820,10 +825,12 @@ export function usePlayV2LocalSession(params: {
       honorees,
       eventDateLabel,
     });
-    broadcastPlayV2State(fresh);
-    void clearLanSessionState(slug);
+    if (!inMemory) {
+      broadcastPlayV2State(fresh);
+      void clearLanSessionState(slug);
+    }
     setState(fresh);
-  }, [slug, eventTitle, honorees, eventDateLabel]);
+  }, [slug, eventTitle, honorees, eventDateLabel, inMemory]);
 
   const simulateLabParticipants = useCallback(
     (opts: {
@@ -1053,7 +1060,7 @@ export function usePlayV2LocalSession(params: {
     (gameKey: PlayV2GameKey) => {
       commit((prev) => {
         const nextParticipants = { ...prev.participants };
-        const myId = getStoredParticipantId(slug);
+        const myId = inMemory ? myParticipantId : getStoredParticipantId(slug);
         if (myId && nextParticipants[myId]) {
           const me = nextParticipants[myId];
           nextParticipants[myId] = recalculateParticipantPoints({
@@ -1095,7 +1102,7 @@ export function usePlayV2LocalSession(params: {
         };
       });
     },
-    [commit, slug],
+    [commit, slug, inMemory, myParticipantId],
   );
 
   const simulateResponsesForCurrentRound = useCallback(() => {

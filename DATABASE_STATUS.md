@@ -1,5 +1,11 @@
 # Estado de base de datos
 
+## Actualización de lanzamiento en producción · 2026-12-02
+
+- **Respaldo previo verificado (`aurevia-platform` · `xaqlpbtobdnqpooostfd`):** `%LOCALAPPDATA%\Aurevia\Respaldos\20261202-postgresql-prod\` (`aurevia-platform.dump`, `aurevia-platform-schema.sql`, `inventario-restauracion.txt`, `SHA256.txt` verificado; Storage en `20261202-storage\xaqlpbtobdnqpooostfd` con 73 objetos).
+- **Prueba de restauración aislada y conciliación:** `aurevia-platform.dump` se restauró en PostgreSQL 19 local aislado (`10` eventos, `8` invitados) y se validó la aplicación limpia de todas las migraciones `020–036` sin pérdida de datos.
+- **Aplicación oficial en `aurevia-platform` (`xaqlpbtobdnqpooostfd`):** ejecutado `npx supabase db push --remote --yes` con éxito (`001–036` completas y registradas). `commercial_packages` verificado vía REST en `50000` (`essential`), `80000` (`memories`), `130000` (`experience`).
+
 ## Comparación de lanzamiento · 2026-12-02
 
 Consultas de solo lectura con referencias explícitas. El vínculo local de la CLI apunta a `aurevia-platform`.

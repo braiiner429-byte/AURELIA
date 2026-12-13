@@ -1,4 +1,6 @@
 import { createDefaultInvitationConfig, type InvitationConfig, type TemplateId } from '@/types/template.types';
+import { createDefaultPlayV2Config } from '@/features/play-v2/types';
+import { CATEGORY_LIGHT_IDENTITIES } from '@/lib/luxuryLightTheme';
 import { getShowcaseByPreset } from '@/features/templates/data/newCategoryTemplates';
 
 export type DemoSlug =
@@ -95,6 +97,33 @@ function makeEditorialArtwork(bg1: string, bg2: string, accent: string, monogram
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+const WEDDING_TRIVIA = [
+  {
+    id: 'wt1',
+    question: '¿En qué ciudad se comprometieron Valeria y Alejandro?',
+    options: ['Cartagena', 'Medellín', 'Villa de Leyva', 'Bogotá'],
+    correctIndex: 0,
+    points: 100,
+  },
+  {
+    id: 'wt2',
+    question: '¿Cuál fue su primer viaje juntos?',
+    options: ['Eje Cafetero', 'Santa Marta', 'San Andrés', 'Barichara'],
+    correctIndex: 3,
+    points: 120,
+  },
+  {
+    id: 'wt3',
+    question: '¿Qué canción eligieron para su primer baile?',
+    options: ['Mi Bendición', 'Photograph', 'La Vida Entera', 'Perfect'],
+    correctIndex: 0,
+    points: 150,
+  },
+] satisfies Array<DemoTriviaQuestion & {
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+}>;
+
 export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
   'boda-valeria-alejandro': {
     slug: 'boda-valeria-alejandro',
@@ -103,7 +132,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
     categoryLabel: 'Boda · Luxury Classic',
     headline: 'Valeria & Alejandro',
     coupleOrHonoree: 'Valeria & Alejandro',
-    dateLabel: '19 de Diciembre · Villa Campestre',
+    dateLabel: '19 de diciembre de 2027 · Hacienda San Gabriel',
     cityLabel: 'Medellín, Colombia',
     cardBg: '#FAF8F3',
     cardText: '#202320',
@@ -115,10 +144,11 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
         title: 'Valeria & Alejandro',
         subtitle: 'Nos casamos para celebrar una vida juntos',
         honorees: 'Valeria & Alejandro',
+        stylePresetId: 'romantic_ivory',
         monogram: 'V & A',
         heroPhotoPath: '/images/editorial/demo-wedding-cover.jpg',
         eventType: 'wedding',
-        eventDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 32).toISOString(),
+        eventDate: '2027-12-19T16:30:00-05:00',
         timezone: 'America/Bogota',
         location: {
           venueName: 'Hacienda San Gabriel',
@@ -143,7 +173,52 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
           { id: 'w4', time: '22:00', title: 'Hora Loca & Pista', description: 'Música en vivo y cabina interactiva.' },
         ],
       });
+      const identity = CATEGORY_LIGHT_IDENTITIES.wedding;
+      cfg.theme = {
+        ...cfg.theme,
+        primaryColor: identity.ink,
+        secondaryColor: identity.softAccent,
+        accentColor: identity.gold,
+        backgroundColor: identity.bg,
+        surfaceColor: identity.surface,
+        textColor: identity.ink,
+      };
       cfg.sections = cfg.sections.map((s) => ({ ...s, enabled: true }));
+      const play = createDefaultPlayV2Config(cfg.honorees, cfg.title, { enabled: true });
+      cfg.playV2 = {
+        ...play,
+        trivia: {
+          ...play.trivia,
+          questions: WEDDING_TRIVIA.map(({ id, question, options, correctIndex }) => ({
+            id,
+            prompt: question,
+            options,
+            correctIndex,
+            correctConfirmed: true,
+          })),
+        },
+        dilemma: {
+          ...play.dilemma,
+          items: [
+            {
+              id: 'wedding-first-step',
+              prompt: '¿Quién dio el primer paso?',
+              optionALabel: 'Valeria',
+              optionAPhotoUrl: '/images/editorial/wedding-moment-1.jpg',
+              optionBLabel: 'Alejandro',
+              optionBPhotoUrl: '/images/editorial/wedding-moment-2.jpg',
+              officialIndex: 0,
+              officialConfirmed: true,
+              explanation: 'Valeria escribió el primer mensaje.',
+            },
+          ],
+        },
+        secretMessage: {
+          ...play.secretMessage,
+          phrase: 'Gracias por celebrar con nosotros',
+          signature: 'Valeria & Alejandro',
+        },
+      };
       return cfg;
     })(),
     exampleGuest: {
@@ -160,29 +235,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
       { id: 't3', name: 'Mesa 3 · Jardín de Olivos', color: '#826735', basePoints: 390, membersCount: 6 },
       { id: 't4', name: 'Mesa 4 · Amigos Universidad', color: '#202320', basePoints: 310, membersCount: 10 },
     ],
-    trivia: [
-      {
-        id: 'wt1',
-        question: '¿En qué ciudad se comprometieron Valeria y Alejandro?',
-        options: ['Cartagena', 'Medellín', 'Villa de Leyva', 'Bogotá'],
-        correctIndex: 0,
-        points: 100,
-      },
-      {
-        id: 'wt2',
-        question: '¿Cuál fue su primer viaje juntos?',
-        options: ['Eje Cafetero', 'Santa Marta', 'San Andrés', 'Barichara'],
-        correctIndex: 3,
-        points: 120,
-      },
-      {
-        id: 'wt3',
-        question: '¿Qué canción eligieron para su primer baile?',
-        options: ['Mi Bendición', 'Photograph', 'La Vida Entera', 'Perfect'],
-        correctIndex: 0,
-        points: 150,
-      },
-    ],
+    trivia: WEDDING_TRIVIA,
     bingoMissions: [
       'Selfie con tu mesa',
       'El primer brindis',

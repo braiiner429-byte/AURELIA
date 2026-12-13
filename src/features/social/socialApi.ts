@@ -814,7 +814,9 @@ export async function listSocialFeed(params: {
     let enriched: SocialPhotoItem[] = Array.from(photoMap.values()).map((p) => {
       const srvReaction = serverState?.reactions?.[p.id];
       const fallbackActors = localCache.reactions[p.id] ?? [];
-      const reactionsCount = srvReaction ? srvReaction.count : fallbackActors.length;
+      const reactionsCount = srvReaction
+        ? Math.max(srvReaction.count, fallbackActors.length)
+        : fallbackActors.length;
       const likedByMe = srvReaction ? srvReaction.likedByMe : fallbackActors.includes(actorKey);
       const photoComments = allComments
         .filter(
@@ -1206,7 +1208,7 @@ export async function toggleSocialReaction(params: {
       cache.reactions[mediaId] = Array.from(set);
       writeLocalCache(event.slug, cache);
       broadcastSocialUpdate(event.slug);
-      return { liked: json.liked, count: json.count };
+      return { liked: json.liked, count: Math.max(json.count, set.size) };
     }
   }
 

@@ -14,12 +14,15 @@ El catálogo público local usa estos valores. El cotizador de los dos proyectos
 
 ### Publicación vigente
 
-- [Aurevia](https://aurevia-signature-preview.netlify.app/)
-- [Experiencias](https://aurevia-signature-preview.netlify.app/experiencias)
-- [Demostraciones](https://aurevia-signature-preview.netlify.app/demo)
-- [Acceso a Studio](https://aurevia-signature-preview.netlify.app/admin/login)
-- [Panel de Netlify](https://app.netlify.com/projects/aurevia-signature-preview)
-- [Despliegue de referencia 6b0e0706ccd71189da9a23b7](https://6b0e0706ccd71189da9a23b7--aurevia-signature-preview.netlify.app)
+- **Dominio comercial oficial:** https://aureviaeventos.netlify.app/
+- **Deploy oficial de producción (2 de diciembre de 2026):** actualizado con `VITE_PUBLIC_SITE_URL` y `VITE_PUBLIC_DOMAIN` apuntando a `https://aureviaeventos.netlify.app` (anterior `6b107871183aae889376282d` en `aurevia-signature-preview.netlify.app`)
+- **Deploy Preview HTTPS previo validado:** `6b10781f24d69fa6954000c3`
+- **Etiqueta Git de punto de restauración:** `v3.0-lanzamiento-oficial-20261202` (commit `c5afbbe`)
+- [Aurevia](https://aureviaeventos.netlify.app/)
+- [Experiencias](https://aureviaeventos.netlify.app/experiencias)
+- [Demostraciones](https://aureviaeventos.netlify.app/demo)
+- [Acceso a Studio](https://aureviaeventos.netlify.app/admin/login)
+- [Panel de Netlify](https://app.netlify.com/projects/aureviaeventos)
 
 El portal privado usa `/mi-celebracion/:eventSlug` con acceso por celebración. Los links de clientes y de invitados se entregan desde su evento.
 

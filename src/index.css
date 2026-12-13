@@ -481,6 +481,505 @@
 }
 
 .aurevia-bottom-nav {
-  @apply fixed left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-full border border-[#E5D8C5] bg-[#FFFDFA]/95 px-2 py-1.5 text-[#342D27] shadow-xl backdrop-blur-md;
+  @apply fixed left-1/2 z-40 w-[calc(100%-1.5rem)] max-w-md -translate-x-1/2 rounded-full border border-[#DFCFAE] bg-[#FFFDFA]/95 px-2 py-1.5 text-[#342D27] shadow-[0_18px_46px_rgba(33,28,24,0.16)] backdrop-blur-xl;
   bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+
+@keyframes socialSceneIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes socialHeartPop {
+  0% { transform: scale(1); }
+  38% { transform: scale(1.36); }
+  72% { transform: scale(0.92); }
+  100% { transform: scale(1); }
+}
+
+.social-scene-enter {
+  animation: socialSceneIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.social-heart-pop {
+  animation: socialHeartPop 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .social-scene-enter,
+  .social-heart-pop {
+    animation: none !important;
+  }
+}
+
+/* ═══ AUREVIA NEXT — ESCENA 1 (PORTADA MULTICAPA & MOTOR INERCIAL) ═══ */
+@keyframes anEmblemRing {
+  from { stroke-dasharray: 180; stroke-dashoffset: 180; opacity: 0; }
+  to { stroke-dasharray: 180; stroke-dashoffset: 0; opacity: 1; }
+}
+
+@keyframes anFacetConvergeTop {
+  from { transform: translateY(-22%); opacity: 0; }
+  to { transform: translateY(0%); opacity: 1; }
+}
+
+@keyframes anFacetConvergeBottom {
+  from { transform: translateY(22%); opacity: 0; }
+  to { transform: translateY(0%); opacity: 1; }
+}
+
+@keyframes anStarBloom {
+  0% { transform: scale(0.2) rotate(-35deg); opacity: 0; }
+  70% { transform: scale(1.12) rotate(0deg); opacity: 1; }
+  100% { transform: scale(1) rotate(0deg); opacity: 1; }
+}
+
+@keyframes anWordmarkContract {
+  from { letter-spacing: 0.48em; opacity: 0; transform: translateY(8px); }
+  to { letter-spacing: 0.24em; opacity: 1; transform: translateY(0); }
+}
+
+@keyframes anWordRise {
+  from { transform: translate3d(0, 112%, 0); opacity: 0; }
+  to { transform: translate3d(0, 0%, 0); opacity: 1; }
+}
+
+@keyframes anShutterReveal {
+  from { clip-path: inset(100% 0 0 0); transform: scale(1.08); }
+  to { clip-path: inset(0% 0 0 0); transform: scale(1); }
+}
+
+@keyframes anScrollThread {
+  0% { transform: translateY(-100%); }
+  55% { transform: translateY(0%); }
+  100% { transform: translateY(105%); }
+}
+
+.an-emblem-ring {
+  animation: anEmblemRing 900ms cubic-bezier(0.85, 0.08, 0.15, 0.96) both;
+}
+
+.an-emblem-facet-top {
+  transform-origin: 32px 24px;
+  animation: anFacetConvergeTop 880ms cubic-bezier(0.85, 0.08, 0.15, 0.96) both;
+}
+
+.an-emblem-facet-bottom {
+  transform-origin: 32px 40px;
+  animation: anFacetConvergeBottom 880ms cubic-bezier(0.85, 0.08, 0.15, 0.96) both;
+}
+
+.an-emblem-star {
+  transform-origin: 32px 32px;
+  animation: anStarBloom 920ms 120ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.an-emblem-wordmark {
+  animation: anWordmarkContract 920ms 60ms cubic-bezier(0.85, 0.08, 0.15, 0.96) both;
+}
+
+.an-mask-line {
+  display: inline-block;
+  overflow: hidden;
+}
+
+.an-mask-line > span,
+.an-word-rise {
+  display: inline-block;
+  animation: anWordRise 950ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.an-shutter-reveal {
+  animation: anShutterReveal 1250ms 180ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.an-scroll-thread {
+  animation: anScrollThread 2.2s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+/* Capas espaciales vinculadas al scroll (0 re-renders React) */
+.an-parallax-bg {
+  will-change: transform;
+  transform: translate3d(0, calc(var(--an-hero-p, 0) * 18%), 0);
+}
+
+.an-parallax-mid-right {
+  will-change: transform;
+  transform: translate3d(0, calc(var(--an-hero-p, 0) * -22%), 0);
+}
+
+.an-parallax-mid-left {
+  will-change: transform;
+  transform: translate3d(0, calc(var(--an-hero-p, 0) * -14%), 0);
+}
+
+.an-hero-marquee-wrap {
+  will-change: transform;
+  transform: translate3d(0, calc(var(--an-hero-p, 0) * 26%), 0);
+}
+
+.an-hero-marquee-track {
+  will-change: transform;
+  transform: translate3d(var(--an-marquee-shift, 0%), 0, 0);
+}
+
+.an-parallax-foreground {
+  will-change: transform;
+  transform: translate3d(0, calc(var(--an-hero-p, 0) * -34%), 0);
+}
+
+.an-parallax-foreground-fast {
+  will-change: transform;
+  transform: translate3d(0, calc(var(--an-hero-p, 0) * -50%), 0);
+}
+
+.an-orb-champagne {
+  will-change: transform;
+  transform: translate3d(0, calc(var(--an-hero-p, 0) * 16%), 0) scale(calc(0.92 + var(--an-hero-p, 0) * 0.2));
+}
+
+.an-orb-blush {
+  will-change: transform;
+  transform: translate3d(0, calc(var(--an-hero-p, 0) * -18%), 0) scale(calc(1.08 - var(--an-hero-p, 0) * 0.14));
+}
+
+/* Sub-escena 1B: Mosaico contrapuesto + Wordmark 3D */
+.an-mosaic-scale {
+  will-change: transform;
+  transform: scale(calc(1.32 - var(--an-mosaic-p, 0) * 0.32));
+}
+
+.an-col-drift-up {
+  will-change: transform;
+  transform: translate3d(0, calc((0.5 - var(--an-mosaic-p, 0)) * 18%), 0);
+}
+
+.an-col-drift-down {
+  will-change: transform;
+  transform: translate3d(0, calc((var(--an-mosaic-p, 0) - 0.5) * 18%), 0);
+}
+
+.an-monument-wordmark {
+  --an-unfold: min(1, calc(var(--an-mosaic-p, 0) * 1.65));
+  will-change: transform, opacity;
+  transform-origin: 50% 100%;
+  transform: translate3d(0, calc((1 - var(--an-unfold)) * 22%), 0)
+    rotateX(calc((1 - var(--an-unfold)) * -76deg))
+    scale(calc(0.9 + var(--an-unfold) * 0.1));
+  letter-spacing: calc(0.18em - var(--an-unfold) * 0.14em);
+  opacity: calc(0.16 + var(--an-unfold) * 0.84);
+}
+
+.an-epilogue-orb {
+  will-change: transform;
+  transform: scale(calc(0.75 + var(--an-epilogue-p, 0) * 0.35));
+}
+
+/* ═══ APERTURA ESCULTÓRICA GRIEGA 3,0 s — «EL RELIEVE COBRA VIDA» ═══ */
+@property --an-iris-r {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: -68px;
+}
+
+@keyframes anMarbleCamera {
+  0% {
+    transform: translate3d(64%, -27%, 0) scale(2.92) rotateZ(-3.2deg);
+  }
+  26.7% {
+    transform: translate3d(50%, -21%, 0) scale(2.52) rotateZ(-2deg);
+  }
+  63.3% {
+    transform: translate3d(0%, 0%, 0) scale(1) rotateZ(0deg);
+  }
+  80% {
+    transform: translate3d(0%, 0%, 0) scale(1.01) rotateZ(0deg);
+  }
+  100% {
+    transform: translate3d(0%, 1.5%, 0) scale(1.08) rotateZ(0deg);
+  }
+}
+
+@keyframes anMarbleLaurelForeground {
+  0% {
+    transform: translate3d(0%, 0%, 42px) scale(1.03);
+  }
+  26.7% {
+    transform: translate3d(-1.8%, 1.2%, 58px) scale(1.06);
+  }
+  63.3% {
+    transform: translate3d(0%, 0%, 18px) scale(1);
+  }
+  100% {
+    transform: translate3d(0%, 0%, 24px) scale(1.03);
+  }
+}
+
+@keyframes anMarbleRakingLight {
+  0% {
+    transform: translate3d(-56%, -4%, 0) rotate(-6deg);
+    opacity: 0.92;
+  }
+  27% {
+    transform: translate3d(-6%, -1%, 0) rotate(-2deg);
+    opacity: 1;
+  }
+  63.3% {
+    transform: translate3d(44%, 2%, 0) rotate(0deg);
+    opacity: 0.58;
+  }
+  100% {
+    transform: translate3d(68%, 4%, 0) rotate(0deg);
+    opacity: 0;
+  }
+}
+
+@keyframes anMarbleBevelOnce {
+  0% {
+    stroke-dasharray: 0.24 1.25;
+    stroke-dashoffset: 0.26;
+    opacity: 0;
+  }
+  16% {
+    opacity: 1;
+  }
+  84% {
+    opacity: 0.96;
+  }
+  100% {
+    stroke-dasharray: 0.24 1.25;
+    stroke-dashoffset: -1.04;
+    opacity: 0;
+  }
+}
+
+@keyframes anMarbleSignatureReveal {
+  0%, 62% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+    letter-spacing: 0.38em;
+  }
+  79% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    letter-spacing: 0.3em;
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    letter-spacing: 0.3em;
+  }
+}
+
+@keyframes anMarbleIrisOpen {
+  0%, 76% {
+    --an-iris-r: -68px;
+    opacity: 1;
+  }
+  97% {
+    --an-iris-r: 1850px;
+    opacity: 1;
+  }
+  100% {
+    --an-iris-r: 2200px;
+    opacity: 0;
+  }
+}
+
+@keyframes anMarbleIrisGlow {
+  0%, 74% {
+    opacity: 0;
+    transform: scale(0.55);
+  }
+  86% {
+    opacity: 0.92;
+    transform: scale(1.05);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.45);
+  }
+}
+
+@keyframes anMarbleStaticFade {
+  0%, 65% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.an-marble-camera-rig {
+  will-change: transform;
+  transform-origin: 50% 50%;
+  animation: anMarbleCamera 3000ms cubic-bezier(0.24, 0.82, 0.25, 1) both;
+}
+
+.an-marble-laurel-plane {
+  will-change: transform;
+  animation: anMarbleLaurelForeground 3000ms cubic-bezier(0.24, 0.82, 0.25, 1) both;
+}
+
+.an-marble-raking-light {
+  will-change: transform, opacity;
+  animation: anMarbleRakingLight 3000ms cubic-bezier(0.25, 0.46, 0.45, 0.94) both;
+}
+
+.an-marble-bevel-ring {
+  animation: anMarbleBevelOnce 920ms 900ms cubic-bezier(0.35, 0, 0.25, 1) both;
+}
+
+.an-marble-bevel-glyph {
+  animation: anMarbleBevelOnce 940ms 980ms cubic-bezier(0.35, 0, 0.25, 1) both;
+}
+
+.an-marble-signature-reveal {
+  will-change: transform, opacity;
+  animation: anMarbleSignatureReveal 3000ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.an-marble-veil-iris {
+  --an-iris-r: -68px;
+  -webkit-mask-image: radial-gradient(
+    circle at 50% 45%,
+    transparent var(--an-iris-r),
+    #000 calc(var(--an-iris-r) + 58px)
+  );
+  mask-image: radial-gradient(
+    circle at 50% 45%,
+    transparent var(--an-iris-r),
+    #000 calc(var(--an-iris-r) + 58px)
+  );
+  animation: anMarbleIrisOpen 3000ms cubic-bezier(0.55, 0.04, 0.25, 1) forwards;
+}
+
+.an-marble-iris-glow {
+  will-change: transform, opacity;
+  animation: anMarbleIrisGlow 3000ms ease-out forwards;
+}
+
+.an-marble-veil-static {
+  animation: anMarbleStaticFade 450ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .an-emblem-ring,
+  .an-emblem-facet-top,
+  .an-emblem-facet-bottom,
+  .an-emblem-star,
+  .an-emblem-wordmark,
+  .an-mask-line > span,
+  .an-word-rise,
+  .an-shutter-reveal,
+  .an-scroll-thread,
+  .an-marble-camera-rig,
+  .an-marble-laurel-plane,
+  .an-marble-raking-light,
+  .an-marble-bevel-ring,
+  .an-marble-bevel-glyph {
+    animation: none !important;
+  }
+
+  .an-parallax-bg,
+  .an-parallax-mid-right,
+  .an-parallax-mid-left,
+  .an-hero-marquee-wrap,
+  .an-hero-marquee-track,
+  .an-parallax-foreground,
+  .an-parallax-foreground-fast,
+  .an-mosaic-scale,
+  .an-col-drift-up,
+  .an-col-drift-down,
+  .an-monument-wordmark {
+    transform: none !important;
+    letter-spacing: 0.04em !important;
+    opacity: 1 !important;
+  }
+}
+
+/* ═══ AUREVIA NEXT — TRANSFORMACIÓN CINEMÁTICA DE 7 ESCENAS ═══ */
+@keyframes anVerticalMarquee {
+  from { transform: translate3d(0, 0%, 0); }
+  to { transform: translate3d(0, -50%, 0); }
+}
+
+@keyframes anHeroGridDim {
+  from { opacity: 0.92; }
+  to { opacity: 0.36; }
+}
+
+@keyframes anCinematicTitleReveal {
+  from {
+    opacity: 0;
+    transform: scale(0.9) translate3d(0, 18px, 0);
+    filter: blur(10px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translate3d(0, 0, 0);
+    filter: blur(0px);
+  }
+}
+
+@keyframes anArrowFloat {
+  0%, 100% { transform: translate(-50%, 0px); opacity: 0.35; }
+  50% { transform: translate(-50%, 12px); opacity: 1; }
+}
+
+.an-vscroll-38 { will-change: transform; animation: anVerticalMarquee 38s linear infinite; }
+.an-vscroll-44 { will-change: transform; animation: anVerticalMarquee 44s linear infinite; }
+.an-vscroll-48 { will-change: transform; animation: anVerticalMarquee 48s linear infinite; }
+.an-vscroll-54 { will-change: transform; animation: anVerticalMarquee 54s linear infinite; }
+.an-vscroll-64 { will-change: transform; animation: anVerticalMarquee 64s linear infinite; }
+.an-vscroll-reverse { animation-direction: reverse; }
+
+.an-hero-grid-dim {
+  animation: anHeroGridDim 1200ms 150ms ease-out both;
+}
+
+.an-cinematic-title-reveal {
+  animation: anCinematicTitleReveal 1350ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.an-arrow-float {
+  animation: anArrowFloat 2.4s ease-in-out infinite;
+}
+
+.an-vertical-feather {
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0%, #000 5%, #000 95%, transparent 100%);
+}
+
+.an-film-grain {
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.55'/%3E%3C/svg%3E");
+  background-size: 160px 160px;
+}
+
+[data-aurevia-motion] main section[id]:not(#inicio) {
+  scroll-margin-top: 5rem;
+}
+
+[data-aurevia-motion="reduced"] *,
+[data-aurevia-motion="reduced"] *::before,
+[data-aurevia-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .an-vscroll-38,
+  .an-vscroll-44,
+  .an-vscroll-48,
+  .an-vscroll-54,
+  .an-vscroll-64,
+  .an-hero-grid-dim,
+  .an-cinematic-title-reveal,
+  .an-arrow-float {
+    animation: none !important;
+    filter: none !important;
+  }
 }

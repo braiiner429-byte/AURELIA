@@ -4,7 +4,7 @@ export function TemplateOrnament({ templateId }: { templateId: TemplateId }) {
   if (templateId === 'royal_emerald') {
     return (
       <div className="my-2 flex items-center justify-center gap-3 opacity-85" aria-hidden="true">
-        <span className="h-px w-10" style={{ backgroundColor: 'var(--ev-accent)' }} />
+        <span data-anim-divider className="h-px w-10" style={{ backgroundColor: 'var(--ev-accent)' }} />
         <svg
           width="26"
           height="16"
@@ -20,19 +20,19 @@ export function TemplateOrnament({ templateId }: { templateId: TemplateId }) {
             strokeLinejoin="round"
           />
         </svg>
-        <span className="h-px w-10" style={{ backgroundColor: 'var(--ev-accent)' }} />
+        <span data-anim-divider className="h-px w-10" style={{ backgroundColor: 'var(--ev-accent)' }} />
       </div>
     );
   }
 
   return (
     <div className="my-2 flex items-center justify-center gap-2.5 opacity-80" aria-hidden="true">
-      <span className="h-px w-10" style={{ backgroundColor: 'var(--ev-accent)' }} />
+      <span data-anim-divider className="h-px w-10" style={{ backgroundColor: 'var(--ev-accent)' }} />
       <span
         className="h-1.5 w-1.5 rotate-45"
         style={{ backgroundColor: 'var(--ev-accent)' }}
       />
-      <span className="h-px w-10" style={{ backgroundColor: 'var(--ev-accent)' }} />
+      <span data-anim-divider className="h-px w-10" style={{ backgroundColor: 'var(--ev-accent)' }} />
     </div>
   );
 }

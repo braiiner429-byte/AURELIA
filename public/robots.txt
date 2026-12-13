@@ -2,7 +2,12 @@ User-agent: *
 Allow: /
 Allow: /demo
 Disallow: /admin/
+Disallow: /studio/
 Disallow: /e/
 Disallow: /screen/
+Disallow: /social/
+Disallow: /play/
+Disallow: /mi-celebracion/
+Disallow: /demo/motion-lab
 
-Sitemap: https://aurevia-demo-8cr5.netlify.app/sitemap.xml
+Sitemap: https://aureviaeventos.netlify.app/sitemap.xml

@@ -2,18 +2,20 @@ import type { EnabledModules } from '@/types/event.types';
 
 /**
  * Configuración centralizada del dominio público de AUREVIA.
- * Para cambiar a un dominio comercial propio en el futuro, basta con definir
- * VITE_PUBLIC_DOMAIN en Netlify (ej. https://aurevia.co) sin editar componentes.
+ * Lee VITE_PUBLIC_DOMAIN o VITE_PUBLIC_SITE_URL desde Netlify/entorno sin editar componentes.
  */
 export function getPublicOrigin(): string {
-  const configured = (import.meta.env.VITE_PUBLIC_DOMAIN as string | undefined)?.trim();
+  const configured = (
+    (import.meta.env.VITE_PUBLIC_DOMAIN as string | undefined)?.trim() ||
+    (import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined)?.trim()
+  );
   if (configured && (configured.startsWith('https://') || configured.startsWith('http://'))) {
     return configured.replace(/\/+$/, '');
   }
   if (typeof window !== 'undefined' && window.location?.origin) {
     return window.location.origin;
   }
-  return 'https://aurevia-signature-preview.netlify.app';
+  return 'https://aureviaeventos.netlify.app';
 }
 
 export const RESERVED_SLUGS = new Set([
@@ -21,6 +23,7 @@ export const RESERVED_SLUGS = new Set([
   'demo',
   'demos',
   'experiencias',
+  'lite',
   'boda',
   'xv',
   'cumpleanos',

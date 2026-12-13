@@ -38,7 +38,7 @@ export function EventCountdown({ config }: { config: InvitationConfig }) {
     >
       <p
         className="text-[10px] font-bold uppercase tracking-[0.25em]"
-        style={{ color: 'var(--ev-accent)' }}
+        style={{ color: 'var(--ev-accent-ink, var(--ev-accent))' }}
       >
         Cuenta Regresiva
       </p>
@@ -62,6 +62,7 @@ export function EventCountdown({ config }: { config: InvitationConfig }) {
           ].map((item) => (
             <div
               key={item.lbl}
+              data-countdown-box
               className="rounded-xl border py-2.5 px-1"
               style={{
                 backgroundColor: 'var(--ev-bg)',
@@ -74,7 +75,7 @@ export function EventCountdown({ config }: { config: InvitationConfig }) {
               >
                 {item.val}
               </div>
-              <div className="text-[9px] font-bold uppercase tracking-wider opacity-70">
+              <div className="text-[9px] font-bold uppercase tracking-wider opacity-80">
                 {item.lbl}
               </div>
             </div>

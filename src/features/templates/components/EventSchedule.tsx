@@ -11,10 +11,10 @@ export function EventSchedule({ config }: { config: InvitationConfig }) {
       }}
     >
       <div className="mb-4 text-center">
-        <Clock className="mx-auto mb-2 h-5 w-5" style={{ color: 'var(--ev-accent)' }} />
+        <Clock className="mx-auto mb-2 h-5 w-5" style={{ color: 'var(--ev-accent-ink, var(--ev-accent))' }} />
         <p
           className="text-[10px] font-bold uppercase tracking-[0.25em]"
-          style={{ color: 'var(--ev-accent)' }}
+          style={{ color: 'var(--ev-accent-ink, var(--ev-accent))' }}
         >
           Itinerario
         </p>
@@ -41,7 +41,7 @@ export function EventSchedule({ config }: { config: InvitationConfig }) {
               />
               <span
                 className="text-[11px] font-bold uppercase tracking-wider"
-                style={{ color: 'var(--ev-accent)' }}
+                style={{ color: 'var(--ev-accent-ink, var(--ev-accent))' }}
               >
                 {item.time}
               </span>

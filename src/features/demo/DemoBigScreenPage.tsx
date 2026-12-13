@@ -7,6 +7,7 @@
  * - Respeta los módulos incluidos según ?plan=memories | experience.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { SIGNATURE_DEMO } from './signatureDemo';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
@@ -27,8 +28,8 @@ import {
   Moon,
 } from 'lucide-react';
 import { DEMO_EVENTS, type DemoSlug } from '@/features/demo/demoEventsData';
-import type { CelebrationCategoryId } from '@/features/demo/experiencesCatalog';
 import { DEMO_SLUG_LIGHT_IDENTITIES } from '@/lib/luxuryLightTheme';
+import { appendReturnTo, HOME_SECTION_ROUTES, resolveContextualReturn } from '@/lib/demoReturnNavigation';
 import {
   PlayV2TvPage,
   type PlayV2TvPaletteOverride,
@@ -185,15 +186,6 @@ const SLUG_TO_PORTAL_ROUTE: Record<DemoSlug, string> = {
   'aurevia-business-summit-2027': '/demo/corporativo',
 };
 
-const SLUG_TO_CATEGORY: Record<DemoSlug, CelebrationCategoryId> = {
-  'boda-valeria-alejandro': 'wedding',
-  'xv-isabella': 'quinceanera',
-  'cumpleanos-golden-night': 'birthday',
-  'baby-shower-emma': 'baby_shower',
-  'graduacion-valentina': 'graduation',
-  'aurevia-business-summit-2027': 'corporate',
-};
-
 export function DemoBigScreenPage({
   forcedSlug,
 }: {
@@ -212,6 +204,7 @@ export function DemoBigScreenPage({
       : 'boda-valeria-alejandro';
 
   const def = DEMO_EVENTS[resolvedSlug];
+  const isSignatureDemo = resolvedSlug === SIGNATURE_DEMO.slug && activePlan === 'experience';
   const theme = def.config.theme;
   const [ambientMode, setAmbientMode] = useState<'light' | 'dim'>('light');
   const palette =
@@ -819,22 +812,38 @@ export function DemoBigScreenPage({
             : 'pointer-events-none translate-y-4 opacity-0'
         }`}
       >
+        {(() => {
+          const resolvedReturn = resolveContextualReturn(
+            searchParams,
+            HOME_SECTION_ROUTES.live,
+          );
+          return (
         <div
           className={`flex flex-wrap items-center gap-2 rounded-full border px-3.5 py-1.5 shadow-xl backdrop-blur-xl ${controlBarClass}`}
         >
-          <Link
-            to={`/experiencias?cat=${SLUG_TO_CATEGORY[resolvedSlug]}&plan=${activePlan}`}
-            className="inline-flex items-center gap-1 text-xs font-semibold hover:opacity-80"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" style={{ color: palette.accent }} />
-            <span>Experiencias</span>
-          </Link>
+          {resolvedReturn.requiresDocumentNavigation ? (
+            <a
+              href={resolvedReturn.href}
+              className="inline-flex items-center gap-1 text-xs font-semibold hover:opacity-80"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" style={{ color: palette.accent }} />
+              <span>{resolvedReturn.label}</span>
+            </a>
+          ) : (
+            <Link
+              to={resolvedReturn.href}
+              className="inline-flex items-center gap-1 text-xs font-semibold hover:opacity-80"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" style={{ color: palette.accent }} />
+              <span>{resolvedReturn.label}</span>
+            </Link>
+          )}
           <span className="opacity-30">|</span>
-          <Link to={SLUG_TO_PORTAL_ROUTE[resolvedSlug]} className={`text-xs font-medium ${controlMutedLinkClass}`}>
+          <Link to={appendReturnTo(isSignatureDemo ? SIGNATURE_DEMO.invitation : SLUG_TO_PORTAL_ROUTE[resolvedSlug], resolvedReturn.href)} className={`text-xs font-medium ${controlMutedLinkClass}`}>
             Invitación
           </Link>
           <Link
-            to={`/social/${resolvedSlug}`}
+            to={appendReturnTo(isSignatureDemo ? SIGNATURE_DEMO.social : `/social/${resolvedSlug}`, resolvedReturn.href)}
             className={`inline-flex items-center gap-1 text-xs font-medium ${controlMutedLinkClass}`}
           >
             <Camera className="h-3 w-3" style={{ color: palette.accent }} />
@@ -842,7 +851,7 @@ export function DemoBigScreenPage({
           </Link>
           {playEnabled && (
             <Link
-              to={`/play/${resolvedSlug === 'boda-valeria-alejandro' ? 'valeria-alejandro' : resolvedSlug}`}
+              to={appendReturnTo(isSignatureDemo ? SIGNATURE_DEMO.play : `/play/${resolvedSlug}`, resolvedReturn.href)}
               className={`inline-flex items-center gap-1 text-xs font-medium ${controlMutedLinkClass}`}
             >
               <Gamepad2 className="h-3 w-3" style={{ color: palette.accent }} />
@@ -850,6 +859,8 @@ export function DemoBigScreenPage({
             </Link>
           )}
         </div>
+          );
+        })()}
 
         <div
           className={`play-no-scrollbar flex max-w-full items-center gap-1.5 overflow-x-auto rounded-full border p-1.5 shadow-xl backdrop-blur-xl ${controlBarClass}`}

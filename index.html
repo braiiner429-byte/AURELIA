@@ -10,6 +10,8 @@
     />
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="es_CO" />
+    <meta property="og:url" content="https://aureviaeventos.netlify.app/" />
+    <link rel="canonical" href="https://aureviaeventos.netlify.app/" />
     <meta property="og:title" content="AUREVIA — Tu celebración comienza con una invitación y termina con recuerdos inolvidables" />
     <meta
       property="og:description"
@@ -20,10 +22,20 @@
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <script>if (location.pathname === '/') document.documentElement.classList.add('aurevia-home');</script>
+    <script src="/aurevia-experience.js" defer></script>
+    <style>
+      #aurevia-mode-initial { display: none; }
+      .aurevia-home #aurevia-mode-initial:not([hidden]) { display: inline-flex; position: fixed; top: 1rem; right: 4.5rem; z-index: 45; align-items: center; gap: .35rem; min-height: 44px; padding: 0 .65rem; background: #141210; color: #FAF7F2; border: 1px solid #B99A65; font: 600 .75rem system-ui, sans-serif; text-decoration: none; }
+      body:has([data-aurevia-mode-switch]) #aurevia-mode-initial:not(:focus) { display: none; }
+      [data-lite-hint] { display: none; }
+      html[data-aurevia-lite-hint="slow"] [data-lite-hint="slow"],
+      html[data-aurevia-lite-hint="saved"] [data-lite-hint="saved"] { display: block; }
+    </style>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600&family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Manrope:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;500;600&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;0,600;0,700;1,300;1,400;1,500;1,600&family=Manrope:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <script type="application/ld+json">
@@ -39,6 +51,10 @@
   </head>
   <body class="bg-ivory text-graphite antialiased">
     <div id="root"></div>
+    <a id="aurevia-mode-initial" href="/lite" onclick="try { localStorage.setItem('aurevia-experience', 'lite'); } catch {}">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#D7BD91" stroke-width="2" aria-hidden="true"><path d="m13 2-9 12h7l-1 8 10-12h-7l1-8Z"/></svg>
+      Modo ligero
+    </a>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

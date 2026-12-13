@@ -12,8 +12,11 @@ import {
 
 export interface DemoTopBarProps {
   returnHref: string;
+  returnLabel?: string;
+  returnDocumentNav?: boolean;
   celebrationName: string;
   planName?: string;
+  signature?: boolean;
   activeView: 'invitation' | 'social' | 'play';
   onSelectView: (view: 'invitation' | 'social' | 'play') => void;
   showRsvp?: boolean;
@@ -33,8 +36,11 @@ export interface DemoTopBarProps {
  */
 export function DemoTopBar({
   returnHref,
+  returnLabel,
+  returnDocumentNav = false,
   celebrationName,
   planName,
+  signature = false,
   activeView,
   onSelectView,
   showRsvp = false,
@@ -50,19 +56,29 @@ export function DemoTopBar({
     <header className="sticky top-0 z-50 border-b border-[#EDE2D2] bg-[#FFFDFA]/92 px-3.5 py-2.5 text-[#68574A] shadow-[0_10px_30px_-18px_rgba(104,87,74,0.18)] backdrop-blur-xl sm:px-6">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-x-2.5 gap-y-1.5 sm:flex-nowrap">
         <div className="flex min-w-0 flex-1 items-center gap-2.5">
-          <Link
-            to={returnHref}
-            className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#D9C8B3] bg-[#FFFDFA] px-3 py-1.5 text-xs font-semibold text-[#68574A] transition hover:border-[#B99A65] hover:bg-[#FAF7F2]"
-          >
-            <ArrowLeft className="h-3.5 w-3.5 text-[#B99A65]" aria-hidden="true" />
-            <span>Experiencias</span>
-          </Link>
+          {returnDocumentNav ? (
+            <a
+              href={returnHref}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#D9C8B3] bg-[#FFFDFA] px-3 py-1.5 text-xs font-semibold text-[#68574A] transition hover:border-[#B99A65] hover:bg-[#FAF7F2]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[#B99A65]" aria-hidden="true" />
+              <span>{returnLabel ?? (signature ? 'Volver a la experiencia' : 'Volver al catálogo')}</span>
+            </a>
+          ) : (
+            <Link
+              to={returnHref}
+              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#D9C8B3] bg-[#FFFDFA] px-3 py-1.5 text-xs font-semibold text-[#68574A] transition hover:border-[#B99A65] hover:bg-[#FAF7F2]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5 text-[#B99A65]" aria-hidden="true" />
+              <span>{returnLabel ?? (signature ? 'Volver a la experiencia' : 'Volver al catálogo')}</span>
+            </Link>
+          )}
 
           <div className="min-w-0">
             {planName && (
               <p className="flex items-center gap-1.5 truncate text-[9px] font-bold uppercase tracking-[0.2em] text-[#8C6E3F]">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-[#B99A65]" aria-hidden="true" />
-                Demostración · Plan {planName}
+                {signature ? 'Aurevia Signature Demo' : 'Demostración'} · Plan {planName}
               </p>
             )}
             <p className="truncate font-serif text-sm font-semibold leading-tight text-[#4B3D33] sm:text-base">
@@ -107,7 +123,7 @@ export function DemoTopBar({
             <button
               type="button"
               onClick={() => onSelectView('social')}
-              className={`hidden shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition md:inline-flex ${
+              className={`${signature ? 'inline-flex min-h-11' : 'hidden md:inline-flex'} shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 activeView === 'social'
                   ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#4B3D33] shadow-sm'
                   : 'border border-[#D9C8B3] bg-[#FFFDFA] text-[#68574A] hover:border-[#B99A65]'
@@ -122,7 +138,7 @@ export function DemoTopBar({
             <button
               type="button"
               onClick={() => onSelectView('play')}
-              className={`hidden shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition md:inline-flex ${
+              className={`${signature ? 'inline-flex min-h-11' : 'hidden md:inline-flex'} shrink-0 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
                 activeView === 'play'
                   ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#4B3D33] shadow-sm'
                   : 'border border-[#D9C8B3] bg-[#FFFDFA] text-[#68574A] hover:border-[#B99A65]'
@@ -136,6 +152,7 @@ export function DemoTopBar({
           {showBigScreen && screenHref && (
             <Link
               to={screenHref}
+              aria-label="Ver proyección 16:9"
               target="_blank"
               rel="noreferrer"
               className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[#B99A65]/60 bg-[#EDE2D2]/85 px-3 py-1.5 text-xs font-semibold text-[#4B3D33] transition hover:bg-[#EDE2D2]"

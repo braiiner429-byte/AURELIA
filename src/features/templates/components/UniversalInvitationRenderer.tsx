@@ -1,7 +1,13 @@
-import { useEffect, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { AmbientSceneLayer } from '@/components/cinematic/AmbientSceneLayer';
+import { GoldenDust } from '@/components/cinematic/LightingEffects';
 import { RevealOnScroll, type RevealVariant } from '@/components/cinematic/RevealOnScroll';
+import {
+  AnimatedBotanicalCorners,
+  useInvitationScrollChoreography,
+} from '@/features/templates/motion/SignatureMotionPrimitives';
+import { resolveSignatureMotionProfile } from '@/features/templates/motion/signatureMotionSystem';
 import { audioManager } from '@/lib/audioManager';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig, SectionId } from '@/types/template.types';
@@ -88,6 +94,16 @@ export function UniversalInvitationRenderer({
 
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [activeIntegratedSection, setActiveIntegratedSection] = useState<IntegratedNavSection>('home');
+  const rendererRootRef = useRef<HTMLDivElement | null>(null);
+  const motionProfile = useMemo(() => resolveSignatureMotionProfile(config), [config]);
+  const isMobileViewport =
+    viewportMode === 'mobile' || (typeof window !== 'undefined' && window.innerWidth < 768);
+
+  useInvitationScrollChoreography(
+    rendererRootRef,
+    motionProfile,
+    motionProfile.animationsEnabled && !isXvGlam,
+  );
 
   const isPlayActive = shouldShowPlay({
     surface: playVisibilitySource,
@@ -199,6 +215,7 @@ export function UniversalInvitationRenderer({
     ['--ev-primary' as string]: config.theme.primaryColor,
     ['--ev-secondary' as string]: config.theme.secondaryColor,
     ['--ev-accent' as string]: config.theme.accentColor,
+    ['--ev-accent-ink' as string]: motionProfile.accentInkColor,
     ['--ev-bg' as string]: config.theme.backgroundColor,
     ['--ev-surface' as string]: config.theme.surfaceColor,
     ['--ev-text' as string]: config.theme.textColor,
@@ -298,6 +315,7 @@ export function UniversalInvitationRenderer({
 
   return (
     <div
+      ref={rendererRootRef}
       style={themeVars}
       className={
         viewportMode === 'mobile'
@@ -339,32 +357,27 @@ export function UniversalInvitationRenderer({
         </div>
       )}
 
-      {/* Motor compartido de Ambientación Visual (14 efectos + compatibilidad previa) */}
+      {/* Motor compartido de Ambientación Visual + Golden Dust controlado por perfil */}
       <AmbientSceneLayer config={config} />
+      {motionProfile.particlesEnabled && (
+        <GoldenDust
+          density={
+            isMobileViewport ? motionProfile.mobileParticleDensity : motionProfile.particleDensity
+          }
+          color={motionProfile.lightingRgb}
+          className="z-[1]"
+        />
+      )}
 
       <div className="relative z-10">
         <CategoryAtmosphereBackdrop config={config} />
-        {(config.templateId === 'royal_emerald' || config.identity?.ornamentStyle === 'botanical') && (
-          <div
-            className="pointer-events-none flex justify-between px-4 pt-3 opacity-50"
-            aria-hidden="true"
-            style={{ color: config.theme.accentColor }}
-          >
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-              <path
-                d="M4 24C4 14 10 6 22 4C18 14 12 20 4 24Z"
-                stroke="currentColor"
-                strokeWidth="1.3"
-              />
-            </svg>
-            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
-              <path
-                d="M24 24C24 14 18 6 6 4C10 14 16 20 24 24Z"
-                stroke="currentColor"
-                strokeWidth="1.3"
-              />
-            </svg>
-          </div>
+        {(config.templateId === 'royal_emerald' ||
+          config.identity?.ornamentStyle === 'botanical' ||
+          motionProfile.ambientBotanical) && (
+          <AnimatedBotanicalCorners
+            enabled={motionProfile.animationsEnabled}
+            color={config.theme.accentColor}
+          />
         )}
 
         {effectiveSections.filter((s) => s.enabled).map((s, idx) => renderSection(s.id, idx))}
@@ -380,6 +393,7 @@ export function UniversalInvitationRenderer({
             onStartPlay={onStartPlay}
             heroImageUrl={config.heroPhotoPath ? signedUrls[config.heroPhotoPath] : undefined}
             previewEnabled={playVisibilitySource !== 'published' && isPlayActive}
+            isDemoMode={playVisibilitySource === 'demo'}
           />
         )}
 
@@ -392,6 +406,8 @@ export function UniversalInvitationRenderer({
             socialEnabled={isSocialActive}
             isLocalEvent={isLocalEvent}
             isDraftPreview={isDraftPreview}
+            isDemoMode={playVisibilitySource === 'demo'}
+            heroImageUrl={config.heroPhotoPath ? signedUrls[config.heroPhotoPath] : undefined}
             guestContext={guestContext}
             activeSection={activeIntegratedSection}
             onSelectSection={handleSelectIntegratedSection}

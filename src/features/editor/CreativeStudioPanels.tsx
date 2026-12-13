@@ -793,6 +793,42 @@ export function MotionStudioPanel({
 
             <div className="sm:col-span-2">
               <label className="mb-1 block text-[11px] font-semibold text-[#68574A]">
+                Perfil Aurevia Signature Motion
+              </label>
+              <select
+                value={motion.signatureMotionProfile ?? ''}
+                onChange={(e) =>
+                  patchMotion({
+                    signatureMotionProfile: (e.target.value || undefined) as typeof motion.signatureMotionProfile,
+                  })
+                }
+                className="w-full rounded-xl border border-[#E5D8C5] bg-[#FAF7F2] px-3 py-2 text-xs"
+              >
+                <option value="">Automático según diseño y celebración</option>
+                <option value="classic_romance">Classic Romance (Bodas y romántico)</option>
+                <option value="royal_gold">Royal Gold (XV Años y gala dorada)</option>
+                <option value="soft_celebration">Soft Celebration (Baby Shower y cálido)</option>
+                <option value="modern_party">Modern Party (Cumpleaños y fiesta)</option>
+                <option value="editorial_luxury">Editorial Luxury (Minimal y sofisticado)</option>
+                <option value="corporate_elegance">Corporate Elegance (Corporativo y grados)</option>
+              </select>
+            </div>
+
+            <div className="sm:col-span-2 flex items-center justify-between rounded-xl border border-[#E5D8C5] bg-[#FAF7F2] px-3 py-2">
+              <div>
+                <p className="text-[11px] font-semibold text-[#342D27]">Reflejos dorados en monograma y portada</p>
+                <p className="text-[10px] text-[#716457]">Destello metálico puntual (Golden Light Sweep)</p>
+              </div>
+              <input
+                type="checkbox"
+                checked={motion.goldSweepEnabled !== false}
+                onChange={(e) => patchMotion({ goldSweepEnabled: e.target.checked })}
+                className="h-4 w-4 accent-[#876637]"
+              />
+            </div>
+
+            <div className="sm:col-span-2">
+              <label className="mb-1 block text-[11px] font-semibold text-[#68574A]">
                 Transición entre secciones
               </label>
               <select

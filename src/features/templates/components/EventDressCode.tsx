@@ -10,10 +10,10 @@ export function EventDressCode({ config }: { config: InvitationConfig }) {
         borderColor: 'color-mix(in srgb, var(--ev-accent) 40%, transparent)',
       }}
     >
-      <Sparkles className="mx-auto mb-2 h-5 w-5" style={{ color: 'var(--ev-accent)' }} />
+      <Sparkles className="mx-auto mb-2 h-5 w-5" style={{ color: 'var(--ev-accent-ink, var(--ev-accent))' }} />
       <p
         className="text-[10px] font-bold uppercase tracking-[0.25em]"
-        style={{ color: 'var(--ev-accent)' }}
+        style={{ color: 'var(--ev-accent-ink, var(--ev-accent))' }}
       >
         Código de Vestimenta
       </p>

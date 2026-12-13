@@ -157,6 +157,17 @@ export const motionConfigSchema = z.object({
   ambientParticleSize: z.enum(['sm', 'md', 'lg']).optional(),
   ambientDirection: z.enum(['up', 'down', 'diagonal', 'radial']).optional(),
   ambientDepth: z.enum(['flat', 'layered', 'cinematic']).optional(),
+  signatureMotionProfile: z
+    .enum([
+      'classic_romance',
+      'royal_gold',
+      'soft_celebration',
+      'modern_party',
+      'editorial_luxury',
+      'corporate_elegance',
+    ])
+    .optional(),
+  goldSweepEnabled: z.boolean().optional(),
 });
 
 export const audioConfigSchema = z.object({

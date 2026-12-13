@@ -78,13 +78,7 @@ export interface OrderRecord {
   commercial_packages?: { name: string; code: string } | null;
 }
 
-export function formatCop(value: number): string {
-  return new Intl.NumberFormat('es-CO', {
-    style: 'currency',
-    currency: 'COP',
-    maximumFractionDigits: 0,
-  }).format(value);
-}
+export { formatCop } from '../formatCop';
 
 // -----------------------------------------------------------------------------
 // CATÁLOGO Y COTIZADOR PÚBLICO

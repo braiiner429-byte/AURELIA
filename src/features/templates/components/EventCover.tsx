@@ -1,4 +1,6 @@
 import type { InvitationConfig } from '@/types/template.types';
+import { GoldenLightSweep } from '@/features/templates/motion/SignatureMotionPrimitives';
+import { resolveSignatureMotionProfile } from '@/features/templates/motion/signatureMotionSystem';
 import { TemplateOrnament } from './TemplateOrnament';
 import { formatSafeEventDate } from '@/lib/eventDate.mjs';
 
@@ -37,37 +39,57 @@ export function EventCover({
     'Fecha por confirmar',
   );
 
+  const motionProfile = resolveSignatureMotionProfile(config);
+  const sweepEnabled =
+    motionProfile.goldSweepEnabled && config.motion?.goldSweepEnabled !== false;
+
   return (
     <section
-      className={`px-5 pt-8 pb-6 text-center anim-${config.animationStyle}`}
+      className={`px-5 pt-7 pb-5 text-center anim-${config.animationStyle}`}
       aria-label="Portada del evento"
     >
       {logoUrl ? (
-        <img
-          src={logoUrl}
-          alt={config.monogram || displayHonorees}
-          className="mx-auto mb-4 h-14 w-auto object-contain"
-        />
+        <div className="mb-4 flex justify-center" data-cover-monogram>
+          <GoldenLightSweep
+            enabled={sweepEnabled}
+            className="inline-block rounded-2xl px-2 py-1"
+          >
+            <img
+              src={logoUrl}
+              alt={config.monogram || displayHonorees}
+              className="mx-auto h-14 w-auto object-contain"
+            />
+          </GoldenLightSweep>
+        </div>
       ) : config.monogram ? (
-        <p
-          className="mb-2 text-base font-bold tracking-[0.35em] uppercase"
-          style={{
-            color: 'var(--ev-accent)',
-            fontFamily: 'var(--ev-font-heading)',
-          }}
-        >
-          {config.monogram}
-        </p>
+        <div className="mb-2 flex justify-center" data-cover-monogram>
+          <GoldenLightSweep
+            enabled={sweepEnabled}
+            className="inline-block rounded-full px-3 py-0.5"
+          >
+            <p
+              className="text-base font-bold tracking-[0.35em] uppercase"
+              style={{
+                color: 'var(--ev-accent-ink, var(--ev-accent))',
+                fontFamily: 'var(--ev-font-heading)',
+              }}
+            >
+              {config.monogram}
+            </p>
+          </GoldenLightSweep>
+        </div>
       ) : null}
 
       <p
+        data-cover-title
         className="text-[10px] font-bold uppercase tracking-[0.3em]"
-        style={{ color: 'var(--ev-accent)' }}
+        style={{ color: 'var(--ev-accent-ink, var(--ev-accent))' }}
       >
-          {displayTitle}
+        {displayTitle}
       </p>
 
       <h1
+        data-cover-title
         className="mt-1.5 text-4xl font-bold leading-tight sm:text-5xl"
         style={{
           color: 'var(--ev-primary)',
@@ -80,17 +102,22 @@ export function EventCover({
       <TemplateOrnament templateId={config.templateId} />
 
       {config.subtitle && (
-        <p className="mt-1 text-xs italic opacity-80">{config.subtitle}</p>
+        <p data-cover-meta className="mt-1 text-xs italic opacity-85">{config.subtitle}</p>
       )}
-      <p className="mt-1 text-[11px] font-medium capitalize opacity-75">{formattedDate}</p>
+      <p data-cover-meta className="mt-1 text-[11px] font-medium capitalize opacity-80">{formattedDate}</p>
 
-      <div
-        className="relative mx-auto mt-5 aspect-[4/5] w-full max-w-[360px] overflow-hidden rounded-3xl border-2 shadow-xl"
-        style={{
-          borderColor: 'var(--ev-accent)',
-          backgroundColor: 'var(--ev-surface)',
-        }}
+      <GoldenLightSweep
+        enabled={sweepEnabled}
+        className="mx-auto mt-5 w-full max-w-[360px] rounded-3xl"
       >
+        <div
+          data-cover-photo
+          className="relative aspect-[4/5] w-full overflow-hidden rounded-3xl border-2 shadow-xl"
+          style={{
+            borderColor: 'var(--ev-accent)',
+            backgroundColor: 'var(--ev-surface)',
+          }}
+        >
         {heroUrl ? (
           <img
             src={heroUrl}
@@ -134,7 +161,8 @@ export function EventCover({
             {config.location.venueName}
           </div>
         )}
-      </div>
+        </div>
+      </GoldenLightSweep>
     </section>
   );
 }

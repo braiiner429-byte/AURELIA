@@ -1,5 +1,41 @@
 # Traspaso visual de Aurevia Play para Gemini
 
+## Continuidad de Aurevia NEXT · 2026-12-03
+
+### Recuperación
+
+- Base `c5afbbe`, rama `feat/aurevia-play-individual`, repositorio `C:\Users\braiiner\.gemini\antigravity\scratch\aurevia`. Se conservó el estado de Git y no se cambiaron ramas.
+- Para recuperar la versión exacta de Antigravity, extraer `%TEMP%\Aurevia-NEXT-antigravity-20261203-130114.zip` en un directorio separado. Usar `BASE.txt` para localizar la base Git, `GIT-STATUS.txt` para identificar archivos nuevos y modificados, y verificar los 73 SHA-256 antes de superponer `working-tree/` a una copia de esa base.
+- GSAP 3.15.1, @gsap/react 2.1.2, React 18.3.1, TypeScript 5.9.3 y Vite 6.4.6 ya estaban instalados.
+
+### Componentes y movimiento
+
+| Secciones | Componentes | Movimiento conservado o integrado |
+| --- | --- | --- |
+| Apertura | `CinematicHero`, `AureviaEmblemAnimated`, `CinematicNavHeader` | Entrada escalonada del emblema y texto, columnas de fotos en bucle, perspectiva y salida por ScrollTrigger |
+| El arte de Celebrar | `AureviaImmersiveGallery`, `immersiveGalleryConfig` | Perspectiva espacial, cámara 3D, profundidad por capas, scrub, parallax del puntero, selección táctil |
+| Invitaciones y recorrido | `InvitationShowcase`, `Scene04BeforeDuringAfter` | Teléfonos en perspectiva y transición horizontal pin/scrub con tres capítulos |
+| RSVP, Social y Play | `RSVPExperience`, `SocialExperience`, `PlayExperience` | Secuencias GSAP independientes y simuladores comerciales locales |
+| Live y recuerdos | `LiveExperience`, `MemoriesExperience` | Expansión del dispositivo a pantalla 16:9, aparición escalonada de recuerdos |
+| Mi celebración y colecciones | `ClientPortalShowcase`, `ThemeUniverses` | Profundidad del portal y ambientación por colección, con futuros conceptos identificados |
+| Configurador, planes y cierre | `ExperienceConfigurator`, `EditorialPlans`, `CinematicFooter`, `useCommercialExperienceJourney` | Transiciones según selección y cierre fotográfico animado con CTA de contratación |
+
+Los cambios de Codex están en `HomePage.tsx`, `index.css`, `SESSION_STATUS.md` y este documento. En `aurevia-next/` cambiaron `AureviaImmersiveGallery`, `CinematicFooter`, `CinematicHero`, `CinematicNavHeader`, `ClientPortalShowcase`, `EditorialPicture`, `ExperienceConfigurator`, `InvitationShowcase`, `LiveExperience`, `MemoriesExperience`, `PlayExperience`, `RSVPExperience`, `Scene04BeforeDuringAfter`, `SocialExperience`, `ThemeUniverses`, `motionDesignSystem` y `useCommercialExperienceJourney`.
+
+### Verificación realizada y pendiente
+
+- Aprobados `npm.cmd run typecheck`, las 21 pruebas `.test.mjs`, `git diff --check` y Vite 6 con su cargador `runner`. La compilación conservó advertencias de tamaño de paquetes y de anotaciones de Zod. Se usó el cargador alterno porque el empaquetador de configuración recibía acceso denegado en esta sesión.
+- `node scripts/test-demo-rsvp.mjs http://localhost:5174` aprobó las 18 rutas de demo de las seis categorías por tres planes, los flujos de confirmación y las comprobaciones de Social, Live y Trivia especificadas por el script. El script bloqueó las peticiones externas. Queda pendiente repetir la matriz mediante los controles de la portada y del configurador.
+- `/`, `/experiencias` y la IP LAN respondieron HTTP 200 desde el PC. La sesión de navegador interactiva estuvo indisponible. Chrome desechable reportó un proceso GPU inutilizable durante la auditoría de la portada y Edge agotó la espera. Pendientes las capturas por sección, el recorrido con teclado y tacto, la grabación, las mediciones y la comprobación en Android, iPhone e iPad físicos. Las capturas del formulario RSVP y su confirmación son evidencia de las demostraciones, independiente de la portada.
+
+### Recorrido reproducible
+
+1. Abrir `http://localhost:5174/?cat=corporate&plan=experience` en el PC. Para un dispositivo en la misma Wi-Fi, usar `http://192.168.80.28:5174/?cat=corporate&plan=experience` si el adaptador conserva esa dirección.
+2. Recorrer apertura, galería, invitaciones y la transición de tres capítulos. En escritorio comprobar la salida del hero, la profundidad de las fotos y el desplazamiento completo del capítulo horizontal. En pantalla táctil deslizar el capítulo lateralmente y continuar el scroll vertical.
+3. Abrir y cerrar el menú móvil en altura completa y en orientación horizontal. Probar Escape y Tab con teclado. Activar la preferencia de sistema para reducir movimiento, recargar y comprobar que las secciones, sus enlaces y la contratación siguen visibles.
+4. Desde `/experiencias?cat=corporate&plan=experience`, cambiar cada categoría y plan. Comprobar precio, URL de la demo, regreso a experiencias y texto preliminar de WhatsApp sin enviarlo. Invita muestra confirmación y portal privado, Recuerda suma Social y Live, Celebra suma Play.
+5. Para una medición manual, usar `?perf=1` con una recarga en frío y registrar LCP, CLS y tiempos de interacción junto al modelo de dispositivo, navegador y red. Capturar cada sección al entrar al viewport y grabar el paso completo por la galería y el recorrido horizontal.
+
 El seguimiento del candidato comercial, el respaldo y los bloqueos vigentes se consolidaron en [Estado de lanzamiento](RELEASE_REPORT.md). Las notas siguientes conservan el contexto de implementación.
 
 ## Estudio de material gráfico y marcos de Social

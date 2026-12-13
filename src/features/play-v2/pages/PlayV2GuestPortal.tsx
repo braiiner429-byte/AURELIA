@@ -3,7 +3,7 @@
  * Ruta demo: /demo/play
  * Exclusivamente local. No publicar en Netlify.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowLeft,
@@ -28,6 +28,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { StylePresetId } from '@/lib/stylePresets';
+import { appendReturnTo, HOME_SECTION_ROUTES, resolveContextualReturn } from '@/lib/demoReturnNavigation';
 import {
   createDefaultPlayV2Config,
   PLAY_V2_DEMO_PROFILES,
@@ -206,6 +207,9 @@ export function PlayV2GuestPortal({
   const unlockCelebratedKey = `aurevia_play_v2_celebrated_${effectiveSlug}`;
   const requestedTab = searchParams.get('tab') as GuestTab | null;
   const forceRealRulesMode = searchParams.get('real') === '1';
+  const requestedDemoGame = !isRealEventRoute && !forceRealRulesMode
+    ? PLAY_V2_OFFICIAL_ORDER.find((game) => game === searchParams.get('juego'))
+    : undefined;
 
   const isIsolatedDemoEvent =
     !forceRealRulesMode &&
@@ -356,6 +360,7 @@ export function PlayV2GuestPortal({
   );
   const [selectedGameOverride, setSelectedGameOverride] = useState<PlayV2GameKey | null>(null);
   const [activeDemoCard, setActiveDemoCard] = useState<DemoShowcaseKey | null>(null);
+  const launchedDemoGame = useRef<PlayV2GameKey>();
   const [soundMuted, setSoundMuted] = useState(false);
 
   // Registro sin fricción
@@ -429,7 +434,7 @@ export function PlayV2GuestPortal({
     state.status,
   ]);
 
-  const handleLaunchDemoCard = (cardKey: DemoShowcaseKey) => {
+  const handleLaunchDemoCard = useCallback((cardKey: DemoShowcaseKey) => {
     setActiveDemoCard(cardKey);
     setTab('inicio');
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -466,7 +471,18 @@ export function PlayV2GuestPortal({
     }
 
     setSelectedGameOverride(cardKey);
-  };
+  }, [session, state, theme.heroImageUrl]);
+
+  useEffect(() => {
+    if (!requestedDemoGame) {
+      launchedDemoGame.current = undefined;
+      return;
+    }
+    if (!myParticipant || state.status === 'idle' || launchedDemoGame.current === requestedDemoGame) return;
+
+    launchedDemoGame.current = requestedDemoGame;
+    handleLaunchDemoCard(requestedDemoGame);
+  }, [handleLaunchDemoCard, myParticipant, requestedDemoGame, state.status]);
 
   const handleFullDemoReset = () => {
     const currentName = myParticipant?.displayName || 'Invitado de Prueba';
@@ -944,15 +960,26 @@ export function PlayV2GuestPortal({
         >
           <div className="mx-auto flex max-w-xl flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
-              {!embeddedInDemo && (
-                <Link
-                  to="/experiencias"
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white transition hover:border-[#B99A61] hover:bg-white/10"
-                >
-                  <ArrowLeft className="h-3.5 w-3.5" style={{ color: theme.accentColor }} />
-                  <span>Experiencias</span>
-                </Link>
-              )}
+              {!embeddedInDemo && (() => {
+                const resolvedReturn = resolveContextualReturn(searchParams, HOME_SECTION_ROUTES.play);
+                return resolvedReturn.requiresDocumentNavigation ? (
+                  <a
+                    href={resolvedReturn.href}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white transition hover:border-[#B99A61] hover:bg-white/10"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" style={{ color: theme.accentColor }} />
+                    <span>{resolvedReturn.label}</span>
+                  </a>
+                ) : (
+                  <Link
+                    to={resolvedReturn.href}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-white/5 px-3 py-1 text-[11px] font-semibold text-white transition hover:border-[#B99A61] hover:bg-white/10"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" style={{ color: theme.accentColor }} />
+                    <span>{resolvedReturn.label}</span>
+                  </Link>
+                );
+              })()}
               <span
                 className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.18em]"
                 style={{
@@ -967,24 +994,27 @@ export function PlayV2GuestPortal({
             </div>
 
             <div className="flex items-center gap-1.5">
-              {!embeddedInDemo && (
+              {!embeddedInDemo && (() => {
+                const resolvedReturn = resolveContextualReturn(searchParams, HOME_SECTION_ROUTES.play);
+                return (
                 <>
                   <Link
-                    to={`/social/${effectiveSlug === 'xv-isabella' ? 'xv-isabella' : effectiveSlug}`}
+                    to={appendReturnTo(`/social/${effectiveSlug === 'xv-isabella' ? 'xv-isabella' : effectiveSlug}`, resolvedReturn.href)}
                     className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white/90 transition hover:bg-white/15"
                   >
                     <Camera className="h-3 w-3" style={{ color: theme.accentColor }} />
                     <span>Social</span>
                   </Link>
                   <Link
-                    to={DEMO_SCREEN_ROUTES[effectiveSlug] ?? '/boda/pantalla'}
+                    to={appendReturnTo(DEMO_SCREEN_ROUTES[effectiveSlug] ?? '/boda/pantalla', resolvedReturn.href)}
                     className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 px-2.5 py-1 text-[11px] font-semibold text-white/90 transition hover:bg-white/15"
                   >
                     <MonitorPlay className="h-3 w-3" style={{ color: theme.accentColor }} />
                     <span>Pantalla 16:9</span>
                   </Link>
                 </>
-              )}
+                );
+              })()}
               <button
                 type="button"
                 onClick={handleFullDemoReset}

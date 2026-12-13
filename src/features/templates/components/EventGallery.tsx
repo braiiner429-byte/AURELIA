@@ -60,6 +60,7 @@ export function EventGallery({ config, signedUrls }: EventGalleryProps) {
         {visibleItems.map((photo, idx) => (
           <button
             key={photo.id}
+            data-anim-photo
             type="button"
             onClick={() => setSelectedIndex(idx)}
             className="group relative aspect-[4/5] overflow-hidden rounded-2xl border text-left"

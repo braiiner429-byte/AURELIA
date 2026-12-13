@@ -3,6 +3,9 @@ import react from '@vitejs/plugin-react';
 import path from 'node:path';
 import os from 'node:os';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { fileURLToPath } from 'node:url';
+
+const projectRoot = fileURLToPath(new URL('.', import.meta.url));
 
 function getLocalIpv4Addresses(): string[] {
   const nets = os.networkInterfaces();
@@ -309,7 +312,62 @@ function aureviaLocalPlaySyncPlugin(): Plugin {
   };
 }
 
+function aureviaLiteRoute(): Plugin {
+  const rewrite = (request: IncomingMessage, _response: ServerResponse, next: () => void) => {
+    request.url = request.url?.replace(/^\/lite\/?(?=\?|$)/, '/lite.html');
+    next();
+  };
+  return {
+    name: 'aurevia-lite-route',
+    configureServer(server) {
+      server.middlewares.use(rewrite);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(rewrite);
+    },
+  };
+}
+
+function aureviaSocialExperienceRoute(): Plugin {
+  const rewrite = (request: IncomingMessage, _response: ServerResponse, next: () => void) => {
+    request.url = request.url?.replace(/^\/social-experience\/?(?=\?|$)/, '/social-experience/index.html');
+    next();
+  };
+  return {
+    name: 'aurevia-social-experience-route',
+    configureServer(server) {
+      server.middlewares.use(rewrite);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(rewrite);
+    },
+  };
+}
+
+function aureviaMotionLab(includeInPreview: boolean): Plugin {
+  const rewrite = (request: IncomingMessage, _response: ServerResponse, next: () => void) => {
+    request.url = request.url?.replace(/^\/demo\/aurevia-motion\/?(?=\?|$)/, '/motion-lab.html');
+    next();
+  };
+  return {
+    name: 'aurevia-motion-lab',
+    configureServer(server) {
+      server.middlewares.use(rewrite);
+    },
+    configurePreviewServer(server) {
+      if (includeInPreview) server.middlewares.use(rewrite);
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => ({
+  build: {
+    rollupOptions: {
+      input: mode === 'motion-lab'
+        ? { motion: path.resolve(projectRoot, 'motion-lab.html') }
+        : { main: path.resolve(projectRoot, 'index.html'), lite: path.resolve(projectRoot, 'lite.html') },
+    },
+  },
   server: {
     host: true,
     port: 5173,
@@ -327,10 +385,10 @@ export default defineConfig(({ mode }) => ({
     port: 4173,
     strictPort: true,
   },
-  plugins: [react(), aureviaLocalPlaySyncPlugin()],
+  plugins: [react(), aureviaLiteRoute(), aureviaSocialExperienceRoute(), aureviaMotionLab(mode === 'motion-lab'), aureviaLocalPlaySyncPlugin()],
   resolve: {
     alias: {
-      '@': path.resolve(__dirname, './src'),
+      '@': path.resolve(projectRoot, './src'),
     },
   },
 }));

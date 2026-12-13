@@ -7,7 +7,7 @@
  * - Entorno estrictamente aislado: nunca toca datos reales ni otorga permisos administrativos.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { CheckCircle2, X } from 'lucide-react';
 import { useDemoRsvp } from './demoRsvp';
@@ -27,10 +27,17 @@ import {
   type CommercialPlanKey,
 } from '@/lib/luxuryLightTheme';
 import { usePageSeo } from '@/lib/seo';
+import { appendReturnTo, buildPlanReturnHref, resolveContextualReturn } from '@/lib/demoReturnNavigation';
+import { SIGNATURE_DEMO } from './signatureDemo';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig } from '@/types/template.types';
 
 type DemoExperienceView = 'invitation' | 'social' | 'play';
+
+function focusRsvp() {
+  return requestAnimationFrame(() =>
+    document.getElementById('aurevia-rsvp-section')?.scrollIntoView({ block: 'start' }));
+}
 
 const SLUG_TO_SHOWROOM_CATEGORY: Record<DemoSlug, CelebrationCategoryId> = {
   'boda-valeria-alejandro': 'wedding',
@@ -59,6 +66,7 @@ export function DemoEventPortalPage({
 } = {}) {
   const { demoSlug = 'boda-valeria-alejandro' } = useParams<{ demoSlug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
+  const { hash } = useLocation();
 
   const resolvedSlug: DemoSlug =
     ((forcedSlug ?? demoSlug) as DemoSlug) in DEMO_EVENTS
@@ -94,8 +102,10 @@ export function DemoEventPortalPage({
         photoBooth: true,
         liveGallery: true,
         guestbook: true,
+        tables: false,
+        checkIn: false,
         games: false,
-        bigScreen: true,
+        bigScreen: false,
       };
     }
     if (effectivePlanCode === 'experience') {
@@ -105,16 +115,20 @@ export function DemoEventPortalPage({
         photoBooth: true,
         liveGallery: true,
         guestbook: true,
+        tables: false,
+        checkIn: false,
         games: true,
-        bigScreen: true,
+        bigScreen: false,
       };
     }
     return planSpec.permissions;
   }, [effectivePlanCode, planSpec.permissions]);
   const showroomCategory = SLUG_TO_SHOWROOM_CATEGORY[resolvedSlug];
+  const isSignatureDemo = resolvedSlug === SIGNATURE_DEMO.slug && effectivePlanCode === 'experience';
 
   usePageSeo({
-    title: planCode || parsedUrlPlan
+    title: isSignatureDemo ? `${def.headline} · Aurevia Signature Demo`
+      : planCode || parsedUrlPlan
       ? `Plan ${planSpec.displayName} · Demostración Aurevia`
       : `${def.headline} · Demostración Aurevia`,
     description: planCode || parsedUrlPlan
@@ -124,11 +138,17 @@ export function DemoEventPortalPage({
   });
 
   const requestedView = searchParams.get('exp') as DemoExperienceView | null;
-  const [activeView, setActiveView] = useState<DemoExperienceView>(() => {
-    if (requestedView === 'social' && perms.liveGallery) return 'social';
-    if (requestedView === 'play' && perms.games) return 'play';
-    return 'invitation';
-  });
+  const activeView: DemoExperienceView =
+    requestedView === 'social' && perms.liveGallery ? 'social'
+      : requestedView === 'play' && perms.games ? 'play'
+        : 'invitation';
+  const shouldFocusRsvp = activeView === 'invitation' && perms.rsvp && hash === '#aurevia-rsvp-section';
+
+  useEffect(() => {
+    if (!shouldFocusRsvp) return;
+    const frame = focusRsvp();
+    return () => cancelAnimationFrame(frame);
+  }, [shouldFocusRsvp]);
 
   // Acreditación de invitado de ejemplo (RSVP + Pase QR cuando el plan incluye Aurevia Guest)
   const rsvpScope = `commercial:${resolvedSlug}:${effectivePlanCode}`;
@@ -138,7 +158,6 @@ export function DemoEventPortalPage({
   const [passQrUrl, setPassQrUrl] = useState('');
 
   useEffect(() => {
-    setActiveView('invitation');
     setQrPassModalOpen(false);
   }, [def.exampleGuest.members, def.exampleGuest.tableNumber, resolvedSlug, effectivePlanCode]);
 
@@ -156,7 +175,6 @@ export function DemoEventPortalPage({
   }, [confirmedGuest, def.exampleGuest.passCode, perms.tables, resolvedSlug]);
 
   const selectExperienceView = (next: DemoExperienceView) => {
-    setActiveView(next);
     const params = new URLSearchParams(searchParams);
     if (next === 'invitation') params.delete('exp');
     else params.set('exp', next);
@@ -180,6 +198,14 @@ export function DemoEventPortalPage({
       ...base,
       sections: base.sections.map((section) => section.id === 'rsvp' ? { ...section, enabled: perms.rsvp } : section),
       heroPhotoPath: planCover ?? base.heroPhotoPath,
+      ...(isSignatureDemo && {
+        galleryPhotos: [
+          { id: 'signature-ceremonia', storagePath: '/images/editorial/wedding-moment-1.webp', caption: 'La ceremonia' },
+          { id: 'signature-baile', storagePath: '/images/editorial/wedding-moment-2.webp', caption: 'El primer baile' },
+        ],
+        motion: base.motion && { ...base.motion, introType: 'envelope_seal' as const, introHeadline: 'Valeria & Alejandro' },
+        audio: base.audio && { ...base.audio, enabled: true, customTrackPath: SIGNATURE_DEMO.audio, volume: 0.3 },
+      }),
       theme: {
         ...base.theme,
         primaryColor: lightIdentity.ink,
@@ -212,6 +238,7 @@ export function DemoEventPortalPage({
     def.coupleOrHonoree,
     def.headline,
     effectivePlanCode,
+    isSignatureDemo,
     perms.bigScreen,
     perms.games,
     perms.liveGallery,
@@ -258,32 +285,96 @@ export function DemoEventPortalPage({
     };
   }, [confirmedGuest, def.coupleOrHonoree, def.exampleGuest, perms.tables, resolvedSlug]);
 
-  const returnHref = `/experiencias?cat=${showroomCategory}&plan=${effectivePlanCode}`;
-  const screenHref =
-    planCode === 'signature'
+  const fallbackReturnHref = buildPlanReturnHref(showroomCategory, effectivePlanCode);
+  const resolvedReturn = resolveContextualReturn(searchParams, fallbackReturnHref);
+  const rawScreenHref =
+    isSignatureDemo ? SIGNATURE_DEMO.live
+    : planCode === 'signature'
       ? '/demo/impresiona/pantalla'
       : `${SLUG_TO_SCREEN_ROUTE[resolvedSlug]}?plan=${effectivePlanCode === 'memories' ? 'memories' : 'experience'}`;
+  const screenHref = appendReturnTo(rawScreenHref, resolvedReturn.href);
 
   return (
     <div className="min-h-screen bg-[#FAF7F2]">
       <DemoTopBar
-        returnHref={returnHref}
+        returnHref={resolvedReturn.href}
+        returnLabel={resolvedReturn.label}
+        returnDocumentNav={resolvedReturn.requiresDocumentNavigation}
         celebrationName={def.coupleOrHonoree}
         planName={planSpec.displayName}
+        signature={isSignatureDemo}
         activeView={activeView}
         onSelectView={selectExperienceView}
         showRsvp={perms.rsvp}
         onOpenRsvp={() => {
           if (activeView !== 'invitation') selectExperienceView('invitation');
-          requestAnimationFrame(() => document.getElementById('aurevia-rsvp-section')?.scrollIntoView());
+          focusRsvp();
         }}
         showSocial={perms.liveGallery}
         showPlay={perms.games}
-        showBigScreen={perms.bigScreen}
+        showBigScreen={false}
         screenHref={screenHref}
         tableNumber={confirmedGuest?.decision === 'confirmed' && perms.tables ? confirmedGuest.table : null}
         onOpenQrPass={() => setQrPassModalOpen(true)}
       />
+
+      {/* Franja editorial de alcance real del plan (Invita / Recuerda / Celebra) */}
+      {activeView === 'invitation' && (
+        <div
+          aria-label="Alcance del plan demostrado"
+          className="border-b border-[#E5D6C3] bg-[#FAF7F2] px-3 py-2 text-[#4B3D33] sm:px-6"
+        >
+          <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 text-[11px]">
+            <div className="flex flex-wrap items-center gap-1.5">
+              <span className="rounded-full bg-[#342D27] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-[#FAF7F2]">
+                Plan {planSpec.displayName}
+              </span>
+              <span className="font-semibold text-[#342D27]">
+                {effectivePlanCode === 'essential'
+                  ? 'Invitación digital + Confirmación de asistencia + Mi Celebración (sin Social ni Play)'
+                  : effectivePlanCode === 'memories'
+                    ? 'Invitación + Confirmación + Aurevia Social (3 marcos · 2 GB, sin Play)'
+                    : 'Invitación + Confirmación + Aurevia Social (5 marcos · 4 GB) + Aurevia Play (4 juegos)'}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-1.5">
+              {(['essential', 'memories', 'experience'] as const).map((code) => {
+                const active = effectivePlanCode === code;
+                const label = RESTRUCTURED_PLANS[code].displayName;
+                return (
+                  <button
+                    key={code}
+                    type="button"
+                    onClick={() => {
+                      const next = new URLSearchParams(searchParams);
+                      next.set('plan', code);
+                      next.delete('exp');
+                      setSearchParams(next, { replace: true });
+                    }}
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider transition ${
+                      active
+                        ? 'bg-[#876637] text-[#FFFDFA]'
+                        : 'border border-[#D9C8B3] bg-[#FFFDFA] text-[#57483D] hover:border-[#876637]'
+                    }`}
+                  >
+                    {label}
+                  </button>
+                );
+              })}
+
+              {(effectivePlanCode === 'memories' || effectivePlanCode === 'experience') && (
+                <a
+                  href={screenHref}
+                  className="rounded-full border border-[#D9C8B3] bg-[#FFFDFA] px-2.5 py-0.5 text-[10px] font-semibold text-[#6B4E23] hover:border-[#876637]"
+                >
+                  Plus opcional: Aurevia Live
+                </a>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
 
       {perms.rsvp && <DemoRsvpHost scope={rsvpScope} />}
 
@@ -293,16 +384,19 @@ export function DemoEventPortalPage({
           <UniversalInvitationRenderer
             key={`${resolvedSlug}-${effectivePlanCode}`}
             config={effectiveConfig}
-            signedUrls={{}}
+            signedUrls={isSignatureDemo ? { [SIGNATURE_DEMO.audio]: SIGNATURE_DEMO.audio } : {}}
             slug={resolvedSlug}
             playVisibilitySource="demo"
             playEnabledOverride={Boolean(effectiveConfig.playV2?.enabled && !effectiveConfig.playV2.standaloneMode)}
+            playStatus={isSignatureDemo ? { enabled: true, state: 'available', startsAt: '', closesAt: null } : undefined}
+            onStartPlay={isSignatureDemo ? async () => SIGNATURE_DEMO.play : undefined}
             guestContext={syntheticGuestContext}
             isDraftPreview={false}
             onOpenSocial={
               perms.liveGallery ? () => selectExperienceView('social') : undefined
             }
             demoRsvpScope={rsvpScope}
+            onIntroDismissed={shouldFocusRsvp ? focusRsvp : undefined}
           />
         </div>
       )}

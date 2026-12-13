@@ -43,6 +43,16 @@ const DemoInvitaXvGlamPage = lazy(() =>
     default: m.DemoInvitaXvGlamPage,
   })),
 );
+const MotionLabPage = lazy(() =>
+  import('@/features/demo/MotionLabPage').then((m) => ({
+    default: m.MotionLabPage,
+  })),
+);
+const DemoImmersiveGalleryPage = lazy(() =>
+  import('@/features/public/aurevia-next/DemoImmersiveGalleryPage').then((m) => ({
+    default: m.DemoImmersiveGalleryPage,
+  })),
+);
 const NewCategoriesShowroomPage = lazy(() =>
   import('@/features/demo/NewCategoriesShowroomPage').then((m) => ({
     default: m.NewCategoriesShowroomPage,
@@ -53,9 +63,21 @@ const PlayV2GuestPortal = lazy(() =>
     default: m.PlayV2GuestPortal,
   })),
 );
+const PLAY_V2_PLATFORM_SLUGS = new Set([
+  'valeria-alejandro',
+  'boda-valeria-alejandro',
+  'xv-isabella',
+  'cumpleanos-golden-night',
+  'baby-shower-emma',
+  'graduacion-valentina',
+  'aurevia-business-summit-2027',
+]);
+
 function LegacyPlayV2Entry() {
   const { eventSlug } = useParams<{ eventSlug: string }>();
-  if (eventSlug === 'valeria-alejandro') return <PlayV2GuestPortal />;
+  if (eventSlug && (PLAY_V2_PLATFORM_SLUGS.has(eventSlug) || eventSlug.startsWith('local-'))) {
+    return <PlayV2GuestPortal />;
+  }
   return <Navigate to={`/play/${encodeURIComponent(eventSlug ?? '')}/individual`} replace />;
 }
 const PlayIndividualPage = lazy(() =>
@@ -206,6 +228,11 @@ function LegacyGuestPlayRedirect({ tab }: { tab?: 'ranking' }) {
   if (!slug) return <Navigate to="/" replace />;
   return <Navigate to={`/play/${slug}${tab === 'ranking' ? '?tab=ranking' : ''}`} replace />;
 }
+
+const socialMotionLabRoutes = import.meta.env.DEV ? (() => {
+  const Page = lazy(() => import('@/features/public/aurevia-next/social-motion-lab/SocialMotionLabPage'));
+  return [{ path: '/demo/social-motion-lab', element: <RouteLoader><Page /></RouteLoader> }];
+})() : [];
 
 export const router = createBrowserRouter([
   { path: '/', element: <HomePage /> },
@@ -490,6 +517,15 @@ export const router = createBrowserRouter([
       </RouteLoader>
     ),
   },
+  ...socialMotionLabRoutes,
+  {
+    path: '/demo/immersive-gallery',
+    element: (
+      <RouteLoader>
+        <DemoImmersiveGalleryPage />
+      </RouteLoader>
+    ),
+  },
   {
     path: '/demo',
     element: (
@@ -503,6 +539,14 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <DemoInvitationViewPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/motion-lab',
+    element: (
+      <RouteLoader>
+        <MotionLabPage />
       </RouteLoader>
     ),
   },

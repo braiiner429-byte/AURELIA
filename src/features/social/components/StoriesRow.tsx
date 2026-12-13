@@ -2,19 +2,20 @@
  * StoriesRow — Fila horizontal de historias generadas automáticamente desde fotografías autorizadas.
  * - Primer círculo: "Tu historia" (+) para abrir Photo Live.
  * - Un círculo único por invitado agrupando todas sus fotografías autorizadas.
- * - Borde dorado si tiene fotografías sin visualizar; borde neutro si todas fueron vistas.
- * - Sin categorías estáticas ni participantes ficticios.
+ * - Anillo dorado luminoso si tiene fotografías sin visualizar; borde neutro si todas fueron vistas.
+ * - Indicador real de nuevas publicaciones sin vistas.
  */
 import { useMemo } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Sparkles } from 'lucide-react';
 import type { SocialPhotoItem } from '../types';
 
 export interface GuestStoryGroup {
   participantKey: string;
   participantName: string;
-  photos: SocialPhotoItem[]; // ordenadas de más antigua a más reciente para reproducción
+  photos: SocialPhotoItem[];
   latestPhoto: SocialPhotoItem;
   hasUnseen: boolean;
+  unseenCount: number;
 }
 
 interface StoriesRowProps {
@@ -56,17 +57,17 @@ export function groupPhotosIntoStories(
       (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
     );
     const latestPhoto = sorted[sorted.length - 1];
-    const hasUnseen = sorted.some((p) => !seenIds.has(p.id));
+    const unseenCount = sorted.filter((p) => !seenIds.has(p.id)).length;
     groups.push({
       participantKey,
       participantName: latestPhoto.participantName || 'Invitado',
       photos: sorted,
       latestPhoto,
-      hasUnseen,
+      hasUnseen: unseenCount > 0,
+      unseenCount,
     });
   }
 
-  // Orden obligatorio: primero invitados con fotos nuevas sin visualizar, luego ya vistas; dentro de cada grupo, más reciente primero.
   groups.sort((a, b) => {
     if (a.hasUnseen !== b.hasUnseen) return a.hasUnseen ? -1 : 1;
     return (
@@ -87,33 +88,52 @@ export function StoriesRow({
   themeTokens,
 }: StoriesRowProps) {
   const groups = useMemo(() => groupPhotosIntoStories(photos, seenIds), [photos, seenIds]);
+  const totalUnseen = useMemo(
+    () => groups.reduce((acc, g) => acc + g.unseenCount, 0),
+    [groups],
+  );
 
   return (
-    <section aria-label="Historias de los invitados" className="space-y-2.5">
-      <div className="flex items-center justify-between px-0.5">
-        <p
-          className="text-[10px] font-bold uppercase tracking-[0.24em]"
-          style={{ color: themeTokens.accent }}
-        >
-          Historias de la celebración
-        </p>
+    <section aria-label="Historias de los invitados" className="space-y-3">
+      <div className="flex items-center justify-between gap-2 px-0.5">
+        <div className="flex items-center gap-2">
+          <p
+            className="text-[10px] font-bold uppercase tracking-[0.24em]"
+            style={{ color: themeTokens.accent }}
+          >
+            Historias en vivo
+          </p>
+          {totalUnseen > 0 && (
+            <span
+              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold"
+              style={{
+                backgroundColor: `${themeTokens.accent}24`,
+                color: themeTokens.accent,
+              }}
+            >
+              <Sparkles className="h-2.5 w-2.5" aria-hidden="true" />
+              {totalUnseen} {totalUnseen === 1 ? 'nueva' : 'nuevas'}
+            </span>
+          )}
+        </div>
+
         {groups.length > 0 && (
           <span className="text-[11px]" style={{ color: themeTokens.mutedText }}>
-            {groups.length} {groups.length === 1 ? 'participante' : 'participantes'}
+            {groups.length} {groups.length === 1 ? 'invitado' : 'invitados'}
           </span>
         )}
       </div>
 
-      <div className="play-no-scrollbar flex items-start gap-3.5 overflow-x-auto pb-1">
+      <div className="play-no-scrollbar flex items-start gap-3.5 overflow-x-auto pb-1.5">
         {/* Primer círculo: Tu historia */}
         {canCapture && (
           <button
             type="button"
             onClick={onOpenCamera}
-            className="flex w-[72px] shrink-0 flex-col items-center gap-1.5 text-center transition active:scale-95"
+            className="group flex w-[76px] shrink-0 flex-col items-center gap-1.5 text-center transition active:scale-95"
           >
             <div
-              className="relative flex h-[68px] w-[68px] items-center justify-center rounded-full border-2 border-dashed p-1"
+              className="relative flex h-[72px] w-[72px] items-center justify-center rounded-full border-2 border-dashed p-1 transition group-hover:scale-[1.03]"
               style={{
                 borderColor: themeTokens.accent,
                 backgroundColor: themeTokens.surface,
@@ -122,11 +142,11 @@ export function StoriesRow({
               <div
                 className="flex h-full w-full items-center justify-center rounded-full"
                 style={{
-                  backgroundColor: `${themeTokens.accent}1E`,
+                  backgroundColor: `${themeTokens.accent}20`,
                   color: themeTokens.accent,
                 }}
               >
-                <Plus className="h-6 w-6" />
+                <Plus className="h-6 w-6" aria-hidden="true" />
               </div>
             </div>
             <span className="w-full truncate text-[11px] font-semibold">Tu historia</span>
@@ -136,14 +156,14 @@ export function StoriesRow({
         {/* Estado vacío elegante cuando aún no existen fotografías */}
         {groups.length === 0 ? (
           <div
-            className="flex min-h-[68px] flex-1 items-center rounded-2xl border px-4 py-3 text-xs leading-relaxed"
+            className="flex min-h-[72px] flex-1 items-center rounded-2xl border px-4 py-3 text-xs leading-relaxed"
             style={{
               backgroundColor: themeTokens.surface,
               borderColor: themeTokens.hairline,
               color: themeTokens.mutedText,
             }}
           >
-            Sé la primera persona en compartir un recuerdo.
+            Sé la primera persona en compartir un instante desde tu celular.
           </div>
         ) : (
           groups.map((group, idx) => (
@@ -151,14 +171,17 @@ export function StoriesRow({
               key={group.participantKey}
               type="button"
               onClick={() => onOpenStory(groups, idx)}
-              className="flex w-[72px] shrink-0 flex-col items-center gap-1.5 text-center transition active:scale-95"
+              className="group flex w-[76px] shrink-0 flex-col items-center gap-1.5 text-center transition active:scale-95"
             >
               <div
-                className="relative h-[68px] w-[68px] rounded-full p-[2.5px] transition-all"
+                className="relative h-[72px] w-[72px] rounded-full p-[2.5px] transition-transform duration-300 group-hover:scale-[1.04]"
                 style={{
                   background: group.hasUnseen
-                    ? `linear-gradient(135deg, ${themeTokens.accent}, #F2D58F)`
+                    ? `linear-gradient(135deg, ${themeTokens.accent}, #E8CF9B, ${themeTokens.primary})`
                     : themeTokens.hairline,
+                  boxShadow: group.hasUnseen
+                    ? `0 8px 20px ${themeTokens.accent}2E`
+                    : 'none',
                 }}
               >
                 <div
@@ -190,7 +213,7 @@ export function StoriesRow({
 
                 {group.photos.length > 1 && (
                   <span
-                    className="absolute -bottom-0.5 right-0 rounded-full px-1.5 py-0.2 text-[9px] font-bold shadow"
+                    className="absolute -bottom-0.5 right-0 rounded-full px-1.5 py-0.5 text-[9px] font-bold shadow"
                     style={{
                       backgroundColor: themeTokens.primary,
                       color: '#FAF8F3',

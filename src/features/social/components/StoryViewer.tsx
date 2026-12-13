@@ -158,7 +158,7 @@ export function StoryViewer({
       role="dialog"
       aria-modal="true"
       aria-label={`Historia de ${currentGroup.participantName}`}
-      className="fixed inset-0 z-50 flex flex-col justify-between bg-[#0B0E0D] text-white select-none"
+      className="fixed inset-0 z-50 flex flex-col justify-between overflow-hidden bg-[#080808] text-white select-none"
       onPointerDown={() => setIsPaused(true)}
       onPointerUp={() => setIsPaused(false)}
       onPointerCancel={() => setIsPaused(false)}
@@ -173,8 +173,22 @@ export function StoryViewer({
         else if (dx > 48) goPrev();
       }}
     >
-      {/* Barras de progreso superiores */}
-      <div className="z-20 space-y-3 px-4 pt-4">
+      {/* Fondo atmosférico inmersivo derivado de la misma fotografía */}
+      {highResUrl && (
+        <img
+          src={highResUrl}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 h-full w-full scale-110 object-cover opacity-30 blur-3xl transition-opacity duration-500"
+        />
+      )}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-gradient-to-b from-black/75 via-black/25 to-black/85"
+      />
+
+      {/* Barras de progreso superiores con soporte safe-area */}
+      <div className="relative z-20 space-y-3 px-4 pt-[max(1rem,env(safe-area-inset-top))]">
         <div className="flex items-center gap-1.5">
           {currentGroup.photos.map((p, idx) => {
             const width =
@@ -217,13 +231,14 @@ export function StoryViewer({
         </div>
       </div>
 
-      {/* Fotografía completa respetando orientación original */}
-      <div className="relative flex flex-1 items-center justify-center overflow-hidden px-2 py-3">
+      {/* Fotografía protagonista respetando orientación original */}
+      <div className="relative z-10 flex flex-1 items-center justify-center overflow-hidden px-2 py-2 sm:px-6">
         {highResUrl && (
           <img
+            key={currentPhoto.id}
             src={highResUrl}
             alt={currentPhoto.caption || currentGroup.participantName}
-            className="max-h-[76dvh] max-w-full rounded-2xl object-contain"
+            className="social-scene-enter max-h-[78dvh] max-w-full rounded-2xl object-contain shadow-[0_24px_70px_rgba(0,0,0,0.65)]"
           />
         )}
 
@@ -274,7 +289,7 @@ export function StoryViewer({
 
       {/* Pie con descripción, corazón sincronizado y favorito */}
       <div
-        className="z-20 mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pb-6 pt-2"
+        className="relative z-20 mx-auto flex w-full max-w-2xl items-center justify-between gap-3 px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] pt-2"
         onPointerDown={(e) => e.stopPropagation()}
       >
         <p className="line-clamp-2 flex-1 text-xs text-white/90">

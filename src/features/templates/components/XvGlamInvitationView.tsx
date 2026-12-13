@@ -21,6 +21,8 @@ import {
   CinematicLight,
   GoldenDust,
 } from '@/components/cinematic/LightingEffects';
+import { GoldenLightSweep } from '@/features/templates/motion/SignatureMotionPrimitives';
+import { resolveSignatureMotionProfile } from '@/features/templates/motion/signatureMotionSystem';
 import { InvitationRsvp } from './InvitationRsvp';
 import { RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
 import { InvitationPlayV2Section } from '@/features/play-v2/components/InvitationPlayV2Section';
@@ -309,11 +311,21 @@ export function XvGlamInvitationView({
             <p className="text-[11px] font-semibold uppercase tracking-[0.36em] text-[#D4AF37]">
               {config.title || 'MIS XV AÑOS'}
             </p>
-            <div
-              className="mt-2 bg-gradient-to-b from-[#F5E0A3] via-[#D4AF37] to-[#9E7B2C] bg-clip-text text-6xl font-bold tracking-[0.18em] text-transparent sm:text-7xl"
-              style={{ fontFamily: `'${config.theme.fontHeading || 'Cinzel'}', serif` }}
-            >
-              XV
+            <div className="mt-2 flex justify-center">
+              <GoldenLightSweep
+                enabled={
+                  resolveSignatureMotionProfile(config).goldSweepEnabled &&
+                  config.motion?.goldSweepEnabled !== false
+                }
+                className="inline-block rounded-2xl px-4 py-1"
+              >
+                <div
+                  className="bg-gradient-to-b from-[#F5E0A3] via-[#D4AF37] to-[#9E7B2C] bg-clip-text text-6xl font-bold tracking-[0.18em] text-transparent sm:text-7xl"
+                  style={{ fontFamily: `'${config.theme.fontHeading || 'Cinzel'}', serif` }}
+                >
+                  XV
+                </div>
+              </GoldenLightSweep>
             </div>
             <h1
               className="mt-2 text-4xl font-bold uppercase tracking-[0.12em] text-[#FAF6EE] sm:text-5xl"
@@ -323,15 +335,23 @@ export function XvGlamInvitationView({
             </h1>
 
             {/* Marco arco dorado con fotografía protagonista */}
-            <div className="mx-auto mt-8 max-w-sm overflow-hidden rounded-t-[11rem] rounded-b-3xl border border-[#D4AF37]/60 bg-[#131317] p-2 shadow-[0_25px_70px_rgba(0,0,0,0.75)]">
-              <div className="overflow-hidden rounded-t-[10.5rem] rounded-b-2xl">
-                <img
-                  src={heroPhotoUrl}
-                  alt={config.honorees}
-                  className="h-[430px] w-full object-cover object-top transition-transform duration-[4000ms] ease-out hover:scale-105"
-                />
+            <GoldenLightSweep
+              enabled={
+                resolveSignatureMotionProfile(config).goldSweepEnabled &&
+                config.motion?.goldSweepEnabled !== false
+              }
+              className="mx-auto mt-8 max-w-sm rounded-t-[11rem] rounded-b-3xl"
+            >
+              <div className="overflow-hidden rounded-t-[11rem] rounded-b-3xl border border-[#D4AF37]/60 bg-[#131317] p-2 shadow-[0_25px_70px_rgba(0,0,0,0.75)]">
+                <div className="overflow-hidden rounded-t-[10.5rem] rounded-b-2xl">
+                  <img
+                    src={heroPhotoUrl}
+                    alt={config.honorees}
+                    className="h-[430px] w-full object-cover object-top transition-transform duration-[4000ms] ease-out hover:scale-105"
+                  />
+                </div>
               </div>
-            </div>
+            </GoldenLightSweep>
 
             <p className="mt-6 text-xs font-semibold uppercase tracking-[0.28em] text-[#E7C873]">
               {formattedDate}
@@ -747,6 +767,7 @@ export function XvGlamInvitationView({
             onStartPlay={onStartPlay}
             heroImageUrl={config.heroPhotoPath ? signedUrls[config.heroPhotoPath] : undefined}
             previewEnabled={playPreviewEnabled}
+            isDemoMode={isDemoMode}
           />
         )}
 
@@ -758,6 +779,8 @@ export function XvGlamInvitationView({
             playEnabled={isPlayActive}
             socialEnabled={true}
             isDraftPreview={isDraftPreview}
+            isDemoMode={isDemoMode}
+            heroImageUrl={config.heroPhotoPath ? signedUrls[config.heroPhotoPath] : undefined}
             guestContext={guestContext}
           />
         )}
