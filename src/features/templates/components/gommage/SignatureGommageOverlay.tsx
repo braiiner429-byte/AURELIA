@@ -349,7 +349,10 @@ export function SignatureGommageOverlay({
     }
 
     try {
-      const adapter = await (navigator as Navigator & { gpu: { requestAdapter: () => Promise<unknown> } }).gpu.requestAdapter();
+      const adapter = await Promise.race([
+        (navigator as Navigator & { gpu: { requestAdapter: () => Promise<unknown> } }).gpu.requestAdapter(),
+        new Promise<null>((resolve) => window.setTimeout(() => resolve(null), 500)),
+      ]);
       if (!adapter) return false;
 
       const [THREE_GPU, TSL] = await Promise.all([
@@ -498,9 +501,17 @@ export function SignatureGommageOverlay({
 
     setPhase('animating');
 
+    // Tiempo máximo de seguridad para no bloquear nunca la invitación
+    const safetyTimer = window.setTimeout(() => completeOpening(withSound), durationMs + 1400);
+    const prevCleanup = cleanupGpuRef.current;
+    cleanupGpuRef.current = () => {
+      window.clearTimeout(safetyTimer);
+      prevCleanup?.();
+    };
+
     // Intento automático Nivel A (WebGPU + TSL) -> Nivel B (Canvas 2D) -> Nivel C
     const usedWebGpu = await tryStartWebGpu(withSound);
-    if (!usedWebGpu) {
+    if (!usedWebGpu && !finishedRef.current) {
       setTier('canvas2d');
       runCanvas2DGommage(withSound);
     }

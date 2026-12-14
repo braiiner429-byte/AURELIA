@@ -49,6 +49,11 @@ const MotionLabPage = lazy(() =>
     default: m.MotionLabPage,
   })),
 );
+const OpeningsCollectionLabPage = lazy(() =>
+  import('@/features/demo/OpeningsCollectionLabPage').then((m) => ({
+    default: m.OpeningsCollectionLabPage,
+  })),
+);
 const ArtisticThemeShowcasePage = lazy(() =>
   import('@/features/demo/ArtisticThemeShowcasePage').then((m) => ({
     default: m.ArtisticThemeShowcasePage,
@@ -557,6 +562,14 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <MotionLabPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/openings',
+    element: (
+      <RouteLoader>
+        <OpeningsCollectionLabPage />
       </RouteLoader>
     ),
   },

@@ -24,7 +24,13 @@ const MotionPreferencesContext = createContext<MotionPreferencesContextValue>({
 
 const STORAGE_KEY = 'aurevia_reduced_effects';
 
-export function MotionPreferencesProvider({ children }: { children: ReactNode }) {
+export function MotionPreferencesProvider({
+  children,
+  overrideReducedMotion,
+}: {
+  children: ReactNode;
+  overrideReducedMotion?: boolean;
+}) {
   const [osPrefersReduced, setOsPrefersReduced] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     return window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
@@ -59,7 +65,10 @@ export function MotionPreferencesProvider({ children }: { children: ReactNode })
     });
   };
 
-  const reducedMotion = osPrefersReduced || userDisabledEffects;
+  const reducedMotion =
+    typeof overrideReducedMotion === 'boolean'
+      ? overrideReducedMotion
+      : osPrefersReduced || userDisabledEffects;
 
   return (
     <MotionPreferencesContext.Provider

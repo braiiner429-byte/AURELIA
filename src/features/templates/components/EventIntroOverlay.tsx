@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ArrowRight, Sparkles, Volume2, VolumeX } from 'lucide-react';
 import {
   AmbientGlow,
@@ -11,12 +11,8 @@ import {
 } from '@/components/cinematic/LightingEffects';
 import { useMotionPreferences } from '@/components/cinematic/MotionContext';
 import type { InvitationConfig, IntroType } from '@/types/template.types';
-
-const LazySignatureGommageOverlay = lazy(() =>
-  import('./gommage/SignatureGommageOverlay').then((m) => ({
-    default: m.SignatureGommageOverlay,
-  })),
-);
+import { CollectionOpeningOverlay } from './openings/CollectionOpeningOverlay';
+import { isCollectionOpening } from './openings/openingCatalog';
 
 interface EventIntroOverlayProps {
   config: InvitationConfig;
@@ -74,31 +70,14 @@ export function EventIntroOverlay({
 
   if (introType === 'none') return null;
 
-  if (introType === 'signature_gommage') {
+  if (isCollectionOpening(introType)) {
     return (
-      <Suspense
-        fallback={
-          <div
-            className="fixed inset-0 z-50 flex items-center justify-center"
-            style={{ backgroundColor: config.theme.backgroundColor, color: config.theme.textColor }}
-          >
-            <button
-              type="button"
-              onClick={() => onEnter(false)}
-              className="rounded-full border px-6 py-3 text-xs font-semibold uppercase tracking-[0.2em]"
-              style={{ borderColor: config.theme.accentColor }}
-            >
-              Abrir invitación
-            </button>
-          </div>
-        }
-      >
-        <LazySignatureGommageOverlay
-          config={config}
-          signedUrls={signedUrls}
-          onEnter={onEnter}
-        />
-      </Suspense>
+      <CollectionOpeningOverlay
+        openingId={introType}
+        config={config}
+        signedUrls={signedUrls}
+        onEnter={onEnter}
+      />
     );
   }
 

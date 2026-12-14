@@ -99,6 +99,15 @@ export const introTypeSchema = z.enum([
   'floral_reveal',
   'particle_reveal',
   'signature_gommage',
+  'liquid_luxury',
+  'kinetic_editorial',
+  'crystal_refraction',
+  'silk_motion',
+  'cinematic_aperture',
+  'spatial_memories',
+  'light_sculpture',
+  'focus_reveal',
+  'aurora_veil',
 ]);
 
 export type IntroType = z.infer<typeof introTypeSchema>;

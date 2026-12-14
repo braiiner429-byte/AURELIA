@@ -21,6 +21,7 @@ import { AureviaLivingBackground } from '@/components/cinematic/AureviaLivingBac
 import { Button } from '@/components/ui/Button';
 import { uploadPrivateAudioAsset } from '@/features/events/api/eventsApi';
 import { INTRO_CATALOG } from '@/features/templates/components/EventIntroOverlay';
+import { OPENING_COLLECTION, isCollectionOpening } from '@/features/templates/components/openings/openingCatalog';
 import { SignatureSceneControls } from './SignatureSceneControls';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { audioManager } from '@/lib/audioManager';
@@ -874,8 +875,67 @@ export function MotionStudioPanel({
           )}
         </div>
 
+        {/* Biblioteca Visual · Aurevia Opening Collection 2026–2027 */}
+        <div className="space-y-2.5 rounded-2xl border border-[#E5D8C5] bg-[#FAF7F2] p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.16em] text-[#876637]">
+                Colección de Aperturas 2026–2027 (10 estilos)
+              </p>
+              <p className="text-[11px] text-[#716457]">
+                Heredan automáticamente la paleta, tipografía, monograma y fotografías del evento.
+              </p>
+            </div>
+            <a
+              href="/demo/openings"
+              target="_blank"
+              rel="noreferrer"
+              className="rounded-full border border-[#D9C8B3] bg-[#FFFDFA] px-3 py-1 text-[10px] font-semibold text-[#68574A] hover:border-[#876637]"
+            >
+              Comparar las 10 aperturas
+            </a>
+          </div>
+
+          <div className="grid gap-2 sm:grid-cols-2">
+            {OPENING_COLLECTION.map((item) => {
+              const active = motion.introType === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() =>
+                    patchMotion({
+                      introType: item.id,
+                      introDurationMs: item.defaultDurationMs,
+                    })
+                  }
+                  className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition ${
+                    active
+                      ? 'border-[#B99A65] bg-[#EDE2D2]/85 text-[#342D27] shadow-sm'
+                      : 'border-[#E5D8C5] bg-[#FFFDFA] text-[#68574A] hover:border-[#B99A65]'
+                  }`}
+                >
+                  <span
+                    className="h-10 w-10 shrink-0 rounded-lg border border-black/10"
+                    style={{ background: item.swatchStyle }}
+                  />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="truncate text-xs font-bold text-[#342D27]">
+                        {item.number} · {item.label}
+                      </span>
+                      {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#876637]" />}
+                    </div>
+                    <p className="truncate text-[11px] text-[#716457]">{item.tagline}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="grid gap-2 sm:grid-cols-2">
-          {INTRO_CATALOG.map((item) => {
+          {INTRO_CATALOG.filter((item) => item.id !== 'signature_gommage').map((item) => {
             const active = motion.introType === item.id;
             return (
               <button
@@ -950,30 +1010,32 @@ export function MotionStudioPanel({
               Mostrar la apertura únicamente en la primera visita del invitado
             </label>
 
-            {motion.introType === 'signature_gommage' && (
+            {isCollectionOpening(motion.introType) && (
               <>
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-[#68574A]">
-                    Elemento protagonista
-                  </label>
-                  <select
-                    value={motion.gommageElement ?? 'monogram'}
-                    onChange={(e) =>
-                      patchMotion({
-                        gommageElement: e.target.value as 'monogram' | 'name' | 'logo',
-                      })
-                    }
-                    className="w-full rounded-xl border border-[#E5D8C5] bg-[#FFFDFA] px-3 py-2 text-xs text-[#342D27]"
-                  >
-                    <option value="monogram">Monograma</option>
-                    <option value="name">Nombre</option>
-                    <option value="logo">Logotipo personalizado</option>
-                  </select>
-                </div>
+                {motion.introType === 'signature_gommage' && (
+                  <div>
+                    <label className="mb-1 block text-[11px] font-semibold text-[#68574A]">
+                      Elemento protagonista
+                    </label>
+                    <select
+                      value={motion.gommageElement ?? 'monogram'}
+                      onChange={(e) =>
+                        patchMotion({
+                          gommageElement: e.target.value as 'monogram' | 'name' | 'logo',
+                        })
+                      }
+                      className="w-full rounded-xl border border-[#E5D8C5] bg-[#FFFDFA] px-3 py-2 text-xs text-[#342D27]"
+                    >
+                      <option value="monogram">Monograma</option>
+                      <option value="name">Nombre</option>
+                      <option value="logo">Logotipo personalizado</option>
+                    </select>
+                  </div>
+                )}
 
                 <div>
                   <label className="mb-1 block text-[11px] font-semibold text-[#68574A]">
-                    Intensidad de partículas
+                    Intensidad de la apertura
                   </label>
                   <select
                     value={motion.gommageIntensity ?? 'elegante'}
