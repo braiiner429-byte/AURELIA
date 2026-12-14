@@ -1176,19 +1176,19 @@ export function AudioStudioPanel({
   const hasTrack = Boolean(audio.customTrackPath);
 
   return (
-    <div className="space-y-4 text-[#292D35]">
+    <div className="space-y-4 text-[#1F232A]">
       {/* Encabezado y activación general */}
-      <div className="flex items-center justify-between gap-4 rounded-xl border border-[#E3E5E9] bg-[#F5F6F8] p-4">
+      <div className="flex items-center justify-between gap-4 rounded-xl border border-[#D0D5DD] bg-[#F2F4F7] p-4">
         <div className="space-y-1">
-          <p className="flex items-center gap-2 text-sm font-semibold text-[#292D35]">
-            <Music className="h-4 w-4 text-[#C5A572]" />
+          <p className="flex items-center gap-2 text-sm font-bold text-[#1F232A]">
+            <Music className="h-4 w-4 text-[#9B7A47]" />
             Música Ambiental en la Invitación
           </p>
-          <p className="text-xs text-[#666B75]">
+          <p className="text-[13px] font-medium leading-snug text-[#474D59]">
             Comienza al pulsar «Abrir invitación» con entrada gradual e incluye botón discreto para silenciar.
           </p>
         </div>
-        <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-[#E3E5E9] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#292D35]">
+        <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-[#D0D5DD] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#1F232A] shadow-xs">
           <input
             type="checkbox"
             checked={audio.enabled}
@@ -1200,29 +1200,29 @@ export function AudioStudioPanel({
       </div>
 
       {/* Carga, estado de pista y previsualización */}
-      <div className="space-y-3.5 rounded-xl border border-[#E3E5E9] bg-[#FFFFFF] p-4">
+      <div className="space-y-3.5 rounded-xl border border-[#D0D5DD] bg-[#FFFFFF] p-4">
         <div>
-          <p className="text-sm font-semibold text-[#292D35]">
+          <p className="text-sm font-bold text-[#1F232A]">
             Pista musical autorizada (MP3, OGG o WAV · máx. 8 MB)
           </p>
-          <p className="mt-0.5 text-xs text-[#666B75]">
+          <p className="mt-1 text-[13px] font-medium leading-snug text-[#474D59]">
             Almacenamiento privado y seguro en Supabase Storage exclusivo para este evento.
           </p>
         </div>
 
         {/* Pista cargada actualmente */}
         {hasTrack && (
-          <div className="rounded-lg border border-[#E3E5E9] bg-[#F5F6F8] p-3">
+          <div className="rounded-lg border border-[#D0D5DD] bg-[#F2F4F7] p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex min-w-0 items-center gap-2">
-                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E3E5E9] bg-[#FFFFFF] text-[#C5A572]">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#D0D5DD] bg-[#FFFFFF] text-[#9B7A47]">
                   <Volume2 className="h-4 w-4" />
                 </span>
                 <div className="min-w-0">
-                  <p className="truncate text-xs font-semibold text-[#292D35]">
+                  <p className="truncate text-[13px] font-bold text-[#1F232A]">
                     {audio.customTrackName || 'Pista personalizada cargada'}
                   </p>
-                  <p className="text-[11px] text-[#666B75]">
+                  <p className="text-xs font-medium text-[#474D59]">
                     {audio.enabled ? 'Activa en la invitación' : 'Cargada (música desactivada)'}
                   </p>
                 </div>
@@ -1233,16 +1233,16 @@ export function AudioStudioPanel({
                   <button
                     type="button"
                     onClick={() => void togglePreview()}
-                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3E5E9] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#292D35] transition hover:border-[#C5A572]"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#D0D5DD] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#1F232A] transition hover:border-[#9B7A47]"
                   >
                     {previewPlaying ? (
                       <>
-                        <Square className="h-3.5 w-3.5 text-[#292D35]" />
+                        <Square className="h-3.5 w-3.5 text-[#1F232A]" />
                         Detener
                       </>
                     ) : (
                       <>
-                        <Play className="h-3.5 w-3.5 text-[#C5A572]" />
+                        <Play className="h-3.5 w-3.5 text-[#9B7A47]" />
                         Escuchar
                       </>
                     )}
@@ -1253,7 +1253,7 @@ export function AudioStudioPanel({
                   type="button"
                   onClick={() => void handleRemoveTrack()}
                   disabled={removing || uploading}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#FECDCA] bg-[#FEF3F2] px-3 py-1.5 text-xs font-semibold text-[#B42318] transition hover:bg-[#FEE4E2] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#FDA29B] bg-[#FEF3F2] px-3 py-1.5 text-xs font-semibold text-[#912018] transition hover:bg-[#FEE4E2] disabled:opacity-50"
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                   {removing ? 'Eliminando...' : 'Eliminar pista'}
@@ -1275,7 +1275,7 @@ export function AudioStudioPanel({
         {/* Botón subir / reemplazar */}
         <div className="flex flex-wrap items-center gap-3">
           <label
-            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#202227] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#2E323A] ${
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#202227] px-4 py-2.5 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#2E323A] ${
               uploading ? 'pointer-events-none opacity-65' : ''
             }`}
           >
@@ -1299,7 +1299,7 @@ export function AudioStudioPanel({
               className="hidden"
             />
           </label>
-          <span className="text-xs text-[#666B75]">
+          <span className="text-[13px] font-medium text-[#474D59]">
             Formatos: MP3, OGG, WAV · Máximo 8 MB
           </span>
         </div>
@@ -1307,13 +1307,13 @@ export function AudioStudioPanel({
         {/* Barra de progreso durante la carga */}
         {uploading && (
           <div className="space-y-1">
-            <div className="h-2 w-full overflow-hidden rounded-full bg-[#E3E5E9]">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#D0D5DD]">
               <div
                 className="h-full rounded-full bg-[#C5A572] transition-all duration-200"
                 style={{ width: `${Math.max(8, uploadProgress)}%` }}
               />
             </div>
-            <p className="text-[11px] font-medium text-[#666B75]">
+            <p className="text-xs font-semibold text-[#474D59]">
               Cargando pista en almacenamiento privado... {uploadProgress}%
             </p>
           </div>
@@ -1321,7 +1321,7 @@ export function AudioStudioPanel({
 
         {/* Confirmación de carga exitosa */}
         {successMsg && (
-          <div className="flex items-start gap-2 rounded-lg border border-[#ABEFC6] bg-[#ECFDF3] px-3 py-2 text-xs font-medium text-[#027A48]">
+          <div className="flex items-start gap-2 rounded-lg border border-[#6CE9A6] bg-[#ECFDF3] px-3 py-2.5 text-xs font-semibold text-[#065F46]">
             <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{successMsg}</span>
           </div>
@@ -1329,7 +1329,7 @@ export function AudioStudioPanel({
 
         {/* Error legible */}
         {error && (
-          <div className="flex items-start gap-2 rounded-lg border border-[#FECDCA] bg-[#FEF3F2] px-3 py-2 text-xs font-medium text-[#B42318]">
+          <div className="flex items-start gap-2 rounded-lg border border-[#FDA29B] bg-[#FEF3F2] px-3 py-2.5 text-xs font-semibold text-[#912018]">
             <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
             <span>{error}</span>
           </div>
@@ -1337,16 +1337,16 @@ export function AudioStudioPanel({
       </div>
 
       {/* Controles de reproducción: volumen, repetición y fade */}
-      <div className="grid gap-4 rounded-xl border border-[#E3E5E9] bg-[#F5F6F8] p-4 sm:grid-cols-2">
+      <div className="grid gap-4 rounded-xl border border-[#D0D5DD] bg-[#F2F4F7] p-4 sm:grid-cols-2">
         <div>
           <div className="mb-1.5 flex items-center justify-between">
             <label
               htmlFor="studio-audio-volume"
-              className="text-xs font-semibold text-[#292D35]"
+              className="text-[13px] font-bold text-[#1F232A]"
             >
               Volumen inicial
             </label>
-            <span className="rounded-md border border-[#E3E5E9] bg-[#FFFFFF] px-2 py-0.5 font-mono text-xs font-semibold text-[#292D35]">
+            <span className="rounded-md border border-[#D0D5DD] bg-[#FFFFFF] px-2 py-0.5 font-mono text-xs font-bold text-[#1F232A]">
               {Math.round(audio.volume * 100)}%
             </span>
           </div>
@@ -1366,13 +1366,13 @@ export function AudioStudioPanel({
             }}
             className="w-full accent-[#202227]"
           />
-          <p className="mt-1 text-[11px] text-[#666B75]">
+          <p className="mt-1.5 text-xs font-medium text-[#474D59]">
             Recomendado entre 25% y 45% para ambiente elegante.
           </p>
         </div>
 
-        <div className="space-y-2.5 text-xs font-medium text-[#292D35]">
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E3E5E9] bg-[#FFFFFF] px-3 py-2">
+        <div className="space-y-2.5 text-[13px] font-semibold text-[#1F232A]">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#D0D5DD] bg-[#FFFFFF] px-3 py-2">
             <input
               type="checkbox"
               checked={audio.loop}
@@ -1381,7 +1381,7 @@ export function AudioStudioPanel({
             />
             <span>Repetición continua suave</span>
           </label>
-          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E3E5E9] bg-[#FFFFFF] px-3 py-2">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#D0D5DD] bg-[#FFFFFF] px-3 py-2">
             <input
               type="checkbox"
               checked={audio.fadeIn}
