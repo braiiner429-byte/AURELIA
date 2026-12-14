@@ -3,8 +3,8 @@ import type { InvitationConfig } from '@/types/template.types';
 import { OPENING_COLLECTION, type CollectionOpeningId } from './openingCatalog';
 import { OpeningShell } from './OpeningShell';
 
-const LazySignatureGommage = lazy(() =>
-  import('../gommage/SignatureGommageOverlay').then((m) => ({ default: m.SignatureGommageOverlay })),
+const LazySobreSignature = lazy(() =>
+  import('./SobreSignatureOverlay').then((m) => ({ default: m.SobreSignatureScene })),
 );
 const LazyKineticEditorial = lazy(() =>
   import('./LightweightOpenings').then((m) => ({ default: m.KineticEditorialScene })),
@@ -47,30 +47,6 @@ export function CollectionOpeningOverlay({
   signedUrls,
   onEnter,
 }: CollectionOpeningOverlayProps) {
-  const fallbackNode = (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ backgroundColor: config.theme.backgroundColor, color: config.theme.textColor }}
-    >
-      <button
-        type="button"
-        onClick={() => onEnter(false)}
-        className="rounded-full border px-6 py-3 text-xs font-semibold uppercase tracking-[0.2em]"
-        style={{ borderColor: config.theme.accentColor }}
-      >
-        Abrir invitación
-      </button>
-    </div>
-  );
-
-  if (openingId === 'signature_gommage') {
-    return (
-      <Suspense fallback={fallbackNode}>
-        <LazySignatureGommage config={config} signedUrls={signedUrls} onEnter={onEnter} />
-      </Suspense>
-    );
-  }
-
   const meta = OPENING_COLLECTION.find((item) => item.id === openingId);
 
   return (
@@ -82,6 +58,9 @@ export function CollectionOpeningOverlay({
     >
       {(ctx) => (
         <Suspense fallback={null}>
+          {openingId === 'envelope_seal' && (
+            <LazySobreSignature ctx={ctx} onEnvelopeClick={() => ctx.triggerOpen(false)} />
+          )}
           {openingId === 'kinetic_editorial' && <LazyKineticEditorial ctx={ctx} />}
           {openingId === 'cinematic_aperture' && <LazyCinematicAperture ctx={ctx} />}
           {openingId === 'light_sculpture' && <LazyLightSculpture ctx={ctx} />}

@@ -21,6 +21,7 @@ export interface OpeningRuntimeContext {
   durationMs: number;
   reducedMotion: boolean;
   phase: 'idle' | 'animating';
+  triggerOpen: (withSound: boolean) => void;
   finish: () => void;
 }
 
@@ -142,6 +143,7 @@ export function OpeningShell({
     durationMs,
     reducedMotion,
     phase,
+    triggerOpen,
     finish,
   };
 

@@ -245,17 +245,18 @@ export function DemoEventPortalPage({
       config.motion = motionConfigSchema.parse({ ...config.motion, signatureScene: signatureSceneSchema.parse(style) });
     } else if (
       !presentation &&
-      (resolvedSlug === 'baby-shower-emma' ||
+      (resolvedSlug === 'boda-valeria-alejandro' ||
         resolvedSlug === 'xv-isabella' ||
-        resolvedSlug === 'boda-valeria-alejandro')
+        resolvedSlug === 'cumpleanos-golden-night' ||
+        resolvedSlug === 'baby-shower-emma' ||
+        resolvedSlug === 'graduacion-valentina' ||
+        resolvedSlug === 'aurevia-business-summit-2027')
     ) {
       config.motion = motionConfigSchema.parse({
         ...(config.motion ?? {}),
-        introType: 'signature_gommage',
+        introType: 'envelope_seal',
         introFirstVisitOnly: false,
-        introDurationMs: 3500,
-        gommageElement: resolvedSlug === 'baby-shower-emma' ? 'name' : 'monogram',
-        gommageIntensity: 'elegante',
+        introDurationMs: 2600,
       });
     }
     return presentation?.configure(config, base) ?? config;

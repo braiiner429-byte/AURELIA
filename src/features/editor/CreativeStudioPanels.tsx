@@ -935,20 +935,15 @@ export function MotionStudioPanel({
         </div>
 
         <div className="grid gap-2 sm:grid-cols-2">
-          {INTRO_CATALOG.filter((item) => item.id !== 'signature_gommage').map((item) => {
-            const active = motion.introType === item.id;
+          {INTRO_CATALOG.filter((item) => item.id !== 'envelope_seal').map((item) => {
+            const active =
+              motion.introType === item.id ||
+              (item.id === 'envelope_seal' && motion.introType === 'signature_gommage');
             return (
               <button
                 key={item.id}
                 type="button"
-                onClick={() =>
-                  patchMotion({
-                    introType: item.id,
-                    ...(item.id === 'signature_gommage' && motion.introDurationMs === 2800
-                      ? { introDurationMs: 3500 }
-                      : {}),
-                  })
-                }
+                onClick={() => patchMotion({ introType: item.id })}
                 className={`rounded-xl border p-3 text-left transition ${
                   active
                     ? 'border-[#B99A65] bg-[#EDE2D2]/75 text-[#342D27]'
@@ -1011,47 +1006,24 @@ export function MotionStudioPanel({
             </label>
 
             {isCollectionOpening(motion.introType) && (
-              <>
-                {motion.introType === 'signature_gommage' && (
-                  <div>
-                    <label className="mb-1 block text-[11px] font-semibold text-[#68574A]">
-                      Elemento protagonista
-                    </label>
-                    <select
-                      value={motion.gommageElement ?? 'monogram'}
-                      onChange={(e) =>
-                        patchMotion({
-                          gommageElement: e.target.value as 'monogram' | 'name' | 'logo',
-                        })
-                      }
-                      className="w-full rounded-xl border border-[#E5D8C5] bg-[#FFFDFA] px-3 py-2 text-xs text-[#342D27]"
-                    >
-                      <option value="monogram">Monograma</option>
-                      <option value="name">Nombre</option>
-                      <option value="logo">Logotipo personalizado</option>
-                    </select>
-                  </div>
-                )}
-
-                <div>
-                  <label className="mb-1 block text-[11px] font-semibold text-[#68574A]">
-                    Intensidad de la apertura
-                  </label>
-                  <select
-                    value={motion.gommageIntensity ?? 'elegante'}
-                    onChange={(e) =>
-                      patchMotion({
-                        gommageIntensity: e.target.value as 'sutil' | 'elegante' | 'deslumbrante',
-                      })
-                    }
-                    className="w-full rounded-xl border border-[#E5D8C5] bg-[#FFFDFA] px-3 py-2 text-xs text-[#342D27]"
-                  >
-                    <option value="sutil">Sutil</option>
-                    <option value="elegante">Elegante</option>
-                    <option value="deslumbrante">Deslumbrante</option>
-                  </select>
-                </div>
-              </>
+              <div>
+                <label className="mb-1 block text-[11px] font-semibold text-[#68574A]">
+                  Intensidad de la apertura
+                </label>
+                <select
+                  value={motion.gommageIntensity ?? 'elegante'}
+                  onChange={(e) =>
+                    patchMotion({
+                      gommageIntensity: e.target.value as 'sutil' | 'elegante' | 'deslumbrante',
+                    })
+                  }
+                  className="w-full rounded-xl border border-[#E5D8C5] bg-[#FFFDFA] px-3 py-2 text-xs text-[#342D27]"
+                >
+                  <option value="sutil">Sutil</option>
+                  <option value="elegante">Elegante</option>
+                  <option value="deslumbrante">Deslumbrante</option>
+                </select>
+              </div>
             )}
           </div>
         )}

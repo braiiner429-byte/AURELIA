@@ -6,7 +6,7 @@ export type CollectionOpeningId =
   | 'crystal_refraction'
   | 'silk_motion'
   | 'cinematic_aperture'
-  | 'signature_gommage'
+  | 'envelope_seal'
   | 'spatial_memories'
   | 'light_sculpture'
   | 'focus_reveal'
@@ -75,14 +75,14 @@ export const OPENING_COLLECTION: readonly OpeningCollectionItem[] = [
     swatchStyle: 'linear-gradient(180deg, #181411 0%, #181411 46%, #DFBF86 50%, #181411 54%, #181411 100%)',
   },
   {
-    id: 'signature_gommage',
+    id: 'envelope_seal',
     number: '06',
-    label: 'Signature Gommage',
-    tagline: 'Disolución en polvo luminoso',
-    description: 'El monograma se desintegra en polvo metálico y pétalos que descubren la invitación.',
-    techLabel: 'WebGPU / TSL + Canvas 2D',
-    defaultDurationMs: 3400,
-    swatchStyle: 'radial-gradient(circle at 60% 45%, rgba(223,191,134,0.9), rgba(135,102,55,0.35) 50%, #171310 100%)',
+    label: 'Sobre Signature',
+    tagline: 'Sobre físico de papel premium con sello 3D',
+    description: 'Sobre texturizado con sello metálico del monograma, solapa tridimensional y revelado de portada.',
+    techLabel: 'CSS 3D · GSAP',
+    defaultDurationMs: 2600,
+    swatchStyle: 'linear-gradient(145deg, #FAF6EE 0%, #E7D8C2 48%, #B99A65 100%)',
   },
   {
     id: 'spatial_memories',

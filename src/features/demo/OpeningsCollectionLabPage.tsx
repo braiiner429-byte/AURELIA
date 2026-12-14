@@ -24,7 +24,7 @@ const LAB_CELEBRATIONS: Array<{ slug: DemoSlug; label: string }> = [
 export function OpeningsCollectionLabPage() {
   usePageSeo({ title: 'Aurevia Opening Collection 2026–2027 · Laboratorio', noindex: true });
 
-  const [selectedOpening, setSelectedOpening] = useState<CollectionOpeningId>('kinetic_editorial');
+  const [selectedOpening, setSelectedOpening] = useState<CollectionOpeningId>('envelope_seal');
   const [selectedSlug, setSelectedSlug] = useState<DemoSlug>('baby-shower-emma');
   const [paletteId, setPaletteId] = useState<string>('original');
   const [intensity, setIntensity] = useState<'sutil' | 'elegante' | 'deslumbrante'>('elegante');
@@ -58,7 +58,6 @@ export function OpeningsCollectionLabPage() {
         introType: selectedOpening,
         introFirstVisitOnly: false,
         introDurationMs: activeOpeningMeta.defaultDurationMs,
-        gommageElement: selectedSlug === 'baby-shower-emma' ? 'name' : 'monogram',
         gommageIntensity: intensity,
       }),
     };

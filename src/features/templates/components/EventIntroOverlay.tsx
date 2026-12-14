@@ -27,7 +27,7 @@ export const INTRO_CATALOG: Array<{
   description: string;
 }> = [
   { id: 'none', code: '—', label: 'Sin apertura', description: 'Muestra la invitación directamente al abrir el enlace.' },
-  { id: 'envelope_seal', code: 'A', label: 'Sobre digital con sello', description: 'Sobre elegante con monograma sellado que se abre al tocarlo.' },
+  { id: 'envelope_seal', code: 'A', label: 'Sobre Signature', description: 'Sobre físico de papel premium con sello metálico y apertura 3D.' },
   { id: 'monogram_reveal', code: 'B', label: 'Revelación del monograma', description: 'El emblema o iniciales emergen suavemente entre destellos.' },
   { id: 'silk_curtains', code: 'C', label: 'Cortinas de seda', description: 'Dos velos translúcidos se deslizan lateralmente para revelar la celebración.' },
   { id: 'cinematic_light', code: 'D', label: 'Iluminación cinematográfica', description: 'Haces de luz cálida descubren el título y la fotografía principal.' },
@@ -36,7 +36,6 @@ export const INTRO_CATALOG: Array<{
   { id: 'minimalist', code: 'G', label: 'Apertura minimalista', description: 'Líneas tipográficas limpias con transición discreta y veloz.' },
   { id: 'floral_reveal', code: 'H', label: 'Composición floral progresiva', description: 'Trazos botánicos y pétalos suaves revelan la portada.' },
   { id: 'particle_reveal', code: 'I', label: 'Apertura con partículas suaves', description: 'Destellos cálidos y luz ambiental descubren el nombre.' },
-  { id: 'signature_gommage', code: 'S', label: 'Signature Gommage', description: 'El monograma o nombre se disuelve en polvo luminoso y pétalos para revelar la invitación.' },
 ];
 
 export function EventIntroOverlay({
@@ -46,14 +45,15 @@ export function EventIntroOverlay({
 }: EventIntroOverlayProps) {
   const { reducedMotion } = useMotionPreferences();
   const motion = config.motion;
-  const introType = motion?.introType ?? 'none';
+  const rawIntroType = motion?.introType ?? 'none';
+  // Compatibilidad automática: cualquier configuración previa con Gommage usa Sobre Signature
+  const introType = rawIntroType === 'signature_gommage' ? 'envelope_seal' : rawIntroType;
   const durationMs = motion?.introDurationMs ?? 2800;
 
-  const [envelopeOpen, setEnvelopeOpen] = useState(false);
   const [step, setStep] = useState(0);
 
   useEffect(() => {
-    if (introType === 'none' || introType === 'envelope_seal') return;
+    if (introType === 'none' || isCollectionOpening(introType)) return;
     if (reducedMotion) {
       setStep(4);
       return;
@@ -150,38 +150,7 @@ export function EventIntroOverlay({
 
       {/* Contenido central */}
       <div className="relative z-20 mx-auto max-w-lg text-center">
-        {introType === 'envelope_seal' && !envelopeOpen ? (
-          <button
-            type="button"
-            onClick={() => setEnvelopeOpen(true)}
-            className="group mx-auto flex h-64 w-80 flex-col items-center justify-center rounded-3xl border p-6 shadow-2xl transition-transform duration-500 hover:scale-[1.02] sm:w-96"
-            style={{
-              borderColor: `${accent}70`,
-              backgroundColor: config.theme.surfaceColor,
-              color: config.theme.primaryColor,
-            }}
-          >
-            <div
-              className="flex h-20 w-20 items-center justify-center rounded-full border-2 shadow-lg transition-transform duration-500 group-hover:scale-105"
-              style={{
-                backgroundColor: accent,
-                borderColor: config.theme.surfaceColor,
-                color: '#FAF8F3',
-              }}
-            >
-              <span className="font-display text-sm font-bold tracking-[0.18em]">
-                {config.monogram || config.honorees.slice(0, 3)}
-              </span>
-            </div>
-            <p className="mt-5 font-serif text-xl italic">
-              Toca el sello para abrir tu invitación
-            </p>
-            <p className="mt-1 text-[11px] uppercase tracking-[0.2em] opacity-75">
-              {headline}
-            </p>
-          </button>
-        ) : (
-          <div className="space-y-5">
+        <div className="space-y-5">
             {introType === 'number_reveal' && (
               <p
                 className={`font-display text-6xl font-bold tracking-[0.16em] transition-all duration-1000 sm:text-7xl ${
@@ -209,7 +178,7 @@ export function EventIntroOverlay({
             {heroUrl && (
               <div
                 className={`mx-auto aspect-[4/3] w-full max-w-sm overflow-hidden rounded-[2rem] border shadow-2xl transition-all duration-1000 ${
-                  introType === 'envelope_seal' || step >= 2
+                  step >= 2
                     ? 'opacity-100 scale-100'
                     : 'opacity-0 scale-95'
                 }`}
@@ -225,7 +194,7 @@ export function EventIntroOverlay({
 
             <div
               className={`space-y-2 transition-all duration-700 ${
-                introType === 'envelope_seal' || step >= 3
+                step >= 3
                   ? 'opacity-100 translate-y-0'
                   : 'opacity-0 translate-y-3'
               }`}
@@ -283,7 +252,6 @@ export function EventIntroOverlay({
               )}
             </div>
           </div>
-        )}
       </div>
     </div>
   );
