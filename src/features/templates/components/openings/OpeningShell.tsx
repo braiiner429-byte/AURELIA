@@ -50,6 +50,7 @@ interface OpeningShellProps {
   config: InvitationConfig;
   signedUrls: Record<string, string>;
   defaultDurationMs?: number;
+  onOpeningStart?: (withSound: boolean) => void;
   onEnter: (withSound: boolean) => void;
   children: (ctx: OpeningRuntimeContext) => ReactNode;
 }
@@ -58,6 +59,7 @@ export function OpeningShell({
   config,
   signedUrls,
   defaultDurationMs = 2400,
+  onOpeningStart,
   onEnter,
   children,
 }: OpeningShellProps) {
@@ -111,6 +113,8 @@ export function OpeningShell({
   const triggerOpen = (withSound: boolean) => {
     if (phase === 'animating') return;
     soundChoiceRef.current = withSound;
+    // Iniciar música sincrónicamente dentro del gesto de clic/toque (política de autoplay móvil)
+    onOpeningStart?.(withSound);
     if (reducedMotion) {
       finish();
       return;

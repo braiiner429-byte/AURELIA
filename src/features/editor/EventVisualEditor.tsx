@@ -1044,12 +1044,13 @@ export function EventVisualEditor({
                 onChange={onChange}
                 onReplayIntro={replayOpening}
               />
-              <div className="border-t border-champagne/25 pt-5">
+              <div className="border-t border-[#E3E5E9] pt-5">
                 <AudioStudioPanel
                   eventId={eventId}
                   config={config}
                   signedUrls={signedUrls}
                   onSignedUrlAdded={onSignedUrlAdded}
+                  onSignedUrlRemoved={onSignedUrlRemoved}
                   onChange={onChange}
                 />
               </div>

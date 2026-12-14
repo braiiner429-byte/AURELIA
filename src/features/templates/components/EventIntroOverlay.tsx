@@ -17,6 +17,7 @@ import { isCollectionOpening } from './openings/openingCatalog';
 interface EventIntroOverlayProps {
   config: InvitationConfig;
   signedUrls: Record<string, string>;
+  onOpeningStart?: (withSound: boolean) => void;
   onEnter: (withSound: boolean) => void;
 }
 
@@ -41,6 +42,7 @@ export const INTRO_CATALOG: Array<{
 export function EventIntroOverlay({
   config,
   signedUrls,
+  onOpeningStart,
   onEnter,
 }: EventIntroOverlayProps) {
   const { reducedMotion } = useMotionPreferences();
@@ -76,6 +78,7 @@ export function EventIntroOverlay({
         openingId={introType}
         config={config}
         signedUrls={signedUrls}
+        onOpeningStart={onOpeningStart}
         onEnter={onEnter}
       />
     );

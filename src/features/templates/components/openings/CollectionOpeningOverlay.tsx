@@ -38,6 +38,7 @@ interface CollectionOpeningOverlayProps {
   openingId: CollectionOpeningId;
   config: InvitationConfig;
   signedUrls: Record<string, string>;
+  onOpeningStart?: (withSound: boolean) => void;
   onEnter: (withSound: boolean) => void;
 }
 
@@ -45,21 +46,26 @@ export function CollectionOpeningOverlay({
   openingId,
   config,
   signedUrls,
+  onOpeningStart,
   onEnter,
 }: CollectionOpeningOverlayProps) {
   const meta = OPENING_COLLECTION.find((item) => item.id === openingId);
+  const hasAudio = Boolean(
+    config.audio?.enabled && (config.audio.customTrackPath || config.audio.trackId),
+  );
 
   return (
     <OpeningShell
       config={config}
       signedUrls={signedUrls}
       defaultDurationMs={meta?.defaultDurationMs ?? 2400}
+      onOpeningStart={onOpeningStart}
       onEnter={onEnter}
     >
       {(ctx) => (
         <Suspense fallback={null}>
           {openingId === 'envelope_seal' && (
-            <LazySobreSignature ctx={ctx} onEnvelopeClick={() => ctx.triggerOpen(false)} />
+            <LazySobreSignature ctx={ctx} onEnvelopeClick={() => ctx.triggerOpen(hasAudio)} />
           )}
           {openingId === 'kinetic_editorial' && <LazyKineticEditorial ctx={ctx} />}
           {openingId === 'cinematic_aperture' && <LazyCinematicAperture ctx={ctx} />}

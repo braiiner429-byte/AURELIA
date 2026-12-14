@@ -23,6 +23,7 @@ export function EventPrivatePreviewPage() {
       const paths = [
         config.heroPhotoPath,
         config.logoPath,
+        config.audio?.customTrackPath,
         ...config.galleryPhotos.map((g) => g.storagePath),
       ];
       const [signedUrls, playSettings] = await Promise.all([

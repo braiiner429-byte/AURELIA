@@ -78,6 +78,7 @@ export function PublicEventGatePage({
         const paths = [
           effectiveConfig.heroPhotoPath,
           effectiveConfig.logoPath,
+          effectiveConfig.audio?.customTrackPath,
           ...effectiveConfig.galleryPhotos.map((g) => g.storagePath),
         ];
         const urls = await resolveSignedUrlsForPaths(paths);

@@ -1153,3 +1153,34 @@
 .aurevia-admin-shell td {
   border-bottom: 1px solid var(--adm-border);
 }
+
+/* Garantía de contraste legible en Studio sin alterar el preview de invitaciones */
+.aurevia-admin-shell :not([data-invitation-preview-scroll]):not([data-invitation-preview-scroll] *).text-emeraldDeep {
+  color: #292D35 !important;
+}
+
+.aurevia-admin-shell :not([data-invitation-preview-scroll]):not([data-invitation-preview-scroll] *).text-graphite-muted {
+  color: #666B75 !important;
+}
+
+.aurevia-admin-shell :not([data-invitation-preview-scroll]):not([data-invitation-preview-scroll] *).bg-ivory-soft {
+  background-color: #F5F6F8 !important;
+}
+
+.aurevia-admin-shell :not([data-invitation-preview-scroll]):not([data-invitation-preview-scroll] *).border-champagne\/35,
+.aurevia-admin-shell :not([data-invitation-preview-scroll]):not([data-invitation-preview-scroll] *).border-champagne\/30,
+.aurevia-admin-shell :not([data-invitation-preview-scroll]):not([data-invitation-preview-scroll] *).border-champagne\/25 {
+  border-color: #E3E5E9 !important;
+}
+
+.aurevia-admin-shell[data-admin-theme="dark"] :not([data-invitation-preview-scroll]):not([data-invitation-preview-scroll] *).text-emeraldDeep {
+  color: #F3F4F6 !important;
+}
+
+.aurevia-admin-shell[data-admin-theme="dark"] :not([data-invitation-preview-scroll]):not([data-invitation-preview-scroll] *).text-graphite-muted {
+  color: #A1A7B3 !important;
+}
+
+.aurevia-admin-shell[data-admin-theme="dark"] :not([data-invitation-preview-scroll]):not([data-invitation-preview-scroll] *).bg-ivory-soft {
+  background-color: #272A31 !important;
+}

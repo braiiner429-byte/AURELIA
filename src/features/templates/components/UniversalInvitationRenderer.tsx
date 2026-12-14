@@ -194,6 +194,18 @@ export function UniversalInvitationRenderer({
       ? `/audio/${audio.trackId}.mp3`
       : undefined;
 
+  const handleOpeningStart = (withSound: boolean) => {
+    if (withSound && audio?.enabled && resolvedAudioSrc) {
+      void audioManager.play(resolvedAudioSrc, {
+        volume: audio.volume,
+        loop: audio.loop,
+        fadeIn: audio.fadeIn,
+      });
+    } else if (!withSound) {
+      audioManager.markMutedByGuest();
+    }
+  };
+
   const handleEnterInvitation = (withSound: boolean) => {
     setIntroVisible(false);
     onIntroDismissed?.();
@@ -367,19 +379,34 @@ export function UniversalInvitationRenderer({
         <EventIntroOverlay
           config={config}
           signedUrls={signedUrls}
+          onOpeningStart={handleOpeningStart}
           onEnter={handleEnterInvitation}
         />
       )}
 
-      {/* Botón flotante accesible de música si el evento tiene audio habilitado */}
+      {/* Botón flotante discreto para silenciar o reactivar la música */}
       {audio?.enabled && resolvedAudioSrc && !introVisible && (
         <button
           type="button"
           onClick={toggleMusic}
-          aria-label={audioPlaying ? 'Pausar música' : 'Reproducir música'}
-          className="fixed bottom-5 right-5 z-40 inline-flex items-center gap-1.5 rounded-full border border-[#B99A61]/50 bg-[#193B32]/90 px-3.5 py-2 text-xs font-semibold text-[#FAF8F3] shadow-lg backdrop-blur-md transition hover:scale-105"
+          aria-pressed={audioPlaying}
+          aria-label={audioPlaying ? 'Silenciar música ambiental' : 'Activar música ambiental'}
+          className={`fixed z-40 inline-flex items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold shadow-lg backdrop-blur-md transition hover:scale-105 ${
+            slug && config.navigation?.enabled !== false && (isSocialActive || isPlayActive)
+              ? 'bottom-20 right-4 sm:bottom-24 sm:right-6'
+              : 'bottom-5 right-5'
+          }`}
+          style={{
+            backgroundColor: `${config.theme.primaryColor || '#202227'}E6`,
+            borderColor: `${config.theme.accentColor || '#C5A572'}80`,
+            color: '#FAF8F3',
+          }}
         >
-          {audioPlaying ? <Volume2 className="h-4 w-4 text-[#B99A61]" /> : <VolumeX className="h-4 w-4" />}
+          {audioPlaying ? (
+            <Volume2 className="h-4 w-4" style={{ color: config.theme.accentColor || '#C5A572' }} />
+          ) : (
+            <VolumeX className="h-4 w-4 opacity-80" />
+          )}
           <span>{audioPlaying ? 'Sonando' : 'Música'}</span>
         </button>
       )}

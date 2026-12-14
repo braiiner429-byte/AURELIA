@@ -337,7 +337,19 @@ export async function seedTestEvents(ownerId: string): Promise<number> {
 }
 
 const ALLOWED_ASSET_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-const ALLOWED_AUDIO_MIMES = ['audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/wav', 'audio/x-wav'];
+const ALLOWED_AUDIO_MIMES = [
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/ogg',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/wave',
+];
+const AUDIO_EXT_TO_MIME: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  ogg: 'audio/ogg',
+  wav: 'audio/wav',
+};
 const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 
@@ -415,6 +427,7 @@ export async function uploadPrivatePhotoFrame(
 export async function uploadPrivateAudioAsset(
   eventId: string,
   file: File,
+  options?: { onProgress?: (percent: number) => void },
 ): Promise<{
   storagePath: string;
   signedUrl: string | null;
@@ -422,37 +435,82 @@ export async function uploadPrivateAudioAsset(
   fileSize: number;
   mimeType: string;
 }> {
-  if (!ALLOWED_AUDIO_MIMES.includes(file.type)) {
-    throw new Error('Formato de audio no permitido. Usa MP3, OGG o WAV.');
+  const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || '';
+  const rawType = file.type.trim().toLowerCase();
+  const resolvedMime =
+    rawType && ALLOWED_AUDIO_MIMES.includes(rawType)
+      ? rawType
+      : !rawType && ext in AUDIO_EXT_TO_MIME
+        ? AUDIO_EXT_TO_MIME[ext]
+        : '';
+
+  if (!resolvedMime) {
+    throw new Error(
+      `Formato de audio no permitido (${file.type || ext || 'desconocido'}). Usa MP3 (audio/mpeg), OGG (audio/ogg) o WAV (audio/wav).`,
+    );
   }
   if (file.size <= 0 || file.size > MAX_AUDIO_BYTES) {
     throw new Error('El archivo de audio debe pesar máximo 8 MB.');
   }
 
   const supabase = getSupabaseClient();
-  const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3';
-  const storagePath = `${eventId}/audio/${crypto.randomUUID()}.${ext}`;
+  const safeExt = ext in AUDIO_EXT_TO_MIME ? ext : resolvedMime === 'audio/ogg' ? 'ogg' : resolvedMime.includes('wav') ? 'wav' : 'mp3';
+  const storagePath = `${eventId}/audio/${crypto.randomUUID()}.${safeExt}`;
 
-  const { error: uploadError } = await supabase.storage
+  options?.onProgress?.(18);
+  let progressTick: number | null = null;
+  let currentPct = 18;
+  if (typeof window !== 'undefined' && options?.onProgress) {
+    progressTick = window.setInterval(() => {
+      currentPct = Math.min(86, currentPct + 12);
+      options.onProgress?.(currentPct);
+    }, 180);
+  }
+
+  try {
+    const { error: uploadError } = await supabase.storage
+      .from(PRIVATE_STORAGE_BUCKET)
+      .upload(storagePath, file, {
+        contentType: resolvedMime,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      if (/mime type .* is not supported/i.test(uploadError.message)) {
+        throw new Error(
+          `El bucket "${PRIVATE_STORAGE_BUCKET}" de Supabase aún no tiene habilitado el formato ${resolvedMime}. Aplica la migración 20261203000037_allow_ambient_audio_in_private_bucket.sql en Supabase SQL Editor.`,
+        );
+      }
+      throw uploadError;
+    }
+
+    options?.onProgress?.(92);
+    const { data: signedData } = await supabase.storage
+      .from(PRIVATE_STORAGE_BUCKET)
+      .createSignedUrl(storagePath, 3600);
+
+    options?.onProgress?.(100);
+    return {
+      storagePath,
+      signedUrl: signedData?.signedUrl ?? null,
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: resolvedMime,
+    };
+  } finally {
+    if (progressTick !== null) {
+      window.clearInterval(progressTick);
+    }
+  }
+}
+
+export async function deletePrivateAudioAsset(storagePath: string): Promise<void> {
+  if (!storagePath) return;
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.storage
     .from(PRIVATE_STORAGE_BUCKET)
-    .upload(storagePath, file, {
-      contentType: file.type,
-      upsert: false,
-    });
-
-  if (uploadError) throw uploadError;
-
-  const { data: signedData } = await supabase.storage
-    .from(PRIVATE_STORAGE_BUCKET)
-    .createSignedUrl(storagePath, 3600);
-
-  return {
-    storagePath,
-    signedUrl: signedData?.signedUrl ?? null,
-    fileName: file.name,
-    fileSize: file.size,
-    mimeType: file.type,
-  };
+    .remove([storagePath]);
+  if (error) throw error;
 }
 
 export async function uploadPrivateEventAsset(

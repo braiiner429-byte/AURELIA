@@ -1,16 +1,21 @@
-import { useState, type ChangeEvent } from 'react';
+import { useEffect, useState, type ChangeEvent } from 'react';
 import {
+  AlertCircle,
   Check,
+  CheckCircle2,
   Download,
   Eye,
   Music,
   Palette,
   Play,
+  RefreshCw,
   RotateCcw,
   SlidersHorizontal,
   Sparkles,
   Square,
+  Trash2,
   Upload,
+  Volume2,
   Wand2,
   X,
 } from 'lucide-react';
@@ -19,7 +24,10 @@ import {
 } from '@/components/cinematic/AmbientSceneLayer';
 import { AureviaLivingBackground } from '@/components/cinematic/AureviaLivingBackground';
 import { Button } from '@/components/ui/Button';
-import { uploadPrivateAudioAsset } from '@/features/events/api/eventsApi';
+import {
+  deletePrivateAudioAsset,
+  uploadPrivateAudioAsset,
+} from '@/features/events/api/eventsApi';
 import { INTRO_CATALOG } from '@/features/templates/components/EventIntroOverlay';
 import { OPENING_COLLECTION, isCollectionOpening } from '@/features/templates/components/openings/openingCatalog';
 import { SignatureSceneControls } from './SignatureSceneControls';
@@ -1040,12 +1048,14 @@ export function AudioStudioPanel({
   config,
   signedUrls,
   onSignedUrlAdded,
+  onSignedUrlRemoved,
   onChange,
 }: {
   eventId: string;
   config: InvitationConfig;
   signedUrls: Record<string, string>;
   onSignedUrlAdded: (path: string, url: string) => void;
+  onSignedUrlRemoved?: (path: string) => void;
   onChange: (next: InvitationConfig) => void;
 }) {
   const audio = config.audio ?? {
@@ -1063,8 +1073,22 @@ export function AudioStudioPanel({
   };
 
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
   const [previewPlaying, setPreviewPlaying] = useState(false);
+
+  const previewUrl = audio.customTrackPath ? signedUrls[audio.customTrackPath] : undefined;
+
+  useEffect(() => {
+    const unsub = audioManager.subscribe((st) => {
+      setPreviewPlaying(Boolean(previewUrl && st.src === previewUrl && st.isPlaying));
+    });
+    return () => {
+      unsub();
+    };
+  }, [previewUrl]);
 
   const patchAudio = (patch: Partial<typeof audio>) => {
     onChange({ ...config, audio: { ...audio, ...patch } });
@@ -1075,9 +1099,16 @@ export function AudioStudioPanel({
     e.target.value = '';
     if (!file) return;
     setError(null);
+    setSuccessMsg(null);
     setUploading(true);
+    setUploadProgress(5);
+    const previousPath = audio.customTrackPath;
+
     try {
-      const res = await uploadPrivateAudioAsset(eventId, file);
+      const res = await uploadPrivateAudioAsset(eventId, file, {
+        onProgress: (pct) => setUploadProgress(pct),
+      });
+      audioManager.stopImmediate();
       if (res.signedUrl) onSignedUrlAdded(res.storagePath, res.signedUrl);
       patchAudio({
         enabled: true,
@@ -1085,129 +1116,279 @@ export function AudioStudioPanel({
         customTrackName: res.fileName,
         trackId: null,
       });
+
+      if (previousPath && previousPath !== res.storagePath) {
+        onSignedUrlRemoved?.(previousPath);
+        void deletePrivateAudioAsset(previousPath).catch(() => {});
+      }
+
+      const mb = (res.fileSize / (1024 * 1024)).toFixed(2);
+      setSuccessMsg(
+        `Pista "${res.fileName}" (${mb} MB) cargada correctamente. Pulsa «Guardar» para conservar los cambios.`,
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudo subir el archivo de audio.');
     } finally {
       setUploading(false);
+      window.setTimeout(() => setUploadProgress(0), 700);
     }
   };
 
-  const previewUrl = audio.customTrackPath ? signedUrls[audio.customTrackPath] : undefined;
+  const handleRemoveTrack = async () => {
+    if (!audio.customTrackPath) return;
+    setError(null);
+    setSuccessMsg(null);
+    setRemoving(true);
+    const targetPath = audio.customTrackPath;
+    try {
+      audioManager.stopImmediate();
+      await deletePrivateAudioAsset(targetPath).catch(() => {});
+      onSignedUrlRemoved?.(targetPath);
+      patchAudio({
+        enabled: false,
+        customTrackPath: null,
+        customTrackName: null,
+      });
+      setSuccessMsg('Pista eliminada. Pulsa «Guardar» para actualizar el evento.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'No se pudo eliminar la pista musical.');
+    } finally {
+      setRemoving(false);
+    }
+  };
 
   const togglePreview = async () => {
     if (!previewUrl) return;
     if (previewPlaying) {
-      audioManager.pause(true);
-      setPreviewPlaying(false);
+      audioManager.pause(audio.fadeOut ?? true);
     } else {
       const ok = await audioManager.play(previewUrl, {
         volume: audio.volume,
         loop: audio.loop,
         fadeIn: audio.fadeIn,
       });
-      setPreviewPlaying(ok);
+      if (!ok) {
+        setError('El navegador bloqueó la vista previa o el archivo no pudo reproducirse.');
+      }
     }
   };
 
+  const hasTrack = Boolean(audio.customTrackPath);
+
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between rounded-2xl border border-champagne/35 bg-ivory-soft p-4">
-        <div>
-          <p className="flex items-center gap-1.5 text-xs font-bold text-emeraldDeep">
-            <Music className="h-4 w-4 text-champagne-dark" />
+    <div className="space-y-4 text-[#292D35]">
+      {/* Encabezado y activación general */}
+      <div className="flex items-center justify-between gap-4 rounded-xl border border-[#E3E5E9] bg-[#F5F6F8] p-4">
+        <div className="space-y-1">
+          <p className="flex items-center gap-2 text-sm font-semibold text-[#292D35]">
+            <Music className="h-4 w-4 text-[#C5A572]" />
             Música Ambiental en la Invitación
           </p>
-          <p className="text-[11px] text-graphite-muted">
-            Nunca suena automáticamente sin interacción del invitado. Siempre incluye botón de silenciar.
+          <p className="text-xs text-[#666B75]">
+            Comienza al pulsar «Abrir invitación» con entrada gradual e incluye botón discreto para silenciar.
           </p>
         </div>
-        <input
-          type="checkbox"
-          checked={audio.enabled}
-          onChange={(e) => patchAudio({ enabled: e.target.checked })}
-          className="h-4 w-4 accent-emeraldDeep"
-        />
+        <label className="inline-flex shrink-0 cursor-pointer items-center gap-2 rounded-lg border border-[#E3E5E9] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#292D35]">
+          <input
+            type="checkbox"
+            checked={audio.enabled}
+            onChange={(e) => patchAudio({ enabled: e.target.checked })}
+            className="h-4 w-4 accent-[#202227]"
+          />
+          <span>{audio.enabled ? 'Activada' : 'Desactivada'}</span>
+        </label>
       </div>
 
-      <div className="space-y-3 rounded-2xl border border-champagne/35 bg-white p-4">
-        <p className="text-xs font-bold text-emeraldDeep">
-          Subir pista musical autorizada (MP3, OGG o WAV · máx. 8 MB)
-        </p>
-        <p className="text-[11px] text-graphite-muted">
-          El archivo se guarda de forma privada y segura en Supabase Storage para este evento.
-        </p>
+      {/* Carga, estado de pista y previsualización */}
+      <div className="space-y-3.5 rounded-xl border border-[#E3E5E9] bg-[#FFFFFF] p-4">
+        <div>
+          <p className="text-sm font-semibold text-[#292D35]">
+            Pista musical autorizada (MP3, OGG o WAV · máx. 8 MB)
+          </p>
+          <p className="mt-0.5 text-xs text-[#666B75]">
+            Almacenamiento privado y seguro en Supabase Storage exclusivo para este evento.
+          </p>
+        </div>
 
+        {/* Pista cargada actualmente */}
+        {hasTrack && (
+          <div className="rounded-lg border border-[#E3E5E9] bg-[#F5F6F8] p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[#E3E5E9] bg-[#FFFFFF] text-[#C5A572]">
+                  <Volume2 className="h-4 w-4" />
+                </span>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-semibold text-[#292D35]">
+                    {audio.customTrackName || 'Pista personalizada cargada'}
+                  </p>
+                  <p className="text-[11px] text-[#666B75]">
+                    {audio.enabled ? 'Activa en la invitación' : 'Cargada (música desactivada)'}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {previewUrl && (
+                  <button
+                    type="button"
+                    onClick={() => void togglePreview()}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-[#E3E5E9] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#292D35] transition hover:border-[#C5A572]"
+                  >
+                    {previewPlaying ? (
+                      <>
+                        <Square className="h-3.5 w-3.5 text-[#292D35]" />
+                        Detener
+                      </>
+                    ) : (
+                      <>
+                        <Play className="h-3.5 w-3.5 text-[#C5A572]" />
+                        Escuchar
+                      </>
+                    )}
+                  </button>
+                )}
+
+                <button
+                  type="button"
+                  onClick={() => void handleRemoveTrack()}
+                  disabled={removing || uploading}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-[#FECDCA] bg-[#FEF3F2] px-3 py-1.5 text-xs font-semibold text-[#B42318] transition hover:bg-[#FEE4E2] disabled:opacity-50"
+                >
+                  <Trash2 className="h-3.5 w-3.5" />
+                  {removing ? 'Eliminando...' : 'Eliminar pista'}
+                </button>
+              </div>
+            </div>
+
+            {previewUrl && (
+              <audio
+                src={previewUrl}
+                controls
+                preload="metadata"
+                className="mt-3 h-9 w-full"
+              />
+            )}
+          </div>
+        )}
+
+        {/* Botón subir / reemplazar */}
         <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full bg-emeraldDeep px-4 py-2 text-xs font-semibold text-ivory hover:bg-emeraldDeep/90">
-            <Upload className="h-3.5 w-3.5" />
-            {uploading ? 'Subiendo audio...' : 'Elegir archivo de audio'}
+          <label
+            className={`inline-flex cursor-pointer items-center gap-2 rounded-lg bg-[#202227] px-4 py-2 text-xs font-semibold text-[#FFFFFF] transition hover:bg-[#2E323A] ${
+              uploading ? 'pointer-events-none opacity-65' : ''
+            }`}
+          >
+            {hasTrack ? (
+              <RefreshCw className={`h-3.5 w-3.5 text-[#C5A572] ${uploading ? 'animate-spin' : ''}`} />
+            ) : (
+              <Upload className="h-3.5 w-3.5 text-[#C5A572]" />
+            )}
+            <span>
+              {uploading
+                ? `Subiendo audio (${uploadProgress}%)...`
+                : hasTrack
+                  ? 'Reemplazar pista'
+                  : 'Elegir archivo de audio'}
+            </span>
             <input
               type="file"
-              accept="audio/mpeg,audio/mp3,audio/ogg,audio/wav"
+              accept=".mp3,.ogg,.wav,audio/mpeg,audio/mp3,audio/ogg,audio/wav,audio/x-wav,audio/wave"
               onChange={(e) => void handleAudioUpload(e)}
-              disabled={uploading}
+              disabled={uploading || removing}
               className="hidden"
             />
           </label>
-
-          {audio.customTrackName && (
-            <span className="rounded-full bg-ivory-muted px-3 py-1 text-xs font-semibold text-emeraldDeep">
-              {audio.customTrackName}
-            </span>
-          )}
-
-          {previewUrl && (
-            <Button type="button" size="sm" variant="outline" onClick={() => void togglePreview()}>
-              {previewPlaying ? (
-                <>
-                  <Square className="mr-1 h-3 w-3" /> Detener
-                </>
-              ) : (
-                <>
-                  <Play className="mr-1 h-3 w-3" /> Escuchar vista previa
-                </>
-              )}
-            </Button>
-          )}
+          <span className="text-xs text-[#666B75]">
+            Formatos: MP3, OGG, WAV · Máximo 8 MB
+          </span>
         </div>
 
-        {error && <p className="text-xs font-semibold text-red-700">{error}</p>}
+        {/* Barra de progreso durante la carga */}
+        {uploading && (
+          <div className="space-y-1">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#E3E5E9]">
+              <div
+                className="h-full rounded-full bg-[#C5A572] transition-all duration-200"
+                style={{ width: `${Math.max(8, uploadProgress)}%` }}
+              />
+            </div>
+            <p className="text-[11px] font-medium text-[#666B75]">
+              Cargando pista en almacenamiento privado... {uploadProgress}%
+            </p>
+          </div>
+        )}
+
+        {/* Confirmación de carga exitosa */}
+        {successMsg && (
+          <div className="flex items-start gap-2 rounded-lg border border-[#ABEFC6] bg-[#ECFDF3] px-3 py-2 text-xs font-medium text-[#027A48]">
+            <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{successMsg}</span>
+          </div>
+        )}
+
+        {/* Error legible */}
+        {error && (
+          <div className="flex items-start gap-2 rounded-lg border border-[#FECDCA] bg-[#FEF3F2] px-3 py-2 text-xs font-medium text-[#B42318]">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+        )}
       </div>
 
-      <div className="grid gap-3 rounded-2xl border border-champagne/35 bg-ivory-soft p-4 sm:grid-cols-2">
+      {/* Controles de reproducción: volumen, repetición y fade */}
+      <div className="grid gap-4 rounded-xl border border-[#E3E5E9] bg-[#F5F6F8] p-4 sm:grid-cols-2">
         <div>
-          <label className="mb-1 block text-[11px] font-semibold text-emeraldDeep">
-            Volumen inicial: {Math.round(audio.volume * 100)}%
-          </label>
+          <div className="mb-1.5 flex items-center justify-between">
+            <label
+              htmlFor="studio-audio-volume"
+              className="text-xs font-semibold text-[#292D35]"
+            >
+              Volumen inicial
+            </label>
+            <span className="rounded-md border border-[#E3E5E9] bg-[#FFFFFF] px-2 py-0.5 font-mono text-xs font-semibold text-[#292D35]">
+              {Math.round(audio.volume * 100)}%
+            </span>
+          </div>
           <input
+            id="studio-audio-volume"
             type="range"
             min={0.05}
             max={1}
             step={0.05}
             value={audio.volume}
-            onChange={(e) => patchAudio({ volume: Number(e.target.value) })}
-            className="w-full accent-emeraldDeep"
+            onChange={(e) => {
+              const nextVol = Number(e.target.value);
+              patchAudio({ volume: nextVol });
+              if (previewPlaying) {
+                audioManager.setVolume(nextVol);
+              }
+            }}
+            className="w-full accent-[#202227]"
           />
+          <p className="mt-1 text-[11px] text-[#666B75]">
+            Recomendado entre 25% y 45% para ambiente elegante.
+          </p>
         </div>
 
-        <div className="space-y-2 text-xs text-emeraldDeep">
-          <label className="flex cursor-pointer items-center gap-2">
+        <div className="space-y-2.5 text-xs font-medium text-[#292D35]">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E3E5E9] bg-[#FFFFFF] px-3 py-2">
             <input
               type="checkbox"
               checked={audio.loop}
               onChange={(e) => patchAudio({ loop: e.target.checked })}
-              className="h-4 w-4 accent-emeraldDeep"
+              className="h-4 w-4 accent-[#202227]"
             />
-            Repetición continua suave
+            <span>Repetición continua suave</span>
           </label>
-          <label className="flex cursor-pointer items-center gap-2">
+          <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-[#E3E5E9] bg-[#FFFFFF] px-3 py-2">
             <input
               type="checkbox"
               checked={audio.fadeIn}
-              onChange={(e) => patchAudio({ fadeIn: e.target.checked })}
-              className="h-4 w-4 accent-emeraldDeep"
+              onChange={(e) => patchAudio({ fadeIn: e.target.checked, fadeOut: e.target.checked })}
+              className="h-4 w-4 accent-[#202227]"
             />
-            Entrada y salida gradual (Fade)
+            <span>Entrada y salida gradual (Fade)</span>
           </label>
         </div>
       </div>
