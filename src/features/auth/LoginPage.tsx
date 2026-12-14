@@ -99,7 +99,7 @@ export function LoginPage() {
         </p>
       </div>
 
-      <Card className="w-full max-w-md p-6 sm:p-8">
+      <Card className="w-full max-w-md border-[#D9C8B3] bg-[#FFFDFA] p-6 shadow-luxury sm:p-8">
         {!isSupabaseConfigured && (
           <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
@@ -113,7 +113,7 @@ export function LoginPage() {
           </div>
         )}
 
-        <p className="mb-6 text-center text-xs text-graphite-muted">
+        <p className="mb-6 text-center text-xs font-medium text-[#57483D]">
           {recovery ? 'Establece una contraseña nueva para tu cuenta.' : 'Acceso reservado exclusivamente al administrador autorizado de Aurevia.'}
         </p>
 
@@ -128,7 +128,7 @@ export function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="administrador@aurevia.com"
             />
-            <Mail className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-graphite-light" />
+            <Mail className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#7A6351]" />
           </div>
 
           <div className="relative">
@@ -142,7 +142,7 @@ export function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
             />
-            <Lock className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-graphite-light" />
+            <Lock className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#7A6351]" />
           </div>
 
           {recovery && <Input label="Confirma la nueva contraseña" type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />}
@@ -175,12 +175,12 @@ export function LoginPage() {
             type="submit"
             variant="primary"
             size="lg"
-            className="w-full"
+            className="w-full !bg-[#876637] !bg-none !text-[#FFFDFA] hover:!bg-[#6E512A]"
             isLoading={submitting || isLoading}
           >
             {recovery ? 'Guardar contraseña' : 'Entrar al panel'}
           </Button>
-          {!recovery && <button type="button" disabled={submitting} onClick={() => void handlePasswordReset()} className="w-full py-2 text-sm font-medium text-emeraldDeep underline-offset-4 hover:underline disabled:opacity-50">Olvidé mi contraseña</button>}
+          {!recovery && <button type="button" disabled={submitting} onClick={() => void handlePasswordReset()} className="w-full py-2 text-sm font-medium text-[#6B4E23] underline-offset-4 hover:text-[#342D27] hover:underline disabled:opacity-50">Olvidé mi contraseña</button>}
           {resetSent && !successMsg && <p role="status" className="text-center text-xs text-emeraldDeep">Solicita el enlace nuevamente si no llega. Revisa también la carpeta de correo no deseado.</p>}
         </form>
       </Card>
