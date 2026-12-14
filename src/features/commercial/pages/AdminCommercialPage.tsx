@@ -205,11 +205,11 @@ export function AdminCommercialPage() {
             </h1>
           </div>
           <Link
-            to="/local/studio"
-            className="inline-flex items-center gap-2 rounded-full border border-[#B99A65] bg-[#EDE2D2] px-4 py-2 text-xs font-bold text-[#342D27] transition hover:brightness-95"
+            to="/admin"
+            className="inline-flex items-center gap-2 rounded-lg border border-[var(--adm-border)] bg-[var(--adm-surface)] px-4 py-2 text-xs font-semibold text-[var(--adm-text)] transition hover:border-[var(--adm-champagne)]"
           >
-            <Briefcase className="h-3.5 w-3.5 text-[#876637]" />
-            Abrir Aurevia Studio
+            <Briefcase className="h-3.5 w-3.5 text-[var(--adm-champagne-strong)]" />
+            Ir a Mis celebraciones
           </Link>
         </div>
 

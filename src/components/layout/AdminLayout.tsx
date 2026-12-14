@@ -11,7 +11,6 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   PlusCircle,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
@@ -32,10 +31,9 @@ const NAV_GROUPS = [
     ],
   },
   {
-    group: 'CRM y Creación',
+    group: 'Comercial',
     items: [
       { to: '/admin/commercial', label: 'CRM Comercial', icon: Briefcase, exact: false },
-      { to: '/local/studio', label: 'Studio Local', icon: Sparkles, exact: false },
     ],
   },
   {

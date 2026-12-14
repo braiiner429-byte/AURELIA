@@ -512,6 +512,7 @@ export function EventVisualEditor({
           {/* SUBTAB 2: PLANTILLA & DISEÑO */}
           {subTab === 'template' && (
             <div className="space-y-6">
+              <SignaturePaletteControls config={config} onChange={onChange} />
               <UniversalStylePanel config={config} onChange={onChange} />
               <div className="border-t border-champagne/25 pt-4">
                 <p className="mb-1 text-xs font-bold uppercase tracking-wider text-emeraldDeep">
@@ -1055,7 +1056,6 @@ export function EventVisualEditor({
             </div>
           )}
 
-          {subTab === 'template' && <SignaturePaletteControls config={config} onChange={onChange} />}
           {subTab === 'media' && <SignaturePhotoFocus config={config} onChange={onChange} />}
 
           {/* SUBTAB 6: SECCIONES, ASISTENTE Y RSVP */}

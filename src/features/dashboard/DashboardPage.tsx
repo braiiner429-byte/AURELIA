@@ -147,12 +147,6 @@ export function DashboardPage() {
         </div>
 
         <div className="flex flex-wrap gap-2">
-          <Link to="/local/studio">
-            <Button variant="outline" size="md">
-              <Sparkles className="h-4 w-4 text-[var(--adm-champagne-strong)]" />
-              Abrir Studio
-            </Button>
-          </Link>
           <Link to="/admin/commercial">
             <Button variant="outline" size="md">
               CRM Comercial
