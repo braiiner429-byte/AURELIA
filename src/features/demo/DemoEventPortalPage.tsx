@@ -34,6 +34,7 @@ import type { GuestInvitationContext } from '@/types/rsvp.types';
 import { motionConfigSchema, signatureSceneSchema, type InvitationConfig } from '@/types/template.types';
 import { SIGNATURE_STYLES } from '@/features/templates/motion/signatureStudioCatalog';
 import { MARBLE_PALETTES, type MarblePaletteId } from '@/features/templates/components/marble/marblePalettes';
+import { pickRandomCollectionOpening } from '@/features/templates/components/openings/openingCatalog';
 
 type DemoExperienceView = 'invitation' | 'social' | 'play';
 
@@ -165,6 +166,13 @@ export function DemoEventPortalPage({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
+  // Apertura aleatoria (sin repetir las recientes) para los ejemplos comerciales de la página principal
+  const requestedOpening = searchParams.get('opening');
+  const selectedDemoOpening = useMemo(
+    () => pickRandomCollectionOpening(requestedOpening),
+    [resolvedSlug, requestedOpening],
+  );
+
   // Configuración sincronizada estrictamente con los permisos reales del plan e identidad Luxury Light
   const effectiveConfig: InvitationConfig = useMemo(() => {
     const base = def.config;
@@ -183,7 +191,12 @@ export function DemoEventPortalPage({
           { id: 'signature-ceremonia', storagePath: '/images/editorial/wedding-moment-1.webp', caption: 'La ceremonia' },
           { id: 'signature-baile', storagePath: '/images/editorial/wedding-moment-2.webp', caption: 'El primer baile' },
         ],
-        motion: base.motion && { ...base.motion, introType: 'envelope_seal' as const, introHeadline: 'Valeria & Alejandro' },
+        motion: base.motion && {
+          ...base.motion,
+          introType: selectedDemoOpening.id,
+          introDurationMs: selectedDemoOpening.defaultDurationMs,
+          introHeadline: 'Valeria & Alejandro',
+        },
         audio: base.audio && { ...base.audio, enabled: true, customTrackPath: SIGNATURE_DEMO.audio, volume: 0.3 },
       }),
       theme: isMarbleDemo
@@ -238,9 +251,9 @@ export function DemoEventPortalPage({
     ) {
       config.motion = motionConfigSchema.parse({
         ...(config.motion ?? {}),
-        introType: 'envelope_seal',
+        introType: selectedDemoOpening.id,
         introFirstVisitOnly: false,
-        introDurationMs: 2600,
+        introDurationMs: selectedDemoOpening.defaultDurationMs,
       });
     }
     return presentation?.configure(config, base) ?? config;
@@ -259,6 +272,7 @@ export function DemoEventPortalPage({
     perms.liveGallery,
     perms.rsvp,
     resolvedSlug,
+    selectedDemoOpening,
     showroomCategory,
   ]);
 

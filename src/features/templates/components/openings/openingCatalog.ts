@@ -133,3 +133,48 @@ export const COLLECTION_OPENING_IDS = new Set<IntroType>(
 export function isCollectionOpening(id: IntroType): id is CollectionOpeningId {
   return COLLECTION_OPENING_IDS.has(id);
 }
+
+const RECENT_OPENINGS_STORAGE_KEY = 'aurevia_recent_demo_openings';
+const MAX_RECENT_OPENINGS = 3;
+
+/**
+ * Selecciona una apertura aleatoria de la colección oficial evitando repetir
+ * las más recientes en la misma sesión de navegación.
+ */
+export function pickRandomCollectionOpening(
+  preferredId?: string | null,
+): OpeningCollectionItem {
+  if (preferredId) {
+    const exact = OPENING_COLLECTION.find((item) => item.id === preferredId);
+    if (exact) return exact;
+  }
+
+  let recentIds: string[] = [];
+  try {
+    const raw = window.sessionStorage.getItem(RECENT_OPENINGS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        recentIds = parsed.filter((v): v is string => typeof v === 'string');
+      }
+    }
+  } catch {
+    // sessionStorage unavailable
+  }
+
+  const candidates = OPENING_COLLECTION.filter((item) => !recentIds.includes(item.id));
+  const pool = candidates.length > 0 ? candidates : OPENING_COLLECTION;
+  const picked = pool[Math.floor(Math.random() * pool.length)] ?? OPENING_COLLECTION[0];
+
+  try {
+    const nextRecent = [picked.id, ...recentIds.filter((id) => id !== picked.id)].slice(
+      0,
+      MAX_RECENT_OPENINGS,
+    );
+    window.sessionStorage.setItem(RECENT_OPENINGS_STORAGE_KEY, JSON.stringify(nextRecent));
+  } catch {
+    // sessionStorage unavailable
+  }
+
+  return picked;
+}
