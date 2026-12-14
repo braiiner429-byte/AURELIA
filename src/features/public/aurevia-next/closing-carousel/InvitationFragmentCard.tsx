@@ -5,6 +5,7 @@ import { EventCountdown } from '@/features/templates/components/EventCountdown';
 import { EventMessage } from '@/features/templates/components/EventMessage';
 import { EventSchedule } from '@/features/templates/components/EventSchedule';
 import { TemplateOrnament } from '@/features/templates/components/TemplateOrnament';
+import { resolveSealMonogram } from '@/features/templates/components/openings/SobreSignatureOverlay';
 import { EditorialPicture } from '../EditorialPicture';
 import type { InvitationFragmentItem } from './liveFragmentDeck';
 
@@ -134,13 +135,22 @@ export const InvitationFragmentCard = memo(function InvitationFragmentCard({
                   background: 'linear-gradient(180deg, #F3E9D8 0%, #E5D4B7 100%)',
                 }}
               />
-              {/* Sello lacrado metálico con monograma real */}
+              {/* Sello lacrado metálico (sin texto si el monograma no encaja con simetría) */}
               <div
-                className={`mx-auto -mt-9 flex h-12 w-12 items-center justify-center rounded-full border-2 border-[#E6CA95] bg-gradient-to-br from-[#C9A462] to-[#8C6830] font-serif text-xs font-bold tracking-wider text-[#FAF7F2] shadow-lg transition-transform duration-700 ${
+                className={`mx-auto -mt-9 flex h-12 w-12 items-center justify-center overflow-hidden rounded-full border-2 border-[#E6CA95] bg-gradient-to-br from-[#C9A462] to-[#8C6830] font-serif text-xs font-bold leading-none tracking-wider text-[#FAF7F2] shadow-lg transition-transform duration-700 ${
                   isActive && !reducedMotion ? 'scale-105' : 'scale-100'
                 }`}
               >
-                {config.monogram || 'XV'}
+                {resolveSealMonogram(config.monogram) ? (
+                  <span className="whitespace-nowrap text-center">
+                    {resolveSealMonogram(config.monogram)}
+                  </span>
+                ) : (
+                  <span
+                    aria-hidden="true"
+                    className="h-7 w-7 rounded-full border border-[#FAF7F2]/45"
+                  />
+                )}
               </div>
               <p className="mt-3 text-[9px] font-bold uppercase tracking-[0.24em] text-[#876637]">
                 Invitación exclusiva

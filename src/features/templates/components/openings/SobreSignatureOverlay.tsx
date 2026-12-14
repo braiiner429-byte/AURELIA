@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { AureviaLivingBackground } from '@/components/cinematic/AureviaLivingBackground';
 import type { OpeningRuntimeContext } from './OpeningShell';
@@ -7,9 +7,25 @@ const PAPER_GRAIN_SVG =
   "url(\"data:image/svg+xml,%3Csvg viewBox='0 0 180 180' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.82' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.06'/%3E%3C/svg%3E\")";
 
 /**
+ * Filtra globalmente los textos del sello del sobre:
+ * - Elimina textos largos, con guiones o códigos con año (como "ABS - 27" / "ABS · 27")
+ *   que provocan saltos de línea, descentrado o desbordamiento visual.
+ * - Conserva únicamente monogramas cortos y simétricos que encajan en una sola línea.
+ */
+export function resolveSealMonogram(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const normalized = raw.trim().replace(/\s+/g, ' ');
+  if (!normalized) return null;
+  if (/[\r\n\-–—]/.test(normalized)) return null;
+  if (normalized.length > 5) return null;
+  if (normalized.length > 3 && /\d/.test(normalized)) return null;
+  return normalized;
+}
+
+/**
  * 06 — SOBRE SIGNATURE
  * Evolución perfeccionada de la apertura oficial de sobre (`envelope_seal`):
- * Papel texturizado premium, solapa triangular 3D, sello metálico con monograma,
+ * Papel texturizado premium, solapa triangular 3D, sello metálico con monograma opcional,
  * carta interior con portada real y transición cinematográfica hacia el fondo aprobado.
  */
 export function SobreSignatureScene({
@@ -24,9 +40,36 @@ export function SobreSignatureScene({
   const flapRef = useRef<HTMLDivElement | null>(null);
   const sealRef = useRef<HTMLDivElement | null>(null);
   const sealGlowRef = useRef<HTMLDivElement | null>(null);
+  const sealRingRef = useRef<HTMLDivElement | null>(null);
+  const sealTextRef = useRef<HTMLSpanElement | null>(null);
   const letterCardRef = useRef<HTMLDivElement | null>(null);
   const pocketFrontRef = useRef<HTMLDivElement | null>(null);
   const captionRef = useRef<HTMLDivElement | null>(null);
+
+  const candidateMonogram = useMemo(() => resolveSealMonogram(ctx.monogram), [ctx.monogram]);
+  const [hideSealText, setHideSealText] = useState(false);
+
+  useLayoutEffect(() => {
+    setHideSealText(false);
+    if (!candidateMonogram) return;
+    const measureFit = () => {
+      const ring = sealRingRef.current;
+      const text = sealTextRef.current;
+      if (!ring || !text) return;
+      const maxInnerWidth = ring.clientWidth - 10;
+      const maxInnerHeight = ring.clientHeight - 10;
+      const overflows =
+        text.scrollWidth > maxInnerWidth ||
+        text.scrollHeight > maxInnerHeight ||
+        text.getClientRects().length > 1;
+      setHideSealText(overflows);
+    };
+    measureFit();
+    window.addEventListener('resize', measureFit, { passive: true });
+    return () => window.removeEventListener('resize', measureFit);
+  }, [candidateMonogram]);
+
+  const displaySealMonogram = candidateMonogram && !hideSealText ? candidateMonogram : null;
 
   const paperSurface = ctx.config.theme.surfaceColor || (ctx.darkBg ? '#1D2420' : '#FAF6EE');
   const paperDeep = ctx.darkBg ? ctx.bg : '#EFE6D7';
@@ -282,7 +325,7 @@ export function SobreSignatureScene({
           />
         </div>
 
-        {/* Sello metálico/lacre con monograma */}
+        {/* Sello metálico/lacre decorativo (con monograma solo si encaja con simetría perfecta) */}
         <div
           ref={sealRef}
           className="pointer-events-none absolute left-1/2 top-[53%] z-40 flex h-[72px] w-[72px] -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full shadow-[0_12px_28px_rgba(0,0,0,0.35)] transition-transform duration-300 hover:scale-105 sm:h-[82px] sm:w-[82px]"
@@ -298,18 +341,34 @@ export function SobreSignatureScene({
             style={{ backgroundColor: `${ctx.accent}88` }}
           />
           <div
-            className="flex h-[58px] w-[58px] items-center justify-center rounded-full border sm:h-[66px] sm:w-[66px]"
-            style={{ borderColor: `${sealText}55` }}
+            ref={sealRingRef}
+            className="relative flex h-[58px] w-[58px] items-center justify-center overflow-hidden rounded-full border sm:h-[66px] sm:w-[66px]"
+            style={{
+              borderColor: `${sealText}55`,
+              boxShadow: `inset 0 1px 4px rgba(255,255,255,0.28), inset 0 -2px 5px rgba(0,0,0,0.24)`,
+            }}
           >
-            <span
-              className="font-serif text-base font-semibold tracking-[0.14em] sm:text-lg"
-              style={{
-                color: sealText,
-                fontFamily: `"${ctx.fontHeading}", Georgia, serif`,
-              }}
-            >
-              {ctx.monogram}
-            </span>
+            {displaySealMonogram ? (
+              <span
+                ref={sealTextRef}
+                className="whitespace-nowrap pl-[0.08em] text-center font-serif text-sm font-semibold leading-none tracking-[0.08em] sm:text-base"
+                style={{
+                  color: sealText,
+                  fontFamily: `"${ctx.fontHeading}", Georgia, serif`,
+                }}
+              >
+                {displaySealMonogram}
+              </span>
+            ) : (
+              <span
+                aria-hidden="true"
+                className="h-[38px] w-[38px] rounded-full border sm:h-[44px] sm:w-[44px]"
+                style={{
+                  borderColor: `${sealText}38`,
+                  background: `radial-gradient(circle at 35% 30%, rgba(255,255,255,0.24) 0%, transparent 65%)`,
+                }}
+              />
+            )}
           </div>
         </div>
       </div>
