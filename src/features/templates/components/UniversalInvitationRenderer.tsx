@@ -40,6 +40,7 @@ export interface InvitationPresentation {
 
 interface UniversalInvitationRendererProps {
   presentation?: InvitationPresentation;
+  livingAtmosphere?: ReactNode;
   config: InvitationConfig;
   signedUrls: Record<string, string>;
   viewportMode?: 'mobile' | 'desktop';
@@ -65,6 +66,7 @@ interface UniversalInvitationRendererProps {
 export function UniversalInvitationRenderer({
   config,
   presentation,
+  livingAtmosphere,
   signedUrls,
   viewportMode = 'mobile',
   isDraftPreview = false,
@@ -381,10 +383,10 @@ export function UniversalInvitationRenderer({
       )}
 
       {/* Motor compartido de Ambientación Visual + Golden Dust controlado por perfil */}
-      {presentation?.atmosphere ?? (hasScene
+      {livingAtmosphere ?? presentation?.atmosphere ?? (hasScene
         ? <SignatureSceneLayer root={rendererRootRef} config={config} opening={openingReplay} />
         : <AmbientSceneLayer config={config} />)}
-      {!presentation && !hasScene && motionProfile.particlesEnabled && (
+      {!livingAtmosphere && !presentation && !hasScene && motionProfile.particlesEnabled && (
         <GoldenDust
           density={
             isMobileViewport ? motionProfile.mobileParticleDensity : motionProfile.particleDensity
@@ -395,7 +397,7 @@ export function UniversalInvitationRenderer({
       )}
 
       <div className="relative z-10">
-        {!presentation && !hasScene && <CategoryAtmosphereBackdrop config={config} />}
+        {!livingAtmosphere && !presentation && !hasScene && <CategoryAtmosphereBackdrop config={config} />}
         {!presentation && !hasScene && (config.templateId === 'royal_emerald' ||
           config.identity?.ornamentStyle === 'botanical' ||
           motionProfile.ambientBotanical) && (

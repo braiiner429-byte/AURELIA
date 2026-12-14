@@ -43,7 +43,7 @@
 
 ---
 
-## 4. Bloqueos / Pendientes Reales
-- **Pendiente de aprobación:** No realizar `merge` hacia `feat/aurevia-play-individual` / `master` ni publicar en Netlify hasta validación final del usuario sobre el puerto `5178`.
-- **Fotografías definitivas:** Reemplazar fotografías provisionales por las definitivas del cliente cuando se entreguen.
-- **Próxima acción concreta:** Validar flujo completo CRM → Studio → persistencia tras recarga → vista previa móvil/escritorio en `http://localhost:5178/` y revisar con el usuario antes de consolidar en la rama principal.
+## 4. Aurevia Living Background (Baby Emma — Prueba Controlada)
+- **Componente único reutilizable:** `src/components/cinematic/AureviaLivingBackground.tsx` (combina *Silk Flow*, *Luminous Dust*, *Living Reflections* y *Interactive Atmosphere*, respetando `prefers-reduced-motion` y pausa fuera de pantalla).
+- **Prueba aislada sin cambios globales:** `DemoEventPortalPage.tsx` inyecta `AureviaLivingBackground` únicamente en `/demo/baby-shower-emma` mediante un selector temporal con las 3 variantes (*A. Elegancia luminosa*, *B. Destellos deslumbrantes*, *C. Iluminación cinematográfica interactiva*).
+- **Pendiente de aprobación:** No aplicar globalmente ni desplegar en Netlify hasta validación del usuario sobre Baby Emma en `http://localhost:5178/demo/baby-shower-emma`.
