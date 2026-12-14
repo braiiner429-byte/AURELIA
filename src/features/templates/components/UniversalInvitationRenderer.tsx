@@ -489,13 +489,15 @@ export function UniversalInvitationRenderer({
 
       {!introVisible && !isDraftPreview && (
         <>
-          <EventAssistantWidget
-            config={config}
-            playEnabled={isPlayActive}
-            socialEnabled={isSocialActive}
-            hasBottomNav={Boolean(slug && config.navigation?.enabled !== false && (isSocialActive || isPlayActive))}
-            onNavigateModule={(target) => handleSelectIntegratedSection(target)}
-          />
+          {playVisibilitySource !== 'demo' && (
+            <EventAssistantWidget
+              config={config}
+              playEnabled={isPlayActive}
+              socialEnabled={isSocialActive}
+              hasBottomNav={Boolean(slug && config.navigation?.enabled !== false && (isSocialActive || isPlayActive))}
+              onNavigateModule={(target) => handleSelectIntegratedSection(target)}
+            />
+          )}
           {slug && (isSocialActive || isPlayActive) && (
             <InvitationBottomNav
               activeSection={activeIntegratedSection}
