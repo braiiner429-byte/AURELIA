@@ -86,20 +86,20 @@ export function LoginPage() {
   const hasNonAdminSession = Boolean(!isLoading && user && !user.is_anonymous && !isAdminAuthorized);
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-ivory px-4 py-10">
+    <div className="aurevia-admin-shell flex min-h-screen flex-col items-center justify-center bg-[#F5F6F8] px-4 py-10 text-[#292D35]">
       <div className="mb-8 text-center">
-        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl border border-[#B99A65]/55 bg-[#EDE2D2] text-[#876637] shadow-luxury">
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-[#C5A572]/40 bg-[#202227] text-[#C5A572]">
           <Crown className="h-6 w-6" />
         </div>
-        <h1 className="font-display text-3xl font-bold tracking-[0.2em] text-[#342D27]">
+        <h1 className="text-2xl font-bold tracking-[0.18em] text-[#292D35]">
           AUREVIA
         </h1>
-        <p className="mt-1 text-xs uppercase tracking-[0.25em] text-[#876637]">
-          Consola Administrativa Exclusiva
+        <p className="mt-1 text-xs font-semibold uppercase tracking-[0.2em] text-[#666B75]">
+          Consola Administrativa
         </p>
       </div>
 
-      <Card className="w-full max-w-md border-[#D9C8B3] bg-[#FFFDFA] p-6 shadow-luxury sm:p-8">
+      <Card className="w-full max-w-md border-[#E3E5E9] bg-[#FFFFFF] p-6 sm:p-8">
         {!isSupabaseConfigured && (
           <div className="mb-5 flex items-start gap-2.5 rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900">
             <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-700" />
@@ -113,7 +113,7 @@ export function LoginPage() {
           </div>
         )}
 
-        <p className="mb-6 text-center text-xs font-medium text-[#57483D]">
+        <p className="mb-6 text-center text-sm text-[#666B75]">
           {recovery ? 'Establece una contraseña nueva para tu cuenta.' : 'Acceso reservado exclusivamente al administrador autorizado de Aurevia.'}
         </p>
 
@@ -128,7 +128,7 @@ export function LoginPage() {
               onChange={(e) => setEmail(e.target.value)}
               placeholder="administrador@aurevia.com"
             />
-            <Mail className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#7A6351]" />
+            <Mail className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#666B75]" />
           </div>
 
           <div className="relative">
@@ -142,7 +142,7 @@ export function LoginPage() {
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
             />
-            <Lock className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#7A6351]" />
+            <Lock className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#666B75]" />
           </div>
 
           {recovery && <Input label="Confirma la nueva contraseña" type="password" required minLength={8} autoComplete="new-password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />}
@@ -175,12 +175,12 @@ export function LoginPage() {
             type="submit"
             variant="primary"
             size="lg"
-            className="w-full !bg-[#876637] !bg-none !text-[#FFFDFA] hover:!bg-[#6E512A]"
+            className="w-full"
             isLoading={submitting || isLoading}
           >
             {recovery ? 'Guardar contraseña' : 'Entrar al panel'}
           </Button>
-          {!recovery && <button type="button" disabled={submitting} onClick={() => void handlePasswordReset()} className="w-full py-2 text-sm font-medium text-[#6B4E23] underline-offset-4 hover:text-[#342D27] hover:underline disabled:opacity-50">Olvidé mi contraseña</button>}
+          {!recovery && <button type="button" disabled={submitting} onClick={() => void handlePasswordReset()} className="w-full py-2 text-sm font-medium text-[#292D35] underline-offset-4 hover:text-[#9B7A47] hover:underline disabled:opacity-50">Olvidé mi contraseña</button>}
           {resetSent && !successMsg && <p role="status" className="text-center text-xs text-emeraldDeep">Solicita el enlace nuevamente si no llega. Revisa también la carpeta de correo no deseado.</p>}
         </form>
       </Card>

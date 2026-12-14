@@ -983,3 +983,173 @@
     filter: none !important;
   }
 }
+
+/* ==========================================================================
+   AUREVIA ADMIN SHELL — ESTILOS AISLADOS SAAS PREMIUM (NO AFECTA INVITACIONES)
+   ========================================================================== */
+.aurevia-admin-shell {
+  --adm-bg: #F5F6F8;
+  --adm-surface: #FFFFFF;
+  --adm-surface-subtle: #F8F9FB;
+  --adm-text: #292D35;
+  --adm-text-secondary: #666B75;
+  --adm-border: #E3E5E9;
+  --adm-champagne: #C5A572;
+  --adm-champagne-strong: #9B7A47;
+  --adm-sidebar: #202227;
+  --adm-sidebar-border: #2E323A;
+  --adm-sidebar-text: #F3F4F6;
+  --adm-sidebar-muted: #9CA3AF;
+
+  background-color: var(--adm-bg);
+  color: var(--adm-text);
+  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.aurevia-admin-shell[data-admin-theme="dark"] {
+  --adm-bg: #16181D;
+  --adm-surface: #202227;
+  --adm-surface-subtle: #272A31;
+  --adm-text: #F3F4F6;
+  --adm-text-secondary: #A1A7B3;
+  --adm-border: #323640;
+  --adm-champagne: #C5A572;
+  --adm-champagne-strong: #D6B98A;
+  --adm-sidebar: #14161A;
+  --adm-sidebar-border: #262930;
+  --adm-sidebar-text: #F3F4F6;
+  --adm-sidebar-muted: #9CA3AF;
+}
+
+.aurevia-admin-shell .aurevia-ui-card {
+  background: var(--adm-surface) !important;
+  background-image: none !important;
+  color: var(--adm-text) !important;
+  border-color: var(--adm-border) !important;
+  border-radius: 12px !important;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04) !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-label {
+  color: var(--adm-text-secondary) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+  text-transform: none !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-input,
+.aurevia-admin-shell select:not([data-raw]),
+.aurevia-admin-shell textarea:not([data-raw]) {
+  background-color: var(--adm-surface) !important;
+  color: var(--adm-text) !important;
+  border: 1px solid var(--adm-border) !important;
+  border-radius: 8px !important;
+  font-size: 14px !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-input:focus,
+.aurevia-admin-shell select:not([data-raw]):focus,
+.aurevia-admin-shell textarea:not([data-raw]):focus {
+  border-color: var(--adm-champagne) !important;
+  box-shadow: 0 0 0 3px rgba(197, 165, 114, 0.18) !important;
+  outline: none !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-btn {
+  border-radius: 8px !important;
+  box-shadow: none !important;
+  text-transform: none !important;
+  letter-spacing: 0.01em !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-btn[data-variant="primary"] {
+  background: #202227 !important;
+  background-image: none !important;
+  color: #FFFFFF !important;
+  border: 1px solid #202227 !important;
+}
+
+.aurevia-admin-shell[data-admin-theme="dark"] .aurevia-ui-btn[data-variant="primary"] {
+  background: var(--adm-champagne) !important;
+  color: #16181D !important;
+  border-color: var(--adm-champagne) !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-btn[data-variant="primary"]:hover {
+  opacity: 0.92;
+}
+
+.aurevia-admin-shell .aurevia-ui-btn[data-variant="outline"] {
+  background: var(--adm-surface) !important;
+  color: var(--adm-text) !important;
+  border: 1px solid var(--adm-border) !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-btn[data-variant="outline"]:hover {
+  background: var(--adm-surface-subtle) !important;
+  border-color: var(--adm-champagne) !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-btn[data-variant="ghost"] {
+  color: var(--adm-text-secondary) !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-btn[data-variant="ghost"]:hover {
+  background: var(--adm-surface-subtle) !important;
+  color: var(--adm-text) !important;
+}
+
+/* Estados funcionales semánticos en badges */
+.aurevia-admin-shell .aurevia-ui-badge {
+  border-radius: 6px !important;
+  font-size: 11px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.02em !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-badge[data-tone="emerald"] {
+  background: #ECFDF3 !important;
+  color: #027A48 !important;
+  border-color: #ABEFC6 !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-badge[data-tone="champagne"] {
+  background: #EFF8FF !important;
+  color: #175CD3 !important;
+  border-color: #B2DDFF !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-badge[data-tone="amber"] {
+  background: #FFFAEB !important;
+  color: #B54708 !important;
+  border-color: #FEDF89 !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-badge[data-tone="slate"] {
+  background: var(--adm-surface-subtle) !important;
+  color: var(--adm-text-secondary) !important;
+  border-color: var(--adm-border) !important;
+}
+
+.aurevia-admin-shell .aurevia-ui-badge[data-tone="rose"] {
+  background: #FEF3F2 !important;
+  color: #B42318 !important;
+  border-color: #FECDCA !important;
+}
+
+.aurevia-admin-shell table {
+  border-collapse: collapse;
+}
+
+.aurevia-admin-shell th {
+  color: var(--adm-text-secondary);
+  font-weight: 600;
+  border-bottom: 1px solid var(--adm-border);
+}
+
+.aurevia-admin-shell td {
+  border-bottom: 1px solid var(--adm-border);
+}

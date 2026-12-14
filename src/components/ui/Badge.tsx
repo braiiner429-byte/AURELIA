@@ -20,8 +20,9 @@ const toneMap: Record<BadgeTone, string> = {
 export function Badge({ tone = 'champagne', children, className }: BadgeProps) {
   return (
     <span
+      data-tone={tone}
       className={cn(
-        'inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider',
+        'aurevia-ui-badge inline-flex items-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider',
         toneMap[tone],
         className,
       )}

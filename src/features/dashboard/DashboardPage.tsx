@@ -124,24 +124,40 @@ export function DashboardPage() {
 
   const liveCount = events.filter((e) => e.status === 'live' || e.status === 'published').length;
   const draftCount = events.filter((e) => e.status === 'draft').length;
+  const todayIso = new Date().toISOString().slice(0, 10);
+  const upcomingEvents = events
+    .filter((e) => e.event_date && e.event_date >= todayIso && e.status !== 'archived')
+    .sort((a, b) => (a.event_date || '').localeCompare(b.event_date || ''))
+    .slice(0, 3);
 
   return (
     <AdminLayout>
       {/* Cabecera */}
       <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.25em] text-[#876637]">
-            Dashboard Central · AUREVIA STUDIO
+          <p className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--adm-champagne-strong)]">
+            Panel Principal · Aurevia
           </p>
-          <h1 className="mt-1 font-serif text-3xl font-bold text-[#342D27] sm:text-4xl">
+          <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--adm-text)] sm:text-3xl">
             Mis celebraciones
           </h1>
-          <p className="mt-1 text-xs text-[#716457]">
-            Diseña, organiza y acompaña cada celebración desde un solo lugar.
+          <p className="mt-1 text-sm text-[var(--adm-text-secondary)]">
+            Gestiona eventos en producción, próximas celebraciones y accesos rápidos de trabajo.
           </p>
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <Link to="/local/studio">
+            <Button variant="outline" size="md">
+              <Sparkles className="h-4 w-4 text-[var(--adm-champagne-strong)]" />
+              Abrir Studio
+            </Button>
+          </Link>
+          <Link to="/admin/commercial">
+            <Button variant="outline" size="md">
+              CRM Comercial
+            </Button>
+          </Link>
           <Button
             variant="outline"
             size="md"
@@ -151,12 +167,12 @@ export function DashboardPage() {
               seedMutation.mutate();
             }}
           >
-            <DatabaseZap className="h-3.5 w-3.5 text-[#876637]" />
+            <DatabaseZap className="h-4 w-4 text-[var(--adm-champagne-strong)]" />
             Cargar Datos [TEST]
           </Button>
           <Link to="/admin/events/new">
             <Button variant="primary" size="md">
-              <Plus className="h-4 w-4 text-[#876637]" />
+              <Plus className="h-4 w-4" />
               Nueva celebración
             </Button>
           </Link>
@@ -164,43 +180,71 @@ export function DashboardPage() {
       </div>
 
       {seedFeedback && (
-        <div className="mb-5 rounded-xl border border-[#B99A65]/60 bg-[#EDE2D2]/65 px-4 py-2.5 text-xs font-medium text-[#342D27]">
+        <div className="mb-5 rounded-lg border border-[var(--adm-champagne)]/50 bg-[var(--adm-surface)] px-4 py-3 text-sm font-medium text-[var(--adm-text)]">
           {seedFeedback}
         </div>
       )}
 
-      {/* Métricas */}
-      <div className="mb-6 grid grid-cols-3 gap-3 sm:gap-4">
+      {/* Métricas operativas reales */}
+      <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
         <Card className="p-4">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#716457]">
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--adm-text-secondary)]">
             Total celebraciones
           </p>
-          <p className="mt-1 font-display text-2xl font-bold text-[#342D27]">{events.length}</p>
+          <p className="mt-1 text-2xl font-bold text-[var(--adm-text)]">{events.length}</p>
         </Card>
         <Card className="p-4">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#716457]">
-            Activas / En Vivo
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--adm-text-secondary)]">
+            En producción / En vivo
           </p>
-          <p className="mt-1 font-display text-2xl font-bold text-[#68574A]">{liveCount}</p>
+          <p className="mt-1 text-2xl font-bold text-emerald-600">{liveCount}</p>
         </Card>
         <Card className="p-4">
-          <p className="text-[10px] font-bold uppercase tracking-wider text-[#716457]">
-            Borradores
+          <p className="text-xs font-semibold uppercase tracking-wider text-[var(--adm-text-secondary)]">
+            Borradores / Pendientes
           </p>
-          <p className="mt-1 font-display text-2xl font-bold text-[#876637]">{draftCount}</p>
+          <p className="mt-1 text-2xl font-bold text-amber-600">{draftCount}</p>
         </Card>
       </div>
 
+      {/* Próximas celebraciones reales */}
+      {upcomingEvents.length > 0 && (
+        <Card className="mb-6 p-4">
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-[var(--adm-text)]">
+              Próximas celebraciones
+            </h2>
+            <span className="text-xs text-[var(--adm-text-secondary)]">
+              {upcomingEvents.length} próximas
+            </span>
+          </div>
+          <div className="grid gap-2.5 sm:grid-cols-3">
+            {upcomingEvents.map((ev) => (
+              <Link
+                key={ev.id}
+                to={`/admin/events/${ev.id}`}
+                className="flex items-center justify-between rounded-lg border border-[var(--adm-border)] bg-[var(--adm-surface-subtle)] px-3 py-2 text-sm transition hover:border-[var(--adm-champagne)]"
+              >
+                <span className="truncate font-medium text-[var(--adm-text)]">{ev.title}</span>
+                <span className="ml-2 shrink-0 text-xs text-[var(--adm-text-secondary)]">
+                  {formatEventDate(ev.event_date)}
+                </span>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      )}
+
       {/* Filtros y buscador */}
       <div className="mb-5 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-xs">
-          <Search className="pointer-events-none absolute left-3.5 top-2.5 h-4 w-4 text-[#716457]" />
+        <div className="relative w-full sm:max-w-sm">
+          <Search className="pointer-events-none absolute left-3.5 top-3 h-4 w-4 text-[var(--adm-text-secondary)]" />
           <input
             type="text"
             value={searchTerm}
             onChange={(e) => setSearchTerm(e.target.value)}
             placeholder="Buscar por nombre, enlace o lugar..."
-            className="w-full rounded-full border border-[#E5D8C5] bg-[#FFFDFA] py-2 pl-10 pr-4 text-xs text-[#342D27] placeholder:text-[#716457]/70 focus:border-[#B99A65] focus:outline-none"
+            className="aurevia-ui-input w-full py-2 pl-10 pr-4 text-sm"
           />
         </div>
 
@@ -210,10 +254,10 @@ export function DashboardPage() {
               key={st}
               type="button"
               onClick={() => setStatusFilter(st)}
-              className={`rounded-full px-3.5 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
                 statusFilter === st
-                  ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
-                  : 'border border-[#E5D8C5] bg-[#FFFDFA] text-[#716457] hover:border-[#B99A65]'
+                  ? 'border border-[#202227] bg-[#202227] text-white'
+                  : 'border border-[var(--adm-border)] bg-[var(--adm-surface)] text-[var(--adm-text-secondary)] hover:border-[var(--adm-champagne)] hover:text-[var(--adm-text)]'
               }`}
             >
               {st === 'all' ? 'Todas' : STATUS_BADGE[st].label}
