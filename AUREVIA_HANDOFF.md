@@ -57,3 +57,11 @@ AmbientControls en CreativeStudioPanels comparte los controles con LocalInvitati
 Para reproducir la comparación local, compilar la versión previa en dist-before y la nueva en dist con Vite. Ejecutar node scripts/motion-preview/build.mjs y servir los dos directorios en 127.0.0.1 con Vite preview, puertos 5180 y 5181 respectivamente. Abrir /compare.html en 5181. Los ejemplos usan el almacén de eventos locales y conservan los borradores entre visitas. No incorporar los archivos de prueba al despliegue público.
 
 Verificado en Chromium con las tres invitaciones, guardado local, recarga, cambio de efecto, color e intensidad. Pendientes Safari, teléfonos físicos y persistencia remota. No se probó el panel con sesión administrativa real.
+
+## Corrección global de ambientación · c0b8dd3
+
+Base 20cedba. La capa compartida mide el contenedor, suaviza los cuatro bordes, compensa el desplazamiento y mantiene trayectorias deterministas. XV Glam monta una sola capa de ambientación. La paleta conserva las preferencias ambientales y el color manual explícito. No hay migraciones ni cambios de planes.
+
+Compilar la base en dist y la revisión en dist-responsive. Ejecutar node scripts/motion-preview/build.mjs. Servir con vite preview --configLoader runner --host 127.0.0.1 --strictPort en 5180 y 5181 respectivamente usando --outDir y --port. Abrir /compare.html?id=7, /review.html y /review.html?paint en 5181. Estos auxiliares son solo para pruebas locales.
+
+Se verificaron 64 disposiciones en Chromium, las seis categorías y Marble, los 14 efectos y 182 pares ordenados, y la pintura con 39 colecciones por 8 paletas. Los controles persistieron en un borrador local. Pendientes dispositivos físicos, Safari y persistencia remota. Mantener intactos los cambios concurrentes de Neon.
