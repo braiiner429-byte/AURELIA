@@ -44,6 +44,7 @@ export const CATEGORY_TO_DEMO_SLUG: Record<CelebrationCategoryId, DemoSlug> = {
 
 export const SLUG_TO_SCREEN_ROUTE: Record<DemoSlug, string> = {
   'boda-valeria-alejandro': '/boda/pantalla',
+  'marble-signature': '/boda/pantalla',
   'xv-isabella': '/xv/pantalla',
   'cumpleanos-golden-night': '/cumpleanos/pantalla',
   'baby-shower-emma': '/demo/baby-shower-emma/screen',

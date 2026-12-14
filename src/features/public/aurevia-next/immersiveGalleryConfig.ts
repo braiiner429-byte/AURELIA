@@ -42,6 +42,8 @@ export interface ImmersiveGalleryItemConfig {
   editorialNote: string;
   /** Ruta comercial real con parámetros conservados */
   href: string;
+  /** Enlace directo opcional que tiene prioridad incluso cuando la galería recibe un demoHref global */
+  directHref?: string;
   /** Posición X en escritorio (% del escenario) */
   posX: number;
   /** Posición Y en escritorio (% del escenario) */
@@ -121,9 +123,10 @@ export const DEFAULT_IMMERSIVE_GALLERY_ITEMS: readonly ImmersiveGalleryItemConfi
     imageSrc: '/images/editorial/demo-wedding-cover.jpg',
     objectPosition: '50% 26%',
     category: 'wedding',
-    categoryLabel: 'Bodas',
-    editorialNote: 'Colección editorial · Invitación & Recuerdos',
+    categoryLabel: 'Bodas · Marble Signature',
+    editorialNote: 'Colección Mármol Champagne · Sobre Signature',
     href: '/experiencias?cat=wedding&plan=memories',
+    directHref: appendReturnTo('/demo/marble-signature', HOME_SECTION_ROUTES.celebraciones),
     posX: 12.2,
     posY: 15.2,
     depthZ: -86,

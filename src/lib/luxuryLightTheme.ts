@@ -115,6 +115,7 @@ export const CATEGORY_LIGHT_IDENTITIES: Record<CelebrationCategoryId, CategoryLi
 
 export const DEMO_SLUG_LIGHT_IDENTITIES: Record<DemoSlug, CategoryLightIdentity> = {
   'boda-valeria-alejandro': CATEGORY_LIGHT_IDENTITIES.wedding,
+  'marble-signature': CATEGORY_LIGHT_IDENTITIES.wedding,
   'xv-isabella': CATEGORY_LIGHT_IDENTITIES.quinceanera,
   'cumpleanos-golden-night': CATEGORY_LIGHT_IDENTITIES.birthday,
   'baby-shower-emma': CATEGORY_LIGHT_IDENTITIES.baby_shower,

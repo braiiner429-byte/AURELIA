@@ -54,11 +54,6 @@ const OpeningsCollectionLabPage = lazy(() =>
     default: m.OpeningsCollectionLabPage,
   })),
 );
-const MarbleSignatureLabPage = lazy(() =>
-  import('@/features/demo/MarbleSignatureLabPage').then((m) => ({
-    default: m.MarbleSignatureLabPage,
-  })),
-);
 const ArtisticThemeShowcasePage = lazy(() =>
   import('@/features/demo/ArtisticThemeShowcasePage').then((m) => ({
     default: m.ArtisticThemeShowcasePage,
@@ -82,6 +77,7 @@ const PlayV2GuestPortal = lazy(() =>
 const PLAY_V2_PLATFORM_SLUGS = new Set([
   'valeria-alejandro',
   'boda-valeria-alejandro',
+  'marble-signature',
   'xv-isabella',
   'cumpleanos-golden-night',
   'baby-shower-emma',
@@ -580,11 +576,7 @@ export const router = createBrowserRouter([
   },
   {
     path: '/demo/experimental/marble-signature',
-    element: (
-      <RouteLoader>
-        <MarbleSignatureLabPage />
-      </RouteLoader>
-    ),
+    element: <Navigate to="/demo/marble-signature" replace />,
   },
   {
     path: '/demo/tema/:themeId',

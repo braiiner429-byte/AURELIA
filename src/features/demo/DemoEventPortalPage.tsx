@@ -33,6 +33,7 @@ import { SIGNATURE_DEMO } from './signatureDemo';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import { motionConfigSchema, signatureSceneSchema, type InvitationConfig } from '@/types/template.types';
 import { SIGNATURE_STYLES } from '@/features/templates/motion/signatureStudioCatalog';
+import { MARBLE_PALETTES, type MarblePaletteId } from '@/features/templates/components/marble/marblePalettes';
 
 type DemoExperienceView = 'invitation' | 'social' | 'play';
 
@@ -43,6 +44,7 @@ function focusRsvp() {
 
 const SLUG_TO_SHOWROOM_CATEGORY: Record<DemoSlug, CelebrationCategoryId> = {
   'boda-valeria-alejandro': 'wedding',
+  'marble-signature': 'wedding',
   'xv-isabella': 'quinceanera',
   'cumpleanos-golden-night': 'birthday',
   'baby-shower-emma': 'baby_shower',
@@ -52,6 +54,7 @@ const SLUG_TO_SHOWROOM_CATEGORY: Record<DemoSlug, CelebrationCategoryId> = {
 
 const SLUG_TO_SCREEN_ROUTE: Record<DemoSlug, string> = {
   'boda-valeria-alejandro': '/boda/pantalla',
+  'marble-signature': '/boda/pantalla',
   'xv-isabella': '/xv/pantalla',
   'cumpleanos-golden-night': '/cumpleanos/pantalla',
   'baby-shower-emma': '/demo/baby-shower-emma/screen',
@@ -161,6 +164,12 @@ export function DemoEventPortalPage({
   const rsvpScope = `${presentation ? 'codex' : 'commercial'}:${resolvedSlug}:${effectivePlanCode}`;
   const answer = useDemoRsvp(rsvpScope);
   const [qrPassModalOpen, setQrPassModalOpen] = useState(false);
+  const [marblePaletteId, setMarblePaletteId] = useState<MarblePaletteId>('marble_champagne');
+  const isMarbleDemo = resolvedSlug === 'marble-signature';
+  const activeMarblePalette = useMemo(
+    () => MARBLE_PALETTES.find((p) => p.id === marblePaletteId) ?? MARBLE_PALETTES[0],
+    [marblePaletteId],
+  );
   const confirmedGuest = useMemo(() => answer && { ...answer, table: def.exampleGuest.tableNumber ?? 4 }, [answer, def.exampleGuest.tableNumber]);
   const [passQrUrl, setPassQrUrl] = useState('');
 
@@ -204,7 +213,7 @@ export function DemoEventPortalPage({
     const config: InvitationConfig = {
       ...base,
       sections: base.sections.map((section) => section.id === 'rsvp' ? { ...section, enabled: perms.rsvp } : section),
-      heroPhotoPath: planCover ?? base.heroPhotoPath,
+      heroPhotoPath: isMarbleDemo ? base.heroPhotoPath : (planCover ?? base.heroPhotoPath),
       ...(isSignatureDemo && {
         galleryPhotos: [
           { id: 'signature-ceremonia', storagePath: '/images/editorial/wedding-moment-1.webp', caption: 'La ceremonia' },
@@ -213,15 +222,25 @@ export function DemoEventPortalPage({
         motion: base.motion && { ...base.motion, introType: 'envelope_seal' as const, introHeadline: 'Valeria & Alejandro' },
         audio: base.audio && { ...base.audio, enabled: true, customTrackPath: SIGNATURE_DEMO.audio, volume: 0.3 },
       }),
-      theme: {
-        ...base.theme,
-        primaryColor: lightIdentity.ink,
-        secondaryColor: lightIdentity.softAccent,
-        accentColor: lightIdentity.gold,
-        backgroundColor: lightIdentity.bg,
-        surfaceColor: lightIdentity.surface,
-        textColor: lightIdentity.ink,
-      },
+      theme: isMarbleDemo
+        ? {
+            ...base.theme,
+            primaryColor: activeMarblePalette.theme.primaryColor,
+            secondaryColor: activeMarblePalette.theme.secondaryColor,
+            accentColor: activeMarblePalette.theme.accentColor,
+            backgroundColor: activeMarblePalette.theme.backgroundColor,
+            surfaceColor: activeMarblePalette.theme.surfaceColor,
+            textColor: activeMarblePalette.theme.textColor,
+          }
+        : {
+            ...base.theme,
+            primaryColor: lightIdentity.ink,
+            secondaryColor: lightIdentity.softAccent,
+            accentColor: lightIdentity.gold,
+            backgroundColor: lightIdentity.bg,
+            surfaceColor: lightIdentity.surface,
+            textColor: lightIdentity.ink,
+          },
       social: {
         ...(base.social ?? createDefaultSocialConfig({ enabled: socialEnabled })),
         enabled: socialEnabled,
@@ -246,6 +265,7 @@ export function DemoEventPortalPage({
     } else if (
       !presentation &&
       (resolvedSlug === 'boda-valeria-alejandro' ||
+        resolvedSlug === 'marble-signature' ||
         resolvedSlug === 'xv-isabella' ||
         resolvedSlug === 'cumpleanos-golden-night' ||
         resolvedSlug === 'baby-shower-emma' ||
@@ -261,12 +281,14 @@ export function DemoEventPortalPage({
     }
     return presentation?.configure(config, base) ?? config;
   }, [
+    activeMarblePalette,
     presentation,
     showSignatureMotion,
     def.config,
     def.coupleOrHonoree,
     def.headline,
     effectivePlanCode,
+    isMarbleDemo,
     isSignatureDemo,
     perms.bigScreen,
     perms.games,
@@ -405,6 +427,35 @@ export function DemoEventPortalPage({
               )}
             </div>
           </div>
+
+          {isMarbleDemo && (
+            <div className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center gap-1.5 border-t border-[#E5D6C3]/70 pt-2 text-[10px]">
+              <span className="font-bold uppercase tracking-[0.18em] text-[#7E6B5D]">
+                Colección Marble:
+              </span>
+              {MARBLE_PALETTES.map((palette) => {
+                const selected = palette.id === marblePaletteId;
+                return (
+                  <button
+                    key={palette.id}
+                    type="button"
+                    onClick={() => setMarblePaletteId(palette.id)}
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 font-semibold transition ${
+                      selected
+                        ? 'border-[#876637] bg-[#342D27] text-[#FAF7F2]'
+                        : 'border-[#D9C8B3] bg-[#FFFDFA] text-[#57483D] hover:border-[#876637]'
+                    }`}
+                  >
+                    <span
+                      className="h-2.5 w-2.5 rounded-full border border-black/15"
+                      style={{ background: palette.swatch }}
+                    />
+                    {palette.label.replace(/^Marble\s+/i, '')}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 

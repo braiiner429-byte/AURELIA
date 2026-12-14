@@ -406,7 +406,28 @@ function fromStudioPreset(
 }
 
 export const STUDIO_SHOWROOM_STYLES: readonly ShowroomStyleEntry[] = [
-  // ── BODAS (5 estilos reales de Aurevia Studio) ─────────────────────────────
+  // ── BODAS (6 estilos reales de Aurevia Studio, incluye Marble Signature) ───
+  fromStudioPreset('marble_signature', {
+    category: 'wedding',
+    featured: true,
+    attributes: ['Editorial', 'Mármol'],
+    chromaticDescription: 'Mármol marfil con vetas champaña, portadas fotográficas inclinadas y 6 paletas adaptables.',
+    visualCharacteristics: [
+      'Portada editorial con fotografía inclinada y tipografía caligráfica',
+      'Fondo vivo de mármol con vetas orgánicas y destellos dorados',
+      'Álbum interactivo tipo coverflow y apertura Sobre Signature',
+    ],
+    sampleHonorees: 'Valeria & Alejandro',
+    sampleOccasionLine: 'Nuestra Boda · Marble Signature',
+    sampleDateVenue: '19 Dic · Hacienda San Rafael, Medellín',
+    sampleMonogram: 'V & A',
+    portraitUrl: '/images/editorial/demo-wedding-cover.webp',
+    portraitPosition: 'center 22%',
+    coverVariant: 'editorial_frame',
+    demoPath: '/demo/marble-signature',
+    demoScreenPath: '/boda/pantalla',
+    customConfig: () => DEMO_EVENTS['marble-signature'].config,
+  }),
   fromStudioPreset('romantic_ivory', {
     category: 'wedding',
     featured: true,

@@ -8,6 +8,8 @@ import type {
 } from '@/types/template.types';
 
 export type StylePresetId =
+  // Colección oficial destacada Marble Signature
+  | 'marble_signature'
   // 17 identificadores históricos conservados
   | 'romantic_ivory'
   | 'royal_emerald'
@@ -127,8 +129,41 @@ export interface UniversalStylePreset {
  */
 export const UNIVERSAL_STYLE_PRESETS: Record<StylePresetId, UniversalStylePreset> = {
   // ═══════════════════════════════════════════════════════════════════════════
-  // 1. BODAS (6 COLECCIONES)
+  // 1. BODAS (COLECCIONES OFICIALES)
   // ═══════════════════════════════════════════════════════════════════════════
+  marble_signature: {
+    id: 'marble_signature',
+    name: 'Marble Signature',
+    subtitle: 'Mármol vivo con vetas metálicas, portada inclinada, calendario visual y álbum 3D.',
+    category: 'wedding',
+    styleTags: ['Editorial', 'Ceremonial'],
+    categoryGroup: 'wedding_xv',
+    templateCategory: 'wedding',
+    suggestedDbEventType: 'wedding',
+    baseTemplateId: 'luxury_classic',
+    occasionHint: 'Bodas y Celebraciones de Lujo',
+    previewPhotoUrl: '/images/editorial/demo-wedding-cover.webp',
+    isDark: false,
+    theme: {
+      primaryColor: '#362D24',
+      secondaryColor: '#E5D3B3',
+      accentColor: '#B89146',
+      backgroundColor: '#FAF6EE',
+      surfaceColor: '#FFFDFA',
+      textColor: '#362D24',
+      fontHeading: 'Cormorant Garamond',
+      fontBody: 'Manrope',
+    },
+    identity: { buttonStyle: 'pill', cardStyle: 'elevated', texture: 'marble', ornamentStyle: 'classic', backgroundPattern: 'radial_glow' },
+    recommendedMotion: {
+      introType: 'envelope_seal',
+      particlesType: 'golden_dust',
+      lightingEffect: 'ambient_glow',
+      lightingColor: '#B89146',
+      ambientPrimaryEffect: 'champagne_lights',
+      ambientSecondaryEffect: 'pearl_reflections',
+    },
+  },
   romantic_ivory: {
     id: 'romantic_ivory',
     name: 'Romantic Ivory',

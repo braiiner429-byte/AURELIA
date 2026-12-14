@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { AureviaLivingBackground } from '@/components/cinematic/AureviaLivingBackground';
+import { MarbleCoverflowAlbum } from './marble/MarbleCoverflowAlbum';
+import { MarbleEditorialCover } from './marble/MarbleEditorialCover';
+import { MarbleLivingAtmosphere } from './marble/MarbleLivingAtmosphere';
 import { RevealOnScroll, type RevealVariant } from '@/components/cinematic/RevealOnScroll';
 import {
   AnimatedBotanicalCorners,
@@ -86,6 +89,7 @@ export function UniversalInvitationRenderer({
   onStartPlay,
 }: UniversalInvitationRendererProps) {
   const isXvGlam = config.templateId === 'xv_glam';
+  const isMarbleSignature = config.stylePresetId === 'marble_signature';
   const motion = config.motion;
   const hasScene = Boolean(motion?.signatureScene && !presentation);
   const audio = config.audio;
@@ -252,7 +256,13 @@ export function UniversalInvitationRenderer({
     let content = null;
     switch (id) {
       case 'cover':
-        content = presentation?.cover(config, signedUrls) ?? <EventCover key={openingReplay} config={config} signedUrls={signedUrls} />;
+        content =
+          presentation?.cover(config, signedUrls) ??
+          (isMarbleSignature ? (
+            <MarbleEditorialCover key={openingReplay} config={config} signedUrls={signedUrls} />
+          ) : (
+            <EventCover key={openingReplay} config={config} signedUrls={signedUrls} />
+          ));
         break;
       case 'countdown':
         content = <EventCountdown config={config} />;
@@ -278,14 +288,22 @@ export function UniversalInvitationRenderer({
         content = <EventGiftInfo config={config} />;
         break;
       case 'gallery': {
-        const hasHostPortraits = config.galleryPhotos.some(
-          (p) =>
-            Boolean(signedUrls[p.storagePath]) ||
-            p.storagePath.startsWith('/') ||
-            p.storagePath.startsWith('http'),
+        const resolvedPhotos = config.galleryPhotos
+          .map((p) => {
+            const src =
+              signedUrls[p.storagePath] ||
+              (p.storagePath.startsWith('/') || p.storagePath.startsWith('http')
+                ? p.storagePath
+                : '');
+            return src ? { src, caption: p.caption } : null;
+          })
+          .filter((item): item is { src: string; caption: string } => Boolean(item));
+        if (resolvedPhotos.length === 0) return null;
+        content = isMarbleSignature ? (
+          <MarbleCoverflowAlbum config={config} photos={resolvedPhotos} />
+        ) : (
+          <EventGallery config={config} signedUrls={signedUrls} />
         );
-        if (!hasHostPortraits) return null;
-        content = <EventGallery config={config} signedUrls={signedUrls} />;
         break;
       }
       case 'rsvp':
@@ -379,10 +397,12 @@ export function UniversalInvitationRenderer({
         </div>
       )}
 
-      {/* Motor único compartido de Ambientación Visual (AureviaLivingBackground) */}
+      {/* Motor único compartido de Ambientación Visual (Marble Living / AureviaLivingBackground) */}
       {livingAtmosphere ?? presentation?.atmosphere ?? (hasScene
         ? <SignatureSceneLayer root={rendererRootRef} config={config} opening={openingReplay} />
-        : <AureviaLivingBackground config={config} />)}
+        : isMarbleSignature
+          ? <MarbleLivingAtmosphere config={config} contained={isDraftPreview} />
+          : <AureviaLivingBackground config={config} />)}
 
       <div className="relative z-10">
         {!presentation && !hasScene && (config.templateId === 'royal_emerald' ||

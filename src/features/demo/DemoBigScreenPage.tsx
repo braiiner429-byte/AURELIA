@@ -75,6 +75,15 @@ const DEMO_SCREEN_PALETTES: Record<DemoSlug, ScreenPalette> = {
     text: '#5A4A3E',
     isLight: true,
   },
+  'marble-signature': {
+    label: 'Marble Champagne',
+    bg: '#FAF6EE',
+    secondary: '#E5D3B3',
+    accent: '#B89146',
+    soft: '#F1E8D8',
+    text: '#362D24',
+    isLight: true,
+  },
   'xv-isabella': {
     label: DEMO_SLUG_LIGHT_IDENTITIES['xv-isabella'].identityName,
     bg: '#FBF9FC',
@@ -132,6 +141,15 @@ const SALON_DIM_PALETTES: Record<DemoSlug, ScreenPalette> = {
     text: '#FFF8ED',
     isLight: false,
   },
+  'marble-signature': {
+    label: 'Salón Tenue · Marble Champagne',
+    bg: '#362D24',
+    secondary: '#524438',
+    accent: '#C5A059',
+    soft: '#EFE4D2',
+    text: '#FAF6EE',
+    isLight: false,
+  },
   'xv-isabella': {
     label: 'Salón Tenue · Lavanda',
     bg: '#382D42',
@@ -181,6 +199,7 @@ const SALON_DIM_PALETTES: Record<DemoSlug, ScreenPalette> = {
 
 const SLUG_TO_PORTAL_ROUTE: Record<DemoSlug, string> = {
   'boda-valeria-alejandro': '/boda',
+  'marble-signature': '/demo/marble-signature',
   'xv-isabella': '/xv',
   'cumpleanos-golden-night': '/cumpleanos',
   'baby-shower-emma': '/demo/baby-shower',

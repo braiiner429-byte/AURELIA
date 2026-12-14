@@ -5,6 +5,7 @@ import { getShowcaseByPreset } from '@/features/templates/data/newCategoryTempla
 
 export type DemoSlug =
   | 'boda-valeria-alejandro'
+  | 'marble-signature'
   | 'xv-isabella'
   | 'cumpleanos-golden-night'
   | 'baby-shower-emma'
@@ -878,6 +879,173 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
           id: 'cpm1',
           author: 'Dirección General · Grupo Altura (Ejemplo)',
           text: 'Una experiencia digital impecable que elevó la imagen y la organización de nuestro encuentro anual.',
+          isExample: true,
+          createdAt: 'Ejemplo precargado',
+        },
+      ],
+    };
+  })(),
+  'marble-signature': (() => {
+    const baseWedding = createDefaultInvitationConfig('luxury_classic', {
+      title: 'Nuestra Boda',
+      subtitle: 'Nos casamos para celebrar el comienzo de nuestra historia juntos',
+      honorees: 'Valeria & Alejandro',
+      monogram: 'V & A',
+      eventType: 'wedding',
+      eventDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 60).toISOString(),
+      timezone: 'America/Bogota',
+      heroPhotoPath: '/images/editorial/demo-wedding-cover.webp',
+      galleryPhotos: [
+        { id: 'ms-1', storagePath: '/images/editorial/demo-wedding-cover.webp', caption: 'El comienzo de nuestra historia' },
+        { id: 'ms-2', storagePath: '/images/editorial/wedding-moment-1.webp', caption: 'La ceremonia' },
+        { id: 'ms-3', storagePath: '/images/editorial/wedding-moment-2.webp', caption: 'El primer baile' },
+        { id: 'ms-4', storagePath: '/images/editorial/hero-celebration.webp', caption: 'Brindis bajo las luces' },
+      ],
+      location: {
+        venueName: 'Hacienda San Rafael · Jardín Principal',
+        address: 'Vía Las Palmas Km 7, Medellín, Colombia',
+        googleMapsUrl: 'https://maps.google.com/?q=Medellin+Colombia',
+        wazeUrl: 'https://waze.com/ul?ll=6.2442,-75.5812&navigate=yes',
+      },
+      ceremonyLocation: {
+        enabled: true,
+        title: 'Ceremonia Religiosa',
+        timeLabel: '4:30 PM',
+        venueName: 'Capilla Santa María de los Ángeles',
+        address: 'Calle 10 Sur # 42-20, El Poblado, Medellín',
+        googleMapsUrl: 'https://maps.google.com/?q=Medellin+Colombia',
+        wazeUrl: 'https://waze.com/ul?ll=6.2088,-75.5681&navigate=yes',
+      },
+      familySection: {
+        enabled: true,
+        parentsTitle: 'Con la bendición de nuestros padres',
+        parentsNames: 'Carlos Morales & Elena Restrepo · Jorge Herrera & Sofía Arango',
+        godparentsTitle: 'Nuestros Padrinos',
+        godparentsNames: 'Andrés Salcedo & Camila Mejía',
+      },
+    });
+    baseWedding.stylePresetId = 'marble_signature';
+    baseWedding.theme = {
+      ...baseWedding.theme,
+      primaryColor: '#5B4938',
+      secondaryColor: '#EFE4D2',
+      accentColor: '#C5A059',
+      backgroundColor: '#FCF9F2',
+      surfaceColor: '#FFFFFF',
+      textColor: '#4A3C2E',
+    };
+    baseWedding.motion = {
+      ...(baseWedding.motion ?? {
+        introFirstVisitOnly: false,
+        introDurationMs: 2600,
+        introHeadline: 'Valeria & Alejandro',
+        titleReveal: 'fade',
+        photoMotion: 'ken_burns',
+        particlesEnabled: true,
+        particlesDensity: 'medium',
+        particlesType: 'golden_dust',
+        lightingEffect: 'ambient_glow',
+        lightingIntensity: 'soft',
+        lightingColor: '#C5A059',
+        sectionTransition: 'fade',
+        buttonAnimation: 'lift',
+        confettiEnabled: true,
+        parallaxEnabled: false,
+      }),
+      introType: 'envelope_seal',
+      introFirstVisitOnly: false,
+      introDurationMs: 2600,
+      introHeadline: 'Valeria & Alejandro',
+    };
+    baseWedding.sections = baseWedding.sections.map((s) => ({ ...s, enabled: true }));
+    const play = createDefaultPlayV2Config(baseWedding.honorees, baseWedding.title, { enabled: true });
+    baseWedding.playV2 = {
+      ...play,
+      trivia: {
+        ...play.trivia,
+        questions: WEDDING_TRIVIA.map(({ id, question, options, correctIndex }) => ({
+          id,
+          prompt: question,
+          options,
+          correctIndex,
+          correctConfirmed: true,
+        })),
+      },
+      secretMessage: {
+        ...play.secretMessage,
+        phrase: 'Gracias por celebrar con nosotros',
+        signature: 'Valeria & Alejandro',
+      },
+    };
+    return {
+      slug: 'marble-signature',
+      templateId: 'luxury_classic',
+      recommendedPackageCode: 'experience',
+      categoryLabel: 'Boda · Colección Marble Signature',
+      headline: 'Valeria & Alejandro · Marble Signature',
+      coupleOrHonoree: 'Valeria & Alejandro',
+      dateLabel: 'Sábado 19 de Diciembre · 4:30 PM',
+      cityLabel: 'Hacienda San Rafael · Medellín',
+      cardBg: '#FCF9F2',
+      cardText: '#4A3C2E',
+      cardAccent: '#C5A059',
+      heroSvgDataUri: makeEditorialArtwork('#FCF9F2', '#EFE4D2', '#C5A059', 'V & A', 'MARBLE SIGNATURE'),
+      coverPhotoUrl: '/images/editorial/demo-wedding-cover.webp',
+      config: baseWedding,
+      exampleGuest: {
+        groupName: 'Familia Mendoza (Ejemplo)',
+        authorizedQuota: 3,
+        members: ['Camila Mendoza', 'Andrés Mendoza', 'Sofía Mendoza'],
+        tableNumber: 3,
+        tableName: 'Jardín de Olivos',
+        passCode: 'DEMO-MS-03',
+      },
+      tables: [
+        { id: 'mst1', name: 'Mesa 1 · Novios & Padrinos', color: '#C5A059', basePoints: 420, membersCount: 8 },
+        { id: 'mst2', name: 'Mesa 2 · Familia Gómez', color: '#5B4938', basePoints: 360, membersCount: 8 },
+        { id: 'mst3', name: 'Mesa 3 · Jardín de Olivos', color: '#826735', basePoints: 390, membersCount: 6 },
+      ],
+      trivia: WEDDING_TRIVIA,
+      bingoMissions: [
+        'Selfie con tu mesa',
+        'El primer brindis',
+        'Detalle floral del jardín',
+        'Momento del primer baile',
+        'Foto con los novios',
+        'Sonrisa espontánea',
+      ],
+      rafflePrizes: ['Botella de Vino Reserva Especial', 'Recuerdo Editorial Enmarcado'],
+      songs: [
+        { id: 'mss1', title: 'Mi Bendición', artist: 'Juan Luis Guerra', votes: 24, status: 'approved' },
+        { id: 'mss2', title: 'Perfect', artist: 'Ed Sheeran', votes: 19, status: 'played' },
+      ],
+      qrStations: [
+        { id: 'msqr1', order: 1, title: 'Arco Floral', clue: 'En la entrada del jardín', points: 100 },
+        { id: 'msqr2', order: 2, title: 'Mesa de Brindis', clue: 'Junto al salón principal', points: 120 },
+      ],
+      initialPhotos: [
+        {
+          id: 'msp1',
+          title: 'La ceremonia (Ejemplo)',
+          author: 'Familia Mendoza',
+          tableName: 'Mesa 3',
+          dataUrl: '/images/editorial/wedding-moment-1.webp',
+          isExample: true,
+        },
+        {
+          id: 'msp2',
+          title: 'El primer baile (Ejemplo)',
+          author: 'Camila & Andrés',
+          tableName: 'Mesa 1',
+          dataUrl: '/images/editorial/wedding-moment-2.webp',
+          isExample: true,
+        },
+      ],
+      initialMessages: [
+        {
+          id: 'msm1',
+          author: 'Familia Mendoza (Ejemplo)',
+          text: '¡Qué emoción acompañarlos en este capítulo tan especial! Les deseamos una vida llena de luz.',
           isExample: true,
           createdAt: 'Ejemplo precargado',
         },

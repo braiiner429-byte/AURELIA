@@ -448,6 +448,7 @@ export const invitationConfigSchema = z.object({
   sections: z.array(sectionConfigItemSchema),
   stylePresetId: z
     .enum([
+      'marble_signature',
       'romantic_ivory',
       'royal_emerald',
       'golden_night',

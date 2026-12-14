@@ -157,8 +157,8 @@ const GalleryPhotoSlot = memo(function GalleryPhotoSlot({
       className="absolute"
     >
       <Link
-        to={demoHref ?? item.href}
-        aria-label={`${item.categoryLabel} — ${item.editorialNote}. ${demoHref ? 'Ver la demostraci\u00f3n insignia' : 'Ir al selector de experiencias'}`}
+        to={item.directHref ?? demoHref ?? item.href}
+        aria-label={`${item.categoryLabel} — ${item.editorialNote}. ${item.directHref ? 'Explorar demostración oficial' : demoHref ? 'Ver la demostraci\u00f3n insignia' : 'Ir al selector de experiencias'}`}
         onMouseEnter={() => onHoverEnter(item.id)}
         onMouseLeave={() => onHoverLeave(item.id)}
         onFocus={() => onHoverEnter(item.id)}

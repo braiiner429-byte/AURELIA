@@ -17,7 +17,13 @@ function isDarkHex(hex: string): boolean {
  * Combina vetas minerales SVG no repetitivas con destellos metálicos que recorren
  * determinadas vetas + el motor ambiental aprobado AureviaLivingBackground.
  */
-export function MarbleLivingAtmosphere({ config }: { config: InvitationConfig }) {
+export function MarbleLivingAtmosphere({
+  config,
+  contained = false,
+}: {
+  config: InvitationConfig;
+  contained?: boolean;
+}) {
   const { reducedMotion } = useMotionPreferences();
   const bg = config.theme.backgroundColor || '#FAF6EE';
   const accent = config.theme.accentColor || '#B89146';
@@ -27,7 +33,7 @@ export function MarbleLivingAtmosphere({ config }: { config: InvitationConfig })
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      className={`pointer-events-none ${contained ? 'absolute' : 'fixed'} inset-0 z-0 overflow-hidden`}
       style={{ backgroundColor: bg }}
     >
       {/* Profundidad mineral de mármol (nubes cromáticas suaves no repetitivas) */}
