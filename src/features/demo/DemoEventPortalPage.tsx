@@ -243,6 +243,20 @@ export function DemoEventPortalPage({
     if (showSignatureMotion) {
       const style = SIGNATURE_STYLES.find((item) => item.category === config.templateCategory) ?? SIGNATURE_STYLES[0];
       config.motion = motionConfigSchema.parse({ ...config.motion, signatureScene: signatureSceneSchema.parse(style) });
+    } else if (
+      !presentation &&
+      (resolvedSlug === 'baby-shower-emma' ||
+        resolvedSlug === 'xv-isabella' ||
+        resolvedSlug === 'boda-valeria-alejandro')
+    ) {
+      config.motion = motionConfigSchema.parse({
+        ...(config.motion ?? {}),
+        introType: 'signature_gommage',
+        introFirstVisitOnly: false,
+        introDurationMs: 3500,
+        gommageElement: resolvedSlug === 'baby-shower-emma' ? 'name' : 'monogram',
+        gommageIntensity: 'elegante',
+      });
     }
     return presentation?.configure(config, base) ?? config;
   }, [

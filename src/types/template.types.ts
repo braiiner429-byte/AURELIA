@@ -98,6 +98,7 @@ export const introTypeSchema = z.enum([
   'minimalist',
   'floral_reveal',
   'particle_reveal',
+  'signature_gommage',
 ]);
 
 export type IntroType = z.infer<typeof introTypeSchema>;
@@ -182,6 +183,8 @@ export const motionConfigSchema = z.object({
     .optional(),
   goldSweepEnabled: z.boolean().optional(),
   signatureScene: signatureSceneSchema.optional(),
+  gommageElement: z.enum(['monogram', 'name', 'logo']).optional(),
+  gommageIntensity: z.enum(['sutil', 'elegante', 'deslumbrante']).optional(),
 });
 
 export const audioConfigSchema = z.object({
