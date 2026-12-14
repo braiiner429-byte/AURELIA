@@ -238,6 +238,7 @@ export function applyColorPaletteToConfig(
       backgroundPattern: palette.backgroundPattern,
     },
     motion: {
+      ...config.motion,
       introFirstVisitOnly: config.motion?.introFirstVisitOnly ?? true,
       introDurationMs: config.motion?.introDurationMs ?? 2600,
       introHeadline: config.motion?.introHeadline ?? config.honorees,
@@ -258,7 +259,7 @@ export function applyColorPaletteToConfig(
       particlesEnabled: palette.particlesType !== 'none',
       particlesType: palette.particlesType,
       lightingEffect: palette.lightingEffect,
-      lightingColor: palette.theme.accentColor,
+      lightingColor: config.motion?.ambientAutoColor === false ? config.motion.lightingColor : palette.theme.accentColor,
       signatureMotionProfile: palette.signatureMotionProfile,
       goldSweepEnabled: true,
     },

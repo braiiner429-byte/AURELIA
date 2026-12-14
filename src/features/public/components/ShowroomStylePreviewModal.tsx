@@ -397,7 +397,7 @@ export function ShowroomStylePreviewModal({
       <div className="flex-1 overflow-y-auto bg-[#F4F1EA] p-3 sm:p-6">
         <DemoRsvpHost scope={`showroom:${styleItem.id}`} />
         <div
-          className={`mx-auto overflow-hidden rounded-[1.75rem] border border-black/10 bg-white shadow-xl transition-all ${
+          className={`mx-auto overflow-clip rounded-[1.75rem] border border-black/10 bg-white shadow-xl transition-all ${
             viewportMode === 'mobile' ? 'max-w-[420px]' : 'max-w-5xl'
           }`}
         >

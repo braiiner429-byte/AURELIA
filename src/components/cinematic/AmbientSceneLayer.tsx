@@ -66,8 +66,17 @@ export function resolveEffectiveAmbientEffects(config: InvitationConfig): {
   return { primary, secondary, color, opacity, density, speedMs };
 }
 
+// Use the actual scrollport, including catalog modals and nested Studio previews.
+export function ambientScrollport(node:HTMLElement){
+  for(let p=node.parentElement;p&&p!==document.body;p=p.parentElement){
+    if(p.hasAttribute('data-invitation-preview-scroll')||/^(auto|scroll|overlay)$/.test(getComputedStyle(p).overflowY))return p;
+  }
+  return null;
+}
+
 export function AmbientSceneLayer({config,thumbnail,active=false}:{config:InvitationConfig; thumbnail?:AmbientEffectId;active?:boolean}){
   const clock=useRef(6);
+  const travel=useRef<number>();
   const ref=useRef<HTMLCanvasElement>(null);
   const {reducedMotion}=useMotionPreferences();
   const {primary,secondary,opacity,speedMs}=resolveEffectiveAmbientEffects(config);
@@ -78,14 +87,23 @@ export function AmbientSceneLayer({config,thumbnail,active=false}:{config:Invita
     if(!canvas||!enabled)return;
     const ctx=canvas.getContext('2d');
     if(!ctx)return;
-    const scroller=canvas.closest<HTMLElement>('[data-invitation-preview-scroll]');
-    const lite=!!(navigator as Navigator & {connection?:{saveData:boolean}}).connection?.saveData || navigator.hardwareConcurrency<=4;
+    const host=canvas.parentElement?.parentElement?.parentElement;
+    const scroller=host?ambientScrollport(host):null;
+    const lite=document.body.classList.contains('aurevia-lite')||!!(navigator as Navigator & {connection?:{saveData:boolean}}).connection?.saveData || navigator.hardwareConcurrency<=4;
     const animate=!reducedMotion && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && (!thumbnail||active);
     let visible=false,frame=0,last=0;
+    let origin=0;
+    function measureOrigin(){
+      if(!host||thumbnail)return;
+      origin=host.getBoundingClientRect().top-(scroller?.getBoundingClientRect().top??0)+(scroller?.scrollTop??window.scrollY);
+    }
     function draw(){
       if(!canvas||!ctx)return;
       ctx.clearRect(0,0,canvas.width,canvas.height);
-      const scroll=thumbnail||!animate?0:scroller?.scrollTop??window.scrollY;
+      const target=thumbnail||!animate?0:Math.max(0,(scroller?.scrollTop??window.scrollY)-origin);
+      const previous=travel.current??target;
+      travel.current=previous+Math.max(-46,Math.min(46,(target-previous)*.24));
+      const scroll=animate?travel.current:0;
       if(effect!=='none')paintAmbient(ctx,effect,config,clock.current,scroll);
       if(!thumbnail&&secondary!=='none')paintAmbient(ctx,secondary,config,clock.current,scroll,true);
     }
@@ -104,20 +122,26 @@ export function AmbientSceneLayer({config,thumbnail,active=false}:{config:Invita
     }
     function resize(){
       if(!canvas)return;
-      if(!thumbnail)canvas.style.height=(scroller?.clientHeight||window.innerHeight)+'px';
+      measureOrigin();
+      if(!thumbnail){
+        const height=Math.min(host?.clientHeight||Infinity,scroller?.clientHeight||document.documentElement.clientHeight);
+        canvas.style.height=height+'px';
+      }
       const w=canvas.clientWidth,h=canvas.clientHeight;
       if(!w||!h)return;
       const ratio=Math.min(devicePixelRatio,lite||thumbnail?1:1.5,Math.sqrt(870000/(w*h)));
-      canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+      const width=Math.round(w*ratio),height=Math.round(h*ratio);
+      if(canvas.width===width&&canvas.height===height)return;
+      canvas.width=width;canvas.height=height;
       if(visible)draw();
     }
     // Reflect light only as the existing photograph enters the viewport.
-    const frameElement=canvas.parentElement?.parentElement?.querySelector<HTMLElement>('[data-ambient-frame]');
+    const frameElement=host?.querySelector<HTMLElement>('[data-ambient-frame]');
     let reflection:Animation|undefined;
     const entry=animate&&!thumbnail&&frameElement&&!config.motion?.signatureScene&&config.motion?.goldSweepEnabled!==false
       ?new IntersectionObserver(([e])=>{
-        if(!e.isIntersecting){reflection?.cancel();return}
-        reflection?.cancel();
+        if(!e.isIntersecting||e.intersectionRatio<.28)return;
+        entry?.disconnect();
         reflection=frameElement.animate([
           {outline:'1px solid transparent',outlineOffset:'0px'},
           {outline:'2px solid '+ambientInk(config),outlineOffset:'3px',offset:.42},
@@ -127,7 +151,7 @@ export function AmbientSceneLayer({config,thumbnail,active=false}:{config:Invita
     if(frameElement)entry?.observe(frameElement);
     const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;start()});
     const size=new ResizeObserver(resize);
-    resize();observer.observe(canvas);size.observe(canvas);if(scroller&&!thumbnail)size.observe(scroller);
+    resize();observer.observe(canvas);size.observe(canvas);if(host&&!thumbnail)size.observe(host);if(scroller&&!thumbnail)size.observe(scroller);
     window.addEventListener('resize',resize);
     document.addEventListener('visibilitychange',start);
     return ()=>{entry?.disconnect();reflection?.cancel();observer.disconnect();size.disconnect();cancelAnimationFrame(frame);
@@ -135,9 +159,15 @@ export function AmbientSceneLayer({config,thumbnail,active=false}:{config:Invita
   },[active,config,effect,enabled,reducedMotion,secondary,speedMs,thumbnail]);
   if(!enabled)return null;
   if(thumbnail)return <canvas aria-hidden ref={ref} className="block h-full w-full"/>;
-  const mask='radial-gradient(ellipse at 50% 48%,#0002 0%,#0004 32%,#000e 70%,#000 94%)';
-  return <div aria-hidden className="pointer-events-none sticky top-0 z-[12] h-0 w-full">
-    <canvas ref={ref} data-ambient={primary} data-complement={secondary} className="block w-full"
-      style={{opacity,maskImage:mask,WebkitMaskImage:mask}}/>
+  // Independent feathering avoids opaque rectangular edges at any aspect ratio.
+  const vignette='radial-gradient(ellipse at 50% 49%,#0002 0%,#0004 35%,#000e 74%,#000 96%)';
+  const sides='linear-gradient(90deg,transparent,#000 8%,#000 92%,transparent)';
+  const ends='linear-gradient(180deg,transparent,#000 6%,#000 94%,transparent)';
+  return <div aria-hidden className="pointer-events-none absolute inset-0 z-[12]">
+    <div className="sticky top-0 w-full" style={{maskImage:sides,WebkitMaskImage:sides}}>
+      <canvas ref={ref} data-ambient={primary} data-complement={secondary} className="block w-full"
+        style={{opacity,maskImage:ends+','+vignette,WebkitMaskImage:ends+','+vignette,
+          WebkitMaskComposite:'source-in',maskComposite:'intersect'}}/>
+    </div>
   </div>;
 }

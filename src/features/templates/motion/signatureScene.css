@@ -1,10 +1,12 @@
 .signature-scene-host { isolation: isolate; overflow-x: clip; container-type: inline-size; }
 .signature-scene-track { position:absolute; inset:0; z-index:0; pointer-events:none; }
 .signature-scene-field {
-  position:sticky; top:0; height:min(100svh, 950px); overflow:clip;
+  position:sticky; top:0; height:100svh; overflow:clip;
+  mask-image:linear-gradient(90deg, transparent, black 7%, black 93%, transparent);
+  -webkit-mask-image:linear-gradient(90deg, transparent, black 7%, black 93%, transparent);
   background:radial-gradient(ellipse at 48% 36%, color-mix(in srgb, var(--signature-surface) 45%, transparent), transparent 68%);
 }
-[data-invitation-preview-scroll] .signature-scene-field { height: min(75vh, 680px); }
+
 .signature-scene-field canvas { position:absolute; inset:0; width:100%; height:100%; }
 .signature-scene-glow {
   position:absolute; inset:-36% 16% 4% -42%;

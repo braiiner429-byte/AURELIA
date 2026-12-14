@@ -485,7 +485,7 @@ export function AmbientControls({config,onChange}:{config:InvitationConfig;onCha
   };
 
 
-  const {primary:activePrimary,secondary:activeSecondary,color}=resolveEffectiveAmbientEffects(config);
+  const {primary:activePrimary,secondary:activeSecondary,color,opacity}=resolveEffectiveAmbientEffects(config);
   const animationsDisabled=activePrimary==='none' && activeSecondary==='none';
   const restoreCollectionAmbiance = () => {
     const preset =
@@ -678,14 +678,14 @@ export function AmbientControls({config,onChange}:{config:InvitationConfig;onCha
 
             <div>
               <label className="mb-1 block text-[11px] font-semibold text-[#68574A]">
-                Opacidad: {Math.round((motion.ambientOpacity ?? 0.48) * 100)}%
+                Opacidad: {Math.round(opacity * 100)}%
               </label>
               <input
                 type="range"
-                min={0.15}
-                max={0.95}
-                step={0.05}
-                value={motion.ambientOpacity ?? 0.48}
+                min={0.1}
+                max={1}
+                step={0.01}
+                value={opacity}
                 onChange={(e) => patchMotion({ ambientOpacity: Number(e.target.value) })}
                 className="w-full accent-[#876637]"
               />

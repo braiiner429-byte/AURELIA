@@ -1,3 +1,4 @@
+import { AmbientSceneLayer } from '@/components/cinematic/AmbientSceneLayer';
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { formatSafeEventDate } from '@/lib/eventDate.mjs';
 import {
@@ -19,7 +20,6 @@ import {
 import {
   AmbientGlow,
   CinematicLight,
-  GoldenDust,
 } from '@/components/cinematic/LightingEffects';
 import { GoldenLightSweep } from '@/features/templates/motion/SignatureMotionPrimitives';
 import { resolveSignatureMotionProfile } from '@/features/templates/motion/signatureMotionSystem';
@@ -203,9 +203,10 @@ export function XvGlamInvitationView({
   return (
     <div
       ref={signatureRoot}
-      className={scene ? "signature-scene-host relative min-h-screen bg-[#0B0B0D] text-[#FAF6EE]" : "relative min-h-screen overflow-x-hidden bg-[#0B0B0D] text-[#FAF6EE]"}
+      className={scene ? "signature-scene-host relative min-h-screen bg-[#0B0B0D] text-[#FAF6EE]" : "relative min-h-screen overflow-x-clip bg-[#0B0B0D] text-[#FAF6EE]"}
       style={{ "--ev-accent": config.theme.accentColor, fontFamily: `'${config.theme.fontBody || 'Montserrat'}', sans-serif` } as CSSProperties}
     >
+      {overlayHidden && <AmbientSceneLayer config={config}/>}
       {scene && <SignatureSceneLayer root={signatureRoot} config={config} opening={openingReplay} />}
       {!scene && <>
       {/* Fondo geométrico sutil estilo Art Deco + Iluminación */}
@@ -219,7 +220,6 @@ export function XvGlamInvitationView({
       />
       <AmbientGlow color="rgba(212, 175, 55, 0.14)" position="top" />
       <CinematicLight intensity="soft" />
-      {config.motion?.particlesEnabled !== false && <GoldenDust density={12} color="212, 175, 55" />}
       </>}
 
       {/* APERTURA DE SOBRE / PUERTAS ART DECO */}

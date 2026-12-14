@@ -1,7 +1,7 @@
 import { AmbientSceneLayer } from '@/components/cinematic/AmbientSceneLayer';
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
-import { AureviaLivingBackground } from '@/components/cinematic/AureviaLivingBackground';
+
 import { MarbleCoverflowAlbum } from './marble/MarbleCoverflowAlbum';
 import { MarbleEditorialCover } from './marble/MarbleEditorialCover';
 import { MarbleLivingAtmosphere } from './marble/MarbleLivingAtmosphere';
@@ -167,7 +167,7 @@ export function UniversalInvitationRenderer({
 
   if (isXvGlam) {
     return (
-      <><AmbientSceneLayer config={config}/><XvGlamInvitationView
+      <XvGlamInvitationView
         config={config}
         signedUrls={signedUrls}
         playEnabledOverride={playEnabledOverride}
@@ -185,7 +185,7 @@ export function UniversalInvitationRenderer({
         forceShowIntro={forceShowIntro}
         openingReplay={openingReplay}
         onIntroDismissed={onIntroDismissed}
-      /></>
+      />
     );
   }
 
@@ -367,7 +367,7 @@ export function UniversalInvitationRenderer({
   return (
     <div
       ref={rendererRootRef}
-      style={{...themeVars, overflow: 'clip', isolation: 'isolate'}}
+      style={{...themeVars, position:'relative', overflow: 'clip', isolation: 'isolate'}}
       className={
         presentation ? 'signature-motion-invitation' : hasScene
           ? 'signature-scene-host relative mx-auto min-h-full w-full max-w-[760px] pb-10'
@@ -431,7 +431,7 @@ export function UniversalInvitationRenderer({
         ? <SignatureSceneLayer root={rendererRootRef} config={config} opening={openingReplay} />
         : isMarbleSignature
           ? <MarbleLivingAtmosphere config={config} contained={isDraftPreview} />
-          : motion?.ambientPrimaryEffect === undefined ? <AureviaLivingBackground config={config} /> : null)}
+          : null)}
 
       <div className="relative z-10">
         {!presentation && !hasScene && (config.templateId === 'royal_emerald' ||

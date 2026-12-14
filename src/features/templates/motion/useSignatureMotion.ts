@@ -1,3 +1,5 @@
+import { ambientSeed } from '@/components/cinematic/ambientPaint';
+import { ambientScrollport } from '@/components/cinematic/AmbientSceneLayer';
 import { useEffect, type RefObject } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -60,13 +62,13 @@ export function useSignatureMotion({ root, canvas, preset, options, opening, vie
     const frame = stage.querySelector<HTMLElement>('[data-motion-frame]');
     const scenes = Array.from(stage.querySelectorAll<HTMLElement>('[data-motion-scene]'));
     const dust = makeDust(color);
-    const scroller = stage.closest<HTMLElement>('[data-invitation-preview-scroll]');
+    const scroller = ambientScrollport(stage);
     const readScroll = () => scroller?.scrollTop ?? window.scrollY;
     const speed = surface?.speed === 'slow' ? .7 : surface?.speed === 'lively' ? 1.35 : 1;
     let inView = true;
     const seeds = Array.from({ length: 91 }, (_, index) => ({
-      position: Math.random(), height: Math.random(), phase: Math.random() * Math.PI * 2,
-      pace: .35 + Math.random() * .48, size: Math.random(), side: index % 2 ? 1 : -1,
+      position: ambientSeed(index>>1), height: ((index>>1)*.618034+(index%2)*.06)%1, phase: ambientSeed(index+9) * Math.PI * 2,
+      pace: .35 + ambientSeed((index>>1)+18) * .48, size: ambientSeed((index>>1)+30), side: index % 2 ? 1 : -1,
     }));
     const target = { x: 0, y: 0 };
     const pointer = { x: 0, y: 0 };
@@ -88,6 +90,7 @@ export function useSignatureMotion({ root, canvas, preset, options, opening, vie
     const intersections = new Map<Element, number>();
 
     function resize() {
+      atmosphere.style.height = Math.min(stage!.clientHeight, scroller?.clientHeight || document.documentElement.clientHeight)+'px';
       width = field!.clientWidth;
       height = field!.clientHeight;
       if (!width || !height) return;
@@ -185,9 +188,9 @@ export function useSignatureMotion({ root, canvas, preset, options, opening, vie
 
     function move(event: PointerEvent) {
       if (event.pointerType === 'touch') return;
-      const bounds = surface ? stage!.getBoundingClientRect() : null;
-      target.x = ((event.clientX - (bounds?.left ?? 0)) / width - .5) * 2;
-      target.y = (event.clientY / height - .5) * 2;
+      const bounds = atmosphere.getBoundingClientRect();
+      target.x = ((event.clientX - bounds.left) / width - .5) * 2;
+      target.y = ((event.clientY-bounds.top) / height - .5) * 2;
     }
     function leave() { target.x = target.y = 0; }
     function reflect(event: PointerEvent) {
@@ -199,6 +202,8 @@ export function useSignatureMotion({ root, canvas, preset, options, opening, vie
     resize();
     const observer = new ResizeObserver(resize);
     observer.observe(atmosphere);
+    if (scroller) observer.observe(scroller);
+    window.addEventListener('resize',resize);
     if (frame) observer.observe(frame);
     const visibility = new IntersectionObserver((entries) => {
       for (const entry of entries) intersections.set(entry.target, entry.intersectionRect.height);
@@ -228,6 +233,7 @@ export function useSignatureMotion({ root, canvas, preset, options, opening, vie
       visibility.disconnect();
       stageVisibility.disconnect();
       observer.disconnect();
+      window.removeEventListener('resize',resize);
       document.removeEventListener('visibilitychange', syncActivity);
       prefersReduced.removeEventListener('change', syncActivity);
       stage.removeEventListener('pointermove', move);
@@ -240,7 +246,7 @@ export function useSignatureMotion({ root, canvas, preset, options, opening, vie
   useEffect(() => {
     const stage = root.current;
     if (!active || !stage) return;
-    const scroller = stage.closest<HTMLElement>('[data-invitation-preview-scroll]') ?? undefined;
+    const scroller = ambientScrollport(stage) ?? undefined;
     gsap.registerPlugin(ScrollTrigger);
     const motion = gsap.matchMedia();
     motion.add('(prefers-reduced-motion: no-preference)', () => {

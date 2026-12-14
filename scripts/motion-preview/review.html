@@ -1,0 +1,44 @@
+<!doctype html><html lang=es><meta charset=utf-8><title>Verificación local de Aurevia</title>
+<style>body{font:16px system-ui;color:#12382f;margin:12px}iframe{border:0;display:block;transform-origin:top left}pre{white-space:pre-wrap}#test{overflow:hidden}</style>
+<pre></pre><div id=test></div>
+<script type=module>
+const log=document.querySelector('pre'),frame=document.createElement('iframe')
+const raf=()=>new Promise(r=>requestAnimationFrame(r))
+const widths=[[320,640],[375,812],[390,844],[430,932],[768,1024],[1024,768],[1440,900],[1920,1080]]
+window.addEventListener('error',e=>log.textContent+=e.message)
+if(location.search.includes('paint'))await import('./check.js')
+else{
+document.querySelector('#test').append(frame)
+const size=([w,h])=>{frame.width=w;frame.height=h;frame.style.transform='scale('+Math.min(1,(innerWidth-32)/w,600/h)+')'}
+const params=new URLSearchParams(location.search)
+for(const idx of params.has('id')?[Number(params.get('id'))]:[0,1,2,3,4,5,6,7]){
+ size(widths[2])
+ frame.src='/sample.html?id='+idx+'&final'
+ let el
+ const start=performance.now()
+ do{await raf();el=frame.contentDocument.querySelector('[data-ambient]')}while(!el&&performance.now()-start<8000)
+ if(!el){log.textContent+=idx+' sin capa\n';continue}
+ const doc=frame.contentDocument,win=frame.contentWindow
+ const problems=[]
+ for(const [w,h] of widths){
+  size([w,h]);await raf();await raf();await raf()
+  const root=el.parentElement.parentElement.parentElement
+  if(doc.documentElement.scrollWidth>doc.documentElement.clientWidth+1)problems.push(w+' overflow')
+  if(Math.abs(root.clientWidth-el.clientWidth)>1||Math.abs(h-el.clientHeight)>1)problems.push(w+' tamaño '+el.clientWidth+'×'+el.clientHeight)
+  win.scrollTo({top:410,behavior:'instant'});await raf();await raf()
+  if(Math.abs(el.getBoundingClientRect().top)>2)problems.push(w+' anclaje')
+  win.scrollTo({top:0,behavior:'instant'})
+ }
+ size(widths[2]);await raf()
+ await raf();await raf()
+ const ctx=el.getContext('2d'),original=ctx.clearRect
+ let draws=0
+ ctx.clearRect=function(...args){draws++;return original.apply(this,args)}
+ const begin=await raf();let end=begin,n=0
+ while(end-begin<2400){end=await raf();n++}
+ log.textContent+=idx+' '+el.dataset.ambient+' '+(problems.join(', ')||'8 tamaños ✓')+' · '+(n*1000/(end-begin)).toFixed(1)+' fps rAF · '+(draws*1000/(end-begin)).toFixed(1)+' dibujos/s\n'
+ frame.src='about:blank';await raf()
+}
+log.textContent+='Fin'
+}
+</script></html>
