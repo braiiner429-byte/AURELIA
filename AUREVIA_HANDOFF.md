@@ -47,3 +47,13 @@
 - **Componente único reutilizable:** `src/components/cinematic/AureviaLivingBackground.tsx` (combina *Silk Flow*, *Luminous Dust*, *Living Reflections* y *Interactive Atmosphere*, respetando `prefers-reduced-motion`, pausa fuera de pantalla y adaptación automática de contraste para fondos claros y oscuros).
 - **Integración global en el motor:** `UniversalInvitationRenderer.tsx` utiliza `AureviaLivingBackground` como fondo ambiental predeterminado para todas las categorías (`Bodas`, `XV Años`, `Cumpleaños`, `Baby Shower`, `Graduaciones`, `Corporativos`), planes (`Invita`, `Recuerda`, `Celebra`), `/experiencias` y eventos creados o editados desde Studio (`/local/studio` y `MotionStudioPanel` en `CreativeStudioPanels.tsx`).
 - **Herencia y controles:** Hereda automáticamente `theme.backgroundColor`, `theme.accentColor`, `theme.secondaryColor` y `motion.lightingColor`, además de activación/desactivación e intensidad desde `config.motion` sin duplicar motores.
+
+## Ambientación de invitaciones · Motion Pro
+
+Base Neon 6d03c2f. Implementación 5d6e653. Usar el parche Aurevia-Motion-Pro.patch una sola vez, después de comprobar git apply --check sobre un árbol sin cambios concurrentes. Sin migraciones ni nuevas dependencias.
+
+AmbientControls en CreativeStudioPanels comparte los controles con LocalInvitationDesign. AmbientSceneLayer consume motion en UniversalInvitationRenderer. ambientPaint.ts define la pintura de invitaciones y miniaturas. ambientAutoColor es opcional. La profundidad guarda el nivel y cada nivel propone velocidad, densidad y opacidad editables. Mantener la capa Marble y los controles de apertura y audio de Neon.
+
+Para reproducir la comparación local, compilar la versión previa en dist-before y la nueva en dist con Vite. Ejecutar node scripts/motion-preview/build.mjs y servir los dos directorios en 127.0.0.1 con Vite preview, puertos 5180 y 5181 respectivamente. Abrir /compare.html en 5181. Los ejemplos usan el almacén de eventos locales y conservan los borradores entre visitas. No incorporar los archivos de prueba al despliegue público.
+
+Verificado en Chromium con las tres invitaciones, guardado local, recarga, cambio de efecto, color e intensidad. Pendientes Safari, teléfonos físicos y persistencia remota. No se probó el panel con sesión administrativa real.
