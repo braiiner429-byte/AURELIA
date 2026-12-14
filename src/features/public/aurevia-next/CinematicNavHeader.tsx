@@ -72,12 +72,12 @@ export const CinematicNavHeader = memo(function CinematicNavHeader({
             : 'bg-gradient-to-b from-[#080808]/85 via-[#080808]/40 to-transparent py-4 sm:py-5'
         }`}
       >
-        <div className="mx-auto flex max-w-[1480px] items-center justify-between px-3.5 sm:px-9">
+        <div className="mx-auto flex max-w-[1480px] items-center justify-between gap-2 px-3 sm:px-9">
           <button
             type="button"
             onClick={() => navigateToCinematicScene('inicio')}
             aria-label="AUREVIA Inicio"
-            className="text-left"
+            className="min-h-[40px] shrink-0 text-left max-[360px]:scale-90 max-[360px]:origin-left"
           >
             <AureviaEmblemAnimated tone="light" size="nav" />
           </button>
@@ -132,7 +132,7 @@ export const CinematicNavHeader = memo(function CinematicNavHeader({
               href={whatsappUrl}
               target="_blank"
               rel="noreferrer"
-              className="hidden border border-[#B99A65] bg-[#B99A65] px-5 py-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#080808] transition duration-300 hover:border-[#D7BD91] hover:bg-[#D7BD91] sm:inline-flex"
+              className="hidden min-h-[40px] items-center border border-[#B99A65] bg-[#B99A65] px-5 text-xs font-semibold uppercase tracking-[0.18em] text-[#080808] transition duration-300 hover:border-[#D7BD91] hover:bg-[#D7BD91] sm:inline-flex"
             >
               Contratar
             </a>

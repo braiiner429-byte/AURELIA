@@ -309,20 +309,20 @@ export function SocialGalleryStage({
 
             <h2
               ref={titleRef}
-              className="mt-2.5 font-serif text-[clamp(1.95rem,4.4vw,3.9rem)] font-light leading-[1.03] tracking-[-0.02em] text-[#342D27]"
+              className="mt-2.5 font-serif text-[clamp(2.25rem,4.8vw,4.35rem)] font-light leading-[1.03] tracking-[-0.02em] text-[#342D27]"
             >
               Tu celebración.{' '}
               <span className="italic text-[#876637]">Tu propia red social.</span>
             </h2>
 
-            <p className="mx-auto mt-3 max-w-md text-xs leading-relaxed text-[#68574A] sm:text-sm lg:mx-0">
+            <p className="mx-auto mt-3.5 max-w-md text-base leading-relaxed text-[#57483D] sm:text-lg lg:mx-0">
               Imagina a todos tus invitados compartiendo historias, fotografías y momentos en vivo.
             </p>
 
-            <div className="mt-5 flex justify-center lg:justify-start">
+            <div className="mt-6 flex justify-center lg:justify-start">
               <a
                 href={appendReturnTo('/social-experience/', '/#social')}
-                className="inline-flex min-h-[48px] items-center gap-2 bg-[#342D27] px-6 text-[11px] font-semibold uppercase tracking-[0.18em] text-[#FAF7F2] shadow-[0_14px_30px_rgba(52,45,39,0.16)] transition hover:bg-[#876637]"
+                className="inline-flex min-h-[50px] items-center gap-2 bg-[#342D27] px-6 text-xs font-semibold uppercase tracking-[0.16em] text-[#FAF7F2] shadow-[0_14px_30px_rgba(52,45,39,0.16)] transition hover:bg-[#876637] sm:text-sm"
               >
                 <span>Vive la experiencia Aurevia Social</span>
                 <ArrowUpRight className="h-4 w-4 text-[#D7BD91]" aria-hidden="true" />

@@ -178,7 +178,10 @@ export function PlanProductStage({
           </div>
 
           {/* Podio en tiempo real + conexión con Aurevia Live (visible en >= sm) */}
-          <div className="hidden w-[230px] rounded-2xl border border-[#DFC69C]/40 bg-[#080808]/88 p-3.5 text-left text-[#FAF7F2] backdrop-blur-md sm:block">
+          <div
+            style={{ backgroundColor: 'rgba(12, 10, 9, 0.94)' }}
+            className="hidden w-[238px] rounded-2xl border border-[#DFC69C]/70 p-3.5 text-left text-[#FAF7F2] shadow-[0_24px_60px_rgba(0,0,0,0.78)] backdrop-blur-md sm:block"
+          >
             <p className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#DFC69C]">
               <Trophy className="h-3 w-3" aria-hidden="true" />
               <span>Ranking · Salón</span>

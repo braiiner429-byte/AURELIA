@@ -130,7 +130,7 @@ export const CinematicFooter = memo(function CinematicFooter({
             <h3 className="mt-3 font-serif text-3xl font-light leading-tight text-[#FAF7F2] sm:text-4xl">
               Claridad total antes de tu celebración.
             </h3>
-            <p className="mt-3 text-sm leading-relaxed text-[#EDE2D2]/72">
+            <p className="mt-3 text-base leading-relaxed text-[#EDE2D2]/80">
               Acompañamos cada etapa desde la personalización de tu invitación hasta la entrega de
               tus recuerdos.
             </p>
@@ -140,11 +140,11 @@ export const CinematicFooter = memo(function CinematicFooter({
             {COMMERCIAL_FAQS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.q} className="py-4">
+                <div key={item.q} className="py-3">
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex w-full items-center justify-between gap-4 text-left"
+                    className="flex min-h-[44px] w-full items-center justify-between gap-4 py-1 text-left"
                   >
                     <span className="font-serif text-lg font-normal text-[#FAF7F2] sm:text-xl">
                       {item.q}
@@ -157,10 +157,10 @@ export const CinematicFooter = memo(function CinematicFooter({
                   </button>
                   <div
                     className={`grid transition-[grid-template-rows,opacity] duration-300 ${
-                      isOpen ? 'mt-3 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                      isOpen ? 'mt-2.5 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                     }`}
                   >
-                    <p className="overflow-hidden text-xs leading-relaxed text-[#EDE2D2]/78 sm:text-sm">
+                    <p className="overflow-hidden text-sm leading-relaxed text-[#EDE2D2]/82 sm:text-base">
                       {item.a}
                     </p>
                   </div>
@@ -185,31 +185,31 @@ export const CinematicFooter = memo(function CinematicFooter({
         </div>
 
         {/* Enlaces comerciales, legales y acceso al portal privado */}
-        <footer className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-[#EDE2D2]/10 pt-6 text-xs text-[#EDE2D2]/65 sm:flex-row">
-          <span className="text-[11px]">
+        <footer className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-[#EDE2D2]/10 pt-6 text-xs text-[#EDE2D2]/72 sm:flex-row">
+          <span className="text-xs">
             © 2026 AUREVIA · Invitaciones Digitales y Experiencias Interactivas
           </span>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] font-medium uppercase tracking-[0.16em]">
+          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium uppercase tracking-[0.14em]">
             {!signatureDemoHref && (
-              <Link to="/#planes" className="transition hover:text-[#D7BD91]">
+              <Link to="/#planes" className="inline-flex min-h-[36px] items-center transition hover:text-[#D7BD91]">
                 Planes y precios
               </Link>
             )}
-            <Link to={signatureDemoHref ?? "/demo"} className="transition hover:text-[#D7BD91]">
+            <Link to={signatureDemoHref ?? "/demo"} className="inline-flex min-h-[36px] items-center transition hover:text-[#D7BD91]">
               {signatureDemoHref ? 'Invitación demo' : 'Demostraciones'}
             </Link>
-            <Link to="/privacidad" className="transition hover:text-[#D7BD91]">
+            <Link to="/privacidad" className="inline-flex min-h-[36px] items-center transition hover:text-[#D7BD91]">
               Privacidad
             </Link>
-            <Link to="/terminos" className="transition hover:text-[#D7BD91]">
+            <Link to="/terminos" className="inline-flex min-h-[36px] items-center transition hover:text-[#D7BD91]">
               Términos
             </Link>
             <Link
               to="/admin/login"
-              className="inline-flex items-center gap-1 text-[#D7BD91] transition hover:text-[#FAF7F2]"
+              className="inline-flex min-h-[36px] items-center gap-1.5 text-[#D7BD91] transition hover:text-[#FAF7F2]"
             >
-              <Lock className="h-3 w-3" />
+              <Lock className="h-3.5 w-3.5" />
               <span>Mi Celebración / Studio</span>
             </Link>
           </div>

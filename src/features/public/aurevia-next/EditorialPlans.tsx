@@ -103,47 +103,28 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
 
       const words = sectionRef.current.querySelectorAll<HTMLElement>('[data-loop-word]');
       words.forEach((word) => {
-        gsap.set(word, { transformOrigin: '50% 0%', scaleY: 0.14 });
-
-        gsap.fromTo(
-          word,
-          { scaleY: 0.14 },
-          {
-            scaleY: 1,
-            ease: 'none',
-            immediateRender: false,
-            scrollTrigger: {
-              trigger: word,
-              start: 'top 95%',
-              end: 'center 62%',
-              scrub: true,
-              onEnter: () => gsap.set(word, { transformOrigin: '50% 0%' }),
-              onEnterBack: () => gsap.set(word, { transformOrigin: '50% 0%' }),
-              onLeave: () => gsap.set(word, { transformOrigin: '50% 100%' }),
-              onLeaveBack: () => gsap.set(word, { transformOrigin: '50% 0%' }),
-            },
+        const tl = gsap.timeline({
+          scrollTrigger: {
+            trigger: word,
+            start: 'top 96%',
+            end: 'bottom 4%',
+            scrub: 0.4,
+            invalidateOnRefresh: true,
           },
-        );
-
-        gsap.fromTo(
+        });
+        tl.fromTo(
           word,
-          { scaleY: 1 },
-          {
-            scaleY: 0.08,
-            ease: 'none',
-            immediateRender: false,
-            scrollTrigger: {
-              trigger: word,
-              start: 'center 34%',
-              end: 'bottom top',
-              scrub: true,
-              onEnter: () => gsap.set(word, { transformOrigin: '50% 100%' }),
-              onEnterBack: () => gsap.set(word, { transformOrigin: '50% 100%' }),
-              onLeave: () => gsap.set(word, { transformOrigin: '50% 100%' }),
-              onLeaveBack: () => gsap.set(word, { transformOrigin: '50% 0%' }),
-            },
-          },
-        );
+          { scaleY: 0.28, opacity: 0.65, transformOrigin: '50% 0%' },
+          { scaleY: 1, opacity: 1, duration: 0.26, ease: 'power2.out' },
+        )
+          .to(word, { scaleY: 1, opacity: 1, duration: 0.48, ease: 'none' })
+          .to(word, {
+            scaleY: 0.28,
+            opacity: 0.65,
+            transformOrigin: '50% 100%',
+            duration: 0.26,
+            ease: 'power2.in',
+          });
       });
 
       const photos = sectionRef.current.querySelectorAll<HTMLElement>('[data-loop-photo]');
@@ -229,7 +210,7 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
           </p>
           <h2
             id="editorial-plans-heading"
-            className="mt-2.5 font-serif text-[clamp(1.9rem,4.2vw,3.4rem)] font-light leading-[1.06] tracking-[-0.02em] text-[#211C18]"
+            className="mt-2.5 font-serif text-[clamp(2.25rem,4.6vw,4.1rem)] font-light leading-[1.06] tracking-[-0.02em] text-[#211C18]"
           >
             Tres formas de celebrar,{' '}
             <span className="italic text-[#735428]">un solo pago por evento.</span>
@@ -248,7 +229,7 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
                   type="button"
                   onClick={() => setSelectedCategory(cat.id)}
                   aria-pressed={active}
-                  className={`min-h-[36px] rounded-full border px-3.5 text-[11px] font-semibold uppercase tracking-[0.14em] transition ${
+                  className={`min-h-[40px] rounded-full border px-4 text-xs font-semibold uppercase tracking-[0.12em] transition ${
                     active
                       ? 'border-[#342D27] bg-[#342D27] text-[#FAF7F2]'
                       : 'border-[#D9C8B3] bg-[#FFFDFA] text-[#57483D] hover:border-[#876637] hover:text-[#211C18]'
@@ -266,7 +247,7 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
                 key={plan.code}
                 type="button"
                 onClick={() => scrollToPlan(plan.code)}
-                className={`border-b pb-0.5 transition ${
+                className={`min-h-[40px] border-b py-2 transition ${
                   selectedPlan === plan.code
                     ? 'border-[#342D27] text-[#211C18]'
                     : 'border-transparent hover:border-[#876637] hover:text-[#211C18]'

@@ -645,8 +645,8 @@ export function AureviaImmersiveGallery({
               transform: 'translate3d(0px, 0px, 76px)',
               background:
                 viewportTier === 'mobile'
-                  ? 'radial-gradient(ellipse 76% 36% at 50% 46%, rgba(2,2,2,0.74) 0%, rgba(2,2,2,0.42) 58%, rgba(2,2,2,0) 100%)'
-                  : 'radial-gradient(ellipse 48% 36% at 50% 50%, rgba(2,2,2,0.62) 0%, rgba(2,2,2,0.28) 58%, rgba(2,2,2,0) 100%)',
+                  ? 'radial-gradient(ellipse 84% 44% at 50% 46%, rgba(4,4,4,0.84) 0%, rgba(4,4,4,0.52) 56%, rgba(4,4,4,0) 100%)'
+                  : 'radial-gradient(ellipse 62% 46% at 50% 50%, rgba(4,4,4,0.80) 0%, rgba(4,4,4,0.46) 56%, rgba(4,4,4,0) 100%)',
             }}
             className="pointer-events-none absolute inset-0 z-20"
           />

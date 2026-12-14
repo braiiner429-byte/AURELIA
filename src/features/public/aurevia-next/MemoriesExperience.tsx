@@ -70,19 +70,19 @@ export function MemoriesExperience({ reducedMotion, galleryHref }: MemoriesExper
     <section
       ref={sectionRef}
       id="recuerdos"
-      className="scroll-mt-16 relative overflow-x-clip bg-gradient-to-b from-[#FAF7F2] via-[#FFFDFA] to-[#EDE2D2]/55 px-3 py-12 text-[#342D27] sm:px-8 sm:py-16 lg:py-20"
+      className="scroll-mt-16 relative overflow-x-clip bg-gradient-to-b from-[#FAF7F2] via-[#FFFDFA] to-[#FAF7F2] px-3 py-12 text-[#342D27] sm:px-8 sm:py-16 lg:py-20"
     >
       <div className="mx-auto max-w-[1520px]">
         <div className="mx-auto max-w-3xl px-2 text-center">
-          <p className="text-[10px] font-semibold uppercase tracking-[0.28em] text-[#876637] sm:text-[11px]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#876637]">
             03 · Después de celebrar · El legado emocional
           </p>
-          <h2 className="mt-2.5 font-serif text-[clamp(2rem,4.6vw,4rem)] font-light leading-[1.03] tracking-[-0.02em] text-[#342D27]">
+          <h2 className="mt-2.5 font-serif text-[clamp(2.25rem,4.8vw,4.25rem)] font-light leading-[1.03] tracking-[-0.02em] text-[#342D27]">
             Cuando las luces se apagan,
             <br />
             <span className="italic text-[#876637]">los recuerdos permanecen.</span>
           </h2>
-          <p className="mx-auto mt-2.5 max-w-xl text-sm font-medium leading-relaxed text-[#57483D] sm:text-base">
+          <p className="mx-auto mt-3 max-w-xl text-base font-medium leading-relaxed text-[#57483D] sm:text-lg">
             La celebración termina. La historia continúa.
           </p>
         </div>

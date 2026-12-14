@@ -7,12 +7,12 @@
 }
 
 .aurevia-deriva-track {
-  height: 195svh;
+  height: 145svh;
 }
 
 @media (max-width: 767px) {
   .aurevia-deriva-track {
-    height: 165svh;
+    height: 135svh;
   }
 }
 

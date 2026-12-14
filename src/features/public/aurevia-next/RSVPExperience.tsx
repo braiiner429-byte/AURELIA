@@ -240,15 +240,15 @@ export const RSVPExperience = memo(function RSVPExperience({
           className="flex flex-col items-start justify-between gap-6 border-b border-[#342D27]/12 pb-9 lg:flex-row lg:items-end"
         >
           <div className="max-w-2xl">
-            <div className="inline-flex flex-wrap items-center gap-3 text-[10px] font-semibold uppercase tracking-[0.26em]">
-              <span className="border-b border-[#B99A65] pb-0.5 text-[#342D27]">
+            <div className="inline-flex flex-wrap items-center gap-3 text-[11px] font-semibold uppercase tracking-[0.24em]">
+              <span className="inline-flex min-h-[40px] items-center border-b border-[#B99A65] text-[#342D27]">
                 01 · Antes
               </span>
               <span className="text-[#342D27]/35">/</span>
               <button
                 type="button"
                 onClick={() => navigateToCinematicScene('social')}
-                className="text-[#342D27]/55 transition hover:text-[#342D27]"
+                className="inline-flex min-h-[40px] items-center text-[#342D27]/65 transition hover:text-[#342D27]"
               >
                 02 · Durante
               </button>
@@ -256,13 +256,13 @@ export const RSVPExperience = memo(function RSVPExperience({
               <button
                 type="button"
                 onClick={() => navigateToCinematicScene('recuerdos')}
-                className="text-[#342D27]/55 transition hover:text-[#342D27]"
+                className="inline-flex min-h-[40px] items-center text-[#342D27]/65 transition hover:text-[#342D27]"
               >
                 03 · Después
               </button>
             </div>
 
-            <h2 className="mt-4 font-serif text-[clamp(2.15rem,4.6vw,4rem)] font-light leading-[1.02] tracking-[-0.02em] text-[#342D27]">
+            <h2 className="mt-3 font-serif text-[clamp(2.25rem,4.8vw,4.2rem)] font-light leading-[1.02] tracking-[-0.02em] text-[#342D27]">
               Tú invitas.{' '}
               <span className="italic text-[#876637]">
                 Nosotros organizamos las respuestas.
@@ -270,7 +270,7 @@ export const RSVPExperience = memo(function RSVPExperience({
             </h2>
           </div>
 
-          <p className="max-w-md text-sm leading-relaxed text-[#342D27]/80">
+          <p className="max-w-md text-base leading-relaxed text-[#342D27]/82 sm:text-lg">
             Tus invitados confirman desde su celular y tú puedes consultar quién asistirá desde tu
             espacio privado. Sin llamadas ni listas interminables de WhatsApp.
           </p>
