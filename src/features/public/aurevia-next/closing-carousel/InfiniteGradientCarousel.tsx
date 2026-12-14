@@ -12,101 +12,23 @@ import {
   useState,
   type KeyboardEvent,
 } from 'react';
+import { Link } from 'react-router-dom';
 import gsap from 'gsap';
-import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
 import { EditorialPicture } from '../EditorialPicture';
-import { getMediaById } from '../media/celebrationMediaLibrary';
 import {
   extractImagePaletteCached,
   fallbackFromIndex,
   type ExtractedPalette,
 } from './colorExtractor';
+import {
+  buildCuratedTemplateDeck,
+  LIVE_TEMPLATE_POOL,
+  type LiveTemplateCardItem,
+} from './liveTemplateDeck';
 
-export interface ClosingMomentSlide {
-  id: string;
-  category: string;
-  phrase: string;
-  src: string;
-  pos: string;
-  alt: string;
-}
-
-function closingSlideFromMedia(
-  id: string,
-  mediaId: string,
-  category: string,
-  phrase: string,
-  fallbackSrc: string,
-  fallbackPos: string,
-  alt: string,
-): ClosingMomentSlide {
-  const asset = getMediaById(mediaId);
-  return {
-    id,
-    category,
-    phrase,
-    src: asset ? asset.src : fallbackSrc,
-    pos: asset ? asset.objectPosition : fallbackPos,
-    alt,
-  };
-}
-
-export const CLOSING_MOMENTS_SLIDES: readonly ClosingMomentSlide[] = [
-  closingSlideFromMedia(
-    'bodas',
-    'wed-cover-editorial',
-    'Bodas',
-    'el comienzo de una nueva historia.',
-    '/images/editorial/demo-wedding-cover.jpg',
-    '50% 26%',
-    'Bodas Aurevia: el comienzo de una nueva historia',
-  ),
-  closingSlideFromMedia(
-    'xv-anos',
-    'xv-glam-portrait',
-    'XV años',
-    'una noche para recordar.',
-    '/images/demo/xv-glam-portrait.jpg',
-    '50% 20%',
-    'XV años Aurevia: una noche para recordar',
-  ),
-  closingSlideFromMedia(
-    'cumpleanos',
-    'bday-cover-editorial',
-    'Cumpleaños',
-    'celebrar la vida.',
-    '/images/editorial/demo-birthday-cover.jpg',
-    '50% 32%',
-    'Cumpleaños Aurevia: celebrar la vida',
-  ),
-  closingSlideFromMedia(
-    'baby-shower',
-    'baby-cover-editorial',
-    'Baby Shower',
-    'la alegría de una nueva llegada.',
-    '/images/editorial/baby-shower-cover.jpg',
-    '66% 22%',
-    'Baby Shower Aurevia: la alegría de una nueva llegada',
-  ),
-  closingSlideFromMedia(
-    'graduaciones',
-    'grad-cover-editorial',
-    'Graduaciones',
-    'el comienzo de nuevos sueños.',
-    '/images/editorial/graduation-cover.jpg',
-    '50% 22%',
-    'Graduaciones Aurevia: el comienzo de nuevos sueños',
-  ),
-  closingSlideFromMedia(
-    'corporativos',
-    'corp-cover-editorial',
-    'Corporativos',
-    'grandes logros compartidos.',
-    '/images/editorial/corporate-cover.jpg',
-    '50% 34%',
-    'Corporativos Aurevia: grandes logros compartidos',
-  ),
-] as const;
+export { LIVE_TEMPLATE_POOL as CLOSING_MOMENTS_SLIDES };
+export type { LiveTemplateCardItem as ClosingMomentSlide };
 
 // Physics & 3D constants faithful to clementgrellier/gradientslider
 const FRICTION = 0.9;
@@ -143,8 +65,18 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
   const bgCanvasRef = useRef<HTMLCanvasElement>(null);
   const cardRefs = useRef<(HTMLElement | null)[]>([]);
 
+  const curatedDeck = useMemo(() => buildCuratedTemplateDeck(), []);
+  const slides = curatedDeck.slides;
+  const [photoIndices, setPhotoIndices] = useState<number[]>(() => curatedDeck.initialPhotoIndices);
+  const photoIndicesRef = useRef<number[]>(curatedDeck.initialPhotoIndices);
+  photoIndicesRef.current = photoIndices;
+
   const [activeIndex, setActiveIndex] = useState(0);
   const [dragging, setDragging] = useState(false);
+  const [isPaused, setIsPaused] = useState(false);
+  const lastDragMovedRef = useRef(false);
+  const prevWrappedPosRef = useRef<Float32Array>(new Float32Array(slides.length));
+
   const [canvasSupported] = useState(() => {
     if (typeof document === 'undefined') return false;
     try {
@@ -160,28 +92,30 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
     scrollX: 0,
     vX: 0,
     step: 340,
-    track: 340 * CLOSING_MOMENTS_SLIDES.length,
+    track: 340 * slides.length,
     vwHalf: 600,
     activeIdx: -1,
     inView: false,
-    palette: CLOSING_MOMENTS_SLIDES.map((_, i) => fallbackFromIndex(i)) as ExtractedPalette[],
+    palette: slides.map((_, i) => fallbackFromIndex(i)) as ExtractedPalette[],
     gradCurrent: { r1: 185, g1: 154, b1: 101, r2: 135, g2: 102, b2: 55 },
     bgFastUntil: 0,
   });
 
-  const activeSlide = CLOSING_MOMENTS_SLIDES[activeIndex] ?? CLOSING_MOMENTS_SLIDES[0];
+  const activeSlide = slides[activeIndex] ?? slides[0];
 
   const extractSlidePalette = useCallback((idx: number) => {
     const card = cardRefs.current[idx];
     const img = card?.querySelector('img') ?? null;
-    const slide = CLOSING_MOMENTS_SLIDES[idx];
+    const slide = slides[idx];
     if (!slide) return;
-    stateRef.current.palette[idx] = extractImagePaletteCached(img, slide.src, idx);
-  }, []);
+    const pIdx = photoIndicesRef.current[idx] ?? 0;
+    const photo = slide.images[pIdx] ?? slide.images[0];
+    stateRef.current.palette[idx] = extractImagePaletteCached(img, photo.src, idx);
+  }, [slides]);
 
   const setActiveGradient = useCallback((idx: number) => {
     const s = stateRef.current;
-    if (idx < 0 || idx >= CLOSING_MOMENTS_SLIDES.length || idx === s.activeIdx) return;
+    if (idx < 0 || idx >= slides.length || idx === s.activeIdx) return;
     s.activeIdx = idx;
     setActiveIndex(idx);
 
@@ -202,13 +136,13 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
     } else {
       gsap.to(s.gradCurrent, { ...to, duration: 0.48, ease: 'power2.out' });
     }
-  }, [reducedMotion]);
+  }, [reducedMotion, slides.length]);
 
   const stepCarousel = useCallback(
     (direction: -1 | 1) => {
       const s = stateRef.current;
       const baseIdx = s.activeIdx >= 0 ? s.activeIdx : 0;
-      const nextIdx = mod(baseIdx + direction, CLOSING_MOMENTS_SLIDES.length);
+      const nextIdx = mod(baseIdx + direction, slides.length);
       if (reducedMotion) {
         s.scrollX = nextIdx * s.step;
         setActiveGradient(nextIdx);
@@ -228,8 +162,18 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
         },
       });
     },
-    [reducedMotion, setActiveGradient],
+    [reducedMotion, setActiveGradient, slides.length],
   );
+
+  // Rotación viva automática controlada (pausa al pasar cursor, arrastrar, enfocar o en reduced-motion)
+  useEffect(() => {
+    if (reducedMotion || isPaused || dragging) return;
+    const timer = window.setInterval(() => {
+      if (!stateRef.current.inView || document.hidden) return;
+      stepCarousel(1);
+    }, 4800);
+    return () => window.clearInterval(timer);
+  }, [dragging, isPaused, reducedMotion, stepCarousel]);
 
   // Main 3D Carousel + Reactive Gradient Canvas loops (paused when offscreen or hidden)
   useEffect(() => {
@@ -244,20 +188,22 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
       const gap = window.innerWidth < 640 ? -24 : 28;
       const cardW = sample?.getBoundingClientRect().width || Math.min(window.innerWidth * 0.74, 340);
       const prevStep = s.step || 1;
-      const ratio = s.track > 0 ? s.scrollX / (CLOSING_MOMENTS_SLIDES.length * prevStep) : 0;
+      const ratio = s.track > 0 ? s.scrollX / (slides.length * prevStep) : 0;
 
       s.step = cardW + gap;
-      s.track = CLOSING_MOMENTS_SLIDES.length * s.step;
+      s.track = slides.length * s.step;
       s.vwHalf = Math.max(160, stageRect.width * 0.5);
       s.scrollX = mod(ratio * s.track, s.track);
     };
 
+    let hasMeasuredOnce = false;
     const updateTransforms = () => {
-      const count = CLOSING_MOMENTS_SLIDES.length;
+      const count = slides.length;
       const half = s.track / 2;
       let closestIdx = 0;
       let closestDist = Number.POSITIVE_INFINITY;
       const wrappedPos = new Float32Array(count);
+      const wrappedCardsToRotate: number[] = [];
 
       for (let i = 0; i < count; i++) {
         let pos = i * s.step - mod(s.scrollX, s.track);
@@ -265,11 +211,34 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
         if (pos > half) pos -= s.track;
         wrappedPos[i] = pos;
 
+        // Cuando una tarjeta con múltiples fotos cruza fuera de pantalla al reciclarse, rotar su foto
+        if (hasMeasuredOnce && slides[i].images.length > 1) {
+          const prevPos = prevWrappedPosRef.current[i];
+          if (Math.abs(pos - prevPos) > half * 1.1) {
+            wrappedCardsToRotate.push(i);
+          }
+        }
+        prevWrappedPosRef.current[i] = pos;
+
         const dist = Math.abs(pos);
         if (dist < closestDist) {
           closestDist = dist;
           closestIdx = i;
         }
+      }
+      hasMeasuredOnce = true;
+
+      if (wrappedCardsToRotate.length > 0) {
+        setPhotoIndices((prev) => {
+          const next = [...prev];
+          for (const idx of wrappedCardsToRotate) {
+            const total = slides[idx].images.length;
+            if (total > 1) {
+              next[idx] = ((next[idx] ?? 0) + 1) % total;
+            }
+          }
+          return next;
+        });
       }
 
       const prevIdx = (closestIdx - 1 + count) % count;
@@ -299,7 +268,7 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
     };
 
     // Extract colors once images load
-    CLOSING_MOMENTS_SLIDES.forEach((_, idx) => {
+    slides.forEach((_, idx) => {
       const img = cardRefs.current[idx]?.querySelector('img');
       if (!img) return;
       if (img.complete && img.naturalWidth > 0) {
@@ -485,6 +454,7 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
     // Pointer drag with vertical-scroll preservation on touch
     let pointerActive = false;
     let pointerId: number | null = null;
+    let startX = 0;
     let lastX = 0;
     let lastY = 0;
     let lastT = 0;
@@ -492,18 +462,16 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
     let gestureAxis: 'undecided' | 'horizontal' | 'vertical' = 'undecided';
 
     const onPointerDown = (e: PointerEvent) => {
-      if ((e.target as HTMLElement | null)?.closest('button, a')) return;
+      if ((e.target as HTMLElement | null)?.closest('button')) return;
       pointerActive = true;
       pointerId = e.pointerId;
+      startX = e.clientX;
       lastX = e.clientX;
       lastY = e.clientY;
       lastT = performance.now();
       lastDelta = 0;
-      gestureAxis = e.pointerType === 'mouse' ? 'horizontal' : 'undecided';
-      if (e.pointerType === 'mouse') {
-        setDragging(true);
-        stage.setPointerCapture(e.pointerId);
-      }
+      lastDragMovedRef.current = false;
+      gestureAxis = 'undecided';
     };
 
     const onPointerMove = (e: PointerEvent) => {
@@ -512,14 +480,18 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
       const dy = e.clientY - lastY;
 
       if (gestureAxis === 'undecided') {
-        if (Math.abs(dx) < 5 && Math.abs(dy) < 5) return;
-        if (Math.abs(dy) > Math.abs(dx)) {
+        if (Math.abs(e.clientX - startX) < 7 && Math.abs(dy) < 7) return;
+        if (Math.abs(dy) > Math.abs(e.clientX - startX)) {
           gestureAxis = 'vertical';
           pointerActive = false;
           return;
         }
         gestureAxis = 'horizontal';
+        lastDragMovedRef.current = true;
         setDragging(true);
+        if (e.pointerType === 'mouse' && pointerId !== null) {
+          stage.setPointerCapture?.(pointerId);
+        }
       }
 
       if (gestureAxis !== 'horizontal') return;
@@ -565,7 +537,7 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
       gsap.killTweensOf(s.gradCurrent);
       gsap.killTweensOf(s, 'scrollX');
     };
-  }, [canvasSupported, extractSlidePalette, reducedMotion, setActiveGradient]);
+  }, [canvasSupported, extractSlidePalette, reducedMotion, setActiveGradient, slides]);
 
   // Keep static fallback transforms synced when reducedMotion changes active slide
   useEffect(() => {
@@ -573,7 +545,7 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
     const stage = stageRef.current;
     if (!stage) return;
     const s = stateRef.current;
-    const count = CLOSING_MOMENTS_SLIDES.length;
+    const count = slides.length;
     const half = s.track / 2;
     for (let i = 0; i < count; i++) {
       const el = cardRefs.current[i];
@@ -621,7 +593,11 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
       {/* Escenario 3D con fondo Canvas reactivo a los colores de la fotografía activa */}
       <div
         ref={stageRef}
-        className={`relative -mx-5 h-[380px] overflow-hidden border-y border-[#EDE2D2]/12 bg-[#080808] select-none sm:mx-0 sm:h-[460px] sm:w-full sm:rounded-[28px] sm:border lg:h-[520px] ${
+        onMouseEnter={() => setIsPaused(true)}
+        onMouseLeave={() => setIsPaused(false)}
+        onFocusCapture={() => setIsPaused(true)}
+        onBlurCapture={() => setIsPaused(false)}
+        className={`relative -mx-5 h-[436px] overflow-hidden border-y border-[#EDE2D2]/12 bg-[#080808] select-none sm:mx-0 sm:h-[480px] sm:w-full sm:rounded-[28px] sm:border lg:h-[540px] ${
           dragging ? 'cursor-grabbing' : 'cursor-grab'
         }`}
         style={{
@@ -647,53 +623,106 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
         {/* Viñeta suave para mantener el contraste elegante de Aurevia */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-[#080808]/55 via-transparent to-[#080808]/75"
+          className="pointer-events-none absolute inset-0 z-[1] bg-gradient-to-b from-[#080808]/55 via-transparent to-[#080808]/80"
         />
 
-        {/* Pista 3D de tarjetas fotográficas (solo visuales, sin enlaces) */}
+        {/* Pista 3D viva de plantillas reales de Aurevia */}
         <div
           className="pointer-events-none absolute inset-0 z-10"
           style={{ transformStyle: 'preserve-3d' }}
         >
-          {CLOSING_MOMENTS_SLIDES.map((slide, idx) => (
-            <article
-              key={slide.id}
-              ref={(el) => {
-                cardRefs.current[idx] = el;
-              }}
-              aria-hidden={idx !== activeIndex}
-              className="pointer-events-none absolute left-1/2 top-1/2 aspect-[4/5] w-[min(65vw,248px)] -translate-x-1/2 overflow-hidden rounded-[18px] border border-[#EDE2D2]/22 bg-[#141210] shadow-[0_26px_65px_rgba(0,0,0,0.58)] sm:w-[min(34vw,320px)] lg:w-[min(24vw,345px)]"
-              style={{
-                transformStyle: 'preserve-3d',
-                backfaceVisibility: 'hidden',
-                transformOrigin: '90% center',
-                willChange: 'transform, filter',
-              }}
-            >
-              <EditorialPicture
-                src={slide.src}
-                alt={slide.alt}
-                loading="eager"
-                style={{ objectPosition: slide.pos }}
-                className="pointer-events-none h-full w-full select-none object-cover"
-              />
-            </article>
-          ))}
+          {slides.map((slide, idx) => {
+            const photo = slide.images[photoIndices[idx] ?? 0] ?? slide.images[0];
+            return (
+              <article
+                key={slide.id}
+                ref={(el) => {
+                  cardRefs.current[idx] = el;
+                }}
+                data-live-template-card={slide.templateId}
+                data-live-template-category={slide.category}
+                className="pointer-events-auto absolute left-1/2 top-1/2 aspect-[4/5] w-[min(68vw,258px)] -translate-x-1/2 overflow-hidden rounded-[20px] border border-[#EDE2D2]/24 bg-[#141210] shadow-[0_26px_65px_rgba(0,0,0,0.62)] transition-colors hover:border-[#D7BD91]/70 sm:w-[min(36vw,320px)] lg:w-[min(24vw,345px)]"
+                style={{
+                  transformStyle: 'preserve-3d',
+                  backfaceVisibility: 'hidden',
+                  transformOrigin: '90% center',
+                  willChange: 'transform, filter',
+                }}
+              >
+                <Link
+                  to={slide.href}
+                  draggable={false}
+                  onClick={(e) => {
+                    if (lastDragMovedRef.current) {
+                      e.preventDefault();
+                    }
+                  }}
+                  aria-label={`${slide.categoryLabel} · ${slide.templateName} — ${slide.subtitle}. Explorar plantilla`}
+                  className="group relative block h-full w-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#D7BD91]"
+                >
+                  <EditorialPicture
+                    src={photo.src}
+                    alt={photo.alt}
+                    loading={idx < 4 ? 'eager' : 'lazy'}
+                    style={{ objectPosition: photo.pos }}
+                    className="pointer-events-none h-full w-full select-none object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
+                  />
+
+                  {/* Gradiente editorial para legibilidad de categoría y nombre de plantilla */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#080808]/92 via-[#080808]/25 to-[#080808]/35"
+                  />
+
+                  {/* Cabecera discreta: categoría + etiqueta opcional */}
+                  <div className="pointer-events-none absolute inset-x-3 top-3 flex items-center justify-between gap-2">
+                    <span className="rounded-full border border-[#D7BD91]/45 bg-[#080808]/80 px-2.5 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.18em] text-[#D7BD91] backdrop-blur-md">
+                      {slide.categoryLabel}
+                    </span>
+                    {slide.badge && (
+                      <span className="rounded-full border border-[#EDE2D2]/25 bg-[#141210]/80 px-2 py-0.5 text-[9px] font-medium tracking-[0.12em] text-[#FAF7F2]/90 backdrop-blur-md">
+                        {slide.badge}
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Pie de tarjeta: nombre real de plantilla, subtítulo y acceso */}
+                  <div className="pointer-events-none absolute inset-x-3.5 bottom-3.5 flex items-end justify-between gap-2 text-left">
+                    <div className="min-w-0">
+                      <p className="truncate font-serif text-lg font-medium leading-tight text-[#FAF7F2] sm:text-xl">
+                        {slide.templateName}
+                      </p>
+                      <p className="mt-0.5 truncate text-[11px] text-[#EDE2D2]/82">
+                        {slide.subtitle}
+                      </p>
+                    </div>
+                    <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[#D7BD91]/55 bg-[#080808]/85 text-[#D7BD91] transition group-hover:bg-[#D7BD91] group-hover:text-[#080808]">
+                      <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </span>
+                  </div>
+                </Link>
+              </article>
+            );
+          })}
         </div>
 
-        {/* Frase emocional breve vinculada a la fotografía protagonista */}
-        <div className="pointer-events-none absolute inset-x-4 bottom-4 z-20 flex justify-center sm:bottom-5">
-          <div className="rounded-full border border-[#D7BD91]/50 bg-[#080808]/90 px-4 py-1.5 text-center shadow-[0_8px_24px_rgba(0,0,0,0.6)] backdrop-blur-md">
+        {/* Indicador activo vinculado a la plantilla protagonista */}
+        <div className="pointer-events-none absolute inset-x-4 bottom-3.5 z-20 flex justify-center sm:bottom-4">
+          <Link
+            to={activeSlide.href}
+            className="pointer-events-auto inline-flex items-center gap-2 rounded-full border border-[#D7BD91]/50 bg-[#080808]/92 px-4 py-1.5 text-center shadow-[0_8px_24px_rgba(0,0,0,0.65)] backdrop-blur-md transition hover:border-[#D7BD91]"
+          >
             <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-[#D7BD91]">
-              {activeSlide.category}
+              {activeSlide.categoryLabel}
             </span>
-            <span className="mx-2 text-[#EDE2D2]/40" aria-hidden="true">
+            <span className="text-[#EDE2D2]/40" aria-hidden="true">
               ·
             </span>
             <span className="font-serif text-sm italic text-[#FAF7F2] sm:text-base">
-              {activeSlide.phrase}
+              {activeSlide.templateName}
             </span>
-          </div>
+            <ArrowUpRight className="h-3.5 w-3.5 text-[#D7BD91]" aria-hidden="true" />
+          </Link>
         </div>
       </div>
 
