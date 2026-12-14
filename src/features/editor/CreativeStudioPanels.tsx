@@ -16,8 +16,8 @@ import {
 } from 'lucide-react';
 import {
   AMBIENT_EFFECT_CATALOG,
-  AmbientSceneLayer,
 } from '@/components/cinematic/AmbientSceneLayer';
+import { AureviaLivingBackground } from '@/components/cinematic/AureviaLivingBackground';
 import { Button } from '@/components/ui/Button';
 import { uploadPrivateAudioAsset } from '@/features/events/api/eventsApi';
 import { INTRO_CATALOG } from '@/features/templates/components/EventIntroOverlay';
@@ -587,7 +587,7 @@ export function MotionStudioPanel({
           style={{ backgroundColor: config.theme.backgroundColor }}
         >
           <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            <AmbientSceneLayer config={config} className="!absolute" />
+            <AureviaLivingBackground config={config} className="!absolute inset-0 z-0" />
           </div>
           <div className="relative z-10">
             <p

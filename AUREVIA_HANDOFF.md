@@ -43,7 +43,7 @@
 
 ---
 
-## 4. Aurevia Living Background (Baby Emma — Prueba Controlada)
-- **Componente único reutilizable:** `src/components/cinematic/AureviaLivingBackground.tsx` (combina *Silk Flow*, *Luminous Dust*, *Living Reflections* y *Interactive Atmosphere*, respetando `prefers-reduced-motion` y pausa fuera de pantalla).
-- **Prueba aislada sin cambios globales:** `DemoEventPortalPage.tsx` inyecta `AureviaLivingBackground` únicamente en `/demo/baby-shower-emma` mediante un selector temporal con las 3 variantes (*A. Elegancia luminosa*, *B. Destellos deslumbrantes*, *C. Iluminación cinematográfica interactiva*).
-- **Pendiente de aprobación:** No aplicar globalmente ni desplegar en Netlify hasta validación del usuario sobre Baby Emma en `http://localhost:5178/demo/baby-shower-emma`.
+## 4. Aurevia Living Background (Consolidación Aprobada)
+- **Componente único reutilizable:** `src/components/cinematic/AureviaLivingBackground.tsx` (combina *Silk Flow*, *Luminous Dust*, *Living Reflections* y *Interactive Atmosphere*, respetando `prefers-reduced-motion`, pausa fuera de pantalla y adaptación automática de contraste para fondos claros y oscuros).
+- **Integración global en el motor:** `UniversalInvitationRenderer.tsx` utiliza `AureviaLivingBackground` como fondo ambiental predeterminado para todas las categorías (`Bodas`, `XV Años`, `Cumpleaños`, `Baby Shower`, `Graduaciones`, `Corporativos`), planes (`Invita`, `Recuerda`, `Celebra`), `/experiencias` y eventos creados o editados desde Studio (`/local/studio` y `MotionStudioPanel` en `CreativeStudioPanels.tsx`).
+- **Herencia y controles:** Hereda automáticamente `theme.backgroundColor`, `theme.accentColor`, `theme.secondaryColor` y `motion.lightingColor`, además de activación/desactivación e intensidad desde `config.motion` sin duplicar motores.

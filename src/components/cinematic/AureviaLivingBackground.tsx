@@ -16,14 +16,39 @@ interface AureviaLivingBackgroundProps {
   style?: LivingBackgroundStyle;
   intensity?: number; // 0.4 - 1.4
   variant?: LivingBackgroundTestVariant;
+  className?: string;
+}
+
+function parseHexRgb(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '').trim();
+  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [197, 160, 89];
+  return [
+    parseInt(clean.slice(0, 2), 16),
+    parseInt(clean.slice(2, 4), 16),
+    parseInt(clean.slice(4, 6), 16),
+  ];
 }
 
 function hexToRgb(hex: string): string {
-  const clean = hex.replace('#', '').trim();
-  if (!/^[0-9a-fA-F]{6}$/.test(clean)) return '197, 160, 89';
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
+  const [r, g, b] = parseHexRgb(hex);
+  return `${r}, ${g}, ${b}`;
+}
+
+function isDarkHex(hex: string): boolean {
+  const [r, g, b] = parseHexRgb(hex);
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.45;
+}
+
+function ensureVisibleDustRgb(accentHex: string, secondaryHex: string, darkBg: boolean): string {
+  const [r, g, b] = parseHexRgb(accentHex);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  if (darkBg && lum < 0.35) {
+    const [sr, sg, sb] = parseHexRgb(secondaryHex);
+    const sLum = (0.299 * sr + 0.587 * sg + 0.114 * sb) / 255;
+    if (sLum >= 0.45) return `${sr}, ${sg}, ${sb}`;
+    return '232, 212, 162';
+  }
   return `${r}, ${g}, ${b}`;
 }
 
@@ -37,10 +62,11 @@ function hexToRgb(hex: string): string {
  */
 export function AureviaLivingBackground({
   config,
-  enabled = true,
+  enabled,
   style = 'signature',
-  intensity = 1,
+  intensity,
   variant,
+  className = 'fixed inset-0 z-0',
 }: AureviaLivingBackgroundProps) {
   const { reducedMotion } = useMotionPreferences();
   const { ref: rootRef, isVisible } = useViewportVisibility<HTMLDivElement>({
@@ -49,24 +75,42 @@ export function AureviaLivingBackground({
   });
   const interactiveLayerRef = useRef<HTMLDivElement | null>(null);
 
-  const profile = useMemo(() => {
-    const accentRgb = hexToRgb(config.theme.accentColor || '#B99A65');
-    const secondaryRgb = hexToRgb(config.theme.secondaryColor || '#E5D2B8');
+  const motion = config.motion;
+  const explicitlyDisabled = Boolean(
+    motion &&
+      motion.ambientPrimaryEffect === 'none' &&
+      (motion.ambientSecondaryEffect ?? 'none') === 'none' &&
+      !motion.particlesEnabled &&
+      motion.lightingEffect === 'none',
+  );
+  const isEnabled = enabled ?? !explicitlyDisabled;
 
-    // Adaptación automática según ocasión si no hay variante explícita
-    const occasionBoost =
-      config.templateCategory === 'quinceanera'
-        ? 1.15
-        : config.templateCategory === 'baby_shower'
-          ? 1.05
-          : config.templateCategory === 'corporate'
-            ? 0.72
-            : 1.0;
+  const effectiveIntensity = useMemo(() => {
+    if (typeof intensity === 'number') return intensity;
+    if (typeof motion?.ambientOpacity === 'number') {
+      return Math.max(0.45, Math.min(1.4, motion.ambientOpacity * 2));
+    }
+    if (motion?.particlesDensity === 'high') return 1.24;
+    return 1;
+  }, [intensity, motion?.ambientOpacity, motion?.particlesDensity]);
+
+  const profile = useMemo(() => {
+    const darkBg = isDarkHex(config.theme.backgroundColor || '#FDF9F3');
+    const accentHex =
+      motion?.lightingColor && motion.lightingColor !== '#B99A61'
+        ? motion.lightingColor
+        : config.theme.accentColor || '#B99A65';
+    const secondaryHex = config.theme.secondaryColor || '#E5D2B8';
+    const accentRgb = hexToRgb(accentHex);
+    const secondaryRgb = hexToRgb(secondaryHex);
+    const dustRgb = ensureVisibleDustRgb(accentHex, secondaryHex, darkBg);
 
     if (variant === 'luminous_elegance') {
       return {
+        darkBg,
         accentRgb,
         secondaryRgb,
+        dustRgb,
         silkOpacity: 0.78,
         haloOpacity: 0.85,
         dustDensity: 24,
@@ -76,8 +120,10 @@ export function AureviaLivingBackground({
     }
     if (variant === 'dazzling_sparkles') {
       return {
+        darkBg,
         accentRgb,
         secondaryRgb,
+        dustRgb,
         silkOpacity: 0.88,
         haloOpacity: 0.92,
         dustDensity: 44,
@@ -87,8 +133,10 @@ export function AureviaLivingBackground({
     }
     if (variant === 'interactive_cinema') {
       return {
+        darkBg,
         accentRgb,
         secondaryRgb,
+        dustRgb,
         silkOpacity: 0.95,
         haloOpacity: 1,
         dustDensity: 34,
@@ -97,23 +145,34 @@ export function AureviaLivingBackground({
       };
     }
 
+    // Intensidad predeterminada calibrada al resultado aprobado de Baby Emma
     const baseDensity =
-      style === 'pure' ? 12 : style === 'ethereal' ? 22 : style === 'cinema' ? 38 : 30;
+      style === 'pure' ? 16 : style === 'ethereal' ? 24 : style === 'cinema' ? 40 : 34;
 
     return {
+      darkBg,
       accentRgb,
       secondaryRgb,
-      silkOpacity: Math.min(1, (style === 'pure' ? 0.5 : 0.82) * intensity),
-      haloOpacity: Math.min(1, 0.86 * intensity),
-      dustDensity: Math.max(8, Math.round(baseDensity * intensity * occasionBoost)),
+      dustRgb,
+      silkOpacity: Math.min(1, (style === 'pure' ? 0.55 : 0.95) * effectiveIntensity),
+      haloOpacity: Math.min(1, 1 * effectiveIntensity),
+      dustDensity: Math.max(10, Math.round(baseDensity * effectiveIntensity)),
       reflections: style !== 'pure',
       interactive: style === 'signature' || style === 'cinema',
     };
-  }, [config.theme.accentColor, config.theme.secondaryColor, config.templateCategory, style, intensity, variant]);
+  }, [
+    config.theme.backgroundColor,
+    config.theme.accentColor,
+    config.theme.secondaryColor,
+    motion?.lightingColor,
+    style,
+    effectiveIntensity,
+    variant,
+  ]);
 
   // D. Interactive Atmosphere: respuesta suave al cursor y al scroll
   useEffect(() => {
-    if (reducedMotion || !enabled || !isVisible || !profile.interactive) return;
+    if (reducedMotion || !isEnabled || !isVisible || !profile.interactive) return;
     const layer = interactiveLayerRef.current;
     if (!layer) return;
 
@@ -149,20 +208,30 @@ export function AureviaLivingBackground({
       window.removeEventListener('scroll', onScroll);
       window.cancelAnimationFrame(raf);
     };
-  }, [reducedMotion, enabled, isVisible, profile.interactive]);
+  }, [reducedMotion, isEnabled, isVisible, profile.interactive]);
 
-  if (!enabled || reducedMotion) return null;
+  if (!isEnabled || reducedMotion) return null;
 
   const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
   const effectiveDensity = isMobile
     ? Math.max(12, Math.round(profile.dustDensity * 0.65))
     : profile.dustDensity;
 
+  const blobPrimaryCore = profile.darkBg
+    ? `rgba(${profile.secondaryRgb}, 0.24)`
+    : 'rgba(255,247,230,0.92)';
+  const blobBottomCore = profile.darkBg
+    ? `rgba(${profile.secondaryRgb}, 0.2)`
+    : 'rgba(255,247,230,0.85)';
+  const reflectionCore = profile.darkBg
+    ? `rgba(${profile.secondaryRgb}, 0.16)`
+    : 'rgba(255,250,238,0.45)';
+
   return (
     <div
       ref={rootRef}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      className={`pointer-events-none overflow-hidden ${className}`}
     >
       {/* A. SILK FLOW — Ondas orgánicas de luz perlada y champaña */}
       <div
@@ -173,21 +242,21 @@ export function AureviaLivingBackground({
         <div
           className="absolute -left-24 -top-20 h-[420px] w-[420px] rounded-full blur-3xl"
           style={{
-            background: `radial-gradient(circle, rgba(255,247,230,0.92) 0%, rgba(${profile.accentRgb},0.36) 46%, transparent 72%)`,
+            background: `radial-gradient(circle, ${blobPrimaryCore} 0%, rgba(${profile.accentRgb},0.36) 46%, transparent 72%)`,
             animation: 'aureviaBokehFloat 10s ease-in-out infinite alternate',
           }}
         />
         <div
           className="absolute right-[-14%] top-[24%] h-[380px] w-[380px] rounded-full blur-3xl"
           style={{
-            background: `radial-gradient(circle, rgba(${profile.secondaryRgb},0.55) 0%, rgba(${profile.accentRgb},0.28) 52%, transparent 74%)`,
+            background: `radial-gradient(circle, rgba(${profile.secondaryRgb},${profile.darkBg ? 0.24 : 0.55}) 0%, rgba(${profile.accentRgb},0.28) 52%, transparent 74%)`,
             animation: 'aureviaBokehFloat 13s ease-in-out 1.2s infinite alternate-reverse',
           }}
         />
         <div
           className="absolute -bottom-24 left-[16%] h-[390px] w-[390px] rounded-full blur-3xl"
           style={{
-            background: `radial-gradient(circle, rgba(255,247,230,0.85) 0%, rgba(${profile.accentRgb},0.3) 48%, transparent 74%)`,
+            background: `radial-gradient(circle, ${blobBottomCore} 0%, rgba(${profile.accentRgb},0.3) 48%, transparent 74%)`,
             animation: 'aureviaBokehFloat 12s ease-in-out 0.6s infinite alternate',
           }}
         />
@@ -196,7 +265,7 @@ export function AureviaLivingBackground({
       {/* B. LUMINOUS DUST — Partículas multicapa + destellos 4-puntas */}
       {isVisible && (
         <div className="absolute inset-0" style={{ opacity: profile.haloOpacity }}>
-          <GoldenDust density={effectiveDensity} color={profile.accentRgb} />
+          <GoldenDust density={effectiveDensity} color={profile.dustRgb} />
         </div>
       )}
 
@@ -205,7 +274,7 @@ export function AureviaLivingBackground({
         <div
           className="absolute inset-0"
           style={{
-            background: `radial-gradient(ellipse 65% 28% at 50% 24%, rgba(255,250,238,0.45) 0%, rgba(${profile.accentRgb},0.14) 55%, transparent 100%)`,
+            background: `radial-gradient(ellipse 65% 28% at 50% 24%, ${reflectionCore} 0%, rgba(${profile.accentRgb},0.14) 55%, transparent 100%)`,
           }}
         />
       )}

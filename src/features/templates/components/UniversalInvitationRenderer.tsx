@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
-import { AmbientSceneLayer } from '@/components/cinematic/AmbientSceneLayer';
-import { GoldenDust } from '@/components/cinematic/LightingEffects';
+import { AureviaLivingBackground } from '@/components/cinematic/AureviaLivingBackground';
 import { RevealOnScroll, type RevealVariant } from '@/components/cinematic/RevealOnScroll';
 import {
   AnimatedBotanicalCorners,
@@ -27,7 +26,7 @@ import { IntegratedExperiencesHub } from './IntegratedExperiencesHub';
 import { InvitationRsvp } from './InvitationRsvp';
 import { InvitationBottomNav, type IntegratedNavSection } from './InvitationBottomNav';
 import { XvGlamInvitationView } from './XvGlamInvitationView';
-import { CategoryAtmosphereBackdrop, CategoryHighlightSection } from './CategoryDecorations';
+import { CategoryHighlightSection } from './CategoryDecorations';
 import { InvitationPlayV2Section } from '@/features/play-v2/components/InvitationPlayV2Section';
 import type { InvitationPlayStatus } from '@/features/play-individual/playIndividualApi';
 import { shouldShowPlay } from '@/features/play-individual/playVisibility.mjs';
@@ -110,8 +109,6 @@ export function UniversalInvitationRenderer({
   const [activeIntegratedSection, setActiveIntegratedSection] = useState<IntegratedNavSection>('home');
   const rendererRootRef = useRef<HTMLDivElement | null>(null);
   const motionProfile = useMemo(() => resolveSignatureMotionProfile(config), [config]);
-  const isMobileViewport =
-    viewportMode === 'mobile' || (typeof window !== 'undefined' && window.innerWidth < 768);
 
   useInvitationScrollChoreography(
     rendererRootRef,
@@ -382,22 +379,12 @@ export function UniversalInvitationRenderer({
         </div>
       )}
 
-      {/* Motor compartido de Ambientación Visual + Golden Dust controlado por perfil */}
+      {/* Motor único compartido de Ambientación Visual (AureviaLivingBackground) */}
       {livingAtmosphere ?? presentation?.atmosphere ?? (hasScene
         ? <SignatureSceneLayer root={rendererRootRef} config={config} opening={openingReplay} />
-        : <AmbientSceneLayer config={config} />)}
-      {!livingAtmosphere && !presentation && !hasScene && motionProfile.particlesEnabled && (
-        <GoldenDust
-          density={
-            isMobileViewport ? motionProfile.mobileParticleDensity : motionProfile.particleDensity
-          }
-          color={motionProfile.lightingRgb}
-          className="z-[1]"
-        />
-      )}
+        : <AureviaLivingBackground config={config} />)}
 
       <div className="relative z-10">
-        {!livingAtmosphere && !presentation && !hasScene && <CategoryAtmosphereBackdrop config={config} />}
         {!presentation && !hasScene && (config.templateId === 'royal_emerald' ||
           config.identity?.ornamentStyle === 'botanical' ||
           motionProfile.ambientBotanical) && (

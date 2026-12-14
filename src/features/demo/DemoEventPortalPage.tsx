@@ -22,10 +22,6 @@ import { createDefaultSocialConfig } from '@/features/social/types';
 import { createDefaultPlayV2Config } from '@/features/play-v2/types';
 import { UniversalInvitationRenderer, type InvitationPresentation } from '@/features/templates/components/UniversalInvitationRenderer';
 import {
-  AureviaLivingBackground,
-  type LivingBackgroundTestVariant,
-} from '@/components/cinematic/AureviaLivingBackground';
-import {
   DEMO_SLUG_LIGHT_IDENTITIES,
   EXPERIENCE_PLAN_COVERS,
   type CommercialPlanKey,
@@ -165,7 +161,6 @@ export function DemoEventPortalPage({
   const rsvpScope = `${presentation ? 'codex' : 'commercial'}:${resolvedSlug}:${effectivePlanCode}`;
   const answer = useDemoRsvp(rsvpScope);
   const [qrPassModalOpen, setQrPassModalOpen] = useState(false);
-  const [emmaBgVariant, setEmmaBgVariant] = useState<LivingBackgroundTestVariant>('luminous_elegance');
   const confirmedGuest = useMemo(() => answer && { ...answer, table: def.exampleGuest.tableNumber ?? 4 }, [answer, def.exampleGuest.tableNumber]);
   const [passQrUrl, setPassQrUrl] = useState('');
 
@@ -403,49 +398,10 @@ export function DemoEventPortalPage({
       {/* 1. VISTA OFICIAL DE INVITACIÓN DIGITAL */}
       {activeView === 'invitation' && (
         <div style={{ backgroundColor: effectiveConfig.theme.backgroundColor }}>
-          {resolvedSlug === 'baby-shower-emma' && (
-            <div className="border-b border-[#EADFD1] bg-[#FAF6F0]/90 px-4 py-2 backdrop-blur-md">
-              <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
-                <span className="text-[11px] font-semibold uppercase tracking-[0.16em] text-[#7A6351]">
-                  Prueba Living Background · Baby Emma
-                </span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  {(
-                    [
-                      { id: 'luminous_elegance', label: 'A · Elegancia luminosa' },
-                      { id: 'dazzling_sparkles', label: 'B · Destellos deslumbrantes' },
-                      { id: 'interactive_cinema', label: 'C · Iluminación cinematográfica interactiva' },
-                    ] as const
-                  ).map((opt) => {
-                    const active = emmaBgVariant === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => setEmmaBgVariant(opt.id)}
-                        className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
-                          active
-                            ? 'bg-[#876637] text-[#FFFDFA] shadow-sm'
-                            : 'border border-[#D9C8B3] bg-[#FFFDFA] text-[#57483D] hover:border-[#876637]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
           <UniversalInvitationRenderer
             key={`${resolvedSlug}-${effectivePlanCode}`}
             config={effectiveConfig}
             presentation={presentation}
-            livingAtmosphere={
-              resolvedSlug === 'baby-shower-emma' ? (
-                <AureviaLivingBackground config={effectiveConfig} variant={emmaBgVariant} />
-              ) : undefined
-            }
             signedUrls={isSignatureDemo ? { [SIGNATURE_DEMO.audio]: SIGNATURE_DEMO.audio } : {}}
             slug={resolvedSlug}
             playVisibilitySource="demo"
