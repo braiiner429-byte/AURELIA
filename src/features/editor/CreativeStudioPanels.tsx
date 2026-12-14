@@ -20,9 +20,8 @@ import {
   X,
 } from 'lucide-react';
 import {
-  AMBIENT_EFFECT_CATALOG,
+  AMBIENT_EFFECT_CATALOG, AmbientSceneLayer, resolveEffectiveAmbientEffects,
 } from '@/components/cinematic/AmbientSceneLayer';
-import { AureviaLivingBackground } from '@/components/cinematic/AureviaLivingBackground';
 import { Button } from '@/components/ui/Button';
 import {
   deletePrivateAudioAsset,
@@ -46,6 +45,7 @@ import {
 } from '@/lib/stylePresets';
 import { getShowcaseByPreset } from '@/features/templates/data/newCategoryTemplates';
 import {
+  motionConfigSchema,
   createDefaultInvitationConfig,
   type AmbientEffectId,
   type InvitationConfig,
@@ -476,52 +476,23 @@ export function UniversalStylePanel({
 /* ─────────────────────────────────────────────────────────────────────────────
  * 2. MOTION STUDIO PANEL (APERTURAS + PARTÍCULAS + ILUMINACIÓN)
  * ───────────────────────────────────────────────────────────────────────────── */
-export function MotionStudioPanel({
-  config,
-  onChange,
-  onReplayIntro,
-}: {
-  config: InvitationConfig;
-  onChange: (next: InvitationConfig) => void;
-  onReplayIntro: () => void;
-}) {
-  const motion = config.motion ?? {
-    introType: 'none',
-    introFirstVisitOnly: true,
-    introDurationMs: 2800,
-    introHeadline: '',
-    titleReveal: 'fade',
-    photoMotion: 'soft_zoom',
-    particlesEnabled: false,
-    particlesType: 'none',
-    particlesDensity: 'low',
-    lightingEffect: 'ambient_glow',
-    lightingColor: '#B99A61',
-    lightingIntensity: 'soft',
-    sectionTransition: 'fade',
-    buttonAnimation: 'lift',
-    confettiEnabled: true,
-    parallaxEnabled: false,
-  };
+export function AmbientControls({config,onChange}:{config:InvitationConfig;onChange:(next:InvitationConfig)=>void}){
+  const [preview,setPreview]=useState<AmbientEffectId>();
+    const motion = config.motion ?? motionConfigSchema.parse({});
 
   const patchMotion = (patch: Partial<typeof motion>) => {
     onChange({ ...config, motion: { ...motion, ...patch } });
   };
 
-  const activePrimary: AmbientEffectId = motion.ambientPrimaryEffect ?? 'none';
-  const activeSecondary: AmbientEffectId = motion.ambientSecondaryEffect ?? 'none';
-  const animationsDisabled =
-    activePrimary === 'none' &&
-    activeSecondary === 'none' &&
-    !motion.particlesEnabled &&
-    motion.lightingEffect === 'none';
 
+  const {primary:activePrimary,secondary:activeSecondary,color}=resolveEffectiveAmbientEffects(config);
+  const animationsDisabled=activePrimary==='none' && activeSecondary==='none';
   const restoreCollectionAmbiance = () => {
     const preset =
       (config.stylePresetId && UNIVERSAL_STYLE_PRESETS[config.stylePresetId as StylePresetId]) ||
       UNIVERSAL_STYLE_PRESETS.romantic_ivory;
     patchMotion({
-      introType: preset.recommendedMotion.introType,
+      ambientAutoColor: true,
       particlesType: preset.recommendedMotion.particlesType,
       particlesEnabled: preset.recommendedMotion.particlesType !== 'none',
       lightingEffect: preset.recommendedMotion.lightingEffect,
@@ -536,12 +507,9 @@ export function MotionStudioPanel({
     });
   };
 
+
   return (
-    <div className="space-y-6">
-      <SignatureSceneControls config={config} onChange={onChange} onReplay={onReplayIntro} />
-      {!motion.signatureScene && <>
-      {/* 1. AMBIENTACIÓN VISUAL (14 EFECTOS + VISTA PREVIA INTERACTIVA) */}
-      <div className="space-y-4 rounded-2xl border border-[#E5D8C5] bg-[#FAF7F2] p-4 sm:p-5">
+      <div className="[&_button]:scroll-mt-56 space-y-4 rounded-2xl border border-[#E5D8C5] bg-[#FAF7F2] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <p className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#342D27]">
@@ -552,7 +520,7 @@ export function MotionStudioPanel({
               Selecciona el efecto protagonista y un complemento opcional con vista previa en vivo.
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={restoreCollectionAmbiance}
@@ -585,73 +553,47 @@ export function MotionStudioPanel({
                   : 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27]'
               }`}
             >
-              {animationsDisabled ? 'Activar' : 'Activas'}
+              {animationsDisabled ? 'Activar' : 'Desactivar'}
             </button>
           </div>
         </div>
 
-        {/* Vista previa interactiva de ambientación */}
-        <div
-          className="relative flex h-28 items-center justify-center overflow-hidden rounded-2xl border border-[#E5D8C5] px-4 text-center"
-          style={{ backgroundColor: config.theme.backgroundColor }}
-        >
-          <div className="pointer-events-none absolute inset-0 overflow-hidden">
-            <AureviaLivingBackground config={config} className="!absolute inset-0 z-0" />
-          </div>
-          <div className="relative z-10">
-            <p
-              className="text-[10px] font-bold uppercase tracking-[0.24em]"
-              style={{ color: config.theme.accentColor }}
-            >
-              Vista previa de ambientación
-            </p>
-            <p
-              className="mt-0.5 text-2xl font-semibold"
-              style={{
-                color: config.theme.primaryColor,
-                fontFamily: `"${config.theme.fontHeading}", Georgia, serif`,
-              }}
-            >
-              {config.honorees || config.title || 'Tu Celebración'}
-            </p>
-          </div>
-        </div>
 
-        {/* Miniaturas visuales de los 14 efectos decorativos */}
+        <button type="button" onClick={()=>document.querySelector('[data-invitation-preview-scroll]')?.scrollIntoView({block:'center'})}
+          className="w-full rounded-xl bg-[#193B32] px-3 py-3 text-sm font-semibold text-white">
+          Vista previa de ambientación · Ver invitación
+        </button>
+        <div className="flex flex-wrap gap-1">
+          {(['flat','layered','cinematic'] as const).map((level,i)=>
+            <button type="button" key={level} aria-pressed={(motion.ambientDepth??'layered')===level}
+              className="flex-1 rounded-lg border border-[#CCBBA6] p-2 text-xs font-bold text-[#554538] aria-pressed:bg-[#193B32] aria-pressed:text-white"
+              onClick={()=>patchMotion({ambientDepth:level,ambientOpacity:[.36,.65,.91][i],ambientSpeed:i===0?'slow':'balanced',particlesDensity:i===0?'low':'medium'})}>
+              {['Sutil','Elegante','Deslumbrante'][i]}</button>)}
+        </div>
         <div>
-          <p className="mb-2 text-[11px] font-bold uppercase tracking-wider text-[#68574A]">
-            Efecto principal (14 opciones)
-          </p>
-          <div className="grid gap-2 sm:grid-cols-3">
-            {AMBIENT_EFFECT_CATALOG.map((eff) => {
-              const selected = activePrimary === eff.id;
-              return (
-                <button
-                  key={eff.id}
-                  type="button"
-                  onClick={() => patchMotion({ ambientPrimaryEffect: eff.id })}
-                  className={`rounded-xl border p-2.5 text-left transition ${
-                    selected
-                      ? 'border-[#B99A65] bg-[#EDE2D2]/85 text-[#342D27] shadow-sm'
-                      : 'border-[#E5D8C5] bg-[#FFFDFA] text-[#68574A] hover:border-[#B99A65]'
-                  }`}
-                >
-                  <div className="flex items-center justify-between gap-1">
-                    <span className="truncate text-xs font-bold">{eff.label}</span>
-                    {selected && <Check className="h-3.5 w-3.5 shrink-0 text-[#876637]" />}
-                  </div>
-                  <p className="mt-0.5 line-clamp-2 text-[10px] leading-snug text-[#716457]">
-                    {eff.subtitle}
-                  </p>
-                  <span className="mt-1 inline-block text-[9px] font-semibold uppercase tracking-wider text-[#876637]">
-                    {eff.categoryHint}
-                  </span>
-                </button>
-              );
-            })}
+          <p className="mb-2 text-xs font-bold text-[#68574A]">Efecto principal</p>
+          <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,132px),1fr))',gap:8}}>
+          {AMBIENT_EFFECT_CATALOG.map(eff=>{
+            const selected=activePrimary===eff.id;
+            return <button type="button" key={eff.id} data-effect={eff.id} aria-pressed={selected}
+              onPointerEnter={()=>setPreview(eff.id)} onPointerLeave={()=>setPreview(undefined)}
+              onFocus={()=>setPreview(eff.id)} onBlur={()=>setPreview(undefined)}
+              onClick={()=>patchMotion({ambientPrimaryEffect:eff.id,
+                ...(eff.id==='floating_petals'?{ambientDirection:'down'}:{}),
+                ambientSecondaryEffect:eff.id==='none'||eff.id===activeSecondary?'none':activeSecondary,
+                ...(eff.id==='none'?{particlesEnabled:false,lightingEffect:'none'}:{})})}
+              className="relative flex flex-col gap-1 overflow-hidden rounded-xl border border-[#D7CAB9] bg-white p-1.5 text-left text-[#382E28] aria-pressed:ring-2 aria-pressed:ring-[#206150]">
+              <span className="block h-20 w-full overflow-hidden rounded-lg" style={{background:'linear-gradient(130deg,#162826,#504348)'}}>
+                {eff.id==='none'?<span className="grid h-full place-items-center text-2xl text-white">∅</span>:
+                  <AmbientSceneLayer config={config} thumbnail={eff.id} active={preview?preview===eff.id:selected}/>}
+              </span>
+              {selected&&<Check className="absolute right-2 top-2 h-5 w-5 rounded-full bg-white p-0.5 text-[#193B32]"/>}
+              <strong className="px-1 text-xs">{eff.label}</strong>
+              <span className="px-1 pb-1 text-[11px] leading-snug">{eff.subtitle}</span>
+            </button>
+          })}
           </div>
         </div>
-
         {/* Efecto complementario opcional */}
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
@@ -659,13 +601,13 @@ export function MotionStudioPanel({
               Efecto complementario (opcional)
             </label>
             <select
-              value={activeSecondary}
+              aria-label="Efecto complementario" disabled={activePrimary==="none"} value={activeSecondary}
               onChange={(e) =>
                 patchMotion({ ambientSecondaryEffect: e.target.value as AmbientEffectId })
               }
               className="w-full rounded-xl border border-[#E5D8C5] bg-[#FFFDFA] px-3 py-2 text-xs text-[#342D27]"
             >
-              {AMBIENT_EFFECT_CATALOG.map((eff) => (
+              {AMBIENT_EFFECT_CATALOG.filter(eff=>eff.id!==activePrimary||eff.id==="none").map((eff) => (
                 <option key={eff.id} value={eff.id}>
                   {eff.id === 'none' ? 'Ninguno (solo efecto principal)' : eff.label}
                 </option>
@@ -677,16 +619,16 @@ export function MotionStudioPanel({
             <label className="mb-1 block text-[11px] font-semibold text-[#68574A]">
               Color del efecto
             </label>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center gap-2">
               <input
-                type="color"
-                value={motion.lightingColor || '#B99A65'}
-                onChange={(e) => patchMotion({ lightingColor: e.target.value })}
+                aria-label="Color del efecto" type="color"
+                value={color}
+                onChange={(e) => patchMotion({ ambientAutoColor:false, lightingColor: e.target.value })}
                 className="h-9 w-12 cursor-pointer rounded-lg border border-[#E5D8C5] bg-[#FFFDFA]"
               />
               <span className="font-mono text-xs text-[#716457]">
-                {motion.lightingColor || '#B99A65'}
-              </span>
+                {color}
+              </span><button type="button" className="text-xs font-bold text-[#193B32] underline" onClick={()=>patchMotion({ambientAutoColor:true,lightingColor:config.theme.accentColor})}>Paleta</button>
             </div>
           </div>
         </div>
@@ -862,7 +804,46 @@ export function MotionStudioPanel({
         </details>
       </div>
 
-      </>}
+
+  );
+}
+
+export function MotionStudioPanel({
+  config,
+  onChange,
+  onReplayIntro,
+}: {
+  config: InvitationConfig;
+  onChange: (next: InvitationConfig) => void;
+  onReplayIntro: () => void;
+}) {
+  const motion = config.motion ?? {
+    introType: 'none',
+    introFirstVisitOnly: true,
+    introDurationMs: 2800,
+    introHeadline: '',
+    titleReveal: 'fade',
+    photoMotion: 'soft_zoom',
+    particlesEnabled: false,
+    particlesType: 'none',
+    particlesDensity: 'low',
+    lightingEffect: 'ambient_glow',
+    lightingColor: '#B99A61',
+    lightingIntensity: 'soft',
+    sectionTransition: 'fade',
+    buttonAnimation: 'lift',
+    confettiEnabled: true,
+    parallaxEnabled: false,
+  };
+
+  const patchMotion = (patch: Partial<typeof motion>) => {
+    onChange({ ...config, motion: { ...motion, ...patch } });
+  };
+
+  return (
+    <div className="space-y-6">
+      <SignatureSceneControls config={config} onChange={onChange} onReplay={onReplayIntro} />
+      <AmbientControls config={config} onChange={onChange}/>
       {/* 2. APERTURA CINEMATOGRÁFICA */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

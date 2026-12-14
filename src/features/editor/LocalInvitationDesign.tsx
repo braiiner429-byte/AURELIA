@@ -1,3 +1,4 @@
+import { AmbientControls } from './CreativeStudioPanels';
 import { useState } from 'react';
 import { DEMO_EVENTS } from '@/features/demo/demoEventsData';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
@@ -15,8 +16,9 @@ export function LocalInvitationDesign({ config, onChange, playEnabled }: {
     (config.templateCategory === undefined && event.config.eventType === config.eventType),
   );
   const photos = demo ? [...new Set([demo.coverPhotoUrl, ...demo.config.galleryPhotos.map((photo) => photo.storagePath)])] : [];
-  return <div className="grid items-start gap-5 lg:grid-cols-2">
-    <div className="space-y-5">
+  return <div className="grid items-start gap-5 md:grid-cols-2">
+    <div className="min-w-0 space-y-5">
+      <AmbientControls config={config} onChange={onChange}/>
       <SignaturePaletteControls config={config} onChange={onChange} />
       {photos.length > 0 && <fieldset>
         <legend className="mb-2 text-sm font-semibold">Fotografías de demostración de la categoría</legend>
@@ -31,7 +33,7 @@ export function LocalInvitationDesign({ config, onChange, playEnabled }: {
       <SignaturePhotoFocus config={config} onChange={onChange} />
       <SignatureSceneControls config={config} onChange={onChange} onReplay={() => { setOpening((count) => count + 1); setIntro(true); }} />
     </div>
-    <section aria-label="Vista previa de la invitación" className="min-w-0 rounded-2xl border border-champagne/45 bg-[#FAF5EC] p-3">
+    <section aria-label="Vista previa de la invitación" className="md:sticky md:top-[180px] xl:top-28 min-w-0 rounded-2xl border border-champagne/45 bg-[#FAF5EC] p-3">
       <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
         <h3 className="font-serif text-xl font-semibold">Vista previa</h3>
         <div className="flex gap-1">
@@ -40,7 +42,7 @@ export function LocalInvitationDesign({ config, onChange, playEnabled }: {
             className="rounded-full border border-champagne/50 px-2 py-1 text-xs aria-pressed:bg-emeraldDeep aria-pressed:text-white">{label}</button>)}
         </div>
       </div>
-      <div data-invitation-preview-scroll className={`mx-auto max-h-[75vh] overflow-y-auto rounded-[22px] border-2 border-[#594637] ${device === 'mobile' ? 'max-w-[375px]' : device === 'tablet' ? 'max-w-[540px]' : 'w-full'}`}>
+      <div data-invitation-preview-scroll className={`mx-auto max-h-[64vh] overflow-y-auto rounded-[22px] border-2 border-[#594637] ${device === 'mobile' ? 'max-w-[375px]' : device === 'tablet' ? 'max-w-[540px]' : 'w-full'}`}>
         <UniversalInvitationRenderer config={config} signedUrls={{}} isDraftPreview
           viewportMode={device === 'mobile' ? 'mobile' : 'desktop'} playVisibilitySource="draft" playEnabledOverride={playEnabled}
           forceShowIntro={intro} onIntroDismissed={() => setIntro(false)} openingReplay={opening} />

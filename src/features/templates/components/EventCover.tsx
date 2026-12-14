@@ -117,6 +117,7 @@ export function EventCover({
       >
         <div
           data-cover-photo
+          data-ambient-frame=""
           data-motion-frame={scene ? '' : undefined}
           data-photo-composition={composition}
           className="relative aspect-[4/5] w-full overflow-hidden rounded-3xl border-2 shadow-xl"

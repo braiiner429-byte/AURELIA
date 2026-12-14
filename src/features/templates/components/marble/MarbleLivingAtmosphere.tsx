@@ -124,7 +124,7 @@ export function MarbleLivingAtmosphere({
       </svg>
 
       {/* Integración con el fondo luminoso aprobado de Aurevia */}
-      <AureviaLivingBackground config={config} className="!absolute inset-0 z-10" />
+      {config.motion?.ambientPrimaryEffect === undefined && <AureviaLivingBackground config={config} className="!absolute inset-0 z-10" />}
     </div>
   );
 }

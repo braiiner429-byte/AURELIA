@@ -1,0 +1,7 @@
+<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Aurevia · Ambientación</title>
+<style>body{background:#122c27;color:ivory;text-align:center;margin:12px;font:14px system-ui}nav{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}a{color:#efd5aa}main{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}section{width:min(390px,100%)}iframe{display:block;border:0;border-radius:16px;width:100%;height:75vh;margin:10px auto}h1{font:28px Georgia}</style>
+<h1>Aurevia · Ambientación</h1><nav><a href="?id=0">Baby Emma</a><a href="?id=1">Royal Emerald</a><a href="?id=2">Marble Signature</a><a id="studio">Abrir en Studio ↗</a></nav>
+<main><section><p>Antes</p><iframe title="Antes"></iframe></section><section><p>Ahora</p><iframe title="Ahora"></iframe></section></main>
+<script>const i=Number(new URLSearchParams(location.search).get('id')||0);
+studio.href='/sample.html?id='+i;
+document.querySelectorAll('iframe').forEach((frame,j)=>frame.src='http://127.0.0.1:'+ (5180+j)+'/sample.html?id='+i+'&final')</script>

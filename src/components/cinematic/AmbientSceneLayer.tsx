@@ -1,14 +1,6 @@
-import { useMemo } from 'react';
-import {
-  AmbientGlow,
-  CinematicLight,
-  CrystalLight,
-  GoldenBokeh,
-  GoldenDust,
-  PetalFlow,
-  SilkMotion,
-} from '@/components/cinematic/LightingEffects';
-import { useMotionPreferences, useViewportVisibility } from '@/components/cinematic/MotionContext';
+import {useEffect,useRef} from 'react';
+import {useMotionPreferences} from './MotionContext';
+import {ambientInk,paintAmbient} from './ambientPaint';
 import type { AmbientEffectId, InvitationConfig } from '@/types/template.types';
 
 export interface AmbientEffectMeta {
@@ -36,16 +28,6 @@ export const AMBIENT_EFFECT_CATALOG: AmbientEffectMeta[] = [
   { id: 'luxury_spotlight', label: 'Luxury Spotlight', subtitle: 'Iluminación ambiental escénica que recorre la portada.', categoryHint: 'Graduaciones · Gala' },
 ];
 
-function hexToRgbTuple(hex: string): string {
-  const clean = hex.replace('#', '').trim();
-  if (clean.length !== 6) return '185, 154, 97';
-  const r = parseInt(clean.slice(0, 2), 16);
-  const g = parseInt(clean.slice(2, 4), 16);
-  const b = parseInt(clean.slice(4, 6), 16);
-  if (Number.isNaN(r) || Number.isNaN(g) || Number.isNaN(b)) return '185, 154, 97';
-  return `${r}, ${g}, ${b}`;
-}
-
 export function resolveEffectiveAmbientEffects(config: InvitationConfig): {
   primary: AmbientEffectId;
   secondary: AmbientEffectId;
@@ -55,13 +37,13 @@ export function resolveEffectiveAmbientEffects(config: InvitationConfig): {
   speedMs: number;
 } {
   const m = config.motion;
-  const color = m?.lightingColor || config.theme.accentColor || '#B99A65';
+  const color = ambientInk(config);
   const opacity = m?.ambientOpacity ?? (m?.lightingIntensity === 'medium' ? 0.88 : 0.65);
   const density = m?.particlesDensity ?? 'low';
   const speedMs = m?.ambientSpeed === 'lively' ? 5000 : m?.ambientSpeed === 'slow' ? 11000 : 8000;
 
   let primary: AmbientEffectId = m?.ambientPrimaryEffect ?? 'none';
-  if (primary === 'none') {
+  if (m?.ambientPrimaryEffect === undefined) {
     if (m?.particlesEnabled) {
       if (m.particlesType === 'golden_dust') primary = 'golden_dust';
       else if (m.particlesType === 'petals') primary = 'floating_petals';
@@ -84,227 +66,78 @@ export function resolveEffectiveAmbientEffects(config: InvitationConfig): {
   return { primary, secondary, color, opacity, density, speedMs };
 }
 
-function SingleAmbientEffect({
-  effect,
-  color,
-  density,
-  speedMs,
-  active,
-}: {
-  effect: AmbientEffectId;
-  color: string;
-  density: 'low' | 'medium' | 'high';
-  speedMs: number;
-  active: boolean;
-}) {
-  const isMobile = typeof window !== 'undefined' && window.innerWidth < 640;
-  const countScale = isMobile ? 0.65 : 1;
-  const baseCount = density === 'high' ? 26 : density === 'medium' ? 18 : 11;
-  const scaled = Math.max(5, Math.round(baseCount * countScale));
-  const rgb = hexToRgbTuple(color);
-
-  if (effect === 'none' || !active) return null;
-
-  switch (effect) {
-    case 'golden_dust':
-      return <GoldenDust density={scaled} color={rgb} />;
-    case 'champagne_lights':
-      return <GoldenBokeh count={Math.min(7, Math.max(3, Math.round(scaled / 3)))} tone="champagne" />;
-    case 'silk_motion':
-      return <SilkMotion tone="ivory" />;
-    case 'floating_petals':
-      return <PetalFlow count={Math.min(14, Math.max(5, Math.round(scaled * 0.7)))} />;
-    case 'crystal_glow':
-      return <CrystalLight />;
-    case 'aurora_light':
-      return <AmbientGlow color={`${color}42`} position="center" />;
-    case 'luxury_spotlight':
-      return <CinematicLight intensity={density === 'high' ? 'medium' : 'soft'} />;
-    case 'botanical_motion':
-      return (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          {[0, 1, 2, 3].map((i) => (
-            <svg
-              key={i}
-              width="36"
-              height="36"
-              viewBox="0 0 36 36"
-              fill="none"
-              className="absolute opacity-35"
-              style={{
-                left: `${12 + i * 24}%`,
-                top: `${16 + (i % 2) * 44}%`,
-                color,
-                animation: `aureviaFloatSlow ${speedMs / 1000 + i}s ease-in-out ${i * 0.6}s infinite`,
-              }}
-            >
-              <path
-                d="M8 28C12 18 19 11 28 8C25 18 18 25 8 28Z"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                fill="currentColor"
-                fillOpacity="0.12"
-              />
-            </svg>
-          ))}
-        </div>
-      );
-    case 'celestial_dreams':
-      return (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <svg
-              key={i}
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              className="absolute opacity-45"
-              style={{
-                left: `${(i * 17 + 8) % 88}%`,
-                top: `${(i * 23 + 10) % 78}%`,
-                color,
-                animation: `aureviaFloatSlow ${5 + (i % 3)}s ease-in-out ${i * 0.5}s infinite`,
-              }}
-            >
-              <path
-                d="M12 2L14 9.5L21.5 12L14 14.5L12 22L10 14.5L2.5 12L10 9.5L12 2Z"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                fill="currentColor"
-                fillOpacity="0.18"
-              />
-            </svg>
-          ))}
-        </div>
-      );
-    case 'floating_clouds':
-      return (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          {[0, 1, 2].map((i) => (
-            <div
-              key={i}
-              className="absolute rounded-full blur-2xl"
-              style={{
-                left: `${10 + i * 32}%`,
-                top: `${12 + (i % 2) * 28}%`,
-                width: 180 + i * 30,
-                height: 70 + i * 12,
-                background: `radial-gradient(ellipse, rgba(255,253,250,0.75) 0%, ${color}22 65%, transparent 100%)`,
-                animation: `aureviaBokehFloat ${speedMs / 1000 + i * 2}s ease-in-out infinite alternate`,
-              }}
-            />
-          ))}
-        </div>
-      );
-    case 'editorial_lines':
-      return (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          <div
-            className="absolute inset-x-8 top-6 h-px opacity-30"
-            style={{ background: `linear-gradient(90deg, transparent, ${color}, transparent)` }}
-          />
-          <div
-            className="absolute inset-x-8 bottom-6 h-px opacity-30"
-            style={{ background: `linear-gradient(90deg, transparent, ${color}, transparent)` }}
-          />
-          <div
-            className="absolute inset-y-8 left-6 w-px opacity-25"
-            style={{ background: `linear-gradient(180deg, transparent, ${color}, transparent)` }}
-          />
-          <div
-            className="absolute inset-y-8 right-6 w-px opacity-25"
-            style={{ background: `linear-gradient(180deg, transparent, ${color}, transparent)` }}
-          />
-        </div>
-      );
-    case 'pearl_reflections':
-      return (
-        <div
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-          aria-hidden="true"
-          style={{
-            background: `radial-gradient(circle at 20% 20%, rgba(255,253,250,0.75) 0%, transparent 45%), radial-gradient(circle at 80% 75%, ${color}24 0%, transparent 50%)`,
-          }}
-        />
-      );
-    case 'celebration_sparkle':
-      return <GoldenDust density={Math.min(28, scaled + 6)} color={rgb} />;
-    case 'watercolor_motion':
-      return (
-        <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-          <div
-            className="absolute -left-16 -top-16 h-80 w-80 rounded-full blur-3xl opacity-55"
-            style={{
-              background: `radial-gradient(circle, ${color}62, rgba(247,225,205,0.45) 50%, transparent 72%)`,
-              animation: `aureviaBokehFloat ${speedMs / 1000 + 2}s ease-in-out infinite alternate`,
-            }}
-          />
-          <div
-            className="absolute right-[-12%] top-[22%] h-72 w-72 rounded-full blur-3xl opacity-45"
-            style={{
-              background: `radial-gradient(circle, rgba(237,226,210,0.72), ${color}42 55%, transparent 74%)`,
-              animation: `aureviaBokehFloat ${speedMs / 1000 + 3.5}s ease-in-out 1s infinite alternate-reverse`,
-            }}
-          />
-          <div
-            className="absolute -bottom-16 -right-12 h-80 w-80 rounded-full blur-3xl opacity-50"
-            style={{
-              background: `radial-gradient(circle, ${color}55, rgba(255,244,224,0.42) 52%, transparent 72%)`,
-              animation: `aureviaBokehFloat ${speedMs / 1000 + 4}s ease-in-out 0.5s infinite alternate`,
-            }}
-          />
-        </div>
-      );
-    default:
-      return null;
-  }
-}
-
-/**
- * Motor compartido de Ambientación Visual.
- * - Respeta prefers-reduced-motion.
- * - Se pausa automáticamente fuera del viewport.
- * - No captura eventos táctiles (pointer-events-none).
- */
-export function AmbientSceneLayer({
-  config,
-  className = '',
-}: {
-  config: InvitationConfig;
-  className?: string;
-}) {
-  const { reducedMotion } = useMotionPreferences();
-  const { ref, isVisible } = useViewportVisibility<HTMLDivElement>({ once: false, threshold: 0.02 });
-  const resolved = useMemo(() => resolveEffectiveAmbientEffects(config), [config]);
-
-  if (reducedMotion || (resolved.primary === 'none' && resolved.secondary === 'none')) {
-    return null;
-  }
-
-  return (
-    <div
-      ref={ref}
-      aria-hidden="true"
-      className={`pointer-events-none fixed inset-0 z-0 overflow-hidden ${className}`}
-      style={{ opacity: resolved.opacity }}
-    >
-      <SingleAmbientEffect
-        effect={resolved.primary}
-        color={resolved.color}
-        density={resolved.density}
-        speedMs={resolved.speedMs}
-        active={isVisible}
-      />
-      {resolved.secondary !== 'none' && (
-        <SingleAmbientEffect
-          effect={resolved.secondary}
-          color={resolved.color}
-          density="low"
-          speedMs={resolved.speedMs}
-          active={isVisible}
-        />
-      )}
-    </div>
-  );
+export function AmbientSceneLayer({config,thumbnail,active=false}:{config:InvitationConfig; thumbnail?:AmbientEffectId;active?:boolean}){
+  const clock=useRef(6);
+  const ref=useRef<HTMLCanvasElement>(null);
+  const {reducedMotion}=useMotionPreferences();
+  const {primary,secondary,opacity,speedMs}=resolveEffectiveAmbientEffects(config);
+  const effect=thumbnail??primary;
+  const enabled=effect!=='none'||(!thumbnail&&secondary!=='none');
+  useEffect(()=>{
+    const canvas=ref.current;
+    if(!canvas||!enabled)return;
+    const ctx=canvas.getContext('2d');
+    if(!ctx)return;
+    const scroller=canvas.closest<HTMLElement>('[data-invitation-preview-scroll]');
+    const lite=!!(navigator as Navigator & {connection?:{saveData:boolean}}).connection?.saveData || navigator.hardwareConcurrency<=4;
+    const animate=!reducedMotion && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && (!thumbnail||active);
+    let visible=false,frame=0,last=0;
+    function draw(){
+      if(!canvas||!ctx)return;
+      ctx.clearRect(0,0,canvas.width,canvas.height);
+      const scroll=thumbnail||!animate?0:scroller?.scrollTop??window.scrollY;
+      if(effect!=='none')paintAmbient(ctx,effect,config,clock.current,scroll);
+      if(!thumbnail&&secondary!=='none')paintAmbient(ctx,secondary,config,clock.current,scroll,true);
+    }
+    function tick(now:number){
+      if(!last||now-last>=1000/(lite?20:30)-1){
+        clock.current+=last?Math.min(80,now-last)*8/speedMs:0;
+        last=now;draw();
+      }
+      frame=requestAnimationFrame(tick);
+    }
+    function start(){
+      cancelAnimationFrame(frame);last=0;
+      if(visible&&!document.hidden){
+        draw();if(animate)frame=requestAnimationFrame(tick);
+      }
+    }
+    function resize(){
+      if(!canvas)return;
+      if(!thumbnail)canvas.style.height=(scroller?.clientHeight||window.innerHeight)+'px';
+      const w=canvas.clientWidth,h=canvas.clientHeight;
+      if(!w||!h)return;
+      const ratio=Math.min(devicePixelRatio,lite||thumbnail?1:1.5,Math.sqrt(870000/(w*h)));
+      canvas.width=Math.round(w*ratio);canvas.height=Math.round(h*ratio);
+      if(visible)draw();
+    }
+    // Reflect light only as the existing photograph enters the viewport.
+    const frameElement=canvas.parentElement?.parentElement?.querySelector<HTMLElement>('[data-ambient-frame]');
+    let reflection:Animation|undefined;
+    const entry=animate&&!thumbnail&&frameElement&&!config.motion?.signatureScene&&config.motion?.goldSweepEnabled!==false
+      ?new IntersectionObserver(([e])=>{
+        if(!e.isIntersecting){reflection?.cancel();return}
+        reflection?.cancel();
+        reflection=frameElement.animate([
+          {outline:'1px solid transparent',outlineOffset:'0px'},
+          {outline:'2px solid '+ambientInk(config),outlineOffset:'3px',offset:.42},
+          {outline:'1px solid transparent',outlineOffset:'6px'}
+        ],{duration:speedMs*.23,easing:'ease-out'});
+      },{threshold:.28}):undefined;
+    if(frameElement)entry?.observe(frameElement);
+    const observer=new IntersectionObserver(([e])=>{visible=e.isIntersecting;start()});
+    const size=new ResizeObserver(resize);
+    resize();observer.observe(canvas);size.observe(canvas);if(scroller&&!thumbnail)size.observe(scroller);
+    window.addEventListener('resize',resize);
+    document.addEventListener('visibilitychange',start);
+    return ()=>{entry?.disconnect();reflection?.cancel();observer.disconnect();size.disconnect();cancelAnimationFrame(frame);
+      window.removeEventListener('resize',resize);document.removeEventListener('visibilitychange',start)};
+  },[active,config,effect,enabled,reducedMotion,secondary,speedMs,thumbnail]);
+  if(!enabled)return null;
+  if(thumbnail)return <canvas aria-hidden ref={ref} className="block h-full w-full"/>;
+  const mask='radial-gradient(ellipse at 50% 48%,#0002 0%,#0004 32%,#000e 70%,#000 94%)';
+  return <div aria-hidden className="pointer-events-none sticky top-0 z-[12] h-0 w-full">
+    <canvas ref={ref} data-ambient={primary} data-complement={secondary} className="block w-full"
+      style={{opacity,maskImage:mask,WebkitMaskImage:mask}}/>
+  </div>;
 }

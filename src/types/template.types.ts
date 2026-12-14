@@ -176,6 +176,7 @@ export const motionConfigSchema = z.object({
   ambientPrimaryEffect: ambientEffectSchema.optional(),
   ambientSecondaryEffect: ambientEffectSchema.optional(),
   ambientSpeed: z.enum(['slow', 'balanced', 'lively']).optional(),
+  ambientAutoColor: z.boolean().optional(),
   ambientOpacity: z.number().min(0.1).max(1).optional(),
   ambientParticleSize: z.enum(['sm', 'md', 'lg']).optional(),
   ambientDirection: z.enum(['up', 'down', 'diagonal', 'radial']).optional(),
