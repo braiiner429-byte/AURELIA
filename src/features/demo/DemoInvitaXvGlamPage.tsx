@@ -9,7 +9,7 @@ import { usePageSeo } from '@/lib/seo';
 import { createDefaultInvitationConfig, type InvitationConfig } from '@/types/template.types';
 
 /**
- * Permisos reales del plan Aurevia Invita ($50.000 COP).
+ * Permisos reales del plan Aurevia Invita ($60.000 COP).
  * Excluye confirmaciones, galería colaborativa, Photo Live, juegos, ranking,
  * cabina DJ, consulta de mesa, check-in, mensajes de voz y pantalla gigante.
  */

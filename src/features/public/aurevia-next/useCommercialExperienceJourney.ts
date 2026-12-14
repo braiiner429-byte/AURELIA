@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { formatCop } from '@/features/commercial/api/commercialApi';
-import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
+import {
+  formatPlanPriceLabel,
+  PUBLIC_PLAN_CODES,
+  RESTRUCTURED_PLANS,
+  type PlanCode,
+} from '@/features/commercial/commercialCatalog';
 import { DEMO_EVENTS, type DemoSlug } from '@/features/demo/demoEventsData';
 import {
   CELEBRATION_CATEGORY_LABELS,
@@ -19,10 +23,10 @@ import { appendReturnTo, buildPlanReturnHref } from '@/lib/demoReturnNavigation'
 
 export const JOURNEY_STORAGE_KEY = 'aurevia_experiencias_journey_v3';
 
-export type PortalPlanCode = 'essential' | 'memories' | 'experience';
+export type PortalPlanCode = PlanCode;
 export type PerspectiveId = 'guest' | 'host';
 
-export const PORTAL_PLANS: readonly PortalPlanCode[] = ['essential', 'memories', 'experience'];
+export const PORTAL_PLANS: readonly PortalPlanCode[] = PUBLIC_PLAN_CODES;
 
 export const VALID_CATEGORIES = new Set<string>([
   'wedding',
@@ -54,18 +58,24 @@ export const SLUG_TO_SCREEN_ROUTE: Record<DemoSlug, string> = {
 
 export const PLAN_INCLUDED_ITEMS: Record<PortalPlanCode, readonly string[]> = {
   essential: [
-    'Invitación digital personalizada con fotografía protagonista, música, mapa y cuenta regresiva',
+    'Invitación digital personalizada con fotografía protagonista, apertura de sobre, música, mapa y cuenta regresiva',
     'Confirmación sencilla de asistencia desde el celular sin instalar aplicaciones',
     'Portal privado del cliente («Mi celebración») para consultar respuestas y cupos',
   ],
   memories: [
-    'Todo lo incluido en el plan Invita',
-    'Aurevia Social: cámara integrada con marcos personalizados, historias, galería privada y dedicatorias',
-    'Aurevia Live: proyección en pantalla gigante 16:9 de fotografías y mensajes autorizados',
+    'Todas las funcionalidades del plan Invita',
+    'Aurevia Social: acceso con códigos QR en las mesas, captura y publicación de fotografías, 3 marcos y dedicatorias',
+    'Entrega de las fotografías recopiladas después de la celebración (no incluye Play ni Live)',
   ],
   experience: [
-    'Todo lo incluido en el plan Recuerda',
-    'Aurevia Play: cuatro juegos personalizados con participación desde el celular, clasificación y podio',
+    'Todo lo incluido en el plan Recuerda (Aurevia Social, QR en mesas y entrega de fotografías)',
+    'Aurevia Play: cuatro juegos interactivos personalizados con participación desde el celular',
+    'Aurevia Live: proyección en tiempo real en la pantalla gigante del salón',
+  ],
+  signature: [
+    'Todo lo incluido en el plan Celebra (Aurevia Social, Aurevia Play y Aurevia Live)',
+    'Entrega completa de las fotografías recopiladas tras la celebración (8 marcos · 8 GB)',
+    'Aurevia Film: elaboración y entrega posterior al evento de un video personalizado con las fotografías y momentos especiales, listo para guardar y compartir',
   ],
 };
 
@@ -73,16 +83,23 @@ export const PLAN_PRIMARY_CTA: Record<PortalPlanCode, string> = {
   essential: 'EXPLORAR DEMO INVITA',
   memories: 'EXPLORAR DEMO RECUERDA',
   experience: 'EXPLORAR DEMO CELEBRA',
+  signature: 'EXPLORAR DEMO IMPRESIONA',
 };
 
 export const PLAN_COMMERCIAL_SUMMARY: Record<PortalPlanCode, string> = {
   essential:
     'Invitación digital de autor, confirmación sencilla de asistencia y acceso a tu portal privado del anfitrión.',
   memories:
-    'Suma a tu invitación la red social privada Aurevia Social y la proyección 16:9 en vivo con Aurevia Live.',
+    'Suma a tu invitación Aurevia Social con códigos QR en las mesas y entrega de las fotografías recopiladas después de la celebración.',
   experience:
-    'La experiencia integral con invitación, confirmaciones, Aurevia Social, Aurevia Live y los juegos interactivos de Aurevia Play.',
+    'Experiencia interactiva completa con Aurevia Social, los cuatro juegos de Aurevia Play y proyección en tiempo real con Aurevia Live.',
+  signature:
+    'La experiencia total de Aurevia: Social, Play, Live, entrega de fotografías y Aurevia Film, tu video personalizado entregado después del evento.',
 };
+
+function isPortalPlanCode(value: string | null | undefined): value is PortalPlanCode {
+  return value === 'essential' || value === 'memories' || value === 'experience' || value === 'signature';
+}
 
 function loadSavedJourney(): { category: CelebrationCategoryId; plan: PortalPlanCode } {
   if (typeof window === 'undefined') return { category: 'wedding', plan: 'memories' };
@@ -95,10 +112,7 @@ function loadSavedJourney(): { category: CelebrationCategoryId; plan: PortalPlan
         parsed.category && VALID_CATEGORIES.has(parsed.category)
           ? (parsed.category as CelebrationCategoryId)
           : 'wedding',
-      plan:
-        parsed.plan === 'essential' || parsed.plan === 'memories' || parsed.plan === 'experience'
-          ? parsed.plan
-          : 'memories',
+      plan: isPortalPlanCode(parsed.plan) ? parsed.plan : 'memories',
     };
   } catch {
     return { category: 'wedding', plan: 'memories' };
@@ -110,7 +124,7 @@ interface UseCommercialExperienceJourneyOptions {
 }
 
 /**
- * Fuente única de verdad para las 18 combinaciones comerciales (6 categorías × 3 planes)
+ * Fuente única de verdad para las 24 combinaciones comerciales (6 categorías × 4 planes)
  * más selección de diseño/estilo disponible, compartida entre `/` y `/experiencias`.
  */
 export function useCommercialExperienceJourney(
@@ -127,7 +141,7 @@ export function useCommercialExperienceJourney(
 
   const [selectedPlan, setSelectedPlanState] = useState<PortalPlanCode>(() => {
     const urlPlan = searchParams.get('plan');
-    if (urlPlan === 'essential' || urlPlan === 'memories' || urlPlan === 'experience') {
+    if (isPortalPlanCode(urlPlan)) {
       return urlPlan;
     }
     return loadSavedJourney().plan;
@@ -178,11 +192,7 @@ export function useCommercialExperienceJourney(
     if (urlCatParam && VALID_CATEGORIES.has(urlCatParam)) {
       setSelectedCategoryState(urlCatParam as CelebrationCategoryId);
     }
-    if (
-      urlPlanParam === 'essential' ||
-      urlPlanParam === 'memories' ||
-      urlPlanParam === 'experience'
-    ) {
+    if (isPortalPlanCode(urlPlanParam)) {
       setSelectedPlanState(urlPlanParam);
     }
   }, [urlCatParam, urlPlanParam]);
@@ -239,7 +249,7 @@ export function useCommercialExperienceJourney(
 
   const demoSlug = CATEGORY_TO_DEMO_SLUG[selectedCategory];
   const demoEvent = DEMO_EVENTS[demoSlug];
-  const liveDemoPlan = selectedPlan === 'essential' ? 'memories' : selectedPlan;
+  const liveDemoPlan = selectedPlan === 'signature' ? 'signature' : 'experience';
   const configuratorReturn = buildPlanReturnHref(selectedCategory, selectedPlan);
   const rawScreenRoute = `${SLUG_TO_SCREEN_ROUTE[demoSlug]}?plan=${liveDemoPlan}`;
   const screenRoute = appendReturnTo(rawScreenRoute, configuratorReturn);
@@ -249,18 +259,19 @@ export function useCommercialExperienceJourney(
   const categoryIdentity = CATEGORY_LIGHT_IDENTITIES[selectedCategory];
 
   const rawPortalHref = `/demo/${demoSlug}?plan=${selectedPlan}`;
-  const rawSocialHref = `/demo/${demoSlug}?plan=${liveDemoPlan}&exp=social`;
-  const rawPlayHref = `/demo/${demoSlug}?plan=experience&exp=play`;
+  const rawSocialHref = `/demo/${demoSlug}?plan=${selectedPlan === 'essential' ? 'memories' : selectedPlan}&exp=social`;
+  const rawPlayHref = `/demo/${demoSlug}?plan=${selectedPlan === 'signature' ? 'signature' : 'experience'}&exp=play`;
   const demoPortalHref = appendReturnTo(rawPortalHref, configuratorReturn);
   const socialDemoHref = appendReturnTo(rawSocialHref, configuratorReturn);
   const playDemoHref = appendReturnTo(rawPlayHref, configuratorReturn);
 
   const whatsappUrl = useMemo(() => {
     const styleNote = selectedStyle ? ` con estética «${selectedStyle.name}»` : '';
+    const priceLabel = formatPlanPriceLabel(planSpec);
     return buildAureviaWhatsAppUrl(
-      `Hola AUREVIA, quiero el plan ${planSpec.displayName} (${formatCop(planPrice)} COP) para mi celebración de ${CELEBRATION_CATEGORY_LABELS[selectedCategory]}${styleNote}.`,
+      `Hola AUREVIA, quiero información sobre el plan ${planSpec.displayName} (${priceLabel}) para mi celebración de ${CELEBRATION_CATEGORY_LABELS[selectedCategory]}${styleNote}.`,
     );
-  }, [planSpec.displayName, planPrice, selectedCategory, selectedStyle]);
+  }, [planSpec, selectedCategory, selectedStyle]);
 
   return {
     selectedCategory,

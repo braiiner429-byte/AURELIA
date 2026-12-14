@@ -19,6 +19,7 @@ export interface PlanPermissions {
   games: boolean;
   djBooth: boolean;
   bigScreen: boolean;
+  film?: boolean;
 }
 
 export interface PlanBenefitHighlight {
@@ -53,6 +54,10 @@ export interface StructuredPlanSpec {
   /** Los códigos históricos pueden conservarse internamente sin aparecer en la oferta pública. */
   commerciallyVisible: boolean;
   priceCop: number;
+  /** True cuando el precio oficial está pendiente de confirmación comercial (no mostrar cifras inventadas). */
+  pricePending?: boolean;
+  /** Etiqueta pública cuando el precio está pendiente de confirmación. */
+  priceDisplayLabel?: string;
   recommended?: boolean;
   commercialTitle: string;
   commercialDescription: string;
@@ -86,7 +91,8 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     code: 'essential',
     displayName: 'Invita',
     commerciallyVisible: true,
-    priceCop: 50000,
+    priceCop: 60000,
+    pricePending: false,
     commercialTitle: 'Enamora desde la primera invitación.',
     commercialDescription:
       'Sorprende a tus invitados con una invitación digital personalizada, elegante y lista para abrir desde cualquier celular.',
@@ -107,7 +113,7 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     primaryCtaLabel: 'Ver mi invitación de ejemplo',
     secondaryCtaLabel: 'Quiero mi invitación',
     ogTitle: 'Aurevia Invita — Una invitación que enamora',
-    ogDescription: 'Descubre la invitación digital Aurevia por $50.000 COP, un solo pago sin instalar apps.',
+    ogDescription: 'Descubre la invitación digital Aurevia por $60.000 COP, un solo pago sin instalar apps.',
     permissions: {
       rsvp: true,
       photoBooth: false,
@@ -119,6 +125,7 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
       games: false,
       djBooth: false,
       bigScreen: false,
+      film: false,
     },
     benefitHighlights: [
       { title: 'Una apertura que sorprende', description: 'Una entrada animada y personalizada que convierte la apertura de la invitación en un momento especial.', iconKey: 'sparkles' },
@@ -143,12 +150,13 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     code: 'memories',
     displayName: 'Recuerda',
     commerciallyVisible: true,
-    priceCop: 80000,
+    priceCop: 120000,
+    pricePending: false,
     commercialTitle: 'Que ningún momento se pierda.',
     commercialDescription:
-      'Todo lo de Invita, más Aurevia Social y Aurevia Live para compartir y proyectar recuerdos autorizados.',
-    tagline: 'Invitación, confirmación sencilla, Aurevia Social con cámara y marcos, y Aurevia Live.',
-    idealFor: 'Ideal para celebraciones que desean reunir cada foto, historia y dedicatoria en vivo.',
+      'Todo lo de Invita, más Aurevia Social con códigos QR en las mesas, captura y publicación de fotografías y entrega de recuerdos después de la celebración.',
+    tagline: 'Invitación, confirmación, Aurevia Social con QR en mesas y entrega de fotografías postevento.',
+    idealFor: 'Ideal para celebraciones que desean reunir cada foto, historia y dedicatoria de sus invitados.',
     maxGuests: 150,
     framesIncluded: 3,
     storageGb: 2,
@@ -164,7 +172,7 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     primaryCtaLabel: 'Descubre cómo guardar tus recuerdos',
     secondaryCtaLabel: 'Quiero guardar cada momento',
     ogTitle: 'Aurevia Recuerda — Que ningún momento se pierda',
-    ogDescription: 'Invitación, confirmación, Aurevia Social y Aurevia Live por $80.000 COP, un solo pago.',
+    ogDescription: 'Invitación, confirmación, Aurevia Social con QR en mesas y entrega de fotografías por $120.000 COP.',
     permissions: {
       rsvp: true,
       photoBooth: true,
@@ -175,36 +183,38 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
       checkIn: false,
       games: false,
       djBooth: false,
-      bigScreen: true,
+      bigScreen: false,
+      film: false,
     },
     benefitHighlights: [
-      { title: 'Tu propia cabina de fotografías', description: 'Cada invitado usa su celular como cabina fotográfica con 3 marcos personalizados.', iconKey: 'camera' },
-      { title: 'Una galería que crece durante la fiesta', description: 'Las fotos compartidas y autorizadas aparecen dentro de la invitación al instante.', iconKey: 'images' },
+      { title: 'Tu propia cabina de fotografías', description: 'Cada invitado usa su celular con 3 marcos personalizados dentro de Aurevia Social.', iconKey: 'camera' },
+      { title: 'Una galería que crece durante la fiesta', description: 'Las fotos compartidas y autorizadas aparecen en la red social privada de tu celebración.', iconKey: 'images' },
       { title: 'Un libro lleno de cariño', description: 'Dedicatorias escritas para conservar las palabras de las personas más importantes.', iconKey: 'heart' },
-      { title: 'Firmas que quedarán para siempre', description: 'Libro digital de firmas y buenos deseos.', iconKey: 'pen' },
-      { title: 'Todos pueden compartir', description: 'Códigos QR listos para colocar en las mesas y diferentes lugares del salón.', iconKey: 'qr' },
-      { title: 'Llévate tus recuerdos', description: 'Descarga las fotografías y dedicatorias autorizadas al finalizar la celebración.', iconKey: 'download' },
+      { title: 'Acceso rápido mediante QR en mesas', description: 'Códigos QR listos para ubicar en las mesas y diferentes lugares del salón.', iconKey: 'qr' },
+      { title: 'Entrega de fotografías postevento', description: 'Descarga y conserva todas las fotografías y dedicatorias recopiladas tras la celebración.', iconKey: 'download' },
     ],
     features: [
-      'Todo lo incluido en el plan Invita.',
-      'Cabina fotográfica desde el celular con 3 marcos personalizados.',
-      'Historias, publicaciones, cámara con marcos y galería privada.',
-      'Dedicatorias autorizadas y proyección automática con Aurevia Live.',
-      'Hasta 150 invitados y álbum descargable durante 30 días tras el evento.',
+      'Todas las funcionalidades del plan Invita.',
+      'Aurevia Social: historias, publicaciones, cámara con 3 marcos personalizados y dedicatorias.',
+      'Acceso de invitados mediante códigos QR ubicados en las mesas.',
+      'Entrega de las fotografías recopiladas después de la celebración (álbum descargable por 30 días).',
+      'Hasta 150 invitados y 2 GB privados (no incluye Aurevia Play ni Aurevia Live).',
     ],
-    coveredServiceIds: ['invitation_digital', 'memories_qr', 'guestbook_signatures', 'big_screen_live'],
+    coveredServiceIds: ['invitation_digital', 'memories_qr', 'guestbook_signatures'],
   },
   experience: {
     code: 'experience',
     displayName: 'Celebra',
     commerciallyVisible: true,
-    priceCop: 130000,
+    priceCop: 0,
+    pricePending: true,
+    priceDisplayLabel: 'Precio por confirmar',
     recommended: true,
     commercialTitle: 'Una fiesta donde todos son protagonistas.',
     commercialDescription:
-      'Todo lo incluido en Recuerda, más Aurevia Play Individual con cuatro experiencias personalizadas y premiación opcional.',
-    tagline: 'Invitación, confirmación, Aurevia Social, Aurevia Live y los cuatro juegos de Aurevia Play.',
-    idealFor: 'La experiencia completa para celebraciones donde todos participan y comparten.',
+      'Todo lo incluido en Recuerda, más Aurevia Play con juegos interactivos y Aurevia Live para proyectar fotografías, dedicatorias y resultados en tiempo real.',
+    tagline: 'Invitación, Aurevia Social, Aurevia Play, Aurevia Live en tiempo real y entrega de fotografías.',
+    idealFor: 'La experiencia interactiva completa para celebraciones donde todos participan y se ven en pantalla gigante.',
     maxGuests: 200,
     framesIncluded: 5,
     storageGb: 4,
@@ -214,13 +224,14 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     deliveryHours: '48 horas hábiles',
     adjustmentRounds: 3,
     demoPath: '/demo/celebra',
+    demoScreenPath: '/xv/pantalla',
     demoEventLabel: 'Los XV de Isabella',
     demoStyleName: 'Royal Fantasy',
     coverImageUrl: '/images/editorial/demo-xv-cover.jpg',
     primaryCtaLabel: 'Prueba una celebración interactiva',
-    secondaryCtaLabel: 'Quiero una fiesta diferente',
+    secondaryCtaLabel: 'Cotizar plan Celebra',
     ogTitle: 'Aurevia Celebra — Una fiesta donde todos son protagonistas',
-    ogDescription: 'Experiencia completa con Invitación, Social, Live y Aurevia Play por $130.000 COP.',
+    ogDescription: 'Experiencia interactiva con Invitación, Aurevia Social, Aurevia Play y Aurevia Live en tiempo real.',
     permissions: {
       rsvp: true,
       photoBooth: true,
@@ -232,18 +243,20 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
       games: true,
       djBooth: false,
       bigScreen: true,
+      film: false,
     },
     benefitHighlights: [
-      { title: '¿Cuánto me conoces?', description: 'Trivia personalizada de diez preguntas sobre los protagonistas.', iconKey: 'sparkles' },
-      { title: 'El gran dilema', description: 'Cinco decisiones divertidas con respuestas oficiales de la celebración.', iconKey: 'heart' },
-      { title: 'Cuatro momentos', description: 'Retos fotográficos individuales que se conservan con autorización.', iconKey: 'camera' },
-      { title: 'El mensaje secreto', description: 'Ordena la frase personalizada y descubre el agradecimiento final.', iconKey: 'trophy' },
+      { title: 'Aurevia Social y QR en mesas', description: 'Fotografías, historias y dedicatorias compartidas por tus invitados desde su celular.', iconKey: 'camera' },
+      { title: 'Aurevia Play: 4 juegos interactivos', description: 'Trivia, El gran dilema, Cuatro momentos y El mensaje secreto con clasificación oficial.', iconKey: 'trophy' },
+      { title: 'Aurevia Live en tiempo real', description: 'Proyección automática en pantalla gigante de fotografías, dedicatorias y resultados.', iconKey: 'monitor' },
+      { title: 'Entrega de fotografías postevento', description: '5 marcos personalizados, 4 GB privados y descarga de recuerdos durante 60 días.', iconKey: 'download' },
     ],
     features: [
       'Todo lo incluido en el plan Recuerda.',
-      'Cuatro experiencias individuales: Trivia, El gran dilema, Cuatro momentos y El mensaje secreto.',
-      'Resultados oficiales y premiación opcional sin ventajas por velocidad.',
-      'Hasta 200 invitados y álbum descargable durante 60 días tras el evento.',
+      'Aurevia Social con 5 marcos personalizados y participación mediante códigos QR.',
+      'Aurevia Play: cuatro juegos interactivos personalizados desde el celular.',
+      'Aurevia Live: proyección en tiempo real en la pantalla del salón.',
+      'Entrega de las fotografías recopiladas después de la celebración (60 días · hasta 200 invitados).',
     ],
     coveredServiceIds: [
       'invitation_digital',
@@ -256,13 +269,15 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
   signature: {
     code: 'signature',
     displayName: 'Impresiona',
-    commerciallyVisible: false,
-    priceCop: 349900,
-    commercialTitle: 'Una celebración digna de un gran espectáculo.',
+    commerciallyVisible: true,
+    priceCop: 0,
+    pricePending: true,
+    priceDisplayLabel: 'Precio por confirmar',
+    commercialTitle: 'La experiencia total que se convierte en película.',
     commercialDescription:
-      'Lleva la emoción de tus invitados a la pantalla gigante y transforma tu fiesta en una experiencia audiovisual que todos recordarán.',
-    tagline: 'Experiencia total con pantalla gigante sincronizada, mural en vivo y preparación técnica.',
-    idealFor: 'Pensado para recepciones con televisor, proyector o pantalla LED en el salón.',
+      'Todo lo incluido en Celebra —Aurevia Social, Play y Live— más Aurevia Film: la elaboración y entrega posterior al evento de un video personalizado con los mejores momentos de tu celebración.',
+    tagline: 'Experiencia total con Social, Play, Live, entrega de fotografías y video recordatorio Aurevia Film.',
+    idealFor: 'Pensado para celebraciones inolvidables que desean conservar además un video recordatorio editado para guardar y compartir.',
     maxGuests: 300,
     framesIncluded: 8,
     storageGb: 8,
@@ -276,52 +291,67 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     demoEventLabel: 'Golden Night — 40 años',
     demoStyleName: 'Golden Night',
     coverImageUrl: '/images/editorial/demo-birthday-cover.jpg',
-    primaryCtaLabel: 'Descubre el espectáculo completo',
-    secondaryCtaLabel: 'Quiero una celebración espectacular',
-    ogTitle: 'Aurevia Impresiona — Una celebración digna de un gran espectáculo',
-    ogDescription: 'Mural fotográfico en pantalla gigante, dedicatorias, premiaciones y 8 marcos personalizados por $349.900 COP.',
+    primaryCtaLabel: 'Descubre la experiencia Impresiona',
+    secondaryCtaLabel: 'Cotizar plan Impresiona',
+    ogTitle: 'Aurevia Impresiona — Social, Play, Live y Aurevia Film',
+    ogDescription: 'La experiencia completa de Aurevia con Social, Play, Live, entrega de fotografías y video personalizado Aurevia Film.',
     permissions: {
       rsvp: true,
       photoBooth: true,
       liveGallery: true,
       voiceMemories: true,
       guestbook: true,
-      tables: true,
-      checkIn: true,
+      tables: false,
+      checkIn: false,
       games: true,
-      djBooth: true,
+      djBooth: false,
       bigScreen: true,
+      film: true,
     },
     benefitHighlights: [
-      { title: 'Tu celebración en pantalla gigante', description: 'Proyecta fotografías, mensajes, concursos y momentos especiales en tiempo real.', iconKey: 'monitor' },
-      { title: 'Un mosaico creado por tus invitados', description: 'Las fotografías autorizadas se incorporan automáticamente al mural durante la fiesta.', iconKey: 'images' },
-      { title: 'Dedicatorias que todos podrán disfrutar', description: 'Presenta mensajes especiales y audios seleccionados en el momento indicado.', iconKey: 'heart' },
-      { title: 'Premiaciones como un gran espectáculo', description: 'Revela ganadores, ruleta y clasificación de mesas con animaciones de gala.', iconKey: 'trophy' },
-      { title: 'Una entrada especial para la hora loca', description: 'Cuenta regresiva audiovisual configurable para encender la fiesta.', iconKey: 'clock' },
-      { title: 'El control de toda la experiencia', description: 'Escenas diseñadas para cada momento con control total del responsable del evento.', iconKey: 'film' },
-      { title: 'Preparación antes del gran día', description: 'Sesión virtual de prueba previa para asegurar que todo funcione perfecto.', iconKey: 'sparkles' },
+      { title: 'Aurevia Film · Video recordatorio', description: 'Elaboración y entrega posterior al evento de un video personalizado con las fotografías y momentos especiales, listo para guardar y compartir.', iconKey: 'film' },
+      { title: 'Aurevia Social · 8 marcos privados', description: 'Red social privada con acceso por QR en mesas, historias, cámara con marcos y dedicatorias.', iconKey: 'camera' },
+      { title: 'Aurevia Play y Aurevia Live', description: 'Los cuatro juegos interactivos y proyección en tiempo real en la pantalla gigante del salón.', iconKey: 'monitor' },
+      { title: 'Entrega completa de fotografías', description: 'Hasta 300 invitados, 8 GB de almacenamiento y archivo fotográfico descargable por 90 días.', iconKey: 'download' },
     ],
     features: [
-      'Todo lo incluido en el plan Celebra (con 8 marcos personalizados).',
-      'Pantalla gigante sincronizada con mosaico fotográfico y escenas combinadas.',
-      'Dedicatorias, premiaciones, cuenta regresiva de hora loca y audios bajo control.',
-      'Una sesión virtual de preparación técnica previa al evento.',
-      'Hasta 300 invitados y álbum descargable durante 90 días tras el evento.',
+      'Todo lo incluido en el plan Celebra (Aurevia Social, Aurevia Play y Aurevia Live).',
+      'Aurevia Film: elaboración y entrega posterior al evento de un video personalizado con las fotografías y momentos especiales.',
+      'Video listo para guardar y compartir con tus invitados tras la producción postevento.',
+      '8 marcos personalizados, 8 GB privados y entrega de fotografías durante 90 días.',
+      'Hasta 300 invitados y 3 rondas de ajustes en la invitación.',
     ],
     coveredServiceIds: [
       'invitation_digital',
       'memories_qr',
       'guestbook_signatures',
-      'tables_checkin',
       'play_games',
-      'dj_booth',
       'big_screen_live',
+      'aurevia_film',
     ],
   },
 };
 
-/** Identificadores internos de los tres planes vigentes; mantenerlos estables para contratos existentes. */
-export const PUBLIC_PLAN_CODES: PlanCode[] = ['essential', 'memories', 'experience'];
+/** Identificadores oficiales de los cuatro planes vigentes; estables para compatibilidad con contratos existentes. */
+export const PUBLIC_PLAN_CODES: PlanCode[] = ['essential', 'memories', 'experience', 'signature'];
+
+export function formatPlanPriceLabel(
+  plan: Pick<StructuredPlanSpec, 'priceCop' | 'pricePending' | 'priceDisplayLabel'>,
+  overrideCop?: number,
+): string {
+  const effectiveCop = typeof overrideCop === 'number' && overrideCop > 0 ? overrideCop : plan.priceCop;
+  if (plan.pricePending && !(typeof overrideCop === 'number' && overrideCop > 0)) {
+    return plan.priceDisplayLabel ?? 'Precio por confirmar';
+  }
+  if (!effectiveCop || effectiveCop <= 0) {
+    return plan.priceDisplayLabel ?? 'Precio por confirmar';
+  }
+  return `${new Intl.NumberFormat('es-CO', {
+    style: 'currency',
+    currency: 'COP',
+    maximumFractionDigits: 0,
+  }).format(effectiveCop)} COP`;
+}
 
 export interface IndependentServiceItem {
   id: string;
@@ -338,7 +368,7 @@ export const DEFAULT_INDEPENDENT_SERVICES: IndependentServiceItem[] = [
     id: 'invitation_digital',
     name: 'Invitación digital y confirmación',
     description: 'Portada personalizada, música, ubicación y confirmación por WhatsApp (hasta 100 invitados).',
-    priceCop: 50000,
+    priceCop: 60000,
   },
   {
     id: 'memories_qr',
@@ -388,12 +418,12 @@ export const DEFAULT_INDEPENDENT_SERVICES: IndependentServiceItem[] = [
     isAddonOnly: true,
   },
   {
-    id: 'extra_validity_30d',
-    name: 'Vigencia adicional (+30 días)',
-    description: 'Extiende por 30 días extra el acceso a la galería y recuerdos.',
-    priceCop: 24900,
+    id: 'aurevia_film',
+    name: 'Aurevia Film · Video recordatorio postevento',
+    description: 'Elaboración y entrega posterior al evento de un video personalizado con las fotografías y momentos especiales, listo para guardar y compartir (exclusivo del plan Impresiona).',
+    priceCop: 0,
     requires: ['memories_qr'],
-    dependencyHint: 'Disponible al incluir Fotografías colaborativas QR.',
+    dependencyHint: 'Servicio exclusivo del plan Impresiona · Producción audiovisual postevento.',
     isAddonOnly: true,
   },
 ];
@@ -503,6 +533,7 @@ export function findBetterPackageRecommendation(
     const coversAll = coreSelected.every((id) => plan.coveredServiceIds.includes(id));
     if (!coversAll) continue;
     const effectivePrice = planPricesOverride?.[code] ?? plan.priceCop;
+    if (effectivePrice <= 0) continue;
     if (effectivePrice <= customTotalCop) {
       return {
         plan,
@@ -518,11 +549,49 @@ export const COMMERCIAL_EXCLUSIONS = [
   'No incluye alquiler de televisores, proyectores ni pantallas LED físicas.',
   'No incluye DJ presencial, sonido físico, impresiones en papel ni operadores en sitio.',
   'Requiere conexión a internet estable en el salón y celulares para funciones en vivo.',
+  'Aurevia Film (plan Impresiona) se produce y entrega posteriormente al evento; no es una entrega inmediata durante la fiesta.',
 ];
 
-export const COMPARISON_ROWS: Array<{ label: string; invita: string; recuerda: string; celebra: string }> = [
-  { label: 'Invitación digital, confirmación sencilla y Mi celebración', invita: 'Incluido', recuerda: 'Incluido', celebra: 'Incluido' },
-  { label: 'Aurevia Social: fotografías, historias y dedicatorias', invita: '—', recuerda: 'Incluido', celebra: 'Incluido' },
-  { label: 'Aurevia Live: proyección automática de recuerdos autorizados', invita: '—', recuerda: 'Incluido', celebra: 'Incluido' },
-  { label: 'Aurevia Play: cuatro experiencias individuales', invita: '—', recuerda: '—', celebra: 'Incluido' },
+export const COMPARISON_ROWS: Array<{
+  label: string;
+  invita: string;
+  recuerda: string;
+  celebra: string;
+  impresiona: string;
+}> = [
+  {
+    label: 'Invitación digital, confirmación sencilla y Mi celebración',
+    invita: 'Incluido',
+    recuerda: 'Incluido',
+    celebra: 'Incluido',
+    impresiona: 'Incluido',
+  },
+  {
+    label: 'Aurevia Social (QR en mesas, fotos, marcos y entrega postevento)',
+    invita: '—',
+    recuerda: 'Incluido',
+    celebra: 'Incluido',
+    impresiona: 'Incluido',
+  },
+  {
+    label: 'Aurevia Play (4 juegos interactivos en vivo)',
+    invita: '—',
+    recuerda: '—',
+    celebra: 'Incluido',
+    impresiona: 'Incluido',
+  },
+  {
+    label: 'Aurevia Live (proyección en tiempo real en pantalla del salón)',
+    invita: '—',
+    recuerda: '—',
+    celebra: 'Incluido',
+    impresiona: 'Incluido',
+  },
+  {
+    label: 'Aurevia Film (video recordatorio personalizado postevento)',
+    invita: '—',
+    recuerda: '—',
+    celebra: '—',
+    impresiona: 'Exclusivo',
+  },
 ];

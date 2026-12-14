@@ -56,14 +56,14 @@ export const NARRATIVE_PLANS: readonly NarrativePlanSpec[] = [
     navLabel: 'Recuerda',
     needHeadline: 'Hay momentos que merecen quedarse para siempre.',
     shortDescription:
-      'Reúne en un espacio privado las fotografías, historias y dedicatorias que tus invitados capturan mientras celebran contigo.',
+      'Reúne en Aurevia Social las fotografías y dedicatorias que tus invitados capturan escaneando los códigos QR en las mesas, con entrega de fotos después de la celebración.',
     priceCop: RESTRUCTURED_PLANS.memories.priceCop,
     billingNote: 'Pago único por celebración',
     scannableBenefits: [
       'Todo lo incluido en el plan Invita.',
-      'Aurevia Social: historias, galería y cámara con 3 marcos propios.',
-      'Libro digital de dedicatorias y descarga de recuerdos.',
-      'Compatible con proyección opcional en pantalla Aurevia Live.',
+      'Aurevia Social con códigos QR en las mesas, cámara y 3 marcos propios.',
+      'Entrega de las fotografías recopiladas después de la celebración.',
+      'Libro digital de dedicatorias y galería privada (sin Play ni Live).',
     ],
     detailSpecs: [
       `Hasta ${RESTRUCTURED_PLANS.memories.maxGuests} invitados conectados.`,
@@ -72,9 +72,9 @@ export const NARRATIVE_PLANS: readonly NarrativePlanSpec[] = [
     ],
     exploreCtaLabel: 'Explorar Recuerda',
     contractCtaLabel: 'Contratar Recuerda',
-    overlayTag: 'Aurevia Social',
+    overlayTag: 'Aurevia Social · QR en mesas',
     overlayTitle: 'Cada invitado comparte su propia mirada',
-    overlayNote: '3 marcos personalizados · Álbum privado en vivo',
+    overlayNote: '3 marcos personalizados · Entrega de fotos postevento',
   },
   {
     code: 'experience',
@@ -82,13 +82,13 @@ export const NARRATIVE_PLANS: readonly NarrativePlanSpec[] = [
     navLabel: 'Celebra',
     needHeadline: 'Que tus invitados no sean espectadores, sino protagonistas.',
     shortDescription:
-      'Enciende la recepción con dinámicas interactivas en vivo, retos fotográficos y momentos colectivos desde cada celular.',
+      'Todo lo de Recuerda, más Aurevia Play con juegos interactivos y Aurevia Live para proyectar fotografías, dedicatorias y resultados en la pantalla gigante en tiempo real.',
     priceCop: RESTRUCTURED_PLANS.experience.priceCop,
-    billingNote: 'Pago único por celebración',
+    billingNote: 'Precio oficial por confirmar',
     scannableBenefits: [
-      'Todo lo incluido en el plan Recuerda.',
-      'Cuatro juegos de Aurevia Play listos para jugar sin descargar apps.',
-      'Resultados oficiales y tabla de ganadores en tiempo real.',
+      'Todo lo de Recuerda: Aurevia Social, QR en mesas y entrega de fotos.',
+      'Aurevia Play: 4 juegos interactivos desde el celular sin instalar apps.',
+      'Aurevia Live: proyección en tiempo real en la pantalla del salón.',
       '5 marcos personalizados y mayor capacidad para tus recuerdos.',
     ],
     detailSpecs: [
@@ -97,10 +97,36 @@ export const NARRATIVE_PLANS: readonly NarrativePlanSpec[] = [
       `Álbum disponible durante ${RESTRUCTURED_PLANS.experience.galleryDaysAfterEvent} días tras la fiesta.`,
     ],
     exploreCtaLabel: 'Explorar Celebra',
-    contractCtaLabel: 'Contratar Celebra',
-    overlayTag: 'Aurevia Play',
-    overlayTitle: 'Participación colectiva en toda la fiesta',
+    contractCtaLabel: 'Cotizar Celebra',
+    overlayTag: 'Social · Play · Live',
+    overlayTitle: 'Participación y pantalla gigante en tiempo real',
     overlayNote: '1° Camila R. · 2° Mateo G. · 3° Sofía V.',
+  },
+  {
+    code: 'signature',
+    indexLabel: '04',
+    navLabel: 'Impresiona',
+    needHeadline: 'La experiencia total que se convierte en película.',
+    shortDescription:
+      'Todo lo incluido en Celebra —Social, Play y Live— más Aurevia Film: la elaboración y entrega posterior al evento de un video personalizado con las fotografías y momentos especiales, listo para guardar y compartir.',
+    priceCop: RESTRUCTURED_PLANS.signature.priceCop,
+    billingNote: 'Precio oficial por confirmar',
+    scannableBenefits: [
+      'Aurevia Film: video recordatorio personalizado entregado después del evento.',
+      'Todo lo incluido en Celebra: Aurevia Social, Aurevia Play y Aurevia Live.',
+      'Entrega completa de fotografías recopiladas y video listo para compartir.',
+      '8 marcos personalizados, 8 GB privados y hasta 300 invitados.',
+    ],
+    detailSpecs: [
+      'Aurevia Film es producido y entregado posteriormente al evento (no inmediato durante la fiesta).',
+      `Hasta ${RESTRUCTURED_PLANS.signature.maxGuests} invitados, ${RESTRUCTURED_PLANS.signature.framesIncluded} marcos y ${RESTRUCTURED_PLANS.signature.storageGb} GB privados.`,
+      `Archivo fotográfico descargable durante ${RESTRUCTURED_PLANS.signature.galleryDaysAfterEvent} días tras la celebración.`,
+    ],
+    exploreCtaLabel: 'Explorar Impresiona',
+    contractCtaLabel: 'Cotizar Impresiona',
+    overlayTag: 'Exclusivo · Aurevia Film',
+    overlayTitle: 'Tu celebración editada en un video recordatorio',
+    overlayNote: 'Entrega posterior al evento · Listo para guardar y compartir',
   },
 ] as const;
 
@@ -109,6 +135,7 @@ export interface PlanComparisonRow {
   invita: string;
   recuerda: string;
   celebra: string;
+  impresiona: string;
 }
 
 export const PLAN_COMPARISON_ROWS: readonly PlanComparisonRow[] = [
@@ -117,30 +144,42 @@ export const PLAN_COMPARISON_ROWS: readonly PlanComparisonRow[] = [
     invita: 'Incluida',
     recuerda: 'Incluida',
     celebra: 'Incluida',
+    impresiona: 'Incluida',
   },
   {
-    label: 'Aurevia Social (fotos, marcos y dedicatorias)',
+    label: 'Aurevia Social (QR en mesas, fotos y entrega postevento)',
     invita: '—',
     recuerda: '3 marcos · 2 GB',
     celebra: '5 marcos · 4 GB',
+    impresiona: '8 marcos · 8 GB',
   },
   {
     label: 'Aurevia Play (4 juegos interactivos)',
     invita: '—',
     recuerda: '—',
     celebra: 'Incluido',
+    impresiona: 'Incluido',
   },
   {
-    label: 'Aurevia Live (proyección opcional en salón)',
+    label: 'Aurevia Live (proyección en tiempo real en salón)',
     invita: '—',
-    recuerda: 'Compatible',
-    celebra: 'Compatible',
+    recuerda: '—',
+    celebra: 'Incluido',
+    impresiona: 'Incluido',
   },
   {
-    label: 'Invitados y archivo post-evento',
+    label: 'Aurevia Film (video recordatorio personalizado postevento)',
+    invita: '—',
+    recuerda: '—',
+    celebra: '—',
+    impresiona: 'Exclusivo',
+  },
+  {
+    label: 'Invitados y archivo postevento',
     invita: 'Hasta 100 · 90 días',
     recuerda: 'Hasta 150 · 30 días álbum',
     celebra: 'Hasta 200 · 60 días álbum',
+    impresiona: 'Hasta 300 · 90 días álbum',
   },
 ] as const;
 

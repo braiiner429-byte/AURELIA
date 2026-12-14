@@ -5,8 +5,12 @@ import { ArrowLeft, Check } from 'lucide-react';
 import { AdminLayout } from '@/components/layout/AdminLayout';
 import { Card } from '@/components/ui/Card';
 import { useAuth } from '@/features/auth/AuthContext';
-import { formatCop } from '@/features/commercial/api/commercialApi';
-import { PUBLIC_PLAN_CODES, RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
+import {
+  formatPlanPriceLabel,
+  PUBLIC_PLAN_CODES,
+  RESTRUCTURED_PLANS,
+  type PlanCode,
+} from '@/features/commercial/commercialCatalog';
 import { createEvent } from '@/features/events/api/eventsApi';
 import { EventForm } from '@/features/events/components/EventForm';
 import {
@@ -128,7 +132,7 @@ export function EventCreatePage() {
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {PUBLIC_PLAN_CODES.map((code) => {
             const plan = RESTRUCTURED_PLANS[code];
             const active = selectedPlan === code;
@@ -150,12 +154,21 @@ export function EventCreatePage() {
                     </span>
                     {active && <Check className="h-4 w-4 text-[#876637]" />}
                   </div>
-                  <p className="mt-2 font-serif text-2xl font-bold text-[#342D27]">
-                    {formatCop(plan.priceCop)}
+                  <p
+                    className={`mt-2 font-serif font-bold text-[#342D27] ${
+                      plan.pricePending ? 'text-base italic' : 'text-2xl'
+                    }`}
+                  >
+                    {formatPlanPriceLabel(plan)}
                   </p>
                   <p className="mt-1 text-[11px] leading-snug text-[#716457]">
                     Hasta {plan.maxGuests} invitados · {plan.tagline}
                   </p>
+                  {plan.permissions.film && (
+                    <span className="mt-2 inline-block rounded-full border border-[#B99A65]/60 bg-[#FFFDFA] px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#876637]">
+                      Incluye Aurevia Film (postevento)
+                    </span>
+                  )}
                 </div>
               </button>
             );

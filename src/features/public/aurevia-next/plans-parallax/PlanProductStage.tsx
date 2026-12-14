@@ -1,4 +1,4 @@
-import { Camera, CheckCircle2, Heart, MapPin, MonitorPlay, Sparkles, Trophy } from 'lucide-react';
+import { Camera, CheckCircle2, Film, Heart, MapPin, MonitorPlay, Sparkles, Trophy } from 'lucide-react';
 import type { CelebrationCategoryId } from '@/features/demo/experiencesCatalog';
 import { EditorialPicture } from '../EditorialPicture';
 import { getCategoryPlanExample } from './plansCatalogData';
@@ -58,7 +58,9 @@ export function PlanProductStage({
               ? `Ejemplo Invita · ${categoryLabel}`
               : planCode === 'memories'
                 ? `Ejemplo Aurevia Social · ${categoryLabel}`
-                : `Ejemplo Aurevia Play · ${categoryLabel}`}
+                : planCode === 'experience'
+                  ? `Ejemplo Social, Play & Live · ${categoryLabel}`
+                  : `Exclusivo Impresiona · Aurevia Film · ${categoryLabel}`}
           </span>
         </span>
       </div>
@@ -204,6 +206,38 @@ export function PlanProductStage({
               <MonitorPlay className="h-3 w-3 text-[#DFC69C]" aria-hidden="true" />
               <span>Proyectable en Aurevia Live</span>
             </p>
+          </div>
+        </div>
+      )}
+      {/* ESCENA 04 — IMPRESIONA: AUREVIA FILM (VIDEO RECORDATORIO POSTEVENTO) + SOCIAL/PLAY/LIVE */}
+      {planCode === 'signature' && (
+        <div className="absolute inset-0 flex items-end justify-between gap-4 p-3 sm:p-7">
+          <div className="w-full max-w-[360px] rounded-2xl border border-[#DFC69C]/65 bg-[#141210]/92 p-3.5 text-left text-[#FAF7F2] shadow-[0_24px_60px_rgba(0,0,0,0.75)] backdrop-blur-md sm:p-4">
+            <p className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.2em] text-[#DFC69C]">
+              <Film className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Aurevia Film · Video recordatorio</span>
+            </p>
+            <p className="mt-1.5 font-serif text-base font-medium leading-snug text-[#FAF7F2] sm:text-lg">
+              {example.eventTitle}: tus fotografías y momentos especiales editados en una película personalizada.
+            </p>
+            <p className="mt-2 text-[11px] leading-relaxed text-[#EDE2D2]/85">
+              Elaboración y entrega posterior al evento, listo para guardar y compartir con tus invitados.
+            </p>
+          </div>
+
+          <div
+            style={{ backgroundColor: 'rgba(12, 10, 9, 0.94)' }}
+            className="hidden w-[238px] rounded-2xl border border-[#DFC69C]/70 p-3.5 text-left text-[#FAF7F2] shadow-[0_24px_60px_rgba(0,0,0,0.78)] backdrop-blur-md sm:block"
+          >
+            <p className="text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#DFC69C]">
+              Experiencia total incluida
+            </p>
+            <ul className="mt-2 space-y-1 text-xs text-[#EDE2D2]/90">
+              <li>✓ Aurevia Social · 8 marcos · 8 GB</li>
+              <li>✓ Aurevia Play · 4 juegos en vivo</li>
+              <li>✓ Aurevia Live · Pantalla gigante</li>
+              <li className="font-semibold text-[#DFC69C]">✓ Aurevia Film · Video postevento</li>
+            </ul>
           </div>
         </div>
       )}

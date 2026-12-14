@@ -6,13 +6,16 @@ import {
   Camera,
   Check,
   Eye,
+  Film,
   Gamepad2,
   MailOpen,
   MessageCircle,
   MonitorPlay,
 } from 'lucide-react';
-import { formatCop } from '@/features/commercial/api/commercialApi';
-import { RESTRUCTURED_PLANS } from '@/features/commercial/commercialCatalog';
+import {
+  formatPlanPriceLabel,
+  RESTRUCTURED_PLANS,
+} from '@/features/commercial/commercialCatalog';
 import { CELEBRATION_SHOWROOM_CATEGORIES } from '@/features/demo/experiencesCatalog';
 import { AureviaEmblemAnimated } from './AureviaEmblemAnimated';
 import { EditorialPicture } from './EditorialPicture';
@@ -53,12 +56,10 @@ export function ExperienceConfigurator({
     setSelectedStyleId,
     previewingStyle,
     setPreviewingStyle,
-    resolvePlanPrice,
     categoryInfo,
     demoEvent,
     screenRoute,
     planSpec,
-    planPrice,
     activeCover,
     categoryIdentity,
     demoPortalHref,
@@ -111,7 +112,7 @@ export function ExperienceConfigurator({
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#876637]">
               {standalone
-                ? 'Portal Oficial de Experiencias · 18 Combinaciones'
+                ? 'Portal Oficial de Experiencias · 24 Combinaciones'
                 : 'Personalización a Medida · Configurador Inteligente'}
             </p>
             <h2 className="mt-3 font-serif text-4xl font-light leading-[0.98] tracking-[-0.02em] text-[#342D27] sm:text-6xl">
@@ -121,7 +122,7 @@ export function ExperienceConfigurator({
           </div>
 
           <p className="max-w-md text-sm leading-relaxed text-[#342D27]/76">
-            Elige tu celebración, explora el estilo visual y compara los tres planes oficiales para
+            Elige tu celebración, explora el estilo visual y compara los cuatro planes oficiales para
             probar la demostración exacta antes de contratar.
           </p>
         </div>
@@ -210,10 +211,9 @@ export function ExperienceConfigurator({
               <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#876637]">
                 Paso 03 · Selecciona plan oficial (pago único)
               </p>
-              <div className="mt-3 grid grid-cols-3 gap-2.5">
+              <div className="mt-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
                 {PORTAL_PLANS.map((code) => {
                   const spec = RESTRUCTURED_PLANS[code];
-                  const price = resolvePlanPrice(code);
                   const active = selectedPlan === code;
                   return (
                     <button
@@ -221,21 +221,25 @@ export function ExperienceConfigurator({
                       type="button"
                       aria-pressed={active}
                       onClick={() => setSelectedPlan(code)}
-                      className={`border p-3.5 text-left transition sm:p-4 ${
+                      className={`border p-3 text-left transition sm:p-3.5 ${
                         active
                           ? 'border-[#B99A65] bg-[#211C18] text-[#FAF7F2]'
                           : 'border-[#342D27]/18 bg-[#FFFDFA] text-[#342D27] hover:border-[#B99A65]'
                       }`}
                     >
                       <span
-                        className={`block text-[10px] font-semibold uppercase tracking-[0.2em] ${
+                        className={`block text-[10px] font-semibold uppercase tracking-[0.18em] ${
                           active ? 'text-[#D7BD91]' : 'text-[#876637]'
                         }`}
                       >
                         {spec.displayName}
                       </span>
-                      <span className="play-tabular mt-1.5 block font-serif text-xl font-semibold sm:text-2xl">
-                        {formatCop(price)}
+                      <span
+                        className={`play-tabular mt-1.5 block font-serif font-semibold ${
+                          spec.pricePending ? 'text-sm italic leading-snug' : 'text-lg sm:text-xl'
+                        }`}
+                      >
+                        {formatPlanPriceLabel(spec)}
                       </span>
                     </button>
                   );
@@ -298,14 +302,18 @@ export function ExperienceConfigurator({
                     <span className="block text-[9.5px] uppercase tracking-[0.2em] text-[#D7BD91]">
                       Plan {planSpec.displayName}
                     </span>
-                    <span className="play-tabular font-serif text-3xl font-semibold text-[#FAF7F2]">
-                      {formatCop(planPrice)} <small className="font-sans text-[10px]">COP</small>
+                    <span
+                      className={`play-tabular font-serif font-semibold text-[#FAF7F2] ${
+                        planSpec.pricePending ? 'text-xl italic' : 'text-3xl'
+                      }`}
+                    >
+                      {formatPlanPriceLabel(planSpec)}
                     </span>
                   </div>
                 </div>
               </div>
 
-              {/* PASO 5: Explorar la demostración (18 combinaciones + módulos) */}
+              {/* PASO 5: Explorar la demostración (24 combinaciones + módulos reales del plan) */}
               <div className="mt-6 border-b border-[#342D27]/12 pb-6">
                 <p className="text-[10px] font-semibold uppercase tracking-[0.26em] text-[#876637]">
                   Paso 05 · Explora la demostración funcional
@@ -320,26 +328,17 @@ export function ExperienceConfigurator({
                     <span>Invitación &amp; RSVP</span>
                   </Link>
 
-                  {selectedPlan !== 'essential' && (
-                    <>
-                      <Link
-                        to={socialDemoHref}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 border border-[#342D27]/20 bg-[#FAF7F2] px-3.5 py-1.5 text-xs font-medium text-[#342D27] transition hover:border-[#B99A65]"
-                      >
-                        <Camera className="h-3.5 w-3.5 text-[#876637]" />
-                        <span>Aurevia Social</span>
-                      </Link>
-                      <Link
-                        to={screenRoute}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 border border-[#342D27]/20 bg-[#FAF7F2] px-3.5 py-1.5 text-xs font-medium text-[#342D27] transition hover:border-[#B99A65]"
-                      >
-                        <MonitorPlay className="h-3.5 w-3.5 text-[#876637]" />
-                        <span>Aurevia Live 16:9</span>
-                      </Link>
-                    </>
+                  {planSpec.permissions.liveGallery && (
+                    <Link
+                      to={socialDemoHref}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 border border-[#342D27]/20 bg-[#FAF7F2] px-3.5 py-1.5 text-xs font-medium text-[#342D27] transition hover:border-[#B99A65]"
+                    >
+                      <Camera className="h-3.5 w-3.5 text-[#876637]" />
+                      <span>Aurevia Social</span>
+                    </Link>
                   )}
 
-                  {selectedPlan === 'experience' && (
+                  {planSpec.permissions.games && (
                     <Link
                       to={playDemoHref}
                       className="inline-flex min-h-[38px] items-center gap-1.5 border border-[#342D27]/20 bg-[#FAF7F2] px-3.5 py-1.5 text-xs font-medium text-[#342D27] transition hover:border-[#B99A65]"
@@ -348,7 +347,26 @@ export function ExperienceConfigurator({
                       <span>Aurevia Play</span>
                     </Link>
                   )}
+
+                  {planSpec.permissions.bigScreen && (
+                    <Link
+                      to={screenRoute}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 border border-[#342D27]/20 bg-[#FAF7F2] px-3.5 py-1.5 text-xs font-medium text-[#342D27] transition hover:border-[#B99A65]"
+                    >
+                      <MonitorPlay className="h-3.5 w-3.5 text-[#876637]" />
+                      <span>Aurevia Live 16:9</span>
+                    </Link>
+                  )}
                 </div>
+
+                {planSpec.permissions.film && (
+                  <p className="mt-3 flex items-start gap-2 border border-[#B99A65]/45 bg-[#FAF7F2] px-3.5 py-2.5 text-xs leading-relaxed text-[#342D27]">
+                    <Film className="mt-0.5 h-4 w-4 shrink-0 text-[#876637]" />
+                    <span>
+                      <strong>Aurevia Film incluido:</strong> elaboración y entrega posterior al evento de un video personalizado con las fotografías y momentos especiales, listo para guardar y compartir.
+                    </span>
+                  </p>
+                )}
               </div>
 
               {/* PASO 6: Contactar para contratar */}

@@ -16,8 +16,10 @@ import {
   MessageCircle,
   MonitorPlay,
 } from 'lucide-react';
-import { formatCop } from '@/features/commercial/api/commercialApi';
-import { RESTRUCTURED_PLANS } from '@/features/commercial/commercialCatalog';
+import {
+  formatPlanPriceLabel,
+  RESTRUCTURED_PLANS,
+} from '@/features/commercial/commercialCatalog';
 import {
   CELEBRATION_CATEGORY_LABELS,
   CELEBRATION_SHOWROOM_CATEGORIES,
@@ -49,6 +51,7 @@ const PLAN_EDITORIAL_HEADLINE: Record<PortalPlanCode, string> = {
   essential: 'Todo comienza aquí.',
   memories: 'Que ningún momento se pierda.',
   experience: 'Haz que todos sean protagonistas.',
+  signature: 'Tu celebración convertida en película.',
 };
 
 function detectReducedMotion(): boolean {
@@ -177,8 +180,9 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
 
   const buildPlanWhatsApp = (plan: NarrativePlanSpec) => {
     const spec = RESTRUCTURED_PLANS[plan.code];
+    const priceLabel = formatPlanPriceLabel(spec);
     return buildAureviaWhatsAppUrl(
-      `Hola AUREVIA, quiero contratar el plan ${spec.displayName} (${formatCop(spec.priceCop)} COP) para mi celebración de ${activeCategoryLabel}.`,
+      `Hola AUREVIA, quiero información para contratar el plan ${spec.displayName} (${priceLabel}) para mi celebración de ${activeCategoryLabel}.`,
     );
   };
 
@@ -212,7 +216,7 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
             id="editorial-plans-heading"
             className="mt-2.5 font-serif text-[clamp(2.25rem,4.6vw,4.1rem)] font-light leading-[1.06] tracking-[-0.02em] text-[#211C18]"
           >
-            Tres formas de celebrar,{' '}
+            Cuatro formas de celebrar,{' '}
             <span className="italic text-[#735428]">un solo pago por evento.</span>
           </h2>
 
@@ -319,12 +323,18 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
                     </div>
 
                     <div className="shrink-0 sm:text-right">
-                      <p className="font-serif text-[2.15rem] leading-none tracking-[-0.02em] text-[#211C18]">
-                        {formatCop(plan.priceCop)}
-                        <span className="ml-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#876637]">
-                          COP
-                        </span>
-                      </p>
+                      {RESTRUCTURED_PLANS[plan.code].pricePending ? (
+                        <p className="font-serif text-[1.45rem] italic leading-tight tracking-[-0.01em] text-[#6B4E23] sm:text-[1.65rem]">
+                          {formatPlanPriceLabel(RESTRUCTURED_PLANS[plan.code])}
+                        </p>
+                      ) : (
+                        <p className="font-serif text-[2.15rem] leading-none tracking-[-0.02em] text-[#211C18]">
+                          {formatPlanPriceLabel(RESTRUCTURED_PLANS[plan.code]).replace(/\s*COP$/, '')}
+                          <span className="ml-1.5 text-xs font-semibold uppercase tracking-[0.16em] text-[#876637]">
+                            COP
+                          </span>
+                        </p>
+                      )}
                       <p className="mt-1 text-[11px] font-medium uppercase tracking-[0.16em] text-[#57483D]">
                         {plan.billingNote}
                       </p>
@@ -411,7 +421,7 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
               className="flex min-h-[44px] w-full items-center justify-between gap-4 border border-[#D9C8B3] bg-[#FFFDFA] px-5 py-3 text-left transition hover:border-[#876637]"
             >
               <span className="font-serif text-lg font-light text-[#211C18] sm:text-xl">
-                Comparar Invita, Recuerda y Celebra
+                Comparar Invita, Recuerda, Celebra e Impresiona
               </span>
               <ChevronDown
                 className={`h-4 w-4 shrink-0 text-[#876637] transition-transform duration-300 ${
@@ -423,13 +433,14 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
 
             {compareOpen && (
               <div className="mt-2 overflow-x-auto border border-[#D9C8B3] bg-[#FFFDFA] p-4">
-                <table className="w-full min-w-[520px] text-left text-xs sm:text-sm">
+                <table className="w-full min-w-[640px] text-left text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-[#D9C8B3] text-[11px] uppercase tracking-[0.14em] text-[#876637]">
                       <th className="pb-2.5 pr-3 font-semibold">Experiencia</th>
-                      <th className="pb-2.5 px-2.5 font-semibold">Invita · $50.000</th>
-                      <th className="pb-2.5 px-2.5 font-semibold">Recuerda · $80.000</th>
-                      <th className="pb-2.5 pl-2.5 font-semibold">Celebra · $130.000</th>
+                      <th className="pb-2.5 px-2.5 font-semibold">Invita · {formatPlanPriceLabel(RESTRUCTURED_PLANS.essential)}</th>
+                      <th className="pb-2.5 px-2.5 font-semibold">Recuerda · {formatPlanPriceLabel(RESTRUCTURED_PLANS.memories)}</th>
+                      <th className="pb-2.5 px-2.5 font-semibold">Celebra · Por confirmar</th>
+                      <th className="pb-2.5 pl-2.5 font-semibold">Impresiona · Por confirmar</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#D9C8B3]/60 text-[#342D27]">
@@ -438,9 +449,8 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
                         <td className="py-2.5 pr-3 font-medium text-[#211C18]">{row.label}</td>
                         <td className="py-2.5 px-2.5">{row.invita}</td>
                         <td className="py-2.5 px-2.5">{row.recuerda}</td>
-                        <td className="py-2.5 pl-2.5 font-semibold text-[#876637]">
-                          {row.celebra}
-                        </td>
+                        <td className="py-2.5 px-2.5 font-semibold text-[#6B4E23]">{row.celebra}</td>
+                        <td className="py-2.5 pl-2.5 font-semibold text-[#211C18]">{row.impresiona}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -450,13 +460,13 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
           </div>
 
           <aside
-            aria-label="Aurevia Live — Plus opcional"
+            aria-label="Aurevia Live — Incluido en Celebra e Impresiona"
             className="flex flex-col items-start justify-between gap-5 border border-[#D9C8B3] bg-[#FFFDFA] p-5 sm:p-7 lg:flex-row lg:items-center"
           >
             <div className="max-w-xl">
               <p className="inline-flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#876637]">
                 <MonitorPlay className="h-4 w-4 text-[#876637]" aria-hidden="true" />
-                <span>Plus opcional · Disponible desde Recuerda y Celebra</span>
+                <span>Incluido en Celebra e Impresiona · Proyección en tiempo real</span>
               </p>
               <h3 className="mt-1.5 font-serif text-xl font-light text-[#211C18] sm:text-2xl">
                 Aurevia Live: lleva tu celebración a la{' '}

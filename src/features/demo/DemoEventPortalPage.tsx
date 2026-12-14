@@ -12,7 +12,7 @@ import QRCode from 'qrcode';
 import { CheckCircle2, X } from 'lucide-react';
 import { useDemoRsvp } from './demoRsvp';
 import { DemoRsvpHost } from './components/DemoRsvpHost';
-import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
+import { PUBLIC_PLAN_CODES, RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
 import { DEMO_EVENTS, type DemoSlug } from '@/features/demo/demoEventsData';
 import { DemoTopBar } from '@/features/demo/components/DemoTopBar';
 import type { CelebrationCategoryId } from '@/features/demo/experiencesCatalog';
@@ -92,47 +92,14 @@ export function DemoEventPortalPage({
   const effectivePlanCode: PlanCode = planCode ?? parsedUrlPlan ?? def.recommendedPackageCode;
   const planSpec = RESTRUCTURED_PLANS[effectivePlanCode];
   const perms = useMemo(() => {
-    if (effectivePlanCode === 'essential') {
-      return {
-        ...planSpec.permissions,
-        rsvp: true,
-        photoBooth: false,
-        liveGallery: false,
-        guestbook: false,
-        tables: false,
-        checkIn: false,
-        games: false,
-        bigScreen: false,
-      };
-    }
-    if (effectivePlanCode === 'memories') {
-      return {
-        ...planSpec.permissions,
-        rsvp: true,
-        photoBooth: true,
-        liveGallery: true,
-        guestbook: true,
-        tables: false,
-        checkIn: false,
-        games: false,
-        bigScreen: false,
-      };
-    }
-    if (effectivePlanCode === 'experience') {
-      return {
-        ...planSpec.permissions,
-        rsvp: true,
-        photoBooth: true,
-        liveGallery: true,
-        guestbook: true,
-        tables: false,
-        checkIn: false,
-        games: true,
-        bigScreen: false,
-      };
-    }
-    return planSpec.permissions;
-  }, [effectivePlanCode, planSpec.permissions]);
+    const basePerms = planSpec.permissions;
+    return {
+      ...basePerms,
+      rsvp: true,
+      tables: false,
+      checkIn: false,
+    };
+  }, [planSpec.permissions]);
   const showroomCategory = SLUG_TO_SHOWROOM_CATEGORY[resolvedSlug];
   const isSignatureDemo = resolvedSlug === SIGNATURE_DEMO.slug && effectivePlanCode === 'experience';
 
@@ -204,10 +171,7 @@ export function DemoEventPortalPage({
     const socialEnabled = perms.liveGallery;
     const playEnabled = perms.games;
     const lightIdentity = DEMO_SLUG_LIGHT_IDENTITIES[resolvedSlug];
-    const planKey: CommercialPlanKey =
-      effectivePlanCode === 'essential' || effectivePlanCode === 'memories'
-        ? effectivePlanCode
-        : 'experience';
+    const planKey: CommercialPlanKey = effectivePlanCode;
     const planCover = EXPERIENCE_PLAN_COVERS[showroomCategory]?.[planKey]?.src;
 
     const config: InvitationConfig = {
@@ -366,13 +330,13 @@ export function DemoEventPortalPage({
         }}
         showSocial={perms.liveGallery}
         showPlay={perms.games}
-        showBigScreen={false}
+        showBigScreen={perms.bigScreen}
         screenHref={screenHref}
         tableNumber={confirmedGuest?.decision === 'confirmed' && perms.tables ? confirmedGuest.table : null}
         onOpenQrPass={() => setQrPassModalOpen(true)}
       />
 
-      {/* Franja editorial de alcance real del plan (Invita / Recuerda / Celebra) */}
+      {/* Franja editorial de alcance real de los 4 planes (Invita / Recuerda / Celebra / Impresiona) */}
       {activeView === 'invitation' && !presentation && (
         <div
           aria-label="Alcance del plan demostrado"
@@ -385,15 +349,17 @@ export function DemoEventPortalPage({
               </span>
               <span className="font-semibold text-[#342D27]">
                 {effectivePlanCode === 'essential'
-                  ? 'Invitación digital + Confirmación de asistencia + Mi Celebración (sin Social ni Play)'
+                  ? 'Invitación digital + Confirmación de asistencia + Mi Celebración (sin Social, Play ni Live)'
                   : effectivePlanCode === 'memories'
-                    ? 'Invitación + Confirmación + Aurevia Social (3 marcos · 2 GB, sin Play)'
-                    : 'Invitación + Confirmación + Aurevia Social (5 marcos · 4 GB) + Aurevia Play (4 juegos)'}
+                    ? 'Invitación + Confirmación + Aurevia Social con QR en mesas + Entrega de fotos postevento (sin Play ni Live)'
+                    : effectivePlanCode === 'experience'
+                      ? 'Invitación + Aurevia Social + Aurevia Play (4 juegos) + Aurevia Live en tiempo real + Entrega de fotos'
+                      : 'Todo Celebra (Social + Play + Live + fotos) + Aurevia Film: video recordatorio personalizado entregado después del evento'}
               </span>
             </div>
 
             <div className="flex flex-wrap items-center gap-1.5">
-              {(['essential', 'memories', 'experience'] as const).map((code) => {
+              {PUBLIC_PLAN_CODES.map((code) => {
                 const active = effectivePlanCode === code;
                 const label = RESTRUCTURED_PLANS[code].displayName;
                 return (
@@ -417,16 +383,23 @@ export function DemoEventPortalPage({
                 );
               })}
 
-              {(effectivePlanCode === 'memories' || effectivePlanCode === 'experience') && (
+              {perms.bigScreen && (
                 <a
                   href={screenHref}
                   className="rounded-full border border-[#D9C8B3] bg-[#FFFDFA] px-2.5 py-0.5 text-[10px] font-semibold text-[#6B4E23] hover:border-[#876637]"
                 >
-                  Plus opcional: Aurevia Live
+                  Aurevia Live 16:9
                 </a>
               )}
             </div>
           </div>
+
+          {effectivePlanCode === 'signature' && (
+            <div className="mx-auto mt-2 max-w-5xl rounded-lg border border-[#D9C8B3] bg-[#FFFDFA] px-3 py-1.5 text-[11px] text-[#4B3D33]">
+              <strong className="text-[#6B4E23]">Aurevia Film exclusivo de Impresiona:</strong>{' '}
+              elaboración y entrega posterior al evento de un video personalizado con las fotografías y momentos especiales, listo para guardar y compartir con tus invitados.
+            </div>
+          )}
 
           {isMarbleDemo && (
             <div className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center gap-1.5 border-t border-[#E5D6C3]/70 pt-2 text-[10px]">

@@ -13,6 +13,7 @@ import {
   Users,
 } from 'lucide-react';
 import {
+  formatPlanPriceLabel,
   loadConfigurableServices,
   loadPromotions,
   RESTRUCTURED_PLANS,
@@ -322,7 +323,7 @@ export function AdminCommercialPage() {
                           id: pkg.id,
                           patch: {
                             name: spec.displayName,
-                            price_cop: spec.priceCop,
+                            ...(spec.pricePending ? {} : { price_cop: spec.priceCop }),
                             max_guests: spec.maxGuests,
                             storage_quota_bytes: spec.storageBytes,
                             validity_days: spec.invitationValidityDays,
@@ -330,8 +331,13 @@ export function AdminCommercialPage() {
                         });
                       }}
                     >
-                      Aplicar {RESTRUCTURED_PLANS[pkg.code as PlanCode].displayName} ({formatCop(RESTRUCTURED_PLANS[pkg.code as PlanCode].priceCop)})
+                      Aplicar {RESTRUCTURED_PLANS[pkg.code as PlanCode].displayName} ({formatPlanPriceLabel(RESTRUCTURED_PLANS[pkg.code as PlanCode])})
                     </Button>
+                  )}
+                  {pkg.code === 'signature' && (
+                    <Badge tone="champagne">
+                      Incluye Aurevia Film (postevento · seguimiento en CRM)
+                    </Badge>
                   )}
                   <Button
                     variant="ghost"

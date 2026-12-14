@@ -498,7 +498,7 @@ export default function SequentialPlayStage({
                   className="inline-flex min-h-[50px] items-center justify-center gap-2 border border-[#B99A65] bg-[#B99A65] px-7 text-xs font-bold uppercase tracking-[0.18em] text-[#080808] transition hover:bg-[#D7BD91]"
                 >
                   <Sparkles className="h-4 w-4" aria-hidden="true" />
-                  <span>Conocer Plan Celebra · $130.000 COP</span>
+                  <span>Conocer Plan Celebra</span>
                 </button>
 
                 <button
