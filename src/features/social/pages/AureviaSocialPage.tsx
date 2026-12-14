@@ -30,6 +30,8 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '@/features/auth/AuthContext';
+import { AmbientGlow, GoldenDust } from '@/components/cinematic/LightingEffects';
+import { resolveEventTheme } from '@/lib/resolveEventTheme';
 import { SignatureCanvas } from '@/features/memories/components/SignatureCanvas';
 import { PhotoBoothExperience } from '@/features/photo-live/components/PhotoBoothExperience';
 import { isPhotoLiveAvailable } from '@/features/photo-live/availability';
@@ -368,28 +370,10 @@ export function AureviaSocialPage({
     return () => window.removeEventListener('keydown', onKey);
   }, [activeLightboxPool.length, lightboxIndex]);
 
-  const themeTokens = useMemo(() => {
-    const inv = resolvedEvent?.invitationConfig;
-    const th = inv?.theme;
-    const bg = th?.backgroundColor || '#FAF8F3';
-    const surface = th?.surfaceColor || '#FFFFFF';
-    const text = th?.textColor || '#1F2421';
-    const primary = th?.primaryColor || '#193B32';
-    const accent = th?.accentColor || '#C5A059';
-    const isDark = bg.startsWith('#0') || bg.startsWith('#1');
-    return {
-      bg,
-      surface,
-      text,
-      primary,
-      accent,
-      isDark,
-      mutedText: isDark ? 'rgba(250,248,243,0.68)' : 'rgba(31,36,33,0.65)',
-      hairline: isDark ? 'rgba(212,175,55,0.24)' : 'rgba(197,160,89,0.28)',
-      fontHeading: `"${th?.fontHeading || 'Cormorant Garamond'}", Georgia, serif`,
-      fontBody: `"${th?.fontBody || 'Montserrat'}", system-ui, sans-serif`,
-    };
-  }, [resolvedEvent?.invitationConfig]);
+  const themeTokens = useMemo(
+    () => resolveEventTheme(resolvedEvent?.invitationConfig, resolvedEvent?.socialConfig),
+    [resolvedEvent?.invitationConfig, resolvedEvent?.socialConfig],
+  );
 
   const myPhotos = useMemo(() => {
     const norm = identity.displayName.trim().toLowerCase();
@@ -605,22 +589,54 @@ export function AureviaSocialPage({
     { id: 'perfil', label: 'Perfil', Icon: User, visible: true },
   ];
 
+  const pauseAmbientInSocial =
+    tab === 'camara' ||
+    tab === 'mensajes' ||
+    Boolean(storyViewerState) ||
+    lightboxIndex !== null;
+
   return (
     <div
-      className="min-h-[100dvh] pb-24"
+      className="relative min-h-[100dvh] pb-24"
       style={{
         backgroundColor: themeTokens.bg,
         color: themeTokens.text,
         fontFamily: themeTokens.fontBody,
       }}
     >
+      {/* Atmósfera adaptativa heredada de la invitación (se atenúa/pausa en cámara, historias y dedicatorias) */}
+      {themeTokens.ambientAnimationsEnabled && !pauseAmbientInSocial && (
+        <div className="pointer-events-none fixed inset-0 z-0 overflow-hidden" aria-hidden="true">
+          <AmbientGlow
+            color={`rgba(${themeTokens.lightingRgb}, ${
+              themeTokens.motionIntensity === 'dazzling'
+                ? 0.22
+                : themeTokens.motionIntensity === 'subtle'
+                  ? 0.1
+                  : 0.16
+            })`}
+            position="top"
+          />
+          <GoldenDust
+            density={
+              themeTokens.motionIntensity === 'dazzling'
+                ? 22
+                : themeTokens.motionIntensity === 'subtle'
+                  ? 8
+                  : 14
+            }
+            color={themeTokens.lightingRgb}
+          />
+        </div>
+      )}
+
       {/* Franja superior informativa en demostraciones comerciales (identifica datos simulados + acceso rápido) */}
       {isCommercialDemo && !embeddedInDemo && (
         <div
-          className="border-b px-4 py-2 text-[11px]"
+          className="relative z-10 border-b px-4 py-2 text-[11px]"
           style={{
-            backgroundColor: themeTokens.primary,
-            color: '#FAF8F3',
+            backgroundColor: themeTokens.headerBg,
+            color: themeTokens.headerText,
             borderColor: themeTokens.hairline,
           }}
         >

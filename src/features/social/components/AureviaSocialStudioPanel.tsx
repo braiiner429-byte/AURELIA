@@ -335,6 +335,176 @@ export function AureviaSocialStudioPanel({
           {/* 1. FUNCIONES, LÍMITES Y DISPONIBILIDAD */}
           {subView === 'config' && (
             <div className="space-y-5 rounded-3xl border border-champagne/35 bg-white p-5 sm:p-6">
+              {/* Herencia visual adaptativa y vista previa real de Aurevia Social */}
+              <div className="rounded-2xl border border-champagne/40 bg-ivory-soft p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <p className="text-[10px] font-bold uppercase tracking-[0.22em] text-champagne-dark">
+                      Identidad Visual Adaptativa
+                    </p>
+                    <h4 className="font-serif text-lg font-semibold text-emeraldDeep">
+                      Sincronización automática con la invitación
+                    </h4>
+                  </div>
+                  {socialCfg.useInvitationTheme === false && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        updateSocial({
+                          useInvitationTheme: true,
+                          useEventHeroPhoto: true,
+                          useEventMonogram: true,
+                          useEventFrames: true,
+                          customPrimaryColor: undefined,
+                          customAccentColor: undefined,
+                          customBackgroundColor: undefined,
+                          customSurfaceColor: undefined,
+                          customCoverHeadline: undefined,
+                        })
+                      }
+                      className="rounded-full border border-champagne/60 bg-white px-3 py-1 text-[11px] font-semibold text-emeraldDeep hover:bg-ivory"
+                    >
+                      Restaurar identidad original
+                    </button>
+                  )}
+                </div>
+
+                <div className="mt-3 grid gap-2.5 sm:grid-cols-2 lg:grid-cols-3">
+                  {(
+                    [
+                      ['useInvitationTheme', 'Heredar identidad visual'],
+                      ['useEventHeroPhoto', 'Usar fotografía principal'],
+                      ['useEventMonogram', 'Usar monograma'],
+                      ['useEventFrames', 'Usar marcos del evento'],
+                      ['ambientAnimationsEnabled', 'Activar animaciones ambientales'],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <label
+                      key={key}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-champagne/30 bg-white px-3 py-2 text-[11px] font-semibold text-emeraldDeep"
+                    >
+                      <span>{label}</span>
+                      <input
+                        type="checkbox"
+                        checked={socialCfg[key] !== false}
+                        onChange={(e) => updateSocial({ [key]: e.target.checked })}
+                        className="h-4 w-4 accent-emeraldDeep"
+                      />
+                    </label>
+                  ))}
+
+                  <label className="flex items-center justify-between gap-2 rounded-xl border border-champagne/30 bg-white px-3 py-2 text-[11px] font-semibold text-emeraldDeep">
+                    <span>Intensidad</span>
+                    <select
+                      value={socialCfg.motionIntensity ?? 'elegant'}
+                      onChange={(e) =>
+                        updateSocial({
+                          motionIntensity: e.target.value as 'subtle' | 'elegant' | 'dazzling',
+                        })
+                      }
+                      className="rounded-lg border border-champagne/40 bg-ivory-soft px-2 py-1 text-[11px]"
+                    >
+                      <option value="subtle">Sutil</option>
+                      <option value="elegant">Elegante</option>
+                      <option value="dazzling">Deslumbrante</option>
+                    </select>
+                  </label>
+                </div>
+
+                {socialCfg.useInvitationTheme === false && (
+                  <div className="mt-3 grid gap-2.5 border-t border-champagne/30 pt-3 sm:grid-cols-4">
+                    <label className="text-[11px] font-semibold text-emeraldDeep">
+                      Fondo Social
+                      <input
+                        type="color"
+                        value={socialCfg.customBackgroundColor || config.theme.backgroundColor}
+                        onChange={(e) => updateSocial({ customBackgroundColor: e.target.value })}
+                        className="mt-1 block h-8 w-full cursor-pointer rounded-lg border border-champagne/40"
+                      />
+                    </label>
+                    <label className="text-[11px] font-semibold text-emeraldDeep">
+                      Acento metálico
+                      <input
+                        type="color"
+                        value={socialCfg.customAccentColor || config.theme.accentColor}
+                        onChange={(e) => updateSocial({ customAccentColor: e.target.value })}
+                        className="mt-1 block h-8 w-full cursor-pointer rounded-lg border border-champagne/40"
+                      />
+                    </label>
+                    <label className="sm:col-span-2 text-[11px] font-semibold text-emeraldDeep">
+                      Título de portada Social (opcional)
+                      <input
+                        type="text"
+                        value={socialCfg.customCoverHeadline ?? ''}
+                        onChange={(e) => updateSocial({ customCoverHeadline: e.target.value })}
+                        placeholder={config.title || 'Una celebración. Cientos de historias.'}
+                        className="mt-1 block w-full rounded-lg border border-champagne/40 bg-white px-2.5 py-1.5 text-xs"
+                      />
+                    </label>
+                  </div>
+                )}
+
+                {/* Vista previa real de Aurevia Social heredando la paleta */}
+                <div
+                  className="mt-3 overflow-hidden rounded-2xl border p-4 shadow-sm transition-colors"
+                  style={{
+                    backgroundColor:
+                      socialCfg.useInvitationTheme === false && socialCfg.customBackgroundColor
+                        ? socialCfg.customBackgroundColor
+                        : config.theme.backgroundColor,
+                    borderColor:
+                      socialCfg.useInvitationTheme === false && socialCfg.customAccentColor
+                        ? socialCfg.customAccentColor
+                        : config.theme.accentColor,
+                    color: config.theme.textColor,
+                  }}
+                >
+                  <div className="flex items-center justify-between gap-3">
+                    <div>
+                      <p
+                        className="text-[9px] font-bold uppercase tracking-[0.24em]"
+                        style={{
+                          color:
+                            socialCfg.useInvitationTheme === false && socialCfg.customAccentColor
+                              ? socialCfg.customAccentColor
+                              : config.theme.accentColor,
+                        }}
+                      >
+                        Vista Previa Real · Aurevia Social
+                      </p>
+                      <p
+                        className="mt-0.5 text-lg font-bold"
+                        style={{ fontFamily: `"${config.theme.fontHeading}", Georgia, serif` }}
+                      >
+                        {socialCfg.useEventMonogram !== false && config.monogram
+                          ? `${config.monogram} · `
+                          : ''}
+                        {config.honorees || config.title}
+                      </p>
+                      <p className="text-[11px] opacity-80">
+                        {socialCfg.useInvitationTheme === false && socialCfg.customCoverHeadline
+                          ? socialCfg.customCoverHeadline
+                          : socialCfg.welcomeHeadline}
+                      </p>
+                    </div>
+                    <span
+                      className="shrink-0 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider"
+                      style={{
+                        backgroundColor:
+                          socialCfg.useInvitationTheme === false && socialCfg.customAccentColor
+                            ? socialCfg.customAccentColor
+                            : config.theme.accentColor,
+                        color: '#141210',
+                      }}
+                    >
+                      {socialCfg.ambientAnimationsEnabled !== false
+                        ? `Motion: ${socialCfg.motionIntensity ?? 'elegant'}`
+                        : 'Sin partículas'}
+                    </span>
+                  </div>
+                </div>
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
                 {(
                   [

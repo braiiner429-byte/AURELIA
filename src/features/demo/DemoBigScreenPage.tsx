@@ -29,6 +29,8 @@ import {
 } from 'lucide-react';
 import { DEMO_EVENTS, type DemoSlug } from '@/features/demo/demoEventsData';
 import { DEMO_SLUG_LIGHT_IDENTITIES } from '@/lib/luxuryLightTheme';
+import { getLocalEventByIdOrSlug } from '@/features/play-v2/localEventStore';
+import { resolveEventTheme } from '@/lib/resolveEventTheme';
 import { appendReturnTo, HOME_SECTION_ROUTES, resolveContextualReturn } from '@/lib/demoReturnNavigation';
 import {
   PlayV2TvPage,
@@ -204,13 +206,31 @@ export function DemoBigScreenPage({
       : 'boda-valeria-alejandro';
 
   const def = DEMO_EVENTS[resolvedSlug];
+  const localStudioMatch = getLocalEventByIdOrSlug(resolvedSlug);
+  const effectiveLiveConfig = localStudioMatch?.config ?? def.config;
   const isSignatureDemo = resolvedSlug === SIGNATURE_DEMO.slug && activePlan === 'experience';
-  const theme = def.config.theme;
+  const theme = effectiveLiveConfig.theme;
+  const resolvedLiveTheme = resolveEventTheme(effectiveLiveConfig);
   const [ambientMode, setAmbientMode] = useState<'light' | 'dim'>('light');
-  const palette =
+  const baseDemoPalette =
     ambientMode === 'light'
       ? DEMO_SCREEN_PALETTES[resolvedSlug]
       : SALON_DIM_PALETTES[resolvedSlug];
+  const palette = localStudioMatch
+    ? {
+        ...baseDemoPalette,
+        isLight: !resolvedLiveTheme.isDark,
+        bg: resolvedLiveTheme.bg,
+        surface: resolvedLiveTheme.surface,
+        text: resolvedLiveTheme.text,
+        muted: resolvedLiveTheme.mutedText,
+        accent: resolvedLiveTheme.accent,
+        secondary: resolvedLiveTheme.secondary,
+        soft: resolvedLiveTheme.secondary,
+        border: resolvedLiveTheme.hairline,
+        glow: `rgba(${resolvedLiveTheme.lightingRgb}, 0.25)`,
+      }
+    : baseDemoPalette;
 
   const [scene, setScene] = useState<UnifiedScreenScene>('live_mosaic');
   const [questionSubMode, setQuestionSubMode] = useState<'open' | 'results' | 'dilemma'>('open');
