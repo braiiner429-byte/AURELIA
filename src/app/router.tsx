@@ -54,6 +54,11 @@ const OpeningsCollectionLabPage = lazy(() =>
     default: m.OpeningsCollectionLabPage,
   })),
 );
+const MarbleSignatureLabPage = lazy(() =>
+  import('@/features/demo/MarbleSignatureLabPage').then((m) => ({
+    default: m.MarbleSignatureLabPage,
+  })),
+);
 const ArtisticThemeShowcasePage = lazy(() =>
   import('@/features/demo/ArtisticThemeShowcasePage').then((m) => ({
     default: m.ArtisticThemeShowcasePage,
@@ -570,6 +575,14 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <OpeningsCollectionLabPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/experimental/marble-signature',
+    element: (
+      <RouteLoader>
+        <MarbleSignatureLabPage />
       </RouteLoader>
     ),
   },
