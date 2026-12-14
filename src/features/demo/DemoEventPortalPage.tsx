@@ -6,7 +6,7 @@
  * - Conserva la categoría seleccionada al regresar a /experiencias.
  * - Entorno estrictamente aislado: nunca toca datos reales ni otorga permisos administrativos.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { CheckCircle2, X } from 'lucide-react';
@@ -121,6 +121,19 @@ export function DemoEventPortalPage({
       : requestedView === 'play' && perms.games ? 'play'
         : 'invitation';
   const shouldFocusRsvp = activeView === 'invitation' && perms.rsvp && hash === '#aurevia-rsvp-section';
+
+  // Garantizar que al entrar a cualquier invitación de ejemplo se muestre desde el inicio (scrollY = 0)
+  useLayoutEffect(() => {
+    if (shouldFocusRsvp) return;
+    const resetTop = () => {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    };
+    resetTop();
+    const raf = window.requestAnimationFrame(resetTop);
+    return () => window.cancelAnimationFrame(raf);
+  }, [resolvedSlug, activeView, shouldFocusRsvp]);
 
   useEffect(() => {
     if (!shouldFocusRsvp) return;

@@ -158,6 +158,9 @@ export function XvGlamInvitationView({
   }, [config.eventDate, config.timezone]);
 
   const handleOpenSeal = (withSound: boolean) => {
+    window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+    document.documentElement.scrollTop = 0;
+    document.body.scrollTop = 0;
     setDoorsOpen(true);
     window.setTimeout(() => {
       setOverlayHidden(true);

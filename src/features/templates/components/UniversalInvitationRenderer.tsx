@@ -118,7 +118,7 @@ export function UniversalInvitationRenderer({
   useInvitationScrollChoreography(
     rendererRootRef,
     motionProfile,
-    motionProfile.animationsEnabled && !isXvGlam && !presentation && !hasScene,
+    motionProfile.animationsEnabled && !introVisible && !isXvGlam && !presentation && !hasScene,
   );
 
   const isPlayActive = shouldShowPlay({
@@ -208,6 +208,11 @@ export function UniversalInvitationRenderer({
   };
 
   const handleEnterInvitation = (withSound: boolean) => {
+    if (typeof window !== 'undefined') {
+      window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+    }
     setIntroVisible(false);
     onIntroDismissed?.();
     if (slug && typeof window !== 'undefined') {
