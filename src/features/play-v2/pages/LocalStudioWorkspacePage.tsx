@@ -8,7 +8,7 @@
  * así como eventos en Modalidad Independiente de Aurevia Play (sin invitación digital) sin tocar Supabase de producción.
  */
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   CheckCircle2,
   ExternalLink,
@@ -24,6 +24,9 @@ import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
+import { LocalInvitationDesign } from '@/features/editor/LocalInvitationDesign';
+import { CommercialRehearsalPanel } from '@/features/commercial/components/CommercialRehearsalPanel';
+import { RESTRUCTURED_PLANS } from '@/features/commercial/commercialCatalog';
 import { usePageSeo } from '@/lib/seo';
 import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets';
 import { slugify } from '@/lib/utils';
@@ -48,6 +51,7 @@ export function LocalStudioWorkspacePage() {
   usePageSeo({ title: 'Aurevia Studio · Preparación de Eventos Play V2', noindex: true });
   const { eventId } = useParams<{ eventId: string }>();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const events = useLocalManagedEvents();
 
   const selectedEvent =
@@ -56,10 +60,11 @@ export function LocalStudioWorkspacePage() {
   const [draftConfig, setDraftConfig] = useState<InvitationConfig | null>(
     selectedEvent?.config ?? null,
   );
+  const [draftEventId, setDraftEventId] = useState(selectedEvent?.id);
   const [isDirty, setIsDirty] = useState(false);
   const [studioTab, setStudioTab] = useState<
-    'play_editor' | 'social_editor' | 'event_identity' | 'delivery'
-  >('play_editor');
+    'play_editor' | 'social_editor' | 'event_identity' | 'delivery' | 'design' | 'rehearsal'
+  >(searchParams.get('vista') === 'ensayo' ? 'rehearsal' : selectedEvent?.config.playV2?.standaloneMode ? 'play_editor' : 'design');
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
 
   // Modal de creación de evento nuevo (integrado o Aurevia Play Independiente — Sección 19)
@@ -69,19 +74,26 @@ export function LocalStudioWorkspacePage() {
   const [newPreset, setNewPreset] = useState<StylePresetId>('romantic_ivory');
   const [newDate, setNewDate] = useState('2027-12-19');
   const [newStandalone, setNewStandalone] = useState(false);
+  const [newCommercial, setNewCommercial] = useState(false);
+  const [commercialPlan, setCommercialPlan] = useState<'essential' | 'memories' | 'experience'>('memories');
+  const [demoCustomer, setDemoCustomer] = useState('');
+  const [demoPartner, setDemoPartner] = useState('');
 
   useEffect(() => {
     if (selectedEvent) {
       setDraftConfig(selectedEvent.config);
+      setDraftEventId(selectedEvent.id);
       setIsDirty(false);
     }
   }, [selectedEvent?.id, selectedEvent?.updatedAtIso]);
 
-  if (!selectedEvent || !draftConfig) {
+  if (!selectedEvent || !draftConfig || draftEventId !== selectedEvent.id) {
     return null;
   }
 
   const playCfg = draftConfig.playV2;
+  const canEditPlay = !selectedEvent.rehearsal || selectedEvent.planCode === 'experience';
+  const canEditSocial = !selectedEvent.rehearsal || selectedEvent.planCode !== 'essential';
   const validation = playCfg
     ? validatePlayV2Configuration(playCfg, null, selectedEvent.slug)
     : null;
@@ -100,8 +112,8 @@ export function LocalStudioWorkspacePage() {
   };
 
   const handleCreateEvent = () => {
-    if (!newHonorees.trim()) return;
-    const cleanSlug = slugify(newHonorees) || `evento-${Date.now()}`;
+    if (!newHonorees.trim() || (newCommercial && !demoCustomer.trim())) return;
+    const cleanSlug = newCommercial ? `ensayo-${slugify(newHonorees)}-${Date.now()}` : slugify(newHonorees) || `evento-${Date.now()}`;
     const created = createLocalPlayEvent({
       title: newTitle.trim() || (newStandalone ? 'Celebración Aurevia Play' : 'Nuestra Celebración'),
       honorees: newHonorees.trim(),
@@ -109,8 +121,10 @@ export function LocalStudioWorkspacePage() {
       presetId: newPreset,
       standaloneMode: newStandalone,
       eventDateIso: newDate || '2027-12-19',
+      commercial: newCommercial ? { plan: commercialPlan, customer: demoCustomer.trim(), partner: demoPartner.trim() } : undefined,
     });
     setCreateOpen(false);
+    setStudioTab(created.config.playV2?.standaloneMode ? 'play_editor' : 'design');
     setNewTitle('');
     setNewHonorees('');
     navigate(`/local/studio/${created.id}`);
@@ -123,7 +137,7 @@ export function LocalStudioWorkspacePage() {
   return (
     <div className="min-h-screen bg-[#F5F2EB] text-graphite">
       {/* Barra corporativa superior de Aurevia Studio */}
-      <header className="sticky top-0 z-30 border-b border-champagne/35 bg-[#14261F] px-4 py-3.5 text-ivory shadow-md sm:px-6">
+      <header className="md:sticky md:top-0 z-30 border-b border-champagne/35 bg-[#14261F] px-4 py-3.5 text-ivory shadow-md sm:px-6">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-4">
             <div>
@@ -167,7 +181,7 @@ export function LocalStudioWorkspacePage() {
               variant="outline"
               size="sm"
               className="border-white/25 bg-white/10 text-ivory hover:bg-white/20"
-              onClick={() => setCreateOpen(true)}
+              onClick={() => { setNewCommercial(false); setCreateOpen(true); }}
             >
               <Plus className="h-3.5 w-3.5" />
               Nuevo evento / Play Independiente
@@ -182,6 +196,14 @@ export function LocalStudioWorkspacePage() {
               <Save className="h-3.5 w-3.5" />
               Guardar borrador
             </Button>
+
+            <Link
+              to="/admin/commercial"
+              className="inline-flex items-center gap-1.5 rounded-full border border-champagne/50 bg-white/10 px-3.5 py-1.5 text-xs font-semibold text-ivory hover:bg-white/20"
+            >
+              CRM Comercial
+              <ExternalLink className="h-3 w-3" />
+            </Link>
 
             <Link
               to={`/mi-celebracion/${selectedEvent.slug}?k=${clientToken}`}
@@ -237,7 +259,13 @@ export function LocalStudioWorkspacePage() {
 
         {/* Navegación principal compacta de Studio sin saturar */}
         <div className="mb-5 flex flex-wrap gap-2">
-          <button
+          {!draftConfig.playV2?.standaloneMode && (
+            <button type="button" aria-pressed={studioTab === 'design'} onClick={() => setStudioTab('design')}
+              className="rounded-full border border-champagne/40 bg-white px-4 py-2 text-xs font-bold aria-pressed:bg-emeraldDeep aria-pressed:text-white">Diseño y movimiento</button>
+          )}
+          <button type="button" aria-pressed={studioTab === 'rehearsal'} onClick={() => setStudioTab('rehearsal')}
+            className="rounded-full border border-champagne/40 bg-white px-4 py-2 text-xs font-bold aria-pressed:bg-emeraldDeep aria-pressed:text-white">Ensayo comercial</button>
+          {canEditPlay && <button
             type="button"
             onClick={() => setStudioTab('play_editor')}
             className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
@@ -248,9 +276,9 @@ export function LocalStudioWorkspacePage() {
           >
             <Sparkles className="h-3.5 w-3.5" />
             Aurevia Play
-          </button>
+          </button>}
 
-          <button
+          {canEditSocial && <button
             type="button"
             onClick={() => setStudioTab('social_editor')}
             className={`inline-flex items-center gap-2 rounded-full px-4 py-2 text-xs font-bold uppercase tracking-wider transition ${
@@ -261,7 +289,7 @@ export function LocalStudioWorkspacePage() {
           >
             <Sparkles className="h-3.5 w-3.5" />
             Aurevia Social
-          </button>
+          </button>}
 
           <button
             type="button"
@@ -300,8 +328,21 @@ export function LocalStudioWorkspacePage() {
           )}
         </div>
 
+        {studioTab === 'design' && !draftConfig.playV2?.standaloneMode && (
+          <LocalInvitationDesign config={draftConfig} playEnabled={Boolean(selectedEvent.enabledModules.games && draftConfig.playV2?.enabled)}
+            onChange={(next) => { setDraftConfig(next); setIsDirty(true); }} />
+        )}
+        {studioTab === 'rehearsal' && (
+          <CommercialRehearsalPanel event={selectedEvent}
+            onCreate={() => { setNewCommercial(true); setNewStandalone(false); setCreateOpen(true); }}
+            onSave={(rehearsal) => {
+              if (isDirty) { setSavedNotice('Guarda primero el borrador de la invitación.'); return; }
+              saveLocalManagedEvent({ ...selectedEvent, rehearsal });
+            }} />
+        )}
+
         {/* Pestaña 1: Editor completo Aurevia Play V2 */}
-        {studioTab === 'play_editor' && (
+        {studioTab === 'play_editor' && canEditPlay && (
           <Card className="p-4 sm:p-6">
             <PlayV2StudioPanel
               key={`${selectedEvent.id}-editor`}
@@ -321,7 +362,7 @@ export function LocalStudioWorkspacePage() {
         )}
 
         {/* Pestaña Aurevia Social */}
-        {studioTab === 'social_editor' && (
+        {studioTab === 'social_editor' && canEditSocial && (
           <Card className="p-4 sm:p-6">
             <AureviaSocialStudioPanel
               key={`${selectedEvent.id}-social`}
@@ -450,27 +491,38 @@ export function LocalStudioWorkspacePage() {
           onClick={() => setCreateOpen(false)}
         >
           <div
-            className="w-full max-w-lg rounded-3xl border border-champagne/40 bg-white p-6 shadow-2xl"
+            role="dialog" aria-modal="true" aria-label={newCommercial ? "Nuevo ensayo comercial" : "Crear evento local"}
+            className="max-h-[90dvh] w-full max-w-lg overflow-y-auto rounded-3xl border border-champagne/40 bg-white p-6 shadow-2xl"
             onClick={(e) => e.stopPropagation()}
           >
             <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-champagne-dark">
               Nueva Celebración en Aurevia Studio
             </p>
             <h3 className="mt-1 font-serif text-2xl font-semibold text-emeraldDeep">
-              Crear evento integrado o Aurevia Play Independiente
+              {newCommercial ? 'Ensayo comercial con datos ficticios' : 'Crear evento integrado o Aurevia Play Independiente'}
             </h3>
 
             <div className="mt-4 space-y-3.5">
-              <label className="flex items-center justify-between rounded-2xl border border-champagne/40 bg-ivory-soft px-4 py-3 text-xs font-semibold text-emeraldDeep">
+              {!newCommercial && <label className="flex items-center justify-between rounded-2xl border border-champagne/40 bg-ivory-soft px-4 py-3 text-xs font-semibold text-emeraldDeep">
                 <span>Modalidad Independiente (solo Aurevia Play, sin invitación digital)</span>
                 <input
                   type="checkbox"
                   checked={newStandalone}
                   onChange={(e) => setNewStandalone(e.target.checked)}
                 />
-              </label>
+              </label>}
+              {newCommercial && <div className="grid gap-2">
+                <Input id="rehearsal-customer" label="Cliente ficticio" value={demoCustomer} onChange={(e) => setDemoCustomer(e.target.value)} />
+                <Input id="rehearsal-partner" label="Aliado ficticio" value={demoPartner} onChange={(e) => setDemoPartner(e.target.value)} />
+                <label className="text-sm font-semibold">Plan para el ensayo
+                  <select className="ml-2 rounded-lg border border-champagne/50 bg-white p-2" value={commercialPlan} onChange={(e) => setCommercialPlan(e.target.value as typeof commercialPlan)}>
+                    {(['essential', 'memories', 'experience'] as const).map((code) => <option key={code} value={code}>{RESTRUCTURED_PLANS[code].displayName}</option>)}
+                  </select>
+                </label>
+              </div>}
 
               <Input
+                id="local-event-honorees"
                 label="Nombre de los protagonistas o empresa *"
                 value={newHonorees}
                 onChange={(e) => setNewHonorees(e.target.value)}
@@ -478,6 +530,7 @@ export function LocalStudioWorkspacePage() {
               />
 
               <Input
+                id="local-event-title"
                 label="Título del evento"
                 value={newTitle}
                 onChange={(e) => setNewTitle(e.target.value)}
@@ -496,6 +549,7 @@ export function LocalStudioWorkspacePage() {
                     Estilo Visual
                   </label>
                   <select
+                    aria-label="Estilo visual del evento"
                     value={newPreset}
                     onChange={(e) => setNewPreset(e.target.value as StylePresetId)}
                     className="mt-1.5 w-full rounded-xl border border-champagne/40 bg-ivory-soft px-3 py-2 text-xs"
@@ -514,7 +568,7 @@ export function LocalStudioWorkspacePage() {
               <Button type="button" variant="outline" size="sm" onClick={() => setCreateOpen(false)}>
                 Cancelar
               </Button>
-              <Button type="button" variant="primary" size="sm" onClick={handleCreateEvent}>
+              <Button type="button" variant="primary" size="sm" onClick={handleCreateEvent} disabled={!newHonorees.trim() || (newCommercial && !demoCustomer.trim())}>
                 Crear celebración
               </Button>
             </div>

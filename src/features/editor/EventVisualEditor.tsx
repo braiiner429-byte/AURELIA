@@ -30,6 +30,7 @@ import {
   listEventAssetsWithSignedUrls,
   uploadPrivateEventAsset,
 } from '@/features/events/api/eventsApi';
+import { SignaturePaletteControls, SignaturePhotoFocus } from './SignatureSceneControls';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { getPlaySettings } from '@/features/play-individual/PlayOperations';
 import { shouldShowPlay } from '@/features/play-individual/playVisibility.mjs';
@@ -96,6 +97,11 @@ export function EventVisualEditor({
   const [subTab, setSubTab] = useState<EditorSubTab>('identity');
   const [viewportMode, setViewportMode] = useState<'mobile' | 'tablet' | 'desktop'>('mobile');
   const [forceShowIntro, setForceShowIntro] = useState(false);
+  const [openingReplay, setOpeningReplay] = useState(0);
+  const replayOpening = () => {
+    setOpeningReplay((count) => count + 1);
+    setForceShowIntro(true);
+  };
   const [mediaLibOpen, setMediaLibOpen] = useState(false);
   const [mediaAssets, setMediaAssets] = useState<Awaited<ReturnType<typeof listEventAssetsWithSignedUrls>>>([]);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
@@ -138,11 +144,7 @@ export function EventVisualEditor({
       }
 
       if (slot === 'hero_cover') {
-        if (config.heroPhotoPath) {
-          await deletePrivateAssetByPath(eventId, config.heroPhotoPath).catch(() => undefined);
-          onSignedUrlRemoved(config.heroPhotoPath);
-        }
-        onChange({ ...config, heroPhotoPath: uploaded.storage_path });
+        onChange({ ...config, heroPhotoPath: uploaded.storage_path, heroPhotoFocalPoint: undefined });
       } else if (slot === 'brand_logo') {
         if (config.logoPath) {
           await deletePrivateAssetByPath(eventId, config.logoPath).catch(() => undefined);
@@ -1039,7 +1041,7 @@ export function EventVisualEditor({
               <MotionStudioPanel
                 config={config}
                 onChange={onChange}
-                onReplayIntro={() => setForceShowIntro(true)}
+                onReplayIntro={replayOpening}
               />
               <div className="border-t border-champagne/25 pt-5">
                 <AudioStudioPanel
@@ -1052,6 +1054,9 @@ export function EventVisualEditor({
               </div>
             </div>
           )}
+
+          {subTab === 'template' && <SignaturePaletteControls config={config} onChange={onChange} />}
+          {subTab === 'media' && <SignaturePhotoFocus config={config} onChange={onChange} />}
 
           {/* SUBTAB 6: SECCIONES, ASISTENTE Y RSVP */}
           {subTab === 'sections' && (
@@ -1119,10 +1124,10 @@ export function EventVisualEditor({
             </span>
 
             <div className="flex items-center gap-2">
-              {config.motion?.introType && config.motion.introType !== 'none' && (
+              {(config.motion?.signatureScene || (config.motion?.introType && config.motion.introType !== 'none')) && (
                 <button
                   type="button"
-                  onClick={() => setForceShowIntro(true)}
+                  onClick={replayOpening}
                   className="inline-flex items-center gap-1 rounded-full border border-champagne/50 bg-ivory-soft px-2.5 py-1 text-[10px] font-bold text-emeraldDeep hover:bg-ivory-muted"
                 >
                   <Play className="h-3 w-3 text-champagne-dark" />
@@ -1172,6 +1177,7 @@ export function EventVisualEditor({
           </div>
 
           <div
+            data-invitation-preview-scroll
             className={`mx-auto max-h-[75vh] overflow-y-auto rounded-[28px] border-4 border-graphite shadow-inner transition-all ${
               viewportMode === 'mobile'
                 ? 'max-w-[375px]'
@@ -1188,6 +1194,7 @@ export function EventVisualEditor({
               playVisibilitySource="draft"
               playEnabledOverride={shouldShowPlay({ surface: 'draft', enabled: playSettingsQuery.data?.enabled })}
               forceShowIntro={forceShowIntro}
+              openingReplay={openingReplay}
               onIntroDismissed={() => setForceShowIntro(false)}
             />
           </div>
@@ -1203,7 +1210,7 @@ export function EventVisualEditor({
           config.logoPath ?? '',
           ...config.galleryPhotos.map((g) => g.storagePath),
         ].filter(Boolean)}
-        onSelectPrivateAsset={(path) => onChange({ ...config, heroPhotoPath: path })}
+        onSelectPrivateAsset={(path) => onChange({ ...config, heroPhotoPath: path, heroPhotoFocalPoint: undefined })}
       />
     </div>
   );

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Volume2, VolumeX } from 'lucide-react';
 import { AmbientSceneLayer } from '@/components/cinematic/AmbientSceneLayer';
 import { GoldenDust } from '@/components/cinematic/LightingEffects';
@@ -12,6 +12,7 @@ import { audioManager } from '@/lib/audioManager';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
 import type { InvitationConfig, SectionId } from '@/types/template.types';
 import { EventCountdown } from './EventCountdown';
+import { SignatureSceneLayer } from '@/features/templates/motion/SignatureSceneLayer';
 import { EventCover } from './EventCover';
 import { EventDressCode } from './EventDressCode';
 import { EventFooter } from './EventFooter';
@@ -31,7 +32,14 @@ import { InvitationPlayV2Section } from '@/features/play-v2/components/Invitatio
 import type { InvitationPlayStatus } from '@/features/play-individual/playIndividualApi';
 import { shouldShowPlay } from '@/features/play-individual/playVisibility.mjs';
 
+export interface InvitationPresentation {
+  configure(config: InvitationConfig, original: InvitationConfig): InvitationConfig;
+  cover(config: InvitationConfig, signedUrls: Record<string, string>): ReactNode;
+  atmosphere: ReactNode;
+}
+
 interface UniversalInvitationRendererProps {
+  presentation?: InvitationPresentation;
   config: InvitationConfig;
   signedUrls: Record<string, string>;
   viewportMode?: 'mobile' | 'desktop';
@@ -46,6 +54,7 @@ interface UniversalInvitationRendererProps {
   onRsvpUpdated?: (next: GuestInvitationContext) => void;
   /** Permite forzar la reproducción de la apertura desde Preview Studio */
   forceShowIntro?: boolean;
+  openingReplay?: number;
   onIntroDismissed?: () => void;
   isLocalEvent?: boolean;
   onOpenSocial?: () => void;
@@ -55,6 +64,7 @@ interface UniversalInvitationRendererProps {
 
 export function UniversalInvitationRenderer({
   config,
+  presentation,
   signedUrls,
   viewportMode = 'mobile',
   isDraftPreview = false,
@@ -67,6 +77,7 @@ export function UniversalInvitationRenderer({
   tokenError,
   onRsvpUpdated,
   forceShowIntro = false,
+  openingReplay = 0,
   onIntroDismissed,
   isLocalEvent = false,
   onOpenSocial,
@@ -75,6 +86,7 @@ export function UniversalInvitationRenderer({
 }: UniversalInvitationRendererProps) {
   const isXvGlam = config.templateId === 'xv_glam';
   const motion = config.motion;
+  const hasScene = Boolean(motion?.signatureScene && !presentation);
   const audio = config.audio;
   const introType = motion?.introType ?? 'none';
 
@@ -102,7 +114,7 @@ export function UniversalInvitationRenderer({
   useInvitationScrollChoreography(
     rendererRootRef,
     motionProfile,
-    motionProfile.animationsEnabled && !isXvGlam,
+    motionProfile.animationsEnabled && !isXvGlam && !presentation && !hasScene,
   );
 
   const isPlayActive = shouldShowPlay({
@@ -113,22 +125,23 @@ export function UniversalInvitationRenderer({
 
   const handleSelectIntegratedSection = (section: IntegratedNavSection | AssistantModuleTarget) => {
     setActiveIntegratedSection(section);
+    const behavior = presentation && window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
     if (section === 'home') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0, behavior });
       return;
     }
     if (section === 'rsvp' || section === 'table') {
-      document.getElementById('aurevia-rsvp-section')?.scrollIntoView({ behavior: 'smooth' });
+      document.getElementById('aurevia-rsvp-section')?.scrollIntoView({ behavior });
       return;
     }
     if (section === 'games') {
       const playSection = document.getElementById('aurevia-play-invitation-section');
       if (playSection) {
-        playSection.scrollIntoView({ behavior: 'smooth' });
+        playSection.scrollIntoView({ behavior });
         return;
       }
     }
-    document.getElementById('aurevia-integrated-experiences')?.scrollIntoView({ behavior: 'smooth' });
+    document.getElementById('aurevia-integrated-experiences')?.scrollIntoView({ behavior });
   };
 
   useEffect(() => {
@@ -166,6 +179,7 @@ export function UniversalInvitationRenderer({
         isDemoMode={playVisibilitySource === 'demo'}
         demoRsvpScope={demoRsvpScope}
         forceShowIntro={forceShowIntro}
+        openingReplay={openingReplay}
         onIntroDismissed={onIntroDismissed}
       />
     );
@@ -239,7 +253,7 @@ export function UniversalInvitationRenderer({
     let content = null;
     switch (id) {
       case 'cover':
-        content = <EventCover config={config} signedUrls={signedUrls} />;
+        content = presentation?.cover(config, signedUrls) ?? <EventCover key={openingReplay} config={config} signedUrls={signedUrls} />;
         break;
       case 'countdown':
         content = <EventCountdown config={config} />;
@@ -295,6 +309,10 @@ export function UniversalInvitationRenderer({
         break;
     }
 
+    if (presentation || hasScene) {
+      return <div key={id} id={presentation && id === 'message' ? 'emma-mensaje' : undefined} data-motion-scene={id}>{content}</div>;
+    }
+
     if (id === 'cover' || motion?.sectionTransition === 'none') {
       return <div key={id}>{content}</div>;
     }
@@ -313,12 +331,17 @@ export function UniversalInvitationRenderer({
       ? config.sections.map((s) => (s.id === 'rsvp' ? { ...s, enabled: true } : s))
       : config.sections;
 
+  const sections = effectiveSections.filter((section) => section.enabled);
+  const isLastScene = (section: typeof sections[number]) => section.id === 'rsvp' || section.id === 'footer';
+
   return (
     <div
       ref={rendererRootRef}
       style={themeVars}
       className={
-        viewportMode === 'mobile'
+        presentation ? 'signature-motion-invitation' : hasScene
+          ? 'signature-scene-host relative mx-auto min-h-full w-full max-w-[760px] pb-10'
+          : viewportMode === 'mobile'
           ? 'relative mx-auto min-h-full w-full max-w-[440px] overflow-hidden pb-8'
           : 'relative mx-auto min-h-full w-full max-w-[680px] overflow-hidden pb-10'
       }
@@ -358,8 +381,10 @@ export function UniversalInvitationRenderer({
       )}
 
       {/* Motor compartido de Ambientación Visual + Golden Dust controlado por perfil */}
-      <AmbientSceneLayer config={config} />
-      {motionProfile.particlesEnabled && (
+      {presentation?.atmosphere ?? (hasScene
+        ? <SignatureSceneLayer root={rendererRootRef} config={config} opening={openingReplay} />
+        : <AmbientSceneLayer config={config} />)}
+      {!presentation && !hasScene && motionProfile.particlesEnabled && (
         <GoldenDust
           density={
             isMobileViewport ? motionProfile.mobileParticleDensity : motionProfile.particleDensity
@@ -370,8 +395,8 @@ export function UniversalInvitationRenderer({
       )}
 
       <div className="relative z-10">
-        <CategoryAtmosphereBackdrop config={config} />
-        {(config.templateId === 'royal_emerald' ||
+        {!presentation && !hasScene && <CategoryAtmosphereBackdrop config={config} />}
+        {!presentation && !hasScene && (config.templateId === 'royal_emerald' ||
           config.identity?.ornamentStyle === 'botanical' ||
           motionProfile.ambientBotanical) && (
           <AnimatedBotanicalCorners
@@ -380,7 +405,8 @@ export function UniversalInvitationRenderer({
           />
         )}
 
-        {effectiveSections.filter((s) => s.enabled).map((s, idx) => renderSection(s.id, idx))}
+        {(presentation ? sections.filter((section) => !isLastScene(section)) : sections).map((s, idx) => renderSection(s.id, idx))}
+        <div data-motion-scene={(presentation || hasScene) && (isPlayActive || isSocialActive) ? 'experiences' : undefined} className={presentation ? undefined : 'contents'}>
 
         {/* Sección oficial Aurevia Play V2 integrada únicamente cuando está habilitada (Sección 5 y 10) */}
         {isPlayActive && (
@@ -414,6 +440,8 @@ export function UniversalInvitationRenderer({
             onOpenSocial={onOpenSocial}
           />
         )}
+        </div>
+        {presentation && sections.filter(isLastScene).map((section, index) => renderSection(section.id, index))}
       </div>
 
       {!introVisible && !isDraftPreview && (

@@ -38,7 +38,7 @@ export function EventLocation({ config }: { config: InvitationConfig }) {
               style={{
                 backgroundColor: 'var(--ev-primary)',
                 borderColor: 'var(--ev-accent)',
-                color: config.templateId === 'golden_night' ? '#0C0E12' : '#FAF7F2',
+                color: 'var(--ev-bg)',
               }}
             >
               <MapPin className="h-3.5 w-3.5" />

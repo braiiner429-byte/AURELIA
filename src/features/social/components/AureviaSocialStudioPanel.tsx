@@ -208,7 +208,7 @@ export function AureviaSocialStudioPanel({
       <div
         className="rounded-3xl border p-5 sm:p-6"
         style={{
-          background: `linear-gradient(145deg, ${config.theme.primaryColor}, #111815)`,
+          background: 'linear-gradient(145deg, #14261F 0%, #193B32 55%, #111815 100%)',
           color: '#FAF8F3',
           borderColor: config.theme.accentColor,
         }}

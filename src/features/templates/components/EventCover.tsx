@@ -1,6 +1,7 @@
 import type { InvitationConfig } from '@/types/template.types';
 import { GoldenLightSweep } from '@/features/templates/motion/SignatureMotionPrimitives';
 import { resolveSignatureMotionProfile } from '@/features/templates/motion/signatureMotionSystem';
+import { SignatureFrameLight } from '@/features/templates/motion/SignatureSceneLayer';
 import { TemplateOrnament } from './TemplateOrnament';
 import { formatSafeEventDate } from '@/lib/eventDate.mjs';
 
@@ -39,13 +40,17 @@ export function EventCover({
     'Fecha por confirmar',
   );
 
+  const scene = config.motion?.signatureScene;
+  const composition = scene?.composition;
+  const focalPoint = config.heroPhotoFocalPoint;
   const motionProfile = resolveSignatureMotionProfile(config);
   const sweepEnabled =
     motionProfile.goldSweepEnabled && config.motion?.goldSweepEnabled !== false;
 
   return (
     <section
-      className={`px-5 pt-7 pb-5 text-center anim-${config.animationStyle}`}
+      data-reveal={scene?.effects.reveals && scene.scenes.cover !== 'estatica'}
+      className={`px-5 pt-7 pb-5 text-center ${scene ? 'signature-scene-cover' : ''} anim-${config.animationStyle}`}
       aria-label="Portada del evento"
     >
       {logoUrl ? (
@@ -107,11 +112,13 @@ export function EventCover({
       <p data-cover-meta className="mt-1 text-[11px] font-medium capitalize opacity-80">{formattedDate}</p>
 
       <GoldenLightSweep
-        enabled={sweepEnabled}
-        className="mx-auto mt-5 w-full max-w-[360px] rounded-3xl"
+        enabled={!scene && sweepEnabled}
+        className="signature-scene-photo-wrap mx-auto mt-5 w-full max-w-[360px] rounded-3xl"
       >
         <div
           data-cover-photo
+          data-motion-frame={scene ? '' : undefined}
+          data-photo-composition={composition}
           className="relative aspect-[4/5] w-full overflow-hidden rounded-3xl border-2 shadow-xl"
           style={{
             borderColor: 'var(--ev-accent)',
@@ -123,6 +130,7 @@ export function EventCover({
             src={heroUrl}
             alt={config.honorees}
             className="h-full w-full object-cover"
+            style={focalPoint ? { objectPosition: `${focalPoint.x}% ${focalPoint.y}%` } : undefined}
           />
         ) : (
           <div
@@ -149,6 +157,7 @@ export function EventCover({
           </div>
         )}
 
+        {composition && scene.effects.reflections && scene.scenes.cover !== 'estatica' && <SignatureFrameLight composition={composition} />}
         {config.location.venueName && (
           <div
             className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border px-4 py-1 text-[10px] font-bold uppercase tracking-widest backdrop-blur-md"

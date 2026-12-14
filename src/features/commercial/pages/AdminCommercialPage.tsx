@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -55,10 +55,22 @@ const CUSTOMER_STATUSES: CustomerStatus[] = [
   'cancelado',
 ];
 
+const STATUS_LABELS: Record<CustomerStatus, string> = {
+  nuevo_contacto: 'Nuevo contacto', cotizado: 'Cotizado', en_negociacion: 'En negociación',
+  contratado: 'Contratado', en_preparacion: 'En preparación', entregado: 'Entregado',
+  finalizado: 'Finalizado', cancelado: 'Cancelado',
+};
+
 export function AdminCommercialPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [tab, setTab] = useState<'packages' | 'services_promos' | 'crm' | 'orders' | 'costs'>('packages');
+  const [params] = useSearchParams();
+  const [tab, setTab] = useState<'packages' | 'services_promos' | 'crm' | 'orders' | 'costs'>(params.get('tab') === 'crm' ? 'crm' : 'packages');
+  const [crmSearch, setCrmSearch] = useState('');
+  const [crmStatus, setCrmStatus] = useState<CustomerStatus | 'all'>('all');
+  const [cNotes, setCNotes] = useState('');
+  const [cEventType, setCEventType] = useState('wedding');
+  const [cDate, setCDate] = useState('');
   const [banner, setBanner] = useState<string | null>(null);
   const [servicesList, setServicesList] = useState(() => loadConfigurableServices());
   const [promosList, setPromosList] = useState<CommercialPromotion[]>(() => loadPromotions());
@@ -139,12 +151,17 @@ export function AdminCommercialPage() {
         phone: cPhone,
         email: cEmail,
         city: cCity,
-        event_type: 'wedding',
+        event_type: cEventType,
+        event_date_estimate: cDate || null,
+        notes: cNotes.trim() || undefined,
       }),
     onSuccess: () => {
       setCName('');
       setCPhone('');
       setCEmail('');
+      setCNotes('');
+      setCDate('');
+      setCEventType('wedding');
       setBanner('Cliente registrado en CRM.');
       refresh();
     },
@@ -165,6 +182,12 @@ export function AdminCommercialPage() {
     },
   });
 
+  const filteredCustomers = (customersQuery.data ?? []).filter((customer) => {
+    if (crmStatus !== 'all' && customer.status !== crmStatus) return false;
+    const query = crmSearch.trim().toLocaleLowerCase('es-CO');
+    return [customer.full_name, customer.email, customer.phone, customer.city].some((value) => value?.toLocaleLowerCase('es-CO').includes(query));
+  });
+
   return (
     <AdminLayout>
       <div className="mx-auto max-w-6xl space-y-6">
@@ -178,9 +201,16 @@ export function AdminCommercialPage() {
               Volver al Dashboard
             </Link>
             <h1 className="mt-1 font-serif text-3xl font-bold text-emeraldDeep">
-              Gestión Comercial, Paquetes &amp; Costos
+              Operación comercial Aurevia
             </h1>
           </div>
+          <Link
+            to="/local/studio"
+            className="inline-flex items-center gap-2 rounded-full border border-[#B99A65] bg-[#EDE2D2] px-4 py-2 text-xs font-bold text-[#342D27] transition hover:brightness-95"
+          >
+            <Briefcase className="h-3.5 w-3.5 text-[#876637]" />
+            Abrir Aurevia Studio
+          </Link>
         </div>
 
         <div className="flex flex-wrap gap-2">
@@ -520,9 +550,17 @@ export function AdminCommercialPage() {
                     onChange={(e) => setCCity(e.target.value)}
                   />
                   <Button type="submit" variant="primary" size="sm">
-                    <Plus className="h-3.5 w-3.5" />
+                    <Plus className="h-3.5 w-3.5" /> Registrar
                   </Button>
                 </div>
+                <label className="text-xs font-semibold">Tipo de celebración
+                  <select className="mt-1 block w-full rounded-lg border border-sand bg-white p-2" value={cEventType} onChange={(e) => setCEventType(e.target.value)}>
+                    <option value="wedding">Boda</option><option value="quinceanera">XV años</option>
+                    <option value="birthday_vip">Cumpleaños</option><option value="corporate">Corporativo</option><option value="other">Otra celebración</option>
+                  </select>
+                </label>
+                <Input id="crm-estimated-date" type="date" label="Fecha estimada" value={cDate} onChange={(e) => setCDate(e.target.value)} />
+                <div className="sm:col-span-2"><Input id="crm-private-notes" label="Notas privadas (referido, aliado o acuerdos)" value={cNotes} onChange={(e) => setCNotes(e.target.value)} /></div>
               </form>
             </Card>
 
@@ -530,7 +568,18 @@ export function AdminCommercialPage() {
               <h2 className="font-serif text-xl font-bold text-emeraldDeep">
                 Clientes Registrados ({customersQuery.data?.length ?? 0})
               </h2>
-              {(customersQuery.data ?? []).map((c) => (
+              <div className="grid gap-2 sm:grid-cols-2">
+                <Input id="crm-client-search" type="search" label="Buscar cliente" value={crmSearch} onChange={(e) => setCrmSearch(e.target.value)} />
+                <label className="text-xs font-semibold">Estado comercial
+                  <select className="mt-1 block w-full rounded-lg border border-sand bg-white p-2" value={crmStatus} onChange={(e) => setCrmStatus(e.target.value as typeof crmStatus)}>
+                    <option value="all">Todos</option>
+                    {CUSTOMER_STATUSES.map((status) => <option key={status} value={status}>{STATUS_LABELS[status]}</option>)}
+                  </select>
+                </label>
+              </div>
+              {customersQuery.isError && <p role="alert" className="text-sm">No fue posible consultar los clientes.</p>}
+              {customersQuery.isSuccess && !filteredCustomers.length && <p className="text-sm">No hay clientes para esta búsqueda.</p>}
+              {filteredCustomers.map((c) => (
                 <div
                   key={c.id}
                   className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-ivory-soft p-3 text-xs"
@@ -542,18 +591,25 @@ export function AdminCommercialPage() {
                     <p className="text-graphite-muted">
                       {c.phone} {c.email ? `· ${c.email}` : ''}
                     </p>
+                    {c.notes && <p className="mt-1 text-graphite-muted">{c.notes}</p>}
+                    <button type="button" className="mt-1 text-emeraldDeep underline" onClick={() => { setOCustomerId(c.id); setTab('orders'); }}>Preparar contratación</button>
                   </div>
                   <select
                     value={c.status}
+                    aria-label={`Estado de ${c.full_name}`}
                     onChange={async (e) => {
-                      await updateCustomerStatus(c.id, e.target.value as CustomerStatus);
-                      refresh();
+                      try {
+                        await updateCustomerStatus(c.id, e.target.value as CustomerStatus);
+                        refresh();
+                      } catch {
+                        setBanner('No se pudo actualizar el estado del cliente.');
+                      }
                     }}
                     className="rounded-lg border border-sand bg-white px-2.5 py-1.5 text-xs font-semibold"
                   >
                     {CUSTOMER_STATUSES.map((st) => (
                       <option key={st} value={st}>
-                        {st.replace('_', ' ')}
+                        {STATUS_LABELS[st]}
                       </option>
                     ))}
                   </select>

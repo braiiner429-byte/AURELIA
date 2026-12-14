@@ -21,6 +21,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { uploadPrivateAudioAsset } from '@/features/events/api/eventsApi';
 import { INTRO_CATALOG } from '@/features/templates/components/EventIntroOverlay';
+import { SignatureSceneControls } from './SignatureSceneControls';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import { audioManager } from '@/lib/audioManager';
 import {
@@ -528,6 +529,8 @@ export function MotionStudioPanel({
 
   return (
     <div className="space-y-6">
+      <SignatureSceneControls config={config} onChange={onChange} onReplay={onReplayIntro} />
+      {!motion.signatureScene && <>
       {/* 1. AMBIENTACIÓN VISUAL (14 EFECTOS + VISTA PREVIA INTERACTIVA) */}
       <div className="space-y-4 rounded-2xl border border-[#E5D8C5] bg-[#FAF7F2] p-4 sm:p-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -850,6 +853,7 @@ export function MotionStudioPanel({
         </details>
       </div>
 
+      </>}
       {/* 2. APERTURA CINEMATOGRÁFICA */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

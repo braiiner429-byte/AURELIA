@@ -1,0 +1,49 @@
+.signature-scene-host { isolation: isolate; overflow-x: clip; container-type: inline-size; }
+.signature-scene-track { position:absolute; inset:0; z-index:0; pointer-events:none; }
+.signature-scene-field {
+  position:sticky; top:0; height:min(100svh, 950px); overflow:clip;
+  background:radial-gradient(ellipse at 48% 36%, color-mix(in srgb, var(--signature-surface) 45%, transparent), transparent 68%);
+}
+[data-invitation-preview-scroll] .signature-scene-field { height: min(75vh, 680px); }
+.signature-scene-field canvas { position:absolute; inset:0; width:100%; height:100%; }
+.signature-scene-glow {
+  position:absolute; inset:-36% 16% 4% -42%;
+  background:radial-gradient(ellipse, color-mix(in srgb, var(--signature-accent) 42%, var(--signature-surface)), transparent 67%);
+  opacity:calc(var(--signature-light) * (.18 + var(--emma-energy, 1) * .48 + var(--emma-tap, 0) * .15));
+  translate:var(--emma-x, 0px) var(--emma-y, 0px);
+  animation:signature-scene-drift calc(11s * var(--signature-speed)) ease-in-out infinite alternate;
+}
+.signature-scene-glow-end {
+  inset:0 -41% -33% 21%;
+  animation-delay:-5s;
+  animation-duration:calc(15s * var(--signature-speed));
+}
+.signature-scene-field[data-light="false"] .signature-scene-glow { visibility:hidden; }
+.signature-scene-host[data-paused="true"] :is(.signature-scene-glow,.signature-scene-sweep),
+.signature-scene-host:not([data-scene="cover"]) .signature-scene-sweep { animation-play-state:paused; }
+.signature-scene-host [data-motion-frame] { position:relative; }
+.signature-scene-host [data-photo-composition="arco"] { border-radius:49% / 30%; }
+.signature-scene-host [data-photo-composition="editorial"] { border-radius:6%; }
+.signature-scene-host [data-photo-composition="panoramica"] { aspect-ratio:16/10; border-radius:4% / 6%; }
+.signature-scene-edge { position:absolute; inset:0; pointer-events:none; overflow:visible; }
+.signature-scene-sweep {
+  opacity:0; stroke-linecap:round;
+  filter:drop-shadow(0 0 4px var(--ev-accent));
+  animation:signature-scene-sweep 10s 1s ease-in-out infinite;
+}
+.signature-scene-cover { padding-block:clamp(2.2rem, 7cqw, 5rem); }
+.signature-scene-cover h1 { font-size:clamp(2.6rem, 10cqw, 5.3rem); line-height:.97; letter-spacing:-.035em; }
+.signature-scene-cover [data-cover-meta] { font-size:.82rem; }
+.signature-scene-cover[data-reveal="true"] h1 { animation:signature-scene-name .92s .12s cubic-bezier(.19,.75,.28,1) both; }
+.signature-scene-cover[data-reveal="true"] [data-cover-photo] { animation:signature-scene-photo 1.04s .18s ease-out both; }
+.signature-scene-cover .signature-scene-photo-wrap { max-width:min(92%, 27rem); }
+.signature-scene-cover:has([data-photo-composition="panoramica"]) .signature-scene-photo-wrap { max-width:min(96%, 38rem); }
+@keyframes signature-scene-drift { from { transform:translate(-2%, -2%) scale(.95); } to { transform:translate(7%, 5%) scale(1.1); } }
+@keyframes signature-scene-name { from { clip-path:inset(90% 0 0); transform:translateY(.15em); } to { clip-path:inset(0); transform:none; } }
+@keyframes signature-scene-photo { from { clip-path:inset(9% 0 13% round 18%); opacity:.3; } to { clip-path:inset(0 round 0); opacity:1; } }
+@keyframes signature-scene-sweep {
+  0% { opacity:0; stroke-dashoffset:94; } 6%, 21% { opacity:1; } 31%, 100% { opacity:0; stroke-dashoffset:-6; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .signature-scene-host :is(.signature-scene-glow,.signature-scene-sweep,.signature-scene-cover h1,.signature-scene-cover [data-cover-photo]) { animation:none; translate:none; }
+}

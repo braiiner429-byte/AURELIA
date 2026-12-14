@@ -28,6 +28,7 @@ const DemoInvitationViewPage = lazy(() =>
     default: m.DemoInvitationViewPage,
   })),
 );
+const BabyEmmaCodexPage = lazy(() => import('@/features/demo/signatureMotion/BabyEmmaCodexPage'));
 const DemoEventPortalPage = lazy(() =>
   import('@/features/demo/DemoEventPortalPage').then((m) => ({
     default: m.DemoEventPortalPage,
@@ -46,6 +47,11 @@ const DemoInvitaXvGlamPage = lazy(() =>
 const MotionLabPage = lazy(() =>
   import('@/features/demo/MotionLabPage').then((m) => ({
     default: m.MotionLabPage,
+  })),
+);
+const ArtisticThemeShowcasePage = lazy(() =>
+  import('@/features/demo/ArtisticThemeShowcasePage').then((m) => ({
+    default: m.ArtisticThemeShowcasePage,
   })),
 );
 const DemoImmersiveGalleryPage = lazy(() =>
@@ -478,6 +484,10 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/demo/baby-emma-codex',
+    element: <RouteLoader><BabyEmmaCodexPage /></RouteLoader>,
+  },
+  {
     path: '/demo/baby-shower',
     element: (
       <RouteLoader>
@@ -547,6 +557,14 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <MotionLabPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/tema/:themeId',
+    element: (
+      <RouteLoader>
+        <ArtisticThemeShowcasePage />
       </RouteLoader>
     ),
   },

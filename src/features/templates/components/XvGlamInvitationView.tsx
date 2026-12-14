@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { formatSafeEventDate } from '@/lib/eventDate.mjs';
 import {
   Calendar,
@@ -23,6 +23,7 @@ import {
 } from '@/components/cinematic/LightingEffects';
 import { GoldenLightSweep } from '@/features/templates/motion/SignatureMotionPrimitives';
 import { resolveSignatureMotionProfile } from '@/features/templates/motion/signatureMotionSystem';
+import { SignatureFrameLight, SignatureSceneLayer } from '@/features/templates/motion/SignatureSceneLayer';
 import { InvitationRsvp } from './InvitationRsvp';
 import { RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
 import { InvitationPlayV2Section } from '@/features/play-v2/components/InvitationPlayV2Section';
@@ -48,6 +49,7 @@ interface XvGlamInvitationViewProps {
   isDemoMode?: boolean;
   demoRsvpScope?: string;
   forceShowIntro?: boolean;
+  openingReplay?: number;
   onIntroDismissed?: () => void;
 }
 
@@ -78,6 +80,7 @@ export function XvGlamInvitationView({
   isDemoMode = false,
   demoRsvpScope,
   forceShowIntro = false,
+  openingReplay = 0,
   onIntroDismissed,
 }: XvGlamInvitationViewProps) {
   const [doorsOpen, setDoorsOpen] = useState(isDraftPreview && !forceShowIntro);
@@ -127,6 +130,8 @@ export function XvGlamInvitationView({
       ? `/audio/${config.audio.trackId}.mp3`
       : '/audio/aurevia-quinceanera-waltz.mp3';
 
+  const signatureRoot = useRef<HTMLDivElement>(null);
+  const scene = config.motion?.signatureScene;
   const heroPhotoUrl = config.heroPhotoPath
     ? signedUrls[config.heroPhotoPath] || config.heroPhotoPath
     : '/images/demo/xv-glam-portrait.jpg';
@@ -197,9 +202,12 @@ export function XvGlamInvitationView({
 
   return (
     <div
-      className="relative min-h-screen overflow-x-hidden bg-[#0B0B0D] text-[#FAF6EE]"
-      style={{ fontFamily: `'${config.theme.fontBody || 'Montserrat'}', sans-serif` }}
+      ref={signatureRoot}
+      className={scene ? "signature-scene-host relative min-h-screen bg-[#0B0B0D] text-[#FAF6EE]" : "relative min-h-screen overflow-x-hidden bg-[#0B0B0D] text-[#FAF6EE]"}
+      style={{ "--ev-accent": config.theme.accentColor, fontFamily: `'${config.theme.fontBody || 'Montserrat'}', sans-serif` } as CSSProperties}
     >
+      {scene && <SignatureSceneLayer root={signatureRoot} config={config} opening={openingReplay} />}
+      {!scene && <>
       {/* Fondo geométrico sutil estilo Art Deco + Iluminación */}
       <div
         className="pointer-events-none fixed inset-0 opacity-[0.07]"
@@ -212,6 +220,7 @@ export function XvGlamInvitationView({
       <AmbientGlow color="rgba(212, 175, 55, 0.14)" position="top" />
       <CinematicLight intensity="soft" />
       {config.motion?.particlesEnabled !== false && <GoldenDust density={12} color="212, 175, 55" />}
+      </>}
 
       {/* APERTURA DE SOBRE / PUERTAS ART DECO */}
       {!overlayHidden && (
@@ -307,7 +316,7 @@ export function XvGlamInvitationView({
       <main className="relative z-10 mx-auto max-w-3xl px-4 pb-16">
         {/* 1. PORTADA */}
         {isSectionEnabled('cover') && (
-          <section className="pt-12 pb-14 text-center">
+          <section key={openingReplay} data-motion-scene="cover" data-reveal={scene?.effects.reveals && scene.scenes.cover !== "estatica"} className={scene ? "signature-scene-cover pt-12 pb-14 text-center" : "pt-12 pb-14 text-center"}>
             <p className="text-[11px] font-semibold uppercase tracking-[0.36em] text-[#D4AF37]">
               {config.title || 'MIS XV AÑOS'}
             </p>
@@ -342,14 +351,16 @@ export function XvGlamInvitationView({
               }
               className="mx-auto mt-8 max-w-sm rounded-t-[11rem] rounded-b-3xl"
             >
-              <div className="overflow-hidden rounded-t-[11rem] rounded-b-3xl border border-[#D4AF37]/60 bg-[#131317] p-2 shadow-[0_25px_70px_rgba(0,0,0,0.75)]">
+              <div data-motion-frame={scene ? "" : undefined} data-cover-photo data-photo-composition={scene?.composition} className="overflow-hidden rounded-t-[11rem] rounded-b-3xl border border-[#D4AF37]/60 bg-[#131317] p-2 shadow-[0_25px_70px_rgba(0,0,0,0.75)]">
                 <div className="overflow-hidden rounded-t-[10.5rem] rounded-b-2xl">
                   <img
                     src={heroPhotoUrl}
                     alt={config.honorees}
+                    style={config.heroPhotoFocalPoint ? { objectPosition: `${config.heroPhotoFocalPoint.x}% ${config.heroPhotoFocalPoint.y}%` } : undefined}
                     className="h-[430px] w-full object-cover object-top transition-transform duration-[4000ms] ease-out hover:scale-105"
                   />
                 </div>
+                {scene?.effects.reflections && scene.scenes.cover !== "estatica" && <SignatureFrameLight composition={scene.composition} />}
               </div>
             </GoldenLightSweep>
 

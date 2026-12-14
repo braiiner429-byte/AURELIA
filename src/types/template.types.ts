@@ -130,6 +130,19 @@ export const identityConfigSchema = z.object({
   backgroundPattern: z.enum(['solid', 'radial_glow', 'soft_gradient']).default('solid'),
 });
 
+export const signatureSceneSchema = z.object({
+  intensity: z.enum(['sutil', 'elegante', 'deslumbrante']).default('elegante'),
+  effects: z.object({
+    particles: z.boolean().default(true), light: z.boolean().default(true),
+    reflections: z.boolean().default(true), parallax: z.boolean().default(true),
+    interaction: z.boolean().default(true), reveals: z.boolean().default(true),
+  }).prefault({}),
+  scenes: z.record(z.string(), z.enum(['automatica', 'tranquila', 'protagonista', 'estatica'])).default({}),
+  composition: z.enum(['arco', 'editorial', 'panoramica']).default('arco'),
+  speed: z.enum(['slow', 'balanced', 'lively']).default('balanced'),
+});
+export type SignatureScene = z.infer<typeof signatureSceneSchema>;
+
 export const motionConfigSchema = z.object({
   introType: introTypeSchema.default('none'),
   introFirstVisitOnly: z.boolean().default(true),
@@ -168,6 +181,7 @@ export const motionConfigSchema = z.object({
     ])
     .optional(),
   goldSweepEnabled: z.boolean().optional(),
+  signatureScene: signatureSceneSchema.optional(),
 });
 
 export const audioConfigSchema = z.object({
@@ -390,6 +404,7 @@ export const invitationConfigSchema = z.object({
   eventDate: z.string().nullable().default(null),
   timezone: z.string().min(2).default('America/Bogota'),
   monogram: z.string().trim().max(12).default(''),
+  heroPhotoFocalPoint: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional(),
   heroPhotoPath: z.string().nullable().default(null),
   logoPath: z.string().nullable().default(null),
   theme: invitationThemeSchema,

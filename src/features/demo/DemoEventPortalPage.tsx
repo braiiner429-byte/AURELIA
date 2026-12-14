@@ -20,17 +20,19 @@ import { PlayV2GuestPortal } from '@/features/play-v2/pages/PlayV2GuestPortal';
 import { AureviaSocialPage } from '@/features/social/pages/AureviaSocialPage';
 import { createDefaultSocialConfig } from '@/features/social/types';
 import { createDefaultPlayV2Config } from '@/features/play-v2/types';
-import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
+import { UniversalInvitationRenderer, type InvitationPresentation } from '@/features/templates/components/UniversalInvitationRenderer';
 import {
   DEMO_SLUG_LIGHT_IDENTITIES,
   EXPERIENCE_PLAN_COVERS,
   type CommercialPlanKey,
 } from '@/lib/luxuryLightTheme';
+import { useWebVitalsProbe } from '@/features/public/aurevia-next/useWebVitalsProbe';
 import { usePageSeo } from '@/lib/seo';
 import { appendReturnTo, buildPlanReturnHref, resolveContextualReturn } from '@/lib/demoReturnNavigation';
 import { SIGNATURE_DEMO } from './signatureDemo';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
-import type { InvitationConfig } from '@/types/template.types';
+import { motionConfigSchema, signatureSceneSchema, type InvitationConfig } from '@/types/template.types';
+import { SIGNATURE_STYLES } from '@/features/templates/motion/signatureStudioCatalog';
 
 type DemoExperienceView = 'invitation' | 'social' | 'play';
 
@@ -60,9 +62,11 @@ const SLUG_TO_SCREEN_ROUTE: Record<DemoSlug, string> = {
 export function DemoEventPortalPage({
   forcedSlug,
   planCode,
+  presentation,
 }: {
   forcedSlug?: DemoSlug;
   planCode?: PlanCode;
+  presentation?: InvitationPresentation;
 } = {}) {
   const { demoSlug = 'boda-valeria-alejandro' } = useParams<{ demoSlug: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -75,6 +79,9 @@ export function DemoEventPortalPage({
 
   const def = DEMO_EVENTS[resolvedSlug];
   const urlPlan = searchParams.get('plan');
+  const showSignatureMotion = searchParams.get('motion') === 'signature' && !presentation;
+  const perfEnabled = import.meta.env.MODE === 'motion-review' && searchParams.get('perf') === '1';
+  const vitals = useWebVitalsProbe(perfEnabled);
   const parsedUrlPlan =
     urlPlan === 'essential' || urlPlan === 'memories' || urlPlan === 'experience' || urlPlan === 'signature'
       ? (urlPlan as PlanCode)
@@ -134,7 +141,7 @@ export function DemoEventPortalPage({
     description: planCode || parsedUrlPlan
       ? planSpec.ogDescription
       : `Explora la demostración oficial de ${def.categoryLabel} con Aurevia.`,
-    noindex: false,
+    noindex: Boolean(presentation),
   });
 
   const requestedView = searchParams.get('exp') as DemoExperienceView | null;
@@ -151,7 +158,7 @@ export function DemoEventPortalPage({
   }, [shouldFocusRsvp]);
 
   // Acreditación de invitado de ejemplo (RSVP + Pase QR cuando el plan incluye Aurevia Guest)
-  const rsvpScope = `commercial:${resolvedSlug}:${effectivePlanCode}`;
+  const rsvpScope = `${presentation ? 'codex' : 'commercial'}:${resolvedSlug}:${effectivePlanCode}`;
   const answer = useDemoRsvp(rsvpScope);
   const [qrPassModalOpen, setQrPassModalOpen] = useState(false);
   const confirmedGuest = useMemo(() => answer && { ...answer, table: def.exampleGuest.tableNumber ?? 4 }, [answer, def.exampleGuest.tableNumber]);
@@ -194,7 +201,7 @@ export function DemoEventPortalPage({
         : 'experience';
     const planCover = EXPERIENCE_PLAN_COVERS[showroomCategory]?.[planKey]?.src;
 
-    return {
+    const config: InvitationConfig = {
       ...base,
       sections: base.sections.map((section) => section.id === 'rsvp' ? { ...section, enabled: perms.rsvp } : section),
       heroPhotoPath: planCover ?? base.heroPhotoPath,
@@ -233,7 +240,14 @@ export function DemoEventPortalPage({
         enabled: playEnabled,
       },
     };
+    if (showSignatureMotion) {
+      const style = SIGNATURE_STYLES.find((item) => item.category === config.templateCategory) ?? SIGNATURE_STYLES[0];
+      config.motion = motionConfigSchema.parse({ ...config.motion, signatureScene: signatureSceneSchema.parse(style) });
+    }
+    return presentation?.configure(config, base) ?? config;
   }, [
+    presentation,
+    showSignatureMotion,
     def.config,
     def.coupleOrHonoree,
     def.headline,
@@ -296,6 +310,9 @@ export function DemoEventPortalPage({
 
   return (
     <div className="min-h-screen bg-[#FAF7F2]">
+      {perfEnabled && <output aria-label="Rendimiento de la demostración" className="fixed bottom-20 left-2 z-50 rounded bg-black/90 px-2 py-1 text-xs text-white">
+        LCP {vitals.lcpMs ?? "—"} ms · CLS {vitals.cls} · Latencia {vitals.inpMs ?? "—"} ms
+      </output>}
       <DemoTopBar
         returnHref={resolvedReturn.href}
         returnLabel={resolvedReturn.label}
@@ -319,7 +336,7 @@ export function DemoEventPortalPage({
       />
 
       {/* Franja editorial de alcance real del plan (Invita / Recuerda / Celebra) */}
-      {activeView === 'invitation' && (
+      {activeView === 'invitation' && !presentation && (
         <div
           aria-label="Alcance del plan demostrado"
           className="border-b border-[#E5D6C3] bg-[#FAF7F2] px-3 py-2 text-[#4B3D33] sm:px-6"
@@ -376,7 +393,7 @@ export function DemoEventPortalPage({
         </div>
       )}
 
-      {perms.rsvp && <DemoRsvpHost scope={rsvpScope} />}
+      {perms.rsvp && !presentation && <DemoRsvpHost scope={rsvpScope} />}
 
       {/* 1. VISTA OFICIAL DE INVITACIÓN DIGITAL */}
       {activeView === 'invitation' && (
@@ -384,6 +401,7 @@ export function DemoEventPortalPage({
           <UniversalInvitationRenderer
             key={`${resolvedSlug}-${effectivePlanCode}`}
             config={effectiveConfig}
+            presentation={presentation}
             signedUrls={isSignatureDemo ? { [SIGNATURE_DEMO.audio]: SIGNATURE_DEMO.audio } : {}}
             slug={resolvedSlug}
             playVisibilitySource="demo"
@@ -399,6 +417,10 @@ export function DemoEventPortalPage({
             onIntroDismissed={shouldFocusRsvp ? focusRsvp : undefined}
           />
         </div>
+      )}
+
+      {perms.rsvp && presentation && activeView === 'invitation' && (
+        <div className="relative pb-20"><DemoRsvpHost scope={rsvpScope} /></div>
       )}
 
       {/* 2. VISTA OFICIAL DE AUREVIA SOCIAL */}

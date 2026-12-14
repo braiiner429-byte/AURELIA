@@ -56,7 +56,7 @@ export function resolveEffectiveAmbientEffects(config: InvitationConfig): {
 } {
   const m = config.motion;
   const color = m?.lightingColor || config.theme.accentColor || '#B99A65';
-  const opacity = m?.ambientOpacity ?? (m?.lightingIntensity === 'medium' ? 0.72 : 0.48);
+  const opacity = m?.ambientOpacity ?? (m?.lightingIntensity === 'medium' ? 0.88 : 0.65);
   const density = m?.particlesDensity ?? 'low';
   const speedMs = m?.ambientSpeed === 'lively' ? 5000 : m?.ambientSpeed === 'slow' ? 11000 : 8000;
 
@@ -234,12 +234,25 @@ function SingleAmbientEffect({
       return (
         <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
           <div
-            className="absolute -left-12 -top-12 h-64 w-64 rounded-full blur-3xl opacity-35"
-            style={{ background: `radial-gradient(circle, ${color}55, transparent 70%)` }}
+            className="absolute -left-16 -top-16 h-80 w-80 rounded-full blur-3xl opacity-55"
+            style={{
+              background: `radial-gradient(circle, ${color}62, rgba(247,225,205,0.45) 50%, transparent 72%)`,
+              animation: `aureviaBokehFloat ${speedMs / 1000 + 2}s ease-in-out infinite alternate`,
+            }}
           />
           <div
-            className="absolute -bottom-12 -right-12 h-72 w-72 rounded-full blur-3xl opacity-30"
-            style={{ background: `radial-gradient(circle, ${color}45, transparent 70%)` }}
+            className="absolute right-[-12%] top-[22%] h-72 w-72 rounded-full blur-3xl opacity-45"
+            style={{
+              background: `radial-gradient(circle, rgba(237,226,210,0.72), ${color}42 55%, transparent 74%)`,
+              animation: `aureviaBokehFloat ${speedMs / 1000 + 3.5}s ease-in-out 1s infinite alternate-reverse`,
+            }}
+          />
+          <div
+            className="absolute -bottom-16 -right-12 h-80 w-80 rounded-full blur-3xl opacity-50"
+            style={{
+              background: `radial-gradient(circle, ${color}55, rgba(255,244,224,0.42) 52%, transparent 72%)`,
+              animation: `aureviaBokehFloat ${speedMs / 1000 + 4}s ease-in-out 0.5s infinite alternate`,
+            }}
           />
         </div>
       );

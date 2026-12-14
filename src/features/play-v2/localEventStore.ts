@@ -8,6 +8,7 @@
  *   respuestas oficiales al navegador público antes de su revelación.
  */
 import { useEffect, useState } from 'react';
+import { RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
 import { DEMO_EVENTS } from '@/features/demo/demoEventsData';
 import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets';
 import { createDefaultInvitationConfig, type InvitationConfig } from '@/types/template.types';
@@ -21,6 +22,16 @@ import {
   type PlayV2EngineState,
 } from './types';
 
+export interface CommercialRehearsal {
+  customer: string;
+  partner: string;
+  approval: 'diseno' | 'revision' | 'aprobada';
+  privateFilm: boolean;
+  closingProjection: boolean;
+  promotionalConsent: boolean;
+  partnerFilm: boolean;
+}
+
 export interface LocalManagedEvent {
   id: string;
   slug: string;
@@ -30,6 +41,7 @@ export interface LocalManagedEvent {
   enabledModules: EnabledModules;
   config: InvitationConfig;
   updatedAtIso: string;
+  rehearsal?: CommercialRehearsal;
 }
 
 const LOCAL_EVENTS_KEY = 'aurevia_local_managed_events_v2';
@@ -372,13 +384,17 @@ export function getLocalEventByIdOrSlug(idOrSlug: string): LocalManagedEvent | n
 
 export function saveLocalManagedEvent(updated: LocalManagedEvent): LocalManagedEvent {
   const all = listLocalManagedEvents();
-  const playActive = Boolean(updated.config.playV2?.enabled);
-  const socialActive =
-    updated.config.social !== undefined
-      ? Boolean(updated.config.social.enabled)
-      : updated.enabledModules.gallery;
+  const permissions = updated.rehearsal && updated.planCode !== 'standalone_play' ? RESTRUCTURED_PLANS[updated.planCode].permissions : null;
+  const playActive = Boolean(updated.config.playV2?.enabled && (permissions?.games ?? true));
+  const socialActive = Boolean((updated.config.social?.enabled ?? updated.enabledModules.gallery) && (permissions?.liveGallery ?? true));
   const nextItem: LocalManagedEvent = {
     ...updated,
+    config: permissions ? {
+      ...updated.config,
+      playV2: updated.config.playV2 && { ...updated.config.playV2, enabled: playActive },
+      social: updated.config.social && { ...updated.config.social, enabled: socialActive, liveProjectionEnabled: false },
+      photoLive: updated.config.photoLive && { ...updated.config.photoLive, enabled: socialActive },
+    } : updated.config,
     enabledModules: {
       ...updated.enabledModules,
       games: playActive,
@@ -428,6 +444,7 @@ export function createLocalPlayEvent(params: {
   presetId: StylePresetId;
   standaloneMode: boolean;
   eventDateIso: string;
+  commercial?: { plan: Exclude<PlanCode, 'signature'>; customer: string; partner: string };
 }): LocalManagedEvent {
   const preset = UNIVERSAL_STYLE_PRESETS[params.presetId] ?? UNIVERSAL_STYLE_PRESETS.romantic_ivory;
   const monogram = params.honorees
@@ -439,6 +456,8 @@ export function createLocalPlayEvent(params: {
 
   // Regla comercial oficial (Sección 5): en toda nueva invitación creada en Studio,
   // Aurevia Play inicia DESACTIVADO por defecto. Solo inicia activo en Modalidad Independiente.
+  const commercial = params.standaloneMode ? undefined : params.commercial;
+  const permissions = commercial ? RESTRUCTURED_PLANS[commercial.plan].permissions : null;
   const initialPlayEnabled = Boolean(params.standaloneMode);
   const playCfg = createDefaultPlayV2Config(params.honorees, params.title, {
     enabled: initialPlayEnabled,
@@ -480,7 +499,7 @@ export function createLocalPlayEvent(params: {
     identity: { ...preset.identity },
     playV2: playCfg,
     // Sección 2: Aurevia Social desactivado por defecto en nuevas invitaciones
-    social: createDefaultSocialConfig({ enabled: false }),
+    social: createDefaultSocialConfig({ enabled: Boolean(permissions?.liveGallery) }),
   });
   const invCfg: InvitationConfig = {
     ...baseInv,
@@ -494,13 +513,17 @@ export function createLocalPlayEvent(params: {
     slug: params.slug,
     title: params.title,
     eventType: preset.suggestedDbEventType,
-    planCode: params.standaloneMode ? 'standalone_play' : 'signature',
+    planCode: params.standaloneMode ? 'standalone_play' : commercial?.plan ?? 'signature',
+    rehearsal: commercial ? {
+      customer: commercial.customer, partner: commercial.partner, approval: 'diseno',
+      privateFilm: false, closingProjection: false, promotionalConsent: false, partnerFilm: false,
+    } : undefined,
     enabledModules: {
       rsvp: !params.standaloneMode,
-      tables: !params.standaloneMode,
-      gallery: false,
-      guestbook: false,
-      big_screen: true,
+      tables: !params.standaloneMode && (permissions?.tables ?? true),
+      gallery: Boolean(permissions?.liveGallery),
+      guestbook: Boolean(permissions?.guestbook),
+      big_screen: !commercial,
       games: initialPlayEnabled,
     },
     config: invCfg,

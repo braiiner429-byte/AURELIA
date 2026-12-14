@@ -1,66 +1,49 @@
-# AUREVIA — Documento Maestro de Contexto y Continuidad
+# AUREVIA_HANDOFF.md — Coordinación Colaborativa (Antigravity + Codex)
 
-> **Propósito:** Archivo de traspaso completo para iniciar una nueva conversación enfocada exclusivamente en cambios, operación y mejoras de **AUREVIA**, sin perder historial técnico ni decisiones de arquitectura.
-
----
-
-## 1. Ubicación y Entorno Técnico
-- **Proyecto local:** `C:\Users\braiiner\.gemini\antigravity\scratch\aurevia`
-- **Repositorio GitHub:** `https://github.com/braiiner429-byte/AURELIA.git`
-- **Rama principal estable (Fases 1–5):** `master`
-- **Rama actual completa (Fases 1–7.5 + Showroom):** `feat/phase7-aurevia-signature` (último código verificado y compilado sin errores)
-- **Supabase:** Proyecto `aurevia-platform` (`xaqlpbtobdnqpooostfd`, región `us-east-1`, Plan Free)
-  - 15 migraciones aplicadas (`20261126000001` a `20261126000015`)
-  - Buckets Storage privados: `aurevia-private` (editor/portadas) y `aurevia-memories` (fotos de invitados + miniaturas WebP)
-- **Netlify:** Equipo `braiiner-stk` (Plan Free, 300 créditos/mes)
-  - **Estable (`master` Fases 1–5):** `https://aurevia-demo-8cr5.netlify.app` (`siteId: 988649e4-b6ec-46ac-aaa4-22120c58b765`)
-  - **Vista Previa Completa (Fase 7.5 + Showroom):** `https://aurevia-signature-preview.netlify.app` (`siteId: dbf7c024-7382-4ca1-aa6b-980fa61200ff`)
-- **Red Local (iPad / Móvil en Wi-Fi):** `http://192.168.80.28:5173/` (`npm run dev -- --port 5173 --host`)
+**Fecha:** 2026-12-14  
+**Commit base común:** `da70e71` (`Consolidar Aurevia Signature Motion, Motion Lab, diferenciación por plan y auditoría SEO`)
 
 ---
 
-## 2. Módulos y Rutas Implementadas (Fases 1 a 7.5)
-- **Sitio Comercial & Legal:** `/` (editorial, 5 productos, paquetes desde BD, cotizador verificado + PDF + WhatsApp), `/privacidad`, `/terminos`.
-- **Showroom Editorial (Sesiones aisladas):** `/demo`, `/demo/:demoSlug` (`boda-valeria-alejandro`, `xv-isabella`, `cumpleanos-golden-night`), `/demo/:demoSlug/screen`.
-- **Invitación y Experiencia Invitado Real:** `/e/:slug` (opcional `?t=<token>`), `/e/:slug/memories`, `/e/:slug/gallery`, `/e/:slug/messages`, `/e/:slug/play`, `/e/:slug/ranking`, `/e/:slug/dj`, `/e/:slug/dj-live`.
-- **Pantalla Gigante & Vinculación:** `/screen`, `/screen/:slug`.
-- **Panel Administrativo (`ProtectedRoute` + `noindex`):**
-  - `/admin/login`, `/admin`, `/admin/events/new`, `/admin/events/:eventId` (Director: Editor visual, Invitados/RSVP, Mesas, Check-in, Memories & QR, Seguridad, Storage, Versiones)
-  - `/admin/events/:eventId/checkin`, `/media`, `/messages`, `/album`, `/printables`
-  - `/admin/events/:eventId/play`, `/play/ranking`, `/play/:activityId`
-  - `/admin/events/:eventId/live` (Control Center PREVIEW/PROGRAM)
-  - `/admin/commercial` (Paquetes, CRM, Pedidos, Pagos manuales, Entitlements, Costos)
-  - `/admin/storage` (Storage Manager real con ZIP y eliminación controlada)
-  - `/admin/help` (Centro de Ayuda interno)
+## 1. Entornos y Ramas Activas
+
+| Agente | Rama | Directorio | Puerto |
+|---|---|---|---|
+| **Antigravity (original)** | `feat/aurevia-play-individual` | `C:\Users\braiiner\.gemini\antigravity\scratch\aurevia` | `5174` |
+| **Codex (creativo / preview)** | `experiment/codex-signature-motion` | `C:\Users\braiiner\AppData\Local\Temp\aurevia-codex-signature-motion` | `5177` |
+| **Aurevia Integrada** | `integration/aurevia-signature` | `C:\Users\braiiner\.gemini\antigravity\scratch\aurevia-integration` | `5178` |
 
 ---
 
-## 3. Documentación y Manuales Disponibles en la Raíz
-- `MANUAL_DE_USUARIO.md` y `MANUAL_DE_USUARIO_AUREVIA.pdf` (PDF con índice y capturas reales)
-- `ARQUITECTURA_EXPLICADA.md` · `INVENTARIO_DE_DATOS.md` · `STORAGE_MAP.md`
-- `BACKUP_AND_RECOVERY.md` · `COSTOS_Y_LIMITES.md` · `INVENTARIO_FUNCIONAL.md`
-- `DESIGN_SYSTEM.md` · `SECURITY_AUDIT.md` · `COMMERCIAL_MODEL.md` · `PILOT_EVENT_CHECKLIST.md`
-- `PHASE_1_REPORT.md` .. `PHASE_7_5_REPORT.md` y `SESSION_STATUS.md`
+## 2. Clasificación de Componentes Integrados
+
+- **REUTILIZAR DESDE CODEX:**
+  - `SignatureSceneLayer.tsx`, `signatureScene.css`, `signatureScenePresets.ts`, `signatureStudioCatalog.ts`, `useSignatureMotion.ts` (motor de escenas cinematográficas en Studio y renderizador).
+  - `SignatureSceneControls.tsx`, `LocalInvitationDesign.tsx` (controles intuitivos de paletas, encuadre horizontal/vertical, composición fotográfica y movimiento por sección).
+  - `CommercialRehearsalPanel.tsx` (ensayo comercial en Studio).
+  - Mejoras en `LocalStudioWorkspacePage.tsx`, `localEventStore.ts`, `AdminCommercialPage.tsx`, `EventVisualEditor.tsx`.
+- **REUTILIZAR DESDE ANTIGRAVITY:**
+  - `LightingEffects.tsx` (`GoldenDust` multicapa con orbes difusos, polvo orgánico y destellos 4-puntas).
+  - `AmbientSceneLayer.tsx` (halos cálidos `watercolor_motion`).
+  - `EventLocation.tsx` (contraste automático `--ev-bg` en botón Google Maps).
+  - `ArtisticThemeShowcasePage.tsx` (`/demo/tema/:themeId` con las 3 variantes de Isabella Restrepo y 8 paletas).
+  - `newCategoryTemplates.ts` (`sweet_bloom` enriquecido para Baby Emma).
+  - `MotionLabPage.tsx` (`/demo/motion-lab`) y diferenciación estricta de planes (`Invita`, `Recuerda`, `Celebra` en `DemoEventPortalPage.tsx` y `EditorialPlans.tsx`).
+- **COMBINAR / MEJORAS DE INTEGRACIÓN APLICADAS:**
+  - Enlace bidireccional **CRM ↔ Studio**: botón `CRM Comercial` (`/admin/commercial`) en `LocalStudioWorkspacePage.tsx` y botón `Abrir Aurevia Studio` (`/local/studio`) en `AdminCommercialPage.tsx`.
+  - Corrección de cabecera móvil en `LocalStudioWorkspacePage.tsx` (`md:sticky md:top-0` para no tapar el contenido al hacer scroll en `390px`).
+  - Corrección de contraste en `AureviaSocialStudioPanel.tsx` (gradiente oscuro `#14261F -> #111815` bajo texto claro).
+  - Registro conjunto en `router.tsx` de todas las rutas de Codex (`/local/studio/:eventId`, `/demo/signature-motion/...`) y Antigravity (`/demo/tema/:themeId`, `/demo/motion-lab`).
 
 ---
 
-## 4. Prompt Listo para Copiar en tu Nueva Conversación
+## 3. Persistencia y Modelo de Datos
+- **Entorno local aislado:** `localEventStore.ts` persiste eventos, diseño, paletas, encuadre (`heroFocusX/Y`), configuración de `Signature Motion`, secciones, Aurevia Play y Aurevia Social en `localStorage` (`aurevia_play_v2_local_events_v1`), manteniéndose tras recargar y cerrar/reabrir Studio.
+- **Producción / Supabase:** Los cambios en `EventVisualEditor.tsx` y `CreativeStudioPanels.tsx` utilizan el mismo esquema `InvitationConfig` (`config.theme`, `config.motion`, `config.sections`, `config.social`, `config.playV2`) sin duplicar tablas ni ejecutar migraciones sobre producción.
 
-```text
-Hola. Vamos a trabajar únicamente en cambios, ajustes y funcionamiento de mi proyecto AUREVIA ubicado en:
-C:\Users\braiiner\.gemini\antigravity\scratch\aurevia
+---
 
-Antes de responder o modificar algo, lee estos archivos de contexto:
-- AUREVIA_HANDOFF.md
-- SESSION_STATUS.md
-- PHASE_7_5_REPORT.md
-
-Ten en cuenta:
-- La rama con todo el desarrollo completo (Fases 1 a 7.5) es feat/phase7-aurevia-signature.
-- La rama master estable está en https://aurevia-demo-8cr5.netlify.app y la vista previa Fase 7.5 está en https://aurevia-signature-preview.netlify.app.
-- El proyecto Supabase es xaqlpbtobdnqpooostfd (aurevia-platform).
-- No borres tablas ni datos existentes, no agregues n8n/IA/pasarelas de pago sin autorización, y mantén las políticas RLS.
-
-Hoy quiero revisar/cambiar lo siguiente:
-[ESCRIBE AQUÍ TU CAMBIO O PREGUNTA]
-```
+## 4. Bloqueos / Pendientes Reales
+- **Pendiente de aprobación:** No realizar `merge` hacia `feat/aurevia-play-individual` / `master` ni publicar en Netlify hasta validación final del usuario sobre el puerto `5178`.
+- **Fotografías definitivas:** Reemplazar fotografías provisionales por las definitivas del cliente cuando se entreguen.
+- **Próxima acción concreta:** Validar flujo completo CRM → Studio → persistencia tras recarga → vista previa móvil/escritorio en `http://localhost:5178/` y revisar con el usuario antes de consolidar en la rama principal.
