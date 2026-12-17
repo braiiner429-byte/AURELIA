@@ -76,7 +76,6 @@ export function EventForm({
   const [venueAddress, setVenueAddress] = useState(initialValues?.venue_address ?? '');
   const [mapsUrl, setMapsUrl] = useState(initialValues?.maps_url ?? '');
   const [dressCode, setDressCode] = useState(initialValues?.dress_code ?? '');
-  const [isTestData, setIsTestData] = useState(initialValues?.is_test_data ?? false);
 
   const [theme, setTheme] = useState<ThemeConfig>(initialTheme);
   const [modules, setModules] = useState<EnabledModules>(initialModules);
@@ -107,7 +106,7 @@ export function EventForm({
       venue_address: venueAddress,
       maps_url: mapsUrl,
       dress_code: dressCode,
-      is_test_data: isTestData,
+      is_test_data: false,
     });
 
     if (!parsed.success) {
@@ -309,17 +308,6 @@ export function EventForm({
           </div>
         </div>
       )}
-
-      {/* Etiqueta datos de prueba */}
-      <label className="flex items-center gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
-        <input
-          type="checkbox"
-          checked={isTestData}
-          onChange={(e) => setIsTestData(e.target.checked)}
-          className="h-4 w-4 accent-amber-700"
-        />
-        <span>Marcar explícitamente como evento de prueba (`is_test_data = true`)</span>
-      </label>
 
       {formError && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">

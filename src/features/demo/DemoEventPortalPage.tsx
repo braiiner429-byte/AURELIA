@@ -30,8 +30,9 @@ import { useWebVitalsProbe } from '@/features/public/aurevia-next/useWebVitalsPr
 import { usePageSeo } from '@/lib/seo';
 import { appendReturnTo, buildPlanReturnHref, resolveContextualReturn } from '@/lib/demoReturnNavigation';
 import { SIGNATURE_DEMO } from './signatureDemo';
+import { resolveSignedUrlsForPaths, validateGuestEventAccess } from '@/features/events/api/eventsApi';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
-import { motionConfigSchema, signatureSceneSchema, type InvitationConfig } from '@/types/template.types';
+import { motionConfigSchema, resolveInvitationConfig, signatureSceneSchema, type InvitationConfig } from '@/types/template.types';
 import { SIGNATURE_STYLES } from '@/features/templates/motion/signatureStudioCatalog';
 import { MARBLE_PALETTES, type MarblePaletteId } from '@/features/templates/components/marble/marblePalettes';
 import { pickRandomCollectionOpening } from '@/features/templates/components/openings/openingCatalog';
@@ -153,6 +154,40 @@ export function DemoEventPortalPage({
   );
   const confirmedGuest = useMemo(() => answer && { ...answer, table: def.exampleGuest.tableNumber ?? 4 }, [answer, def.exampleGuest.tableNumber]);
   const [passQrUrl, setPassQrUrl] = useState('');
+  const [liveDemoOverride, setLiveDemoOverride] = useState<{
+    config: InvitationConfig;
+    signedUrls: Record<string, string>;
+  } | null>(null);
+
+  // Sincroniza la demo oficial "boda-valeria-alejandro" con su registro editable en Supabase si existe publicado
+  useEffect(() => {
+    if (resolvedSlug !== 'boda-valeria-alejandro') {
+      setLiveDemoOverride(null);
+      return;
+    }
+    let cancelled = false;
+    void validateGuestEventAccess('boda-valeria-alejandro')
+      .then(async (access) => {
+        if (cancelled || !access || !access.access_granted) return;
+        const resolved = resolveInvitationConfig(access, access.published_config);
+        const paths = [
+          resolved.heroPhotoPath,
+          resolved.logoPath,
+          resolved.audio?.customTrackPath,
+          ...resolved.galleryPhotos.map((g) => g.storagePath),
+        ];
+        const urls = await resolveSignedUrlsForPaths(paths).catch(() => ({}));
+        if (!cancelled) {
+          setLiveDemoOverride({ config: resolved, signedUrls: urls });
+        }
+      })
+      .catch(() => {
+        // Fallback silencioso a datos locales de la demo
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedSlug]);
 
   useEffect(() => {
     setQrPassModalOpen(false);
@@ -188,6 +223,14 @@ export function DemoEventPortalPage({
 
   // Configuración sincronizada estrictamente con los permisos reales del plan e identidad Luxury Light
   const effectiveConfig: InvitationConfig = useMemo(() => {
+    if (resolvedSlug === 'boda-valeria-alejandro' && liveDemoOverride?.config) {
+      return {
+        ...liveDemoOverride.config,
+        sections: liveDemoOverride.config.sections.map((section) =>
+          section.id === 'rsvp' ? { ...section, enabled: perms.rsvp } : section,
+        ),
+      };
+    }
     const base = def.config;
     const socialEnabled = perms.liveGallery;
     const playEnabled = perms.games;
@@ -280,6 +323,7 @@ export function DemoEventPortalPage({
     effectivePlanCode,
     isMarbleDemo,
     isSignatureDemo,
+    liveDemoOverride,
     perms.bigScreen,
     perms.games,
     perms.liveGallery,
@@ -466,7 +510,10 @@ export function DemoEventPortalPage({
             key={`${resolvedSlug}-${effectivePlanCode}`}
             config={effectiveConfig}
             presentation={presentation}
-            signedUrls={isSignatureDemo ? { [SIGNATURE_DEMO.audio]: SIGNATURE_DEMO.audio } : {}}
+            signedUrls={{
+  ...(isSignatureDemo ? { [SIGNATURE_DEMO.audio]: SIGNATURE_DEMO.audio } : {}),
+  ...(liveDemoOverride?.signedUrls ?? {}),
+}}
             slug={resolvedSlug}
             playVisibilitySource="demo"
             playEnabledOverride={Boolean(effectiveConfig.playV2?.enabled && !effectiveConfig.playV2.standaloneMode)}

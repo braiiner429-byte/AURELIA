@@ -168,7 +168,7 @@ export function HomePage() {
           galleryHref={appendReturnTo(SIGNATURE_DEMO.gallery, '/#recuerdos')}
         />
 
-        {/* ESCENA 12 — PLANES OFICIALES EDITORIALES ($50.000 · $80.000 · $130.000 COP) */}
+        {/* ESCENA 12 — PLANES OFICIALES EDITORIALES ($60.000 · $120.000 · $180.000 COP) */}
         <EditorialPlans
           journey={journey}
           signatureDemoHref={appendReturnTo(SIGNATURE_DEMO.invitation, '/#planes')}

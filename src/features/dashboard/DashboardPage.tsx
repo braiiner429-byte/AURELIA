@@ -4,7 +4,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Calendar,
   Copy,
-  DatabaseZap,
   ExternalLink,
   FolderKanban,
   MapPin,
@@ -17,8 +16,7 @@ import { AdminLayout } from '@/components/layout/AdminLayout';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { useAuth } from '@/features/auth/AuthContext';
-import { duplicateEvent, listMyEvents, seedTestEvents } from '@/features/events/api/eventsApi';
+import { duplicateEvent, listMyEvents } from '@/features/events/api/eventsApi';
 import { DuplicateEventModal } from '@/features/events/components/DuplicateEventModal';
 import { formatEventDate } from '@/lib/utils';
 import type { EventRecord, EventStatus, EventType } from '@/types/event.types';
@@ -71,14 +69,12 @@ function resolveEventMonogram(ev: EventRecord): string {
 }
 
 export function DashboardPage() {
-  const { user } = useAuth();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | EventStatus>('all');
   const [eventToDuplicate, setEventToDuplicate] = useState<EventRecord | null>(null);
-  const [seedFeedback, setSeedFeedback] = useState<string | null>(null);
 
   const eventsQuery = useQuery({
     queryKey: ['events', 'mine'],
@@ -92,21 +88,6 @@ export function DashboardPage() {
       await queryClient.invalidateQueries({ queryKey: ['events'] });
       setEventToDuplicate(null);
       navigate(`/admin/events/${created.id}`);
-    },
-  });
-
-  const seedMutation = useMutation({
-    mutationFn: () => {
-      if (!user) throw new Error('Sesión no disponible');
-      return seedTestEvents(user.id);
-    },
-    onSuccess: async (insertedCount) => {
-      await queryClient.invalidateQueries({ queryKey: ['events'] });
-      setSeedFeedback(
-        insertedCount > 0
-          ? `Se cargaron ${insertedCount} eventos de prueba identificados con [TEST].`
-          : 'Los eventos de prueba ya estaban cargados en tu cuenta.',
-      );
     },
   });
 
@@ -152,18 +133,6 @@ export function DashboardPage() {
               CRM Comercial
             </Button>
           </Link>
-          <Button
-            variant="outline"
-            size="md"
-            isLoading={seedMutation.isPending}
-            onClick={() => {
-              setSeedFeedback(null);
-              seedMutation.mutate();
-            }}
-          >
-            <DatabaseZap className="h-4 w-4 text-[var(--adm-champagne-strong)]" />
-            Cargar Datos [TEST]
-          </Button>
           <Link to="/admin/events/new">
             <Button variant="primary" size="md">
               <Plus className="h-4 w-4" />
@@ -172,12 +141,6 @@ export function DashboardPage() {
           </Link>
         </div>
       </div>
-
-      {seedFeedback && (
-        <div className="mb-5 rounded-lg border border-[var(--adm-champagne)]/50 bg-[var(--adm-surface)] px-4 py-3 text-sm font-medium text-[var(--adm-text)]">
-          {seedFeedback}
-        </div>
-      )}
 
       {/* Métricas operativas reales */}
       <div className="mb-6 grid grid-cols-1 gap-3 sm:grid-cols-3 sm:gap-4">
@@ -279,7 +242,7 @@ export function DashboardPage() {
             Aún no tienes celebraciones aquí
           </h3>
           <p className="mx-auto mt-1 max-w-md text-xs text-[#716457]">
-            Crea tu primera celebración desde cero o utiliza el botón &ldquo;Cargar Datos [TEST]&rdquo; para probar la arquitectura multi-evento.
+            Crea tu primera celebración desde cero con el botón &ldquo;Nueva celebración&rdquo;.
           </p>
           <div className="mt-5 flex justify-center">
             <Link to="/admin/events/new">
@@ -324,7 +287,6 @@ export function DashboardPage() {
 
                     <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
                       <Badge tone={st.tone}>{st.label}</Badge>
-                      {ev.is_test_data && <Badge tone="amber">TEST</Badge>}
                     </div>
 
                     <span className="absolute right-3 top-3 rounded-full border border-[#E5D8C5] bg-[#FFFDFA]/92 px-2.5 py-0.5 text-[10px] font-bold text-[#68574A] backdrop-blur-sm">
