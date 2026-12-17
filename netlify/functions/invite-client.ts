@@ -188,9 +188,15 @@ export default async function handler(req: Request): Promise<Response> {
     supabaseUrl,
     `/rest/v1/events?id=eq.${encodeURIComponent(eventId)}&select=id,slug,title&limit=1`,
     serviceRoleKey,
+    { bearer },
   );
   const ev = evRes.data?.[0];
-  if (!evRes.ok || !ev) {
+  if (!evRes.ok) {
+    return jsonResponse(502, {
+      error: `Error consultando la celebración en Supabase (HTTP ${evRes.status}): ${evRes.errorText}`,
+    });
+  }
+  if (!ev) {
     return jsonResponse(404, { error: 'Celebración no encontrada.' });
   }
 
@@ -216,6 +222,7 @@ export default async function handler(req: Request): Promise<Response> {
     supabaseUrl,
     `/rest/v1/event_client_access?event_id=eq.${encodeURIComponent(ev.id)}&authorized_email=ilike.${encodeURIComponent(email)}&select=id,client_name,linked_at&limit=1`,
     serviceRoleKey,
+    { bearer },
   );
   if (!existingAccessRes.ok) {
     return jsonResponse(500, {
@@ -243,10 +250,11 @@ export default async function handler(req: Request): Promise<Response> {
         supabaseUrl,
         `/rest/v1/event_client_access?id=eq.${encodeURIComponent(existingAccess.id)}`,
         serviceRoleKey,
-        { method: 'PATCH', body: accessPayload, prefer: 'return=minimal' },
+        { method: 'PATCH', bearer, body: accessPayload, prefer: 'return=minimal' },
       )
     : await sbFetch(supabaseUrl, '/rest/v1/event_client_access', serviceRoleKey, {
         method: 'POST',
+        bearer,
         body: { event_id: ev.id, ...accessPayload },
         prefer: 'return=minimal',
       });
@@ -359,6 +367,7 @@ export default async function handler(req: Request): Promise<Response> {
     serviceRoleKey,
     {
       method: 'PATCH',
+      bearer,
       body: {
         ...(linkedUserId ? { user_id: linkedUserId } : {}),
         invite_status: finalInviteStatus,
