@@ -35,7 +35,7 @@ BEGIN
       venue_address,
       dress_code,
       is_test_data,
-      modules
+      enabled_modules
     )
     VALUES (
       v_owner_id,
