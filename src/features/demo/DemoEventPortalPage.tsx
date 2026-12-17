@@ -363,7 +363,7 @@ export function DemoEventPortalPage({
         onOpenQrPass={() => setQrPassModalOpen(true)}
       />
 
-      {/* Franja editorial de alcance real de los 4 planes (Invita / Recuerda / Celebra / Impresiona) */}
+      {/* Franja editorial de alcance real de los 3 planes vigentes (Invita / Recuerda / Celebra) */}
       {activeView === 'invitation' && !presentation && (
         <div
           aria-label="Alcance del plan demostrado"
@@ -376,12 +376,10 @@ export function DemoEventPortalPage({
               </span>
               <span className="font-semibold text-[#342D27]">
                 {effectivePlanCode === 'essential'
-                  ? 'Invitación digital + Confirmación de asistencia + Mi Celebración (sin Social, Play ni Live)'
+                  ? 'Invitación digital + Confirmación de asistencia + Mi Celebración (sin Social, Play, Live ni Film)'
                   : effectivePlanCode === 'memories'
-                    ? 'Invitación + Confirmación + Aurevia Social con QR en mesas + Entrega de fotos postevento (sin Play ni Live)'
-                    : effectivePlanCode === 'experience'
-                      ? 'Invitación + Aurevia Social + Aurevia Play (4 juegos) + Aurevia Live en tiempo real + Entrega de fotos'
-                      : 'Todo Celebra (Social + Play + Live + fotos) + Aurevia Film: video recordatorio personalizado entregado después del evento'}
+                    ? 'Invitación + Confirmación + Aurevia Social con QR en mesas + Entrega de fotos postevento (sin Play, Live ni Film)'
+                    : 'Invitación + Aurevia Social + Aurevia Play (4 juegos) + Aurevia Live en tiempo real + Entrega de fotos + Aurevia Film postevento'}
               </span>
             </div>
 
@@ -421,10 +419,10 @@ export function DemoEventPortalPage({
             </div>
           </div>
 
-          {effectivePlanCode === 'signature' && (
+          {(effectivePlanCode === 'experience' || effectivePlanCode === 'signature') && (
             <div className="mx-auto mt-2 max-w-5xl rounded-lg border border-[#D9C8B3] bg-[#FFFDFA] px-3 py-1.5 text-[11px] text-[#4B3D33]">
-              <strong className="text-[#6B4E23]">Aurevia Film exclusivo de Impresiona:</strong>{' '}
-              elaboración y entrega posterior al evento de un video personalizado con las fotografías y momentos especiales, listo para guardar y compartir con tus invitados.
+              <strong className="text-[#6B4E23]">Aurevia Film incluido en Celebra:</strong>{' '}
+              después de la celebración, recibe un video personalizado elaborado con las fotografías y momentos compartidos por tus invitados, para volver a vivir y compartir ese día especial.
             </div>
           )}
 

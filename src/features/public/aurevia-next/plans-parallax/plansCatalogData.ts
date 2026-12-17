@@ -80,53 +80,28 @@ export const NARRATIVE_PLANS: readonly NarrativePlanSpec[] = [
     code: 'experience',
     indexLabel: '03',
     navLabel: 'Celebra',
-    needHeadline: 'Que tus invitados no sean espectadores, sino protagonistas.',
+    needHeadline: 'Cuando las luces se apagan, los recuerdos permanecen.',
     shortDescription:
-      'Todo lo de Recuerda, más Aurevia Play con juegos interactivos y Aurevia Live para proyectar fotografías, dedicatorias y resultados en la pantalla gigante en tiempo real.',
+      'Todo lo de Recuerda, más Aurevia Play con juegos interactivos, Aurevia Live en la pantalla gigante y Aurevia Film: después de la celebración, recibe un video personalizado elaborado con las fotografías y momentos compartidos por tus invitados, para volver a vivir y compartir ese día especial.',
     priceCop: RESTRUCTURED_PLANS.experience.priceCop,
     billingNote: 'Precio oficial por confirmar',
     scannableBenefits: [
-      'Todo lo de Recuerda: Aurevia Social, QR en mesas y entrega de fotos.',
-      'Aurevia Play: 4 juegos interactivos desde el celular sin instalar apps.',
-      'Aurevia Live: proyección en tiempo real en la pantalla del salón.',
-      '5 marcos personalizados y mayor capacidad para tus recuerdos.',
+      'Aurevia Film: video recordatorio personalizado entregado después de la celebración.',
+      'Aurevia Play y Aurevia Live: 4 juegos interactivos y proyección en tiempo real en el salón.',
+      'Todo lo de Recuerda: Aurevia Social con QR en mesas y entrega de fotografías postevento.',
+      '5 marcos personalizados y mayor capacidad privada para tus recuerdos.',
     ],
     detailSpecs: [
+      'Aurevia Film se entrega después de la celebración, elaborado con las fotografías y momentos compartidos por tus invitados.',
       `Hasta ${RESTRUCTURED_PLANS.experience.maxGuests} invitados participando.`,
       `${RESTRUCTURED_PLANS.experience.framesIncluded} marcos y ${RESTRUCTURED_PLANS.experience.storageGb} GB de almacenamiento.`,
-      `Álbum disponible durante ${RESTRUCTURED_PLANS.experience.galleryDaysAfterEvent} días tras la fiesta.`,
+      `Álbum fotográfico disponible durante ${RESTRUCTURED_PLANS.experience.galleryDaysAfterEvent} días tras la fiesta.`,
     ],
     exploreCtaLabel: 'Explorar Celebra',
     contractCtaLabel: 'Cotizar Celebra',
-    overlayTag: 'Social · Play · Live',
-    overlayTitle: 'Participación y pantalla gigante en tiempo real',
-    overlayNote: '1° Camila R. · 2° Mateo G. · 3° Sofía V.',
-  },
-  {
-    code: 'signature',
-    indexLabel: '04',
-    navLabel: 'Impresiona',
-    needHeadline: 'La experiencia total que se convierte en película.',
-    shortDescription:
-      'Todo lo incluido en Celebra —Social, Play y Live— más Aurevia Film: la elaboración y entrega posterior al evento de un video personalizado con las fotografías y momentos especiales, listo para guardar y compartir.',
-    priceCop: RESTRUCTURED_PLANS.signature.priceCop,
-    billingNote: 'Precio oficial por confirmar',
-    scannableBenefits: [
-      'Aurevia Film: video recordatorio personalizado entregado después del evento.',
-      'Todo lo incluido en Celebra: Aurevia Social, Aurevia Play y Aurevia Live.',
-      'Entrega completa de fotografías recopiladas y video listo para compartir.',
-      '8 marcos personalizados, 8 GB privados y hasta 300 invitados.',
-    ],
-    detailSpecs: [
-      'Aurevia Film es producido y entregado posteriormente al evento (no inmediato durante la fiesta).',
-      `Hasta ${RESTRUCTURED_PLANS.signature.maxGuests} invitados, ${RESTRUCTURED_PLANS.signature.framesIncluded} marcos y ${RESTRUCTURED_PLANS.signature.storageGb} GB privados.`,
-      `Archivo fotográfico descargable durante ${RESTRUCTURED_PLANS.signature.galleryDaysAfterEvent} días tras la celebración.`,
-    ],
-    exploreCtaLabel: 'Explorar Impresiona',
-    contractCtaLabel: 'Cotizar Impresiona',
-    overlayTag: 'Exclusivo · Aurevia Film',
-    overlayTitle: 'Tu celebración editada en un video recordatorio',
-    overlayNote: 'Entrega posterior al evento · Listo para guardar y compartir',
+    overlayTag: 'Social · Play · Live · Aurevia Film',
+    overlayTitle: 'Participación en vivo y video recordatorio postevento',
+    overlayNote: 'Aurevia Play + Live en salón + Aurevia Film tras el evento',
   },
 ] as const;
 
@@ -135,7 +110,6 @@ export interface PlanComparisonRow {
   invita: string;
   recuerda: string;
   celebra: string;
-  impresiona: string;
 }
 
 export const PLAN_COMPARISON_ROWS: readonly PlanComparisonRow[] = [
@@ -144,42 +118,36 @@ export const PLAN_COMPARISON_ROWS: readonly PlanComparisonRow[] = [
     invita: 'Incluida',
     recuerda: 'Incluida',
     celebra: 'Incluida',
-    impresiona: 'Incluida',
   },
   {
     label: 'Aurevia Social (QR en mesas, fotos y entrega postevento)',
     invita: '—',
     recuerda: '3 marcos · 2 GB',
     celebra: '5 marcos · 4 GB',
-    impresiona: '8 marcos · 8 GB',
   },
   {
     label: 'Aurevia Play (4 juegos interactivos)',
     invita: '—',
     recuerda: '—',
     celebra: 'Incluido',
-    impresiona: 'Incluido',
   },
   {
     label: 'Aurevia Live (proyección en tiempo real en salón)',
     invita: '—',
     recuerda: '—',
     celebra: 'Incluido',
-    impresiona: 'Incluido',
   },
   {
     label: 'Aurevia Film (video recordatorio personalizado postevento)',
     invita: '—',
     recuerda: '—',
-    celebra: '—',
-    impresiona: 'Exclusivo',
+    celebra: 'Incluido',
   },
   {
     label: 'Invitados y archivo postevento',
     invita: 'Hasta 100 · 90 días',
     recuerda: 'Hasta 150 · 30 días álbum',
     celebra: 'Hasta 200 · 60 días álbum',
-    impresiona: 'Hasta 300 · 90 días álbum',
   },
 ] as const;
 

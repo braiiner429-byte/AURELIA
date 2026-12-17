@@ -156,11 +156,11 @@ export function PlanProductStage({
         </div>
       )}
 
-      {/* ESCENA 03 — CELEBRA: AUREVIA PLAY + PODIO EN VIVO */}
+      {/* ESCENA 03 — CELEBRA: AUREVIA PLAY + LIVE + AUREVIA FILM */}
       {planCode === 'experience' && (
         <div className="absolute inset-0 flex items-end justify-between gap-4 p-3 sm:p-7">
           {/* Pregunta interactiva de Aurevia Play adaptada a la categoría */}
-          <div className="w-full max-w-[340px] rounded-2xl border border-[#DFC69C]/50 bg-[#141210]/90 p-3.5 text-left text-[#FAF7F2] shadow-[0_24px_60px_rgba(0,0,0,0.7)] backdrop-blur-md sm:p-4">
+          <div className="w-full max-w-[340px] rounded-2xl border border-[#DFC69C]/50 bg-[#141210]/92 p-3.5 text-left text-[#FAF7F2] shadow-[0_24px_60px_rgba(0,0,0,0.72)] backdrop-blur-md sm:p-4">
             <p className="text-[9.5px] font-bold uppercase tracking-[0.2em] text-[#DFC69C]">
               Aurevia Play · En vivo
             </p>
@@ -177,12 +177,16 @@ export function PlanProductStage({
                 <span>32%</span>
               </div>
             </div>
+            <p className="mt-2.5 inline-flex items-center gap-1.5 border-t border-[#EDE2D2]/15 pt-2 text-[10px] font-medium text-[#DFC69C]">
+              <Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+              <span>Incluye Aurevia Film: video recordatorio postevento</span>
+            </p>
           </div>
 
-          {/* Podio en tiempo real + conexión con Aurevia Live (visible en >= sm) */}
+          {/* Podio en tiempo real + Aurevia Live + Aurevia Film (visible en >= sm) */}
           <div
             style={{ backgroundColor: 'rgba(12, 10, 9, 0.94)' }}
-            className="hidden w-[238px] rounded-2xl border border-[#DFC69C]/70 p-3.5 text-left text-[#FAF7F2] shadow-[0_24px_60px_rgba(0,0,0,0.78)] backdrop-blur-md sm:block"
+            className="hidden w-[248px] rounded-2xl border border-[#DFC69C]/70 p-3.5 text-left text-[#FAF7F2] shadow-[0_24px_60px_rgba(0,0,0,0.78)] backdrop-blur-md sm:block"
           >
             <p className="inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-[0.18em] text-[#DFC69C]">
               <Trophy className="h-3 w-3" aria-hidden="true" />
@@ -202,9 +206,9 @@ export function PlanProductStage({
                 <span>1.490 pts</span>
               </p>
             </div>
-            <p className="mt-2 inline-flex items-center gap-1 border-t border-[#EDE2D2]/15 pt-1.5 text-[9.5px] text-[#EDE2D2]/70">
+            <p className="mt-2 inline-flex items-center gap-1 border-t border-[#EDE2D2]/15 pt-1.5 text-[9.5px] text-[#EDE2D2]/80">
               <MonitorPlay className="h-3 w-3 text-[#DFC69C]" aria-hidden="true" />
-              <span>Proyectable en Aurevia Live</span>
+              <span>Aurevia Live + Video Aurevia Film</span>
             </p>
           </div>
         </div>

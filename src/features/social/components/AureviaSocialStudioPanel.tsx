@@ -8,6 +8,8 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import QRCode from 'qrcode';
 import {
+  ArrowDown,
+  ArrowUp,
   Camera,
   Check,
   CheckCircle2,
@@ -16,11 +18,13 @@ import {
   ExternalLink,
   EyeOff,
   Images,
+  Plus,
   QrCode,
   Save,
   Settings2,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Tv,
   X,
 } from 'lucide-react';
@@ -41,7 +45,9 @@ import {
 } from '../socialApi';
 import {
   createDefaultSocialConfig,
+  DEFAULT_CELEBRATION_MOMENTS,
   type AureviaSocialConfig,
+  type CelebrationMomentConfig,
   type SocialPhotoItem,
 } from '../types';
 
@@ -599,6 +605,204 @@ export function AureviaSocialStudioPanel({
                   onChange={(e) => updateSocial({ welcomeSubtext: e.target.value })}
                 />
               </div>
+
+              {/* Momentos de la celebración (participación contextual sin juegos obligatorios) */}
+              {(() => {
+                const momentsList: CelebrationMomentConfig[] = (
+                  socialCfg.moments && socialCfg.moments.length > 0
+                    ? socialCfg.moments
+                    : DEFAULT_CELEBRATION_MOMENTS
+                )
+                  .slice()
+                  .sort((a, b) => a.order - b.order);
+
+                const commitMoments = (nextList: CelebrationMomentConfig[]) => {
+                  updateSocial({
+                    moments: nextList.map((item, idx) => ({ ...item, order: idx })),
+                  });
+                };
+
+                return (
+                  <div className="space-y-3 border-t border-champagne/25 pt-4">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-champagne-deep">
+                          Momentos de la celebración
+                        </p>
+                        <p className="text-xs text-slate-600">
+                          Incentiva a tus invitados a compartir recuerdos en cada etapa del evento. Al activar uno manualmente, aparecerá como llamada contextual en Aurevia Social y permitirá organizar fotos para Aurevia Film.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          const nextId = `momento-${Date.now()}`;
+                          commitMoments([
+                            ...momentsList,
+                            {
+                              id: nextId,
+                              title: 'Nuevo momento',
+                              description: 'Captura este instante especial.',
+                              enabled: true,
+                              activeNow: false,
+                              order: momentsList.length,
+                            },
+                          ]);
+                        }}
+                      >
+                        <Plus className="h-3.5 w-3.5" />
+                        Añadir momento
+                      </Button>
+                    </div>
+
+                    <div className="space-y-2.5">
+                      {momentsList.map((m, idx) => (
+                        <div
+                          key={m.id}
+                          className={`rounded-2xl border p-3.5 transition ${
+                            m.activeNow
+                              ? 'border-champagne bg-champagne/10'
+                              : 'border-champagne/30 bg-ivory-soft'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <input
+                                type="checkbox"
+                                checked={m.enabled}
+                                aria-label={`Habilitar ${m.title}`}
+                                onChange={(e) => {
+                                  const next = momentsList.map((item) =>
+                                    item.id === m.id
+                                      ? {
+                                          ...item,
+                                          enabled: e.target.checked,
+                                          activeNow: e.target.checked ? item.activeNow : false,
+                                        }
+                                      : item,
+                                  );
+                                  commitMoments(next);
+                                }}
+                                className="h-4 w-4 accent-emeraldDeep"
+                              />
+                              <span className="text-[11px] font-bold uppercase tracking-wider text-emeraldDeep">
+                                #{idx + 1}
+                              </span>
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={!m.enabled}
+                                onClick={() => {
+                                  const next = momentsList.map((item) => ({
+                                    ...item,
+                                    activeNow: item.id === m.id ? !m.activeNow : false,
+                                  }));
+                                  commitMoments(next);
+                                }}
+                                className={`rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-wider transition disabled:opacity-40 ${
+                                  m.activeNow
+                                    ? 'bg-emeraldDeep text-ivory'
+                                    : 'border border-champagne/50 bg-white text-emeraldDeep hover:border-emeraldDeep'
+                                }`}
+                              >
+                                {m.activeNow ? 'Activo ahora' : 'Activar ahora'}
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === 0}
+                                aria-label="Subir momento"
+                                onClick={() => {
+                                  const next = [...momentsList];
+                                  [next[idx - 1], next[idx]] = [next[idx], next[idx - 1]];
+                                  commitMoments(next);
+                                }}
+                                className="rounded-lg border border-champagne/40 bg-white p-1 text-emeraldDeep disabled:opacity-35"
+                              >
+                                <ArrowUp className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                disabled={idx === momentsList.length - 1}
+                                aria-label="Bajar momento"
+                                onClick={() => {
+                                  const next = [...momentsList];
+                                  [next[idx], next[idx + 1]] = [next[idx + 1], next[idx]];
+                                  commitMoments(next);
+                                }}
+                                className="rounded-lg border border-champagne/40 bg-white p-1 text-emeraldDeep disabled:opacity-35"
+                              >
+                                <ArrowDown className="h-3.5 w-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                aria-label={`Eliminar ${m.title}`}
+                                onClick={() =>
+                                  commitMoments(momentsList.filter((item) => item.id !== m.id))
+                                }
+                                className="rounded-lg border border-rose-200 bg-white p-1 text-rose-600 hover:bg-rose-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="mt-2.5 grid gap-2 sm:grid-cols-[1.1fr_1.5fr_0.6fr]">
+                            <input
+                              type="text"
+                              value={m.title}
+                              maxLength={80}
+                              placeholder="Nombre del momento"
+                              onChange={(e) => {
+                                commitMoments(
+                                  momentsList.map((item) =>
+                                    item.id === m.id ? { ...item, title: e.target.value } : item,
+                                  ),
+                                );
+                              }}
+                              className="rounded-xl border border-champagne/40 bg-white px-3 py-1.5 text-xs font-semibold text-emeraldDeep"
+                            />
+                            <input
+                              type="text"
+                              value={m.description}
+                              maxLength={180}
+                              placeholder="Descripción breve para los invitados"
+                              onChange={(e) => {
+                                commitMoments(
+                                  momentsList.map((item) =>
+                                    item.id === m.id
+                                      ? { ...item, description: e.target.value }
+                                      : item,
+                                  ),
+                                );
+                              }}
+                              className="rounded-xl border border-champagne/40 bg-white px-3 py-1.5 text-xs text-slate-700"
+                            />
+                            <input
+                              type="time"
+                              value={m.scheduledTime ?? ''}
+                              aria-label="Hora sugerida (opcional)"
+                              onChange={(e) => {
+                                commitMoments(
+                                  momentsList.map((item) =>
+                                    item.id === m.id
+                                      ? { ...item, scheduledTime: e.target.value || undefined }
+                                      : item,
+                                  ),
+                                );
+                              }}
+                              className="rounded-xl border border-champagne/40 bg-white px-2.5 py-1.5 text-xs text-slate-700"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })()}
             </div>
           )}
 

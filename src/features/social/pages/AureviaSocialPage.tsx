@@ -54,7 +54,14 @@ import {
   useResolvedSocialEvent,
 } from '../socialApi';
 import { useSocialFavorites, useSocialSeenStories } from '../socialStorage';
-import type { SocialDedicationItem, SocialPhotoItem } from '../types';
+import {
+  DEFAULT_CELEBRATION_MOMENTS,
+  extractMomentFromCaption,
+  formatCaptionWithMoment,
+  type CelebrationMomentConfig,
+  type SocialDedicationItem,
+  type SocialPhotoItem,
+} from '../types';
 import { subscribeToEventSocialChanges } from '@/features/memories/api/socialRealtime';
 
 export type SocialTabId = 'inicio' | 'galeria' | 'camara' | 'mensajes' | 'perfil';
@@ -165,9 +172,12 @@ export function AureviaSocialPage({
     setSearchParams(params, { replace: true });
   };
 
-  // Estados de muro, galería paginada, lightbox, comentarios y dedicatorias
+  // Estados de muro, galería paginada, momentos, lightbox, comentarios y dedicatorias
   const [wallItems, setWallItems] = useState<SocialPhotoItem[]>([]);
   const [galleryFilter, setGalleryFilter] = useState<GalleryFilterId>('recent');
+  const [galleryMomentFilter, setGalleryMomentFilter] = useState<string>('all');
+  const [selectedMomentId, setSelectedMomentId] = useState<string | null>(null);
+  const uploadingPhotoRef = useRef(false);
   const [galleryLimit, setGalleryLimit] = useState(GALLERY_PAGE_SIZE);
   const [galleryItems, setGalleryItems] = useState<SocialPhotoItem[]>([]);
   const [galleryTotal, setGalleryTotal] = useState(0);
@@ -320,12 +330,39 @@ export function AureviaSocialPage({
     };
   }, [refreshData, resolution.status, resolvedEvent]);
 
-  const displayedGalleryItems = useMemo(() => {
-    if (galleryFilter === 'favorites') {
-      return galleryItems.filter((item) => favoriteIds.has(item.id));
+  const enabledMoments = useMemo<CelebrationMomentConfig[]>(() => {
+    const raw = resolvedEvent?.socialConfig.moments;
+    const base = raw && raw.length > 0 ? raw : DEFAULT_CELEBRATION_MOMENTS;
+    return base
+      .filter((m) => m.enabled && m.title.trim().length > 0)
+      .slice()
+      .sort((a, b) => a.order - b.order);
+  }, [resolvedEvent?.socialConfig.moments]);
+
+  const activeMoment = useMemo<CelebrationMomentConfig | null>(() => {
+    return enabledMoments.find((m) => m.activeNow) ?? null;
+  }, [enabledMoments]);
+
+  useEffect(() => {
+    if (activeMoment && selectedMomentId === null) {
+      setSelectedMomentId(activeMoment.id);
     }
-    return galleryItems;
-  }, [favoriteIds, galleryFilter, galleryItems]);
+  }, [activeMoment, selectedMomentId]);
+
+  const displayedGalleryItems = useMemo(() => {
+    let base =
+      galleryFilter === 'favorites'
+        ? galleryItems.filter((item) => favoriteIds.has(item.id))
+        : galleryItems;
+    if (galleryMomentFilter !== 'all') {
+      const targetLower = galleryMomentFilter.trim().toLowerCase();
+      base = base.filter((item) => {
+        const parsed = extractMomentFromCaption(item.caption);
+        return (parsed.momentTitle ?? '').toLowerCase() === targetLower;
+      });
+    }
+    return base;
+  }, [favoriteIds, galleryFilter, galleryItems, galleryMomentFilter]);
 
   const favoritePhotos = useMemo(
     () => wallItems.filter((p) => favoriteIds.has(p.id)),
@@ -790,7 +827,7 @@ export function AureviaSocialPage({
                   className="relative overflow-hidden rounded-[30px] border shadow-[0_24px_60px_rgba(33,28,24,0.16)]"
                   style={{ borderColor: themeTokens.hairline }}
                 >
-                  <div className="relative min-h-[370px] w-full sm:min-h-[440px]">
+                  <div className="relative min-h-[248px] w-full sm:min-h-[300px]">
                     {heroSlides.map((slideSrc, slideIdx) => (
                       <img
                         key={`${slideSrc}-${slideIdx}`}
@@ -804,9 +841,9 @@ export function AureviaSocialPage({
                         }`}
                       />
                     ))}
-                    <div className="absolute inset-0 bg-gradient-to-t from-[#080808]/90 via-[#080808]/30 to-[#080808]/15" />
+                    <div className="absolute inset-0 bg-gradient-to-t from-[#080808]/92 via-[#080808]/38 to-[#080808]/18" />
 
-                    <div className="relative z-10 flex min-h-[370px] flex-col justify-between p-5 text-white sm:min-h-[440px] sm:p-8">
+                    <div className="relative z-10 flex min-h-[248px] flex-col justify-between p-4 text-white sm:min-h-[300px] sm:p-6">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2">
                           <span
@@ -841,50 +878,61 @@ export function AureviaSocialPage({
                         </span>
                       </div>
 
-                      <div className="pt-12">
+                      <div className="pt-6">
                         <p
-                          className="text-[10px] font-semibold uppercase tracking-[0.28em]"
+                          className="text-[10px] font-semibold uppercase tracking-[0.26em]"
                           style={{ color: themeTokens.accent }}
                         >
                           {inv.title}
                         </p>
                         <h1
-                          className="mt-1.5 text-3xl font-semibold leading-[1.06] sm:text-5xl"
+                          className="mt-1 text-2xl font-semibold leading-[1.08] sm:text-4xl"
                           style={{ fontFamily: themeTokens.fontHeading }}
                         >
                           {inv.honorees || resolvedEvent.title}
                         </h1>
-                        <p className="mt-2 max-w-lg text-sm font-medium text-white/90 sm:text-base">
+                        <p className="mt-1.5 max-w-lg text-xs font-medium text-white/90 sm:text-sm">
                           {socialCfg.welcomeHeadline &&
                           socialCfg.welcomeHeadline.trim() !== 'Una celebración. Cientos de historias.'
                             ? socialCfg.welcomeHeadline
                             : 'Cada invitado guarda un ángulo distinto de esta noche.'}
                         </p>
 
-                        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
-                          <div className="flex flex-wrap items-center gap-2.5">
+                        {/* 3 acciones principales sin duplicados: Capturar (protagonista), Galería y Dedicatoria */}
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-2.5">
+                          <div className="flex flex-wrap items-center gap-2">
                             {canCapture && (
                               <button
                                 type="button"
                                 onClick={() => selectTab('camara')}
-                                className="inline-flex min-h-11 items-center gap-2 rounded-full px-6 py-2.5 text-xs font-bold uppercase tracking-[0.18em] shadow-lg transition hover:brightness-105 active:scale-[0.98]"
+                                className="inline-flex min-h-[42px] items-center gap-2 rounded-full px-5 py-2 text-xs font-bold uppercase tracking-[0.16em] shadow-lg transition hover:brightness-105 active:scale-[0.98]"
                                 style={{
                                   backgroundColor: themeTokens.accent,
                                   color: '#211C18',
                                 }}
                               >
                                 <Camera className="h-4 w-4" aria-hidden="true" />
-                                Compartir momento
+                                Capturar momento
                               </button>
                             )}
                             {socialCfg.galleryEnabled && (
                               <button
                                 type="button"
                                 onClick={() => selectTab('galeria')}
-                                className="inline-flex min-h-11 items-center gap-2 rounded-full border border-white/35 bg-white/12 px-4 py-2.5 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/22"
+                                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-white/35 bg-white/12 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/22"
                               >
                                 <Images className="h-3.5 w-3.5" aria-hidden="true" />
                                 Galería ({galleryTotal})
+                              </button>
+                            )}
+                            {socialCfg.dedicationsEnabled && (
+                              <button
+                                type="button"
+                                onClick={() => selectTab('mensajes')}
+                                className="inline-flex min-h-[42px] items-center gap-1.5 rounded-full border border-white/35 bg-white/12 px-3.5 py-2 text-xs font-semibold text-white backdrop-blur-md transition hover:bg-white/22"
+                              >
+                                <BookHeart className="h-3.5 w-3.5" aria-hidden="true" />
+                                Dedicatoria
                               </button>
                             )}
                           </div>
@@ -922,6 +970,54 @@ export function AureviaSocialPage({
                 onOpenStory={(groups, index) => setStoryViewerState({ groups, index })}
                 themeTokens={themeTokens}
               />
+            )}
+
+            {/* Llamada contextual cuando hay un Momento de la celebración activo */}
+            {activeMoment && canCapture && (
+              <section
+                aria-label={`Momento activo: ${activeMoment.title}`}
+                className="flex flex-col gap-3 rounded-3xl border p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between sm:p-5"
+                style={{
+                  backgroundColor: themeTokens.surface,
+                  borderColor: `${themeTokens.accent}80`,
+                }}
+              >
+                <div className="min-w-0">
+                  <p
+                    className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.22em]"
+                    style={{ color: themeTokens.accent }}
+                  >
+                    <Sparkles className="h-3 w-3" aria-hidden="true" />
+                    Momento de la celebración
+                  </p>
+                  <h2
+                    className="mt-0.5 text-xl font-semibold"
+                    style={{ fontFamily: themeTokens.fontHeading }}
+                  >
+                    {activeMoment.title}
+                  </h2>
+                  {activeMoment.description && (
+                    <p className="mt-0.5 text-xs leading-relaxed" style={{ color: themeTokens.mutedText }}>
+                      {activeMoment.description}
+                    </p>
+                  )}
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSelectedMomentId(activeMoment.id);
+                    selectTab('camara');
+                  }}
+                  className="inline-flex min-h-[42px] shrink-0 items-center justify-center gap-2 rounded-full px-5 py-2 text-xs font-bold uppercase tracking-[0.16em] transition hover:brightness-105"
+                  style={{
+                    backgroundColor: themeTokens.primary,
+                    color: '#FAF8F3',
+                  }}
+                >
+                  <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                  Captura este momento
+                </button>
+              </section>
             )}
 
             {newPhotosNotice && (
@@ -975,36 +1071,60 @@ export function AureviaSocialPage({
                   </div>
                 ) : wallItems.length === 0 ? (
                   <div
-                    className="rounded-3xl border p-10 text-center"
+                    className="rounded-3xl border p-7 text-center sm:p-9"
                     style={{
                       backgroundColor: themeTokens.surface,
                       borderColor: themeTokens.hairline,
                     }}
                   >
-                    <Camera className="mx-auto h-7 w-7" style={{ color: themeTokens.accent }} />
+                    <div
+                      className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border"
+                      style={{
+                        borderColor: `${themeTokens.accent}66`,
+                        color: themeTokens.accent,
+                      }}
+                    >
+                      <Camera className="h-5 w-5" aria-hidden="true" />
+                    </div>
                     <h3
                       className="mt-3 text-2xl font-semibold"
                       style={{ fontFamily: themeTokens.fontHeading }}
                     >
-                      Inaugura el álbum de esta celebración
+                      Comparte el primer recuerdo
                     </h3>
-                    <p className="mx-auto mt-1 max-w-sm text-xs" style={{ color: themeTokens.mutedText }}>
-                      Toma la primera fotografía con los marcos personalizados del evento para compartirla con los anfitriones e invitados.
+                    <p className="mx-auto mt-1.5 max-w-sm text-xs leading-relaxed" style={{ color: themeTokens.mutedText }}>
+                      Captura este momento con los marcos de la celebración o deja un mensaje especial para los protagonistas.
                     </p>
-                    {canCapture && (
-                      <button
-                        type="button"
-                        onClick={() => selectTab('camara')}
-                        className="mt-5 inline-flex items-center gap-2 rounded-full px-5 py-2.5 text-xs font-bold uppercase tracking-[0.18em]"
-                        style={{
-                          backgroundColor: themeTokens.primary,
-                          color: '#FAF8F3',
-                        }}
-                      >
-                        <Camera className="h-3.5 w-3.5" />
-                        Abrir cámara
-                      </button>
-                    )}
+                    <div className="mt-5 flex flex-wrap items-center justify-center gap-2.5">
+                      {canCapture && (
+                        <button
+                          type="button"
+                          onClick={() => selectTab('camara')}
+                          className="inline-flex min-h-[42px] items-center gap-2 rounded-full px-5 py-2 text-xs font-bold uppercase tracking-[0.16em]"
+                          style={{
+                            backgroundColor: themeTokens.primary,
+                            color: '#FAF8F3',
+                          }}
+                        >
+                          <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                          Captura este momento
+                        </button>
+                      )}
+                      {socialCfg.dedicationsEnabled && (
+                        <button
+                          type="button"
+                          onClick={() => selectTab('mensajes')}
+                          className="inline-flex min-h-[42px] items-center gap-2 rounded-full border px-4 py-2 text-xs font-semibold"
+                          style={{
+                            borderColor: themeTokens.hairline,
+                            color: themeTokens.text,
+                          }}
+                        >
+                          <BookHeart className="h-3.5 w-3.5" style={{ color: themeTokens.accent }} aria-hidden="true" />
+                          Deja un mensaje
+                        </button>
+                      )}
+                    </div>
                   </div>
                 ) : (
                   <div className="space-y-6">
@@ -1326,9 +1446,9 @@ export function AureviaSocialPage({
                       }}
                       className="min-h-[38px] shrink-0 rounded-full border px-4 py-1.5 text-xs font-semibold transition"
                       style={{
-                        backgroundColor: active ? themeTokens.primary : themeTokens.surface,
-                        color: active ? '#FAF8F3' : themeTokens.text,
-                        borderColor: active ? themeTokens.primary : themeTokens.hairline,
+                        backgroundColor: active ? themeTokens.accent : themeTokens.surface,
+                        color: active ? '#211C18' : themeTokens.text,
+                        borderColor: active ? themeTokens.accent : themeTokens.hairline,
                       }}
                     >
                       {f.label}
@@ -1337,20 +1457,99 @@ export function AureviaSocialPage({
                 })}
             </div>
 
+            {/* Filtro por Momentos de la celebración */}
+            {enabledMoments.length > 0 && (
+              <div className="play-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-1">
+                <button
+                  type="button"
+                  onClick={() => setGalleryMomentFilter('all')}
+                  className="min-h-[34px] shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition"
+                  style={{
+                    backgroundColor:
+                      galleryMomentFilter === 'all' ? `${themeTokens.accent}24` : themeTokens.surface,
+                    color: galleryMomentFilter === 'all' ? themeTokens.primary : themeTokens.mutedText,
+                    borderColor:
+                      galleryMomentFilter === 'all' ? themeTokens.accent : themeTokens.hairline,
+                  }}
+                >
+                  Todos los momentos
+                </button>
+                {enabledMoments.map((m) => {
+                  const active = galleryMomentFilter === m.title;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setGalleryMomentFilter(active ? 'all' : m.title)}
+                      className="min-h-[34px] shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition"
+                      style={{
+                        backgroundColor: active ? `${themeTokens.accent}24` : themeTokens.surface,
+                        color: active ? themeTokens.primary : themeTokens.mutedText,
+                        borderColor: active ? themeTokens.accent : themeTokens.hairline,
+                      }}
+                    >
+                      {m.title}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
             {displayedGalleryItems.length === 0 ? (
               <div
-                className="rounded-3xl border p-10 text-center text-xs"
+                className="rounded-3xl border p-8 text-center"
                 style={{
                   backgroundColor: themeTokens.surface,
                   borderColor: themeTokens.hairline,
                   color: themeTokens.mutedText,
                 }}
               >
-                {galleryFilter === 'mine'
-                  ? 'Aún no aparecen fotografías asociadas a tu nombre en este evento.'
-                  : galleryFilter === 'favorites'
-                    ? 'Aún no has guardado fotografías en tu colección privada de favoritas.'
-                    : 'Todavía no hay fotografías en esta selección.'}
+                <Camera className="mx-auto h-6 w-6" style={{ color: themeTokens.accent }} aria-hidden="true" />
+                <p className="mt-2.5 text-sm font-semibold" style={{ color: themeTokens.text }}>
+                  {galleryMomentFilter !== 'all'
+                    ? `Aún no hay fotografías en «${galleryMomentFilter}»`
+                    : galleryFilter === 'mine'
+                      ? 'Aún no aparecen fotografías asociadas a tu nombre'
+                      : galleryFilter === 'favorites'
+                        ? 'Aún no has guardado fotografías en favoritas'
+                        : 'Comparte el primer recuerdo de esta celebración'}
+                </p>
+                <p className="mx-auto mt-1 max-w-xs text-xs">
+                  Captura este momento desde la cámara o selecciona una fotografía de tu galería.
+                </p>
+                <div className="mt-4 flex flex-wrap justify-center gap-2">
+                  {canCapture && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const match = enabledMoments.find((m) => m.title === galleryMomentFilter);
+                        if (match) setSelectedMomentId(match.id);
+                        selectTab('camara');
+                      }}
+                      className="inline-flex min-h-[38px] items-center gap-1.5 rounded-full px-4 py-1.5 text-xs font-bold uppercase tracking-wider"
+                      style={{
+                        backgroundColor: themeTokens.primary,
+                        color: '#FAF8F3',
+                      }}
+                    >
+                      <Camera className="h-3.5 w-3.5" aria-hidden="true" />
+                      Capturar fotografía
+                    </button>
+                  )}
+                  {galleryMomentFilter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setGalleryMomentFilter('all')}
+                      className="inline-flex min-h-[38px] items-center rounded-full border px-4 py-1.5 text-xs font-semibold"
+                      style={{
+                        borderColor: themeTokens.hairline,
+                        color: themeTokens.text,
+                      }}
+                    >
+                      Ver todos los momentos
+                    </button>
+                  )}
+                </div>
               </div>
             ) : (
               <>
@@ -1513,6 +1712,58 @@ export function AureviaSocialPage({
               )}
             </div>
 
+            {/* Selector opcional de Momento de la celebración al capturar o subir */}
+            {enabledMoments.length > 0 && (
+              <div
+                className="rounded-2xl border p-3"
+                style={{
+                  backgroundColor: themeTokens.surface,
+                  borderColor: themeTokens.hairline,
+                }}
+              >
+                <p
+                  className="text-[10px] font-bold uppercase tracking-[0.2em]"
+                  style={{ color: themeTokens.accent }}
+                >
+                  Asociar a un momento (opcional)
+                </p>
+                <div className="play-no-scrollbar mt-2 flex items-center gap-1.5 overflow-x-auto pb-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setSelectedMomentId(null)}
+                    className="min-h-[32px] shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition"
+                    style={{
+                      backgroundColor:
+                        selectedMomentId === null ? themeTokens.accent : 'transparent',
+                      color: selectedMomentId === null ? '#211C18' : themeTokens.text,
+                      borderColor:
+                        selectedMomentId === null ? themeTokens.accent : themeTokens.hairline,
+                    }}
+                  >
+                    Libre
+                  </button>
+                  {enabledMoments.map((m) => {
+                    const active = selectedMomentId === m.id;
+                    return (
+                      <button
+                        key={m.id}
+                        type="button"
+                        onClick={() => setSelectedMomentId(active ? null : m.id)}
+                        className="min-h-[32px] shrink-0 rounded-full border px-3 py-1 text-[11px] font-semibold transition"
+                        style={{
+                          backgroundColor: active ? themeTokens.accent : 'transparent',
+                          color: active ? '#211C18' : themeTokens.text,
+                          borderColor: active ? themeTokens.accent : themeTokens.hairline,
+                        }}
+                      >
+                        {m.title}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
             <PhotoBoothExperience
               slug={resolvedEvent.slug}
               eventType={inv.eventType}
@@ -1528,8 +1779,8 @@ export function AureviaSocialPage({
                   : undefined
               }
               theme={{
-                primaryColor: '#68574A',
-                accentColor: '#B99A65',
+                primaryColor: themeTokens.primary,
+                accentColor: themeTokens.accent,
               }}
               customFrames={inv.photoLive?.frames}
               signedFrameUrls={resolvedEvent.signedFrameUrls}
@@ -1538,25 +1789,33 @@ export function AureviaSocialPage({
               allowFileFallback={inv.photoLive?.allowFileFallback !== false}
               onOpenGallery={() => selectTab('galeria')}
               onUploadReadyPhoto={async (composed, caption, frame, onProgress) => {
-                const guestName = identity.displayName.trim() || 'Invitado';
-                const res = await publishSocialPhoto({
-                  event: resolvedEvent,
-                  file: composed.finalFile,
-                  caption,
-                  participantName: guestName,
-                  actorKey: identity.actorKey,
-                  tableLabel: identity.tableLabel,
-                  frameId: frame?.id ?? null,
-                  source: 'camera',
-                  onProgress,
-                });
-                await refreshData();
-                setUploadBanner(
-                  res.moderationStatus === 'approved'
-                    ? '¡Tu fotografía ya está publicada en el muro y en la gran galería!'
-                    : 'Fotografía recibida correctamente; se publicará tras la aprobación de los anfitriones.',
-                );
-                selectTab('inicio');
+                if (uploadingPhotoRef.current) return;
+                uploadingPhotoRef.current = true;
+                try {
+                  const guestName = identity.displayName.trim() || 'Invitado';
+                  const chosenMoment = enabledMoments.find((m) => m.id === selectedMomentId);
+                  const enrichedCaption = formatCaptionWithMoment(caption, chosenMoment?.title);
+                  const res = await publishSocialPhoto({
+                    event: resolvedEvent,
+                    file: composed.finalFile,
+                    caption: enrichedCaption,
+                    participantName: guestName,
+                    actorKey: identity.actorKey,
+                    tableLabel: identity.tableLabel,
+                    frameId: frame?.id ?? null,
+                    source: 'camera',
+                    onProgress,
+                  });
+                  await refreshData();
+                  setUploadBanner(
+                    res.moderationStatus === 'approved'
+                      ? '¡Tu fotografía ya está publicada en el muro y en la gran galería!'
+                      : 'Fotografía recibida correctamente; se publicará tras la aprobación de los anfitriones.',
+                  );
+                  selectTab('inicio');
+                } finally {
+                  uploadingPhotoRef.current = false;
+                }
               }}
             />
           </div>

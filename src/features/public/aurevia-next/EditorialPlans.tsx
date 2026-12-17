@@ -216,7 +216,7 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
             id="editorial-plans-heading"
             className="mt-2.5 font-serif text-[clamp(2.25rem,4.6vw,4.1rem)] font-light leading-[1.06] tracking-[-0.02em] text-[#211C18]"
           >
-            Cuatro formas de celebrar,{' '}
+            Tres formas de celebrar,{' '}
             <span className="italic text-[#735428]">un solo pago por evento.</span>
           </h2>
 
@@ -421,7 +421,7 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
               className="flex min-h-[44px] w-full items-center justify-between gap-4 border border-[#D9C8B3] bg-[#FFFDFA] px-5 py-3 text-left transition hover:border-[#876637]"
             >
               <span className="font-serif text-lg font-light text-[#211C18] sm:text-xl">
-                Comparar Invita, Recuerda, Celebra e Impresiona
+                Comparar Invita, Recuerda y Celebra
               </span>
               <ChevronDown
                 className={`h-4 w-4 shrink-0 text-[#876637] transition-transform duration-300 ${
@@ -433,14 +433,13 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
 
             {compareOpen && (
               <div className="mt-2 overflow-x-auto border border-[#D9C8B3] bg-[#FFFDFA] p-4">
-                <table className="w-full min-w-[640px] text-left text-xs sm:text-sm">
+                <table className="w-full min-w-[540px] text-left text-xs sm:text-sm">
                   <thead>
                     <tr className="border-b border-[#D9C8B3] text-[11px] uppercase tracking-[0.14em] text-[#876637]">
                       <th className="pb-2.5 pr-3 font-semibold">Experiencia</th>
                       <th className="pb-2.5 px-2.5 font-semibold">Invita · {formatPlanPriceLabel(RESTRUCTURED_PLANS.essential)}</th>
                       <th className="pb-2.5 px-2.5 font-semibold">Recuerda · {formatPlanPriceLabel(RESTRUCTURED_PLANS.memories)}</th>
-                      <th className="pb-2.5 px-2.5 font-semibold">Celebra · Por confirmar</th>
-                      <th className="pb-2.5 pl-2.5 font-semibold">Impresiona · Por confirmar</th>
+                      <th className="pb-2.5 pl-2.5 font-semibold">Celebra · {formatPlanPriceLabel(RESTRUCTURED_PLANS.experience)}</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[#D9C8B3]/60 text-[#342D27]">
@@ -449,8 +448,7 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
                         <td className="py-2.5 pr-3 font-medium text-[#211C18]">{row.label}</td>
                         <td className="py-2.5 px-2.5">{row.invita}</td>
                         <td className="py-2.5 px-2.5">{row.recuerda}</td>
-                        <td className="py-2.5 px-2.5 font-semibold text-[#6B4E23]">{row.celebra}</td>
-                        <td className="py-2.5 pl-2.5 font-semibold text-[#211C18]">{row.impresiona}</td>
+                        <td className="py-2.5 pl-2.5 font-semibold text-[#6B4E23]">{row.celebra}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -460,21 +458,21 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
           </div>
 
           <aside
-            aria-label="Aurevia Live — Incluido en Celebra e Impresiona"
+            aria-label="Aurevia Live y Aurevia Film — Incluidos en Celebra"
             className="flex flex-col items-start justify-between gap-5 border border-[#D9C8B3] bg-[#FFFDFA] p-5 sm:p-7 lg:flex-row lg:items-center"
           >
             <div className="max-w-xl">
               <p className="inline-flex items-center gap-2 text-[10.5px] font-semibold uppercase tracking-[0.22em] text-[#876637]">
                 <MonitorPlay className="h-4 w-4 text-[#876637]" aria-hidden="true" />
-                <span>Incluido en Celebra e Impresiona · Proyección en tiempo real</span>
+                <span>Incluido en Celebra · Aurevia Live + Aurevia Film</span>
               </p>
               <h3 className="mt-1.5 font-serif text-xl font-light text-[#211C18] sm:text-2xl">
-                Aurevia Live: lleva tu celebración a la{' '}
-                <span className="italic text-[#876637]">pantalla del salón.</span>
+                En vivo en la gran pantalla y en un{' '}
+                <span className="italic text-[#876637]">video recordatorio postevento.</span>
               </h3>
               <p className="mt-1.5 text-sm leading-relaxed text-[#57483D]">
-                Proyecta las fotografías, dedicatorias y resultados autorizados sin requerir equipos
-                complejos ni trabajo adicional para ti.
+                Proyecta fotografías, dedicatorias y resultados durante la celebración y recibe
+                después del evento tu video personalizado con los mejores momentos compartidos.
               </p>
             </div>
 

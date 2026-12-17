@@ -198,7 +198,7 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
       'Aurevia Social: historias, publicaciones, cámara con 3 marcos personalizados y dedicatorias.',
       'Acceso de invitados mediante códigos QR ubicados en las mesas.',
       'Entrega de las fotografías recopiladas después de la celebración (álbum descargable por 30 días).',
-      'Hasta 150 invitados y 2 GB privados (no incluye Aurevia Play ni Aurevia Live).',
+      'Hasta 150 invitados y 2 GB privados (no incluye Aurevia Play, Aurevia Live ni Aurevia Film).',
     ],
     coveredServiceIds: ['invitation_digital', 'memories_qr', 'guestbook_signatures'],
   },
@@ -210,11 +210,11 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     pricePending: true,
     priceDisplayLabel: 'Precio por confirmar',
     recommended: true,
-    commercialTitle: 'Una fiesta donde todos son protagonistas.',
+    commercialTitle: 'Cuando las luces se apagan, los recuerdos permanecen.',
     commercialDescription:
-      'Todo lo incluido en Recuerda, más Aurevia Play con juegos interactivos y Aurevia Live para proyectar fotografías, dedicatorias y resultados en tiempo real.',
-    tagline: 'Invitación, Aurevia Social, Aurevia Play, Aurevia Live en tiempo real y entrega de fotografías.',
-    idealFor: 'La experiencia interactiva completa para celebraciones donde todos participan y se ven en pantalla gigante.',
+      'Todo lo incluido en Recuerda, más Aurevia Play con juegos interactivos, Aurevia Live en pantalla gigante y Aurevia Film: después de la celebración, recibe un video personalizado elaborado con las fotografías y momentos compartidos por tus invitados, para volver a vivir y compartir ese día especial.',
+    tagline: 'Invitación, Aurevia Social, Aurevia Play, Aurevia Live, entrega de fotografías y video recordatorio Aurevia Film.',
+    idealFor: 'La experiencia completa para celebraciones donde todos participan en vivo y conservan un video recordatorio postevento.',
     maxGuests: 200,
     framesIncluded: 5,
     storageGb: 4,
@@ -230,8 +230,8 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
     coverImageUrl: '/images/editorial/demo-xv-cover.jpg',
     primaryCtaLabel: 'Prueba una celebración interactiva',
     secondaryCtaLabel: 'Cotizar plan Celebra',
-    ogTitle: 'Aurevia Celebra — Una fiesta donde todos son protagonistas',
-    ogDescription: 'Experiencia interactiva con Invitación, Aurevia Social, Aurevia Play y Aurevia Live en tiempo real.',
+    ogTitle: 'Aurevia Celebra — Social, Play, Live y Aurevia Film',
+    ogDescription: 'Experiencia completa con Invitación, Aurevia Social, Aurevia Play, Aurevia Live y video recordatorio Aurevia Film entregado después del evento.',
     permissions: {
       rsvp: true,
       photoBooth: true,
@@ -243,17 +243,18 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
       games: true,
       djBooth: false,
       bigScreen: true,
-      film: false,
+      film: true,
     },
     benefitHighlights: [
+      { title: 'Aurevia Film · Video recordatorio', description: 'Después de la celebración, recibe un video personalizado elaborado con las fotografías y momentos compartidos por tus invitados, para volver a vivir y compartir ese día especial.', iconKey: 'film' },
       { title: 'Aurevia Social y QR en mesas', description: 'Fotografías, historias y dedicatorias compartidas por tus invitados desde su celular.', iconKey: 'camera' },
       { title: 'Aurevia Play: 4 juegos interactivos', description: 'Trivia, El gran dilema, Cuatro momentos y El mensaje secreto con clasificación oficial.', iconKey: 'trophy' },
       { title: 'Aurevia Live en tiempo real', description: 'Proyección automática en pantalla gigante de fotografías, dedicatorias y resultados.', iconKey: 'monitor' },
       { title: 'Entrega de fotografías postevento', description: '5 marcos personalizados, 4 GB privados y descarga de recuerdos durante 60 días.', iconKey: 'download' },
     ],
     features: [
-      'Todo lo incluido en el plan Recuerda.',
-      'Aurevia Social con 5 marcos personalizados y participación mediante códigos QR.',
+      'Todo lo incluido en el plan Recuerda (invitación, confirmación, Aurevia Social y QR en mesas).',
+      'Aurevia Film: video recordatorio personalizado elaborado con las fotografías y momentos compartidos, entregado después de la celebración.',
       'Aurevia Play: cuatro juegos interactivos personalizados desde el celular.',
       'Aurevia Live: proyección en tiempo real en la pantalla del salón.',
       'Entrega de las fotografías recopiladas después de la celebración (60 días · hasta 200 invitados).',
@@ -264,12 +265,13 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
       'guestbook_signatures',
       'play_games',
       'big_screen_live',
+      'aurevia_film',
     ],
   },
   signature: {
     code: 'signature',
-    displayName: 'Impresiona',
-    commerciallyVisible: true,
+    displayName: 'Impresiona (histórico)',
+    commerciallyVisible: false,
     priceCop: 0,
     pricePending: true,
     priceDisplayLabel: 'Precio por confirmar',
@@ -332,8 +334,8 @@ export const RESTRUCTURED_PLANS: Record<PlanCode, StructuredPlanSpec> = {
   },
 };
 
-/** Identificadores oficiales de los cuatro planes vigentes; estables para compatibilidad con contratos existentes. */
-export const PUBLIC_PLAN_CODES: PlanCode[] = ['essential', 'memories', 'experience', 'signature'];
+/** Identificadores oficiales de los tres planes vigentes; `signature` permanece internamente para compatibilidad con eventos históricos. */
+export const PUBLIC_PLAN_CODES: PlanCode[] = ['essential', 'memories', 'experience'];
 
 export function formatPlanPriceLabel(
   plan: Pick<StructuredPlanSpec, 'priceCop' | 'pricePending' | 'priceDisplayLabel'>,

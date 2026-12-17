@@ -15,7 +15,7 @@ const COMMERCIAL_FAQS = [
   },
   {
     q: '¿El pago es único o existe alguna mensualidad?',
-    a: 'Es un pago único por celebración en pesos colombianos ($60.000 Invita, $120.000 Recuerda, además de los planes Celebra e Impresiona con cotización según tu celebración). No existen suscripciones ni cobros recurrentes. El pago se coordina directamente por transferencia bancaria, Nequi o Daviplata.',
+    a: 'Es un pago único por celebración en pesos colombianos ($60.000 Invita, $120.000 Recuerda y plan Celebra con cotización según tu celebración, incluyendo Aurevia Play, Live y video recordatorio Aurevia Film). No existen suscripciones ni cobros recurrentes. El pago se coordina directamente por transferencia bancaria, Nequi o Daviplata.',
   },
   {
     q: '¿Cuánto tarda la entrega de mi invitación personalizada?',

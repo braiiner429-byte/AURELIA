@@ -133,6 +133,9 @@ END;
 $$;
 
 -- 4. Autorización previa por correo y nombre (no exige cuenta existente)
+-- Eliminar sobrecarga anterior de 2 parámetros para evitar ambigüedad en PostgREST
+DROP FUNCTION IF EXISTS public.grant_event_client_access(UUID, TEXT);
+
 CREATE OR REPLACE FUNCTION public.grant_event_client_access(
   p_event_id UUID,
   p_email TEXT,
@@ -362,6 +365,9 @@ BEGIN
 END;
 $$;
 
+REVOKE ALL ON FUNCTION public.grant_event_client_access(UUID, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.grant_event_client_access(UUID, TEXT, TEXT) TO authenticated;
+
 REVOKE ALL ON FUNCTION public.claim_verified_client_authorizations() FROM PUBLIC, anon;
 GRANT EXECUTE ON FUNCTION public.claim_verified_client_authorizations() TO authenticated;
 
@@ -372,3 +378,6 @@ REVOKE ALL ON FUNCTION public.revoke_event_client_access_by_email(UUID, TEXT) FR
 GRANT EXECUTE ON FUNCTION public.revoke_event_client_access_by_email(UUID, TEXT) TO authenticated;
 
 COMMIT;
+
+-- Refrescar caché de esquema de PostgREST inmediatamente
+NOTIFY pgrst, 'reload schema';

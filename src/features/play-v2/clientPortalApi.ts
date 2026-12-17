@@ -201,12 +201,47 @@ export async function grantEventClientAccess(
   granted_at: string;
 }> {
   const supabase = getSupabaseClient();
+  const normalizedEmail = email.trim().toLowerCase();
+  const cleanName = clientName.trim();
+
   const { data, error } = await supabase.rpc('grant_event_client_access', {
     p_event_id: eventId,
-    p_email: email.trim().toLowerCase(),
-    ...(clientName.trim() ? { p_client_name: clientName.trim() } : {}),
+    p_email: normalizedEmail,
+    p_client_name: cleanName,
   } as never);
-  if (error) throw new Error(error.message);
+
+  if (error) {
+    const isMissingNewSignature =
+      error.code === 'PGRST202' ||
+      error.code === '42883' ||
+      error.message.includes('p_client_name') ||
+      error.message.includes('schema cache');
+
+    if (isMissingNewSignature) {
+      // Compatibilidad temporal si la migración 20261216000040 aún no se aplicó en Supabase
+      const legacyRes = await supabase.rpc('grant_event_client_access', {
+        p_event_id: eventId,
+        p_email: normalizedEmail,
+      } as never);
+      if (!legacyRes.error && legacyRes.data) {
+        return legacyRes.data as {
+          id?: string;
+          user_id: string | null;
+          email: string;
+          client_name?: string;
+          status?: ClientAccessStatus;
+          invite_status?: ClientInviteDeliveryStatus;
+          email_verified?: boolean;
+          existing_account?: boolean;
+          granted_at: string;
+        };
+      }
+      throw new Error(
+        'Falta aplicar la migración SQL 20261216000040_client_portal_email_preauthorization.sql en Supabase SQL Editor para habilitar la autorización previa por correo sin cuenta existente.',
+      );
+    }
+    throw new Error(error.message);
+  }
   return data as {
     id?: string;
     user_id: string | null;
