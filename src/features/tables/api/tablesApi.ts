@@ -132,5 +132,34 @@ export async function assignGuestToTable(
     p_table_id: tableId,
     p_seat_note: seatNote,
   });
-  if (error) throw error;
+  if (error) throw new Error(error.message);
+}
+
+export async function assignGroupToTable(
+  eventId: string,
+  groupId: string,
+  tableId: string | null,
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.rpc('client_assign_group_to_table' as never, {
+    p_event_id: eventId,
+    p_group_id: groupId,
+    p_table_id: tableId,
+  } as never);
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') {
+      const { data: members, error: mErr } = await supabase
+        .from('guests')
+        .select('id, attendance_status')
+        .eq('event_id', eventId)
+        .eq('group_id', groupId);
+      if (mErr) throw new Error(mErr.message);
+      const active = (members ?? []).filter((m) => m.attendance_status !== 'declined');
+      for (const m of active) {
+        await assignGuestToTable(eventId, m.id, tableId);
+      }
+      return;
+    }
+    throw new Error(error.message);
+  }
 }

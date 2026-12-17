@@ -31,24 +31,48 @@ import {
   Mail,
   MapPin,
   MonitorPlay,
+  Pencil,
+  Plus,
   RefreshCw,
   Search,
   Sparkles,
+  Trash2,
   User as UserIcon,
   Users,
+  UtensilsCrossed,
   XCircle,
 } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/features/auth/AuthContext';
-import { isSupabaseConfigured } from '@/lib/supabase';
+import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 import { usePageSeo } from '@/lib/seo';
 import type { InvitationConfig } from '@/types/template.types';
 import {
+  clientRegisterManualGuest,
+  clientRemoveGuestRecord,
+  clientUpdateGuestRecord,
   getClientCelebrationPortal,
+  resolveGuestOrigin,
   saveClientCelebrationPlayDraft,
   type ClientPortalGuestRow,
 } from '../clientPortalApi';
+import {
+  ClientGuestFormModal,
+  type ManualGuestSubmitPayload,
+  type SimpleTableOption,
+} from '../components/ClientGuestFormModal';
+import {
+  assignGroupToTable,
+  assignGuestToTable,
+  createEventTable,
+  deleteEventTable,
+  getTablesBoardData,
+  updateEventTable,
+  type GuestForSeating,
+  type TableWithGuests,
+} from '@/features/tables/api/tablesApi';
+import { SharedSeatingBoard } from '@/features/tables/components/SharedSeatingBoard';
 import { PlayAutoClientEditor } from '../components/PlayAutoClientEditor';
 import { getPlaySettings, PlayContentEditor } from '@/features/play-individual/PlayOperations';
 import { SignatureMonogramCrest } from '../components/SignaturePrimitives';
@@ -59,8 +83,55 @@ import {
 import { resolvePlayV2Theme } from '../themeAdapter';
 import { createDefaultPlayV2Config } from '../types';
 
-type ClientPortalTab = 'resumen' | 'mis_invitados' | 'mis_juegos';
+type ClientPortalTab = 'resumen' | 'mis_invitados' | 'mis_mesas' | 'mis_juegos';
 type RsvpFilter = 'all' | 'confirmed' | 'pending' | 'partial' | 'declined';
+
+interface DemoPortalLocalState {
+  manualGuests: ClientPortalGuestRow[];
+  tables: Array<{ id: string; table_number: number; table_name: string; capacity: number; notes: string }>;
+  assignments: Record<string, string>; // guest_id -> table_id
+}
+
+function readDemoPortalState(slug: string): DemoPortalLocalState {
+  try {
+    const raw = localStorage.getItem(`aurevia:demo-portal-state:v1:${slug}`);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<DemoPortalLocalState>;
+      return {
+        manualGuests: Array.isArray(parsed.manualGuests) ? parsed.manualGuests : [],
+        tables: Array.isArray(parsed.tables) ? parsed.tables : [],
+        assignments: parsed.assignments && typeof parsed.assignments === 'object' ? parsed.assignments : {},
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return {
+    manualGuests: [],
+    tables: [
+      { id: 'demo-tbl-1', table_number: 1, table_name: 'Mesa Principal', capacity: 8, notes: '' },
+      { id: 'demo-tbl-2', table_number: 2, table_name: 'Familia y Amigos', capacity: 8, notes: '' },
+    ],
+    assignments: {},
+  };
+}
+
+function writeDemoPortalState(slug: string, state: DemoPortalLocalState) {
+  try {
+    localStorage.setItem(`aurevia:demo-portal-state:v1:${slug}`, JSON.stringify(state));
+  } catch {
+    // ignore
+  }
+}
+
+function normalizeNameKey(raw: string): string {
+  return raw
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/\s+/g, ' ')
+    .trim();
+}
 
 function escapeCsvCell(value: string | number): string {
   const str = String(value ?? '').replace(/"/g, '""');
@@ -288,6 +359,7 @@ export function ClientCelebrationPortalPage() {
     return (
       <PortalContentShell
         isDemoSandbox={true}
+        eventId={demoLocalEvent.id}
         slug={demoLocalEvent.slug}
         title={demoCfg.honorees || demoLocalEvent.title}
         subtitle={demoCfg.title || 'Demostración Local'}
@@ -620,6 +692,7 @@ export function ClientCelebrationPortalPage() {
   return (
     <PortalContentShell
       isDemoSandbox={false}
+      eventId={portal.event.id}
       slug={portal.event.slug}
       title={draftConfig.honorees || portal.event.title}
       subtitle={portal.event.title}
@@ -664,6 +737,7 @@ export function ClientCelebrationPortalPage() {
  * ───────────────────────────────────────────────────────────────────────────── */
 function PortalContentShell({
   isDemoSandbox,
+  eventId,
   slug,
   title,
   subtitle,
@@ -697,6 +771,7 @@ function PortalContentShell({
   onReloadRemote,
 }: {
   isDemoSandbox: boolean;
+  eventId: string;
   slug: string;
   title: string;
   subtitle: string;
@@ -738,8 +813,78 @@ function PortalContentShell({
   conflictBanner: string | null;
   onReloadRemote?: () => void;
 }) {
+  const queryClient = useQueryClient();
   const [individualEditing, setIndividualEditing] = useState(false);
   const isSimpleRsvp = config.guestRsvp?.mode === 'simple';
+
+  // Estado local persistente exclusivamente para la demostración aislada `valeria-alejandro`
+  const [demoLocalState, setDemoLocalState] = useState<DemoPortalLocalState>(() =>
+    isDemoSandbox ? readDemoPortalState(slug) : { manualGuests: [], tables: [], assignments: {} },
+  );
+  const updateDemoState = (updater: (prev: DemoPortalLocalState) => DemoPortalLocalState) => {
+    setDemoLocalState((prev) => {
+      const next = updater(prev);
+      writeDemoPortalState(slug, next);
+      return next;
+    });
+  };
+
+  // Modal de añadir / editar invitado + feedback
+  const [guestModalOpen, setGuestModalOpen] = useState(false);
+  const [guestModalMode, setGuestModalMode] = useState<'create' | 'edit'>('create');
+  const [editingGuest, setEditingGuest] = useState<ClientPortalGuestRow | null>(null);
+  const [guestSaving, setGuestSaving] = useState(false);
+  const [guestModalError, setGuestModalError] = useState<string | null>(null);
+  const [guestSuccessBanner, setGuestSuccessBanner] = useState<string | null>(null);
+  const [guestErrorBanner, setGuestErrorBanner] = useState<string | null>(null);
+  const [seatingBusy, setSeatingBusy] = useState(false);
+  const [seatingError, setSeatingError] = useState<string | null>(null);
+  const [seatingSuccess, setSeatingSuccess] = useState<string | null>(null);
+
+  // Datos compartidos de mesas (Aurevia Guest <-> Mi celebración) para eventos reales
+  const tablesQuery = useQuery({
+    queryKey: ['event-tables', eventId],
+    queryFn: () => getTablesBoardData(eventId),
+    enabled: !isDemoSandbox && isSupabaseConfigured && Boolean(eventId) && rsvpEnabled,
+    retry: false,
+    staleTime: 10_000,
+  });
+
+  // Sincronización en tiempo real (Supabase Realtime) entre cliente y administrador
+  useEffect(() => {
+    if (isDemoSandbox || !isSupabaseConfigured || !eventId || !rsvpEnabled) return;
+    const supabase = getSupabaseClient();
+    const channel = supabase
+      .channel(`client-portal-sync-${eventId}`)
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'event_tables', filter: `event_id=eq.${eventId}` },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ['event-tables', eventId] });
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'table_assignments', filter: `event_id=eq.${eventId}` },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ['event-tables', eventId] });
+          void queryClient.invalidateQueries({ queryKey: ['client-celebration-portal'] });
+        },
+      )
+      .on(
+        'postgres_changes',
+        { event: '*', schema: 'public', table: 'guests', filter: `event_id=eq.${eventId}` },
+        () => {
+          void queryClient.invalidateQueries({ queryKey: ['event-tables', eventId] });
+          void queryClient.invalidateQueries({ queryKey: ['client-celebration-portal'] });
+        },
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [isDemoSandbox, eventId, rsvpEnabled, queryClient]);
+
   useEffect(() => {
     if (isDemoSandbox) return;
     let current = true;
@@ -748,12 +893,490 @@ function PortalContentShell({
     }).catch(() => { if (current) setIndividualEditing(false); });
     return () => { current = false; };
   }, [slug, isDemoSandbox]);
+
+  // Unificar lista de invitados y mesas (servidor real o sandbox aislado)
+  const effectiveTables: TableWithGuests[] = useMemo(() => {
+    if (!isDemoSandbox) return tablesQuery.data?.tables ?? [];
+    const combinedGuests = [...guests, ...demoLocalState.manualGuests];
+    const guestMap = new Map(combinedGuests.map((g) => [g.guest_id, g]));
+    return demoLocalState.tables.map((t) => {
+      const assignedIds = Object.entries(demoLocalState.assignments)
+        .filter(([, tid]) => tid === t.id)
+        .map(([gid]) => gid);
+      const assignments = assignedIds
+        .map((gid) => {
+          const g = guestMap.get(gid);
+          if (!g) return null;
+          return {
+            assignment: {
+              id: `asg-${gid}`,
+              event_id: eventId,
+              table_id: t.id,
+              guest_id: gid,
+              seat_note: '',
+              assigned_at: g.updated_at,
+            },
+            guest: {
+              id: g.guest_id,
+              event_id: eventId,
+              group_id: g.group_id ?? g.group_name,
+              full_name: g.full_name,
+              normalized_name: normalizeNameKey(g.full_name),
+              role_in_group: (g.role_in_group === 'companion' ? 'companion' : 'primary') as 'primary' | 'companion',
+              is_minor: g.is_minor,
+              attendance_status: g.attendance_status,
+              dietary_notes: g.dietary_notes ?? '',
+              phone: g.contact_phone ?? '',
+              email: '',
+              created_at: g.updated_at,
+              updated_at: g.updated_at,
+            },
+            groupName: g.group_name,
+          };
+        })
+        .filter((x): x is NonNullable<typeof x> => x !== null);
+      return {
+        id: t.id,
+        event_id: eventId,
+        table_number: t.table_number,
+        table_name: t.table_name,
+        capacity: t.capacity,
+        notes: t.notes,
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        assignments,
+      };
+    });
+  }, [isDemoSandbox, tablesQuery.data?.tables, guests, demoLocalState, eventId]);
+
+  const tableByGuestId = useMemo(() => {
+    const map = new Map<string, { id: string; table_number: number; table_name: string }>();
+    for (const t of effectiveTables) {
+      for (const a of t.assignments) {
+        map.set(a.guest.id, { id: t.id, table_number: t.table_number, table_name: t.table_name });
+      }
+    }
+    return map;
+  }, [effectiveTables]);
+
+  const effectiveGuests: ClientPortalGuestRow[] = useMemo(() => {
+    const rawList = isDemoSandbox ? [...guests, ...demoLocalState.manualGuests] : guests;
+    const seatingMap = new Map((tablesQuery.data?.guests ?? []).map((g) => [g.id, g]));
+    return rawList.map((g) => {
+      const tbl = tableByGuestId.get(g.guest_id);
+      const seatInfo = seatingMap.get(g.guest_id);
+      return {
+        ...g,
+        group_id: g.group_id ?? seatInfo?.group_id ?? g.group_name,
+        category_label: g.category_label ?? seatInfo?.categoryLabel,
+        dietary_notes: g.dietary_notes ?? seatInfo?.dietary_notes ?? '',
+        table_id: tbl?.id ?? g.table_id ?? null,
+        table_number: tbl?.table_number ?? g.table_number ?? null,
+        table_name: tbl?.table_name ?? g.table_name ?? null,
+      };
+    });
+  }, [isDemoSandbox, guests, demoLocalState.manualGuests, tablesQuery.data?.guests, tableByGuestId]);
+
+  const effectiveSeatingGuests: GuestForSeating[] = useMemo(() => {
+    if (!isDemoSandbox && tablesQuery.data?.guests) return tablesQuery.data.guests;
+    return effectiveGuests.map((g) => ({
+      id: g.guest_id,
+      event_id: eventId,
+      group_id: g.group_id ?? g.group_name,
+      full_name: g.full_name,
+      normalized_name: normalizeNameKey(g.full_name),
+      role_in_group: (g.role_in_group === 'companion' ? 'companion' : 'primary') as 'primary' | 'companion',
+      is_minor: g.is_minor,
+      attendance_status: g.attendance_status,
+      dietary_notes: g.dietary_notes ?? '',
+      phone: g.contact_phone ?? '',
+      email: '',
+      created_at: g.updated_at,
+      updated_at: g.updated_at,
+      groupName: g.group_name,
+      categoryLabel: g.category_label ?? 'Invitación digital',
+      assignedTableId: g.table_id ?? null,
+    }));
+  }, [isDemoSandbox, tablesQuery.data?.guests, effectiveGuests, eventId]);
+
+  const tableOptions: SimpleTableOption[] = useMemo(
+    () =>
+      effectiveTables.map((t) => ({
+        id: t.id,
+        table_number: t.table_number,
+        table_name: t.table_name,
+        capacity: t.capacity,
+        occupied: t.assignments.length,
+      })),
+    [effectiveTables],
+  );
+
+  const effectiveStats = useMemo(() => {
+    const confirmed = effectiveGuests.filter((g) => g.attendance_status === 'confirmed').length;
+    const pending = effectiveGuests.filter((g) => g.attendance_status === 'pending').length;
+    const declined = effectiveGuests.filter((g) => g.attendance_status === 'declined').length;
+    const assignedConfirmed = effectiveGuests.filter(
+      (g) => g.attendance_status === 'confirmed' && Boolean(g.table_id),
+    ).length;
+    const unassignedConfirmed = Math.max(0, confirmed - assignedConfirmed);
+    const groupsCount = new Set(effectiveGuests.map((g) => g.group_id ?? g.group_name)).size;
+    return {
+      total_guests: effectiveGuests.length,
+      confirmed_guests: confirmed,
+      pending_guests: pending,
+      declined_guests: declined,
+      partial_guests: stats?.partial_guests ?? 0,
+      total_groups: groupsCount,
+      partial_groups: stats?.partial_groups ?? 0,
+      total_tables: effectiveTables.length,
+      assigned_confirmed: assignedConfirmed,
+      unassigned_confirmed: unassignedConfirmed,
+    };
+  }, [effectiveGuests, effectiveTables.length, stats?.partial_guests, stats?.partial_groups]);
+
+  // Detectar posibles duplicados por nombre normalizado sin fusionar automáticamente
+  const duplicateNameKeys = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const g of effectiveGuests) {
+      const k = normalizeNameKey(g.full_name);
+      if (k.length >= 3) counts.set(k, (counts.get(k) ?? 0) + 1);
+    }
+    return new Set([...counts.entries()].filter(([, c]) => c > 1).map(([k]) => k));
+  }, [effectiveGuests]);
+
+  const syncRemoteCaches = async () => {
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: ['event-tables', eventId] }),
+      queryClient.invalidateQueries({ queryKey: ['event-guests', eventId] }),
+      queryClient.invalidateQueries({ queryKey: ['event-checkin', eventId] }),
+      queryClient.invalidateQueries({ queryKey: ['client-celebration-portal'] }),
+    ]);
+    onReloadRemote?.();
+  };
+
+  async function handleSaveManualOrEditedGuest(payload: ManualGuestSubmitPayload) {
+    setGuestSaving(true);
+    setGuestModalError(null);
+    setGuestErrorBanner(null);
+    try {
+      if (isDemoSandbox) {
+        const nowIso = new Date().toISOString();
+        if (guestModalMode === 'create') {
+          const groupId = `demo-grp-${Date.now()}`;
+          const groupName =
+            payload.companions.length > 0 ? `${payload.fullName} y acompañantes` : payload.fullName;
+          const newRows: ClientPortalGuestRow[] = [
+            {
+              guest_id: `demo-g-${Date.now()}-0`,
+              group_id: groupId,
+              full_name: payload.fullName,
+              group_name: groupName,
+              group_quota: 1 + payload.companions.length,
+              category_label: 'Manual · Cliente',
+              attendance_status: 'confirmed',
+              group_status: 'confirmed',
+              role_in_group: 'primary',
+              dietary_notes: payload.dietaryNotes,
+              observations: payload.observations,
+              contact_phone: payload.contactPhone,
+              is_minor: false,
+              submitted_at: nowIso,
+              updated_at: nowIso,
+            },
+            ...payload.companions.map((compName, idx) => ({
+              guest_id: `demo-g-${Date.now()}-${idx + 1}`,
+              group_id: groupId,
+              full_name: compName,
+              group_name: groupName,
+              group_quota: 1 + payload.companions.length,
+              category_label: 'Manual · Cliente',
+              attendance_status: 'confirmed' as const,
+              group_status: 'confirmed' as const,
+              role_in_group: 'companion',
+              is_minor: false,
+              submitted_at: nowIso,
+              updated_at: nowIso,
+            })),
+          ];
+          updateDemoState((prev) => {
+            const nextAssignments = { ...prev.assignments };
+            if (payload.tableId) {
+              for (const row of newRows) nextAssignments[row.guest_id] = payload.tableId;
+            }
+            return {
+              ...prev,
+              manualGuests: [...prev.manualGuests, ...newRows],
+              assignments: nextAssignments,
+            };
+          });
+          setGuestSuccessBanner(
+            `Asistencia registrada: ${payload.fullName} (${newRows.length} ${newRows.length === 1 ? 'persona' : 'personas'}).`,
+          );
+        } else if (payload.guestId) {
+          updateDemoState((prev) => {
+            const nextAssignments = { ...prev.assignments };
+            if (payload.attendanceStatus === 'declined' || !payload.tableId) {
+              delete nextAssignments[payload.guestId!];
+            } else {
+              nextAssignments[payload.guestId!] = payload.tableId;
+            }
+            return {
+              ...prev,
+              manualGuests: prev.manualGuests.map((g) =>
+                g.guest_id === payload.guestId
+                  ? {
+                      ...g,
+                      full_name: payload.fullName,
+                      attendance_status: payload.attendanceStatus,
+                      dietary_notes: payload.dietaryNotes,
+                      observations: payload.observations,
+                      updated_at: nowIso,
+                    }
+                  : g,
+              ),
+              assignments: nextAssignments,
+            };
+          });
+          setGuestSuccessBanner('Cambios guardados correctamente.');
+        }
+        setGuestModalOpen(false);
+        return;
+      }
+
+      // Evento real en Supabase
+      if (guestModalMode === 'create') {
+        const res = await clientRegisterManualGuest({
+          eventId,
+          fullName: payload.fullName,
+          companions: payload.companions,
+          contactPhone: payload.contactPhone,
+          observations: payload.observations,
+          dietaryNotes: payload.dietaryNotes,
+          tableId: payload.tableId,
+        });
+        await syncRemoteCaches();
+        setGuestSuccessBanner(
+          `Asistencia registrada: ${payload.fullName} (${res.total_people} ${res.total_people === 1 ? 'persona' : 'personas'}).`,
+        );
+      } else if (payload.guestId) {
+        await clientUpdateGuestRecord({
+          eventId,
+          guestId: payload.guestId,
+          fullName: payload.fullName,
+          attendanceStatus: payload.attendanceStatus,
+          dietaryNotes: payload.dietaryNotes,
+          observations: payload.observations,
+          tableId: payload.tableId,
+        });
+        await syncRemoteCaches();
+        setGuestSuccessBanner('Invitado actualizado correctamente.');
+      }
+      setGuestModalOpen(false);
+    } catch (err) {
+      setGuestModalError(err instanceof Error ? err.message : 'No fue posible guardar el invitado.');
+    } finally {
+      setGuestSaving(false);
+    }
+  }
+
+  async function handleRemoveGuest(guest: ClientPortalGuestRow) {
+    if (guest.has_checkin) {
+      setGuestErrorBanner('Esta persona ya registró su ingreso en recepción y no puede retirarse.');
+      return;
+    }
+    if (!window.confirm(`¿Retirar a ${guest.full_name} de la lista? Si tenía mesa asignada, su puesto quedará libre.`)) {
+      return;
+    }
+    setGuestErrorBanner(null);
+    setGuestSuccessBanner(null);
+    try {
+      if (isDemoSandbox) {
+        updateDemoState((prev) => {
+          const nextAssignments = { ...prev.assignments };
+          delete nextAssignments[guest.guest_id];
+          return {
+            ...prev,
+            manualGuests: prev.manualGuests.filter((g) => g.guest_id !== guest.guest_id),
+            assignments: nextAssignments,
+          };
+        });
+        setGuestSuccessBanner(`${guest.full_name} fue retirado y su puesto liberado.`);
+        return;
+      }
+      await clientRemoveGuestRecord(eventId, guest.guest_id);
+      await syncRemoteCaches();
+      setGuestSuccessBanner(`${guest.full_name} fue retirado y su puesto liberado.`);
+    } catch (err) {
+      setGuestErrorBanner(err instanceof Error ? err.message : 'No fue posible retirar el registro.');
+    }
+  }
+
+  // Operaciones compartidas de Mis mesas
+  async function handleCreateTable(input: { table_number: number; table_name: string; capacity: number; notes: string }) {
+    setSeatingBusy(true);
+    setSeatingError(null);
+    setSeatingSuccess(null);
+    try {
+      if (isDemoSandbox) {
+        if (demoLocalState.tables.some((t) => t.table_number === input.table_number)) {
+          throw new Error('Ya existe una mesa con ese número.');
+        }
+        updateDemoState((prev) => ({
+          ...prev,
+          tables: [...prev.tables, { id: `demo-tbl-${Date.now()}`, ...input }].sort(
+            (a, b) => a.table_number - b.table_number,
+          ),
+        }));
+        setSeatingSuccess(`Mesa ${input.table_number} creada.`);
+        return;
+      }
+      await createEventTable(eventId, input);
+      await syncRemoteCaches();
+      setSeatingSuccess(`Mesa ${input.table_number} creada correctamente.`);
+    } catch (err) {
+      setSeatingError(err instanceof Error ? err.message : 'No fue posible crear la mesa.');
+      throw err;
+    } finally {
+      setSeatingBusy(false);
+    }
+  }
+
+  async function handleUpdateTable(tableId: string, input: { table_number: number; table_name: string; capacity: number; notes: string }) {
+    setSeatingBusy(true);
+    setSeatingError(null);
+    setSeatingSuccess(null);
+    try {
+      if (isDemoSandbox) {
+        updateDemoState((prev) => ({
+          ...prev,
+          tables: prev.tables
+            .map((t) => (t.id === tableId ? { ...t, ...input } : t))
+            .sort((a, b) => a.table_number - b.table_number),
+        }));
+        setSeatingSuccess(`Mesa ${input.table_number} actualizada.`);
+        return;
+      }
+      await updateEventTable(eventId, tableId, input);
+      await syncRemoteCaches();
+      setSeatingSuccess(`Mesa ${input.table_number} actualizada.`);
+    } catch (err) {
+      setSeatingError(err instanceof Error ? err.message : 'No fue posible actualizar la mesa.');
+      throw err;
+    } finally {
+      setSeatingBusy(false);
+    }
+  }
+
+  async function handleDeleteTable(tableId: string) {
+    setSeatingBusy(true);
+    setSeatingError(null);
+    setSeatingSuccess(null);
+    try {
+      if (isDemoSandbox) {
+        updateDemoState((prev) => {
+          const nextAssignments = { ...prev.assignments };
+          for (const [gid, tid] of Object.entries(nextAssignments)) {
+            if (tid === tableId) delete nextAssignments[gid];
+          }
+          return {
+            ...prev,
+            tables: prev.tables.filter((t) => t.id !== tableId),
+            assignments: nextAssignments,
+          };
+        });
+        setSeatingSuccess('Mesa eliminada y puestos liberados.');
+        return;
+      }
+      await deleteEventTable(eventId, tableId);
+      await syncRemoteCaches();
+      setSeatingSuccess('Mesa eliminada y puestos liberados.');
+    } catch (err) {
+      setSeatingError(err instanceof Error ? err.message : 'No fue posible eliminar la mesa.');
+    } finally {
+      setSeatingBusy(false);
+    }
+  }
+
+  async function handleAssignGuestToTable(guestId: string, tableId: string | null) {
+    setSeatingBusy(true);
+    setSeatingError(null);
+    setSeatingSuccess(null);
+    try {
+      if (isDemoSandbox) {
+        if (tableId) {
+          const targetTable = effectiveTables.find((t) => t.id === tableId);
+          const alreadyThere = demoLocalState.assignments[guestId] === tableId;
+          if (targetTable && !alreadyThere && targetTable.assignments.length >= targetTable.capacity) {
+            throw new Error(`La Mesa ${targetTable.table_number} ya alcanzó su capacidad máxima (${targetTable.capacity} puestos).`);
+          }
+        }
+        updateDemoState((prev) => {
+          const next = { ...prev.assignments };
+          if (tableId) next[guestId] = tableId;
+          else delete next[guestId];
+          return { ...prev, assignments: next };
+        });
+        setSeatingSuccess(tableId ? 'Invitado ubicado en la mesa.' : 'Invitado retirado de la mesa.');
+        return;
+      }
+      await assignGuestToTable(eventId, guestId, tableId);
+      await syncRemoteCaches();
+      setSeatingSuccess(tableId ? 'Invitado ubicado en la mesa.' : 'Invitado retirado de la mesa.');
+    } catch (err) {
+      setSeatingError(err instanceof Error ? err.message : 'No fue posible asignar el puesto.');
+    } finally {
+      setSeatingBusy(false);
+    }
+  }
+
+  async function handleAssignGroupToTable(groupId: string, tableId: string | null) {
+    setSeatingBusy(true);
+    setSeatingError(null);
+    setSeatingSuccess(null);
+    try {
+      if (isDemoSandbox) {
+        const members = effectiveSeatingGuests.filter(
+          (g) => g.group_id === groupId && g.attendance_status !== 'declined',
+        );
+        if (tableId) {
+          const targetTable = effectiveTables.find((t) => t.id === tableId);
+          const othersCount = targetTable
+            ? targetTable.assignments.filter((a) => !members.some((m) => m.id === a.guest.id)).length
+            : 0;
+          if (targetTable && othersCount + members.length > targetTable.capacity) {
+            throw new Error(
+              `La Mesa ${targetTable.table_number} no tiene suficientes puestos libres para esta familia (${Math.max(0, targetTable.capacity - othersCount)} libres, ${members.length} requeridos).`,
+            );
+          }
+        }
+        updateDemoState((prev) => {
+          const next = { ...prev.assignments };
+          for (const m of members) {
+            if (tableId) next[m.id] = tableId;
+            else delete next[m.id];
+          }
+          return { ...prev, assignments: next };
+        });
+        setSeatingSuccess(tableId ? `Familia ubicada (${members.length} personas).` : 'Familia retirada de la mesa.');
+        return;
+      }
+      await assignGroupToTable(eventId, groupId, tableId);
+      await syncRemoteCaches();
+      setSeatingSuccess(tableId ? 'Familia ubicada en la mesa.' : 'Familia retirada de la mesa.');
+    } catch (err) {
+      setSeatingError(err instanceof Error ? err.message : 'No fue posible asignar la familia.');
+    } finally {
+      setSeatingBusy(false);
+    }
+  }
+
   const tabs = useMemo(() => {
     const list: Array<{ id: ClientPortalTab; label: string; Icon: typeof LayoutDashboard }> = [
       { id: 'resumen', label: 'Resumen', Icon: LayoutDashboard },
     ];
     if (rsvpEnabled) {
       list.push({ id: 'mis_invitados', label: 'Mis invitados', Icon: Users });
+      list.push({ id: 'mis_mesas', label: 'Mis mesas', Icon: UtensilsCrossed });
     }
     if (isDemoSandbox ? playEnabled : individualEditing) {
       list.push({ id: 'mis_juegos', label: 'Mis juegos', Icon: Gamepad2 });
@@ -769,7 +1392,7 @@ function PortalContentShell({
 
   const filteredGuests = useMemo(() => {
     const q = rsvpSearch.trim().toLowerCase();
-    return guests.filter((g) => {
+    return effectiveGuests.filter((g) => {
       if (rsvpFilter === 'confirmed' && g.attendance_status !== 'confirmed') return false;
       if (rsvpFilter === 'pending' && g.attendance_status !== 'pending') return false;
       if (rsvpFilter === 'declined' && g.attendance_status !== 'declined') return false;
@@ -779,12 +1402,12 @@ function PortalContentShell({
         g.full_name.toLowerCase().includes(q) || g.group_name.toLowerCase().includes(q)
       );
     });
-  }, [guests, rsvpFilter, rsvpSearch]);
+  }, [effectiveGuests, rsvpFilter, rsvpSearch]);
   const visibleRsvpFilters: Array<{ id: RsvpFilter; label: string }> = [
     { id: 'all', label: 'Todos' },
     { id: 'confirmed', label: isSimpleRsvp ? 'Sí asistirán' : 'Confirmados' },
-    ...(stats?.pending_guests ? [{ id: 'pending' as const, label: 'Pendientes' }] : []),
-    ...(stats?.partial_groups ? [{ id: 'partial' as const, label: 'Parciales' }] : []),
+    ...(effectiveStats.pending_guests ? [{ id: 'pending' as const, label: 'Pendientes' }] : []),
+    ...(effectiveStats.partial_groups ? [{ id: 'partial' as const, label: 'Parciales' }] : []),
     { id: 'declined', label: 'No asistirán' },
   ];
 
@@ -828,12 +1451,12 @@ function PortalContentShell({
   const isPublished = eventStatus === 'published' || eventStatus === 'live';
 
   const confirmedNames = useMemo(
-    () => guests.filter((g) => g.attendance_status === 'confirmed'),
-    [guests],
+    () => effectiveGuests.filter((g) => g.attendance_status === 'confirmed'),
+    [effectiveGuests],
   );
   const declinedNames = useMemo(
-    () => guests.filter((g) => g.attendance_status === 'declined'),
-    [guests],
+    () => effectiveGuests.filter((g) => g.attendance_status === 'declined'),
+    [effectiveGuests],
   );
 
   return (
@@ -1036,14 +1659,24 @@ function PortalContentShell({
 
                 <div className="mt-5 flex flex-wrap gap-2">
                   {rsvpEnabled && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => setActiveTab('mis_invitados')}
-                    >
-                      Ver invitados
-                    </Button>
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setActiveTab('mis_invitados')}
+                      >
+                        Mis invitados
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setActiveTab('mis_mesas')}
+                      >
+                        Mis mesas
+                      </Button>
+                    </>
                   )}
                   {(isDemoSandbox ? playEnabled : individualEditing) && (
                     <Button
@@ -1124,45 +1757,81 @@ function PortalContentShell({
               </div>
             )}
 
-            {rsvpEnabled && stats && (
+            {rsvpEnabled && (
               <>
-                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
-                  <div className="rounded-3xl border border-[#B99A65]/50 bg-[#FFFDFA] p-5 shadow-sm">
+                <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-3 lg:grid-cols-5">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRsvpFilter('confirmed');
+                      setActiveTab('mis_invitados');
+                    }}
+                    className="rounded-3xl border border-[#B99A65]/55 bg-[#FFFDFA] p-5 text-left shadow-sm transition hover:border-[#B99A65]"
+                  >
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
-                      {isSimpleRsvp ? 'Personas que asistirán' : 'Confirmados'}
+                      Personas confirmadas
                     </p>
                     <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
-                      {stats.confirmed_guests}
+                      {effectiveStats.confirmed_guests}
                     </p>
-                  </div>
-                  {stats.pending_guests > 0 && <div className="rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 shadow-sm">
+                  </button>
+
+                  {effectiveStats.pending_guests > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setRsvpFilter('pending');
+                        setActiveTab('mis_invitados');
+                      }}
+                      className="rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 text-left shadow-sm transition hover:border-[#B99A65]"
+                    >
+                      <p className="text-[10px] font-bold uppercase tracking-wider text-[#716457]">
+                        Invitados pendientes
+                      </p>
+                      <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
+                        {effectiveStats.pending_guests}
+                      </p>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('mis_mesas')}
+                    className="rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 text-left shadow-sm transition hover:border-[#B99A65]"
+                  >
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
+                      Mesas creadas
+                    </p>
+                    <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
+                      {effectiveStats.total_tables}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('mis_mesas')}
+                    className="rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 text-left shadow-sm transition hover:border-[#B99A65]"
+                  >
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
+                      Con mesa asignada
+                    </p>
+                    <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
+                      {effectiveStats.assigned_confirmed}
+                    </p>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('mis_mesas')}
+                    className="rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 text-left shadow-sm transition hover:border-[#B99A65]"
+                  >
                     <p className="text-[10px] font-bold uppercase tracking-wider text-[#716457]">
-                      Pendientes
+                      Confirmados sin mesa
                     </p>
                     <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
-                      {stats.pending_guests}
+                      {effectiveStats.unassigned_confirmed}
                     </p>
-                  </div>}
-                  {stats.partial_groups > 0 && <div className="rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 shadow-sm">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
-                      Grupos parciales
-                    </p>
-                    <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
-                      {stats.partial_groups}
-                    </p>
-                  </div>}
-                  {isSimpleRsvp && <div className="rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 shadow-sm">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">Respuestas recibidas</p>
-                    <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">{stats.total_groups}</p>
-                  </div>}
-                  <div className="rounded-3xl border border-rose-200 bg-[#FFFDFA] p-5 shadow-sm">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
-                      {isSimpleRsvp ? 'Personas que no asistirán' : 'No asistirán'}
-                    </p>
-                    <p className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
-                      {stats.declined_guests}
-                    </p>
-                  </div>
+                  </button>
                 </div>
 
                 {/* Vista directa: Quién viene / Quién no viene */}
@@ -1250,68 +1919,88 @@ function PortalContentShell({
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
               <div>
                 <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#876637]">
-                  Confirmaciones de Asistencia en Tiempo Real
+                  Organizar mi celebración · Lista unificada
                 </p>
                 <h2 className="mt-1 font-serif text-3xl font-semibold text-[#342D27]">
-                  Mis invitados ({stats?.total_guests ?? guests.length})
+                  Mis invitados ({effectiveStats.total_guests})
                 </h2>
               </div>
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={filteredGuests.length === 0}
-                onClick={handleDownloadLimitedCsv}
-              >
-                <Download className="h-3.5 w-3.5 text-[#876637]" />
-                Descargar lista CSV ({filteredGuests.length})
-              </Button>
+              <div className="flex flex-wrap items-center gap-2">
+                <Button
+                  type="button"
+                  variant="primary"
+                  size="sm"
+                  onClick={() => {
+                    setGuestModalMode('create');
+                    setEditingGuest(null);
+                    setGuestModalError(null);
+                    setGuestModalOpen(true);
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  + Añadir invitado
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={filteredGuests.length === 0}
+                  onClick={handleDownloadLimitedCsv}
+                >
+                  <Download className="h-3.5 w-3.5 text-[#876637]" />
+                  Exportar CSV ({filteredGuests.length})
+                </Button>
+              </div>
             </div>
 
-            {stats && (
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
-                    {isSimpleRsvp ? 'Personas que asistirán' : 'Confirmados'}
-                  </span>
-                  <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
-                    {stats.confirmed_guests}
-                  </p>
-                </div>
-                {stats.pending_guests > 0 && <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#716457]">
-                    Pendientes
-                  </span>
-                  <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
-                    {stats.pending_guests}
-                  </p>
-                </div>}
-                {stats.partial_groups > 0 && <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
-                    Confirmaciones parciales
-                  </span>
-                  <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
-                    {stats.partial_groups}{' '}
-                    <span className="text-xs font-normal text-[#716457]">
-                      ({stats.partial_guests} inv.)
-                    </span>
-                  </p>
-                </div>}
-                {isSimpleRsvp && <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">Respuestas recibidas</span>
-                  <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">{stats.total_groups}</p>
-                </div>}
-                <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
-                    {isSimpleRsvp ? 'Personas que no asistirán' : 'No asistirán'}
-                  </span>
-                  <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
-                    {stats.declined_guests}
-                  </p>
-                </div>
+            {guestSuccessBanner && (
+              <div role="status" className="flex items-center gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs font-medium text-emerald-900">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>{guestSuccessBanner}</span>
               </div>
             )}
+            {guestErrorBanner && (
+              <div role="alert" className="flex items-center gap-2 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-800">
+                <AlertCircle className="h-4 w-4 shrink-0" />
+                <span>{guestErrorBanner}</span>
+              </div>
+            )}
+
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="rounded-2xl border border-[#B99A65]/50 bg-[#FAF7F2] p-4">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
+                  Personas confirmadas
+                </span>
+                <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
+                  {effectiveStats.confirmed_guests}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#876637]">
+                  Con mesa asignada
+                </span>
+                <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
+                  {effectiveStats.assigned_confirmed}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#716457]">
+                  Pendientes de mesa
+                </span>
+                <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
+                  {effectiveStats.unassigned_confirmed}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-[#EDE2D2] bg-[#FAF7F2] p-4">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-rose-700">
+                  No asistirán
+                </span>
+                <p className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
+                  {effectiveStats.declined_guests}
+                </p>
+              </div>
+            </div>
 
             {/* Barra de búsqueda y filtros */}
             <div className="flex flex-col justify-between gap-3 md:flex-row md:items-center">
@@ -1349,63 +2038,123 @@ function PortalContentShell({
 
             {filteredGuests.length === 0 ? (
               <p className="rounded-2xl bg-[#FAF7F2] p-6 text-center text-xs text-[#716457]">
-                {guests.length === 0
-                  ? 'Aún no hay invitados cargados en la lista de esta celebración.'
+                {effectiveGuests.length === 0
+                  ? 'Aún no hay invitados registrados. Usa «+ Añadir invitado» para agregar confirmaciones recibidas por llamada o WhatsApp.'
                   : 'Ningún invitado coincide con la búsqueda o filtro seleccionado.'}
               </p>
             ) : (
               <div className="divide-y divide-[#EDE2D2] rounded-2xl border border-[#E5D8C5]">
-                {filteredGuests.map((g) => (
-                  <div
-                    key={g.guest_id}
-                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-xs"
-                  >
-                    <div>
-                      <p className="font-semibold text-[#342D27]">{g.full_name}{g.role_in_group === 'companion' && <span className="ml-2 font-normal text-[#716457]">Acompañante</span>}</p>
-                      <p className="mt-0.5 text-[11px] text-[#716457]">
-                        {g.group_name}{!isSimpleRsvp && ` · Cupo familiar: ${g.group_quota}`}
-                        {g.group_status === 'partial' && (
-                          <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-900">
-                            Confirmación parcial en el grupo
+                {filteredGuests.map((g) => {
+                  const origin = resolveGuestOrigin(g.category_label);
+                  const isPossibleDuplicate = duplicateNameKeys.has(normalizeNameKey(g.full_name));
+                  return (
+                    <div
+                      key={g.guest_id}
+                      className="flex flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <p className="font-semibold text-[#342D27]">{g.full_name}</p>
+                          {g.role_in_group === 'companion' && (
+                            <span className="rounded-full bg-[#FAF7F2] px-2 py-0.5 text-[10px] font-medium text-[#716457]">
+                              Acompañante
+                            </span>
+                          )}
+                          <span className="rounded-full border border-[#E5D8C5] bg-white px-2 py-0.5 text-[10px] font-semibold text-[#68574A]">
+                            {origin.label}
+                          </span>
+                          {g.table_number && (
+                            <span className="rounded-full border border-[#B99A65]/50 bg-[#EDE2D2]/80 px-2 py-0.5 text-[10px] font-bold text-[#342D27]">
+                              Mesa {g.table_number}{g.table_name ? ` · ${g.table_name}` : ''}
+                            </span>
+                          )}
+                          {isPossibleDuplicate && (
+                            <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-900">
+                              Posible duplicado
+                            </span>
+                          )}
+                        </div>
+                        <p className="mt-0.5 text-[11px] text-[#716457]">
+                          {g.group_name}{!isSimpleRsvp && ` · Cupo familiar: ${g.group_quota}`}
+                          {g.dietary_notes && ` · Dieta: ${g.dietary_notes}`}
+                          {g.observations && ` · ${g.observations}`}
+                        </p>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {g.attendance_status === 'confirmed' && (
+                          <span className="inline-flex items-center gap-1 rounded-full border border-[#B99A65]/55 bg-[#EDE2D2]/80 px-3 py-1 text-[11px] font-bold text-[#342D27]">
+                            <CheckCircle2 className="h-3.5 w-3.5 text-[#876637]" />
+                            Confirmado
                           </span>
                         )}
-                      </p>
-                      {g.group_status !== 'pending' && (g.submitted_at || g.updated_at) && (
-                        <time dateTime={g.submitted_at || g.updated_at} className="mt-0.5 block text-[11px] text-[#716457]">
-                          {new Date(g.submitted_at || g.updated_at).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Bogota' })}
-                        </time>
-                      )}
-                    </div>
+                        {g.attendance_status === 'pending' && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
+                            <Clock className="h-3.5 w-3.5" />
+                            Pendiente
+                          </span>
+                        )}
+                        {g.attendance_status === 'declined' && (
+                          <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-800">
+                            <XCircle className="h-3.5 w-3.5" />
+                            No asiste
+                          </span>
+                        )}
 
-                    <div>
-                      {g.attendance_status === 'confirmed' && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#B99A65]/55 bg-[#EDE2D2]/80 px-3 py-1 text-[11px] font-bold text-[#342D27]">
-                          <CheckCircle2 className="h-3.5 w-3.5 text-[#876637]" />
-                          Confirmado
-                        </span>
-                      )}
-                      {g.attendance_status === 'pending' && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-3 py-1 text-[11px] font-bold text-amber-800">
-                          <Clock className="h-3.5 w-3.5" />
-                          Pendiente
-                        </span>
-                      )}
-                      {g.attendance_status === 'declined' && (
-                        <span className="inline-flex items-center gap-1 rounded-full bg-rose-50 px-3 py-1 text-[11px] font-bold text-rose-800">
-                          <XCircle className="h-3.5 w-3.5" />
-                          No asiste
-                        </span>
-                      )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGuestModalMode('edit');
+                            setEditingGuest(g);
+                            setGuestModalError(null);
+                            setGuestModalOpen(true);
+                          }}
+                          aria-label={`Editar a ${g.full_name}`}
+                          className="rounded-lg border border-[#E5D8C5] bg-white p-1.5 text-[#68574A] transition hover:border-[#B99A65] hover:text-[#342D27]"
+                          title="Editar invitado"
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleRemoveGuest(g)}
+                          aria-label={`Retirar a ${g.full_name}`}
+                          className="rounded-lg border border-[#E5D8C5] bg-white p-1.5 text-[#68574A] transition hover:border-rose-300 hover:text-rose-700"
+                          title="Retirar registro"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         )}
 
         {/* ═════════════════════════════════════════════════════════════════════
-         * 3. MIS JUEGOS (EDITOR SIMPLIFICADO)
+         * 3. MIS MESAS (INFRAESTRUCTURA COMPARTIDA CON AUREVIA GUEST)
+         * ═════════════════════════════════════════════════════════════════════ */}
+        {activeTab === 'mis_mesas' && rsvpEnabled && (
+          <SharedSeatingBoard
+            tables={effectiveTables}
+            guests={effectiveSeatingGuests}
+            isLoading={!isDemoSandbox && tablesQuery.isLoading}
+            isBusy={seatingBusy}
+            errorText={seatingError}
+            successText={seatingSuccess}
+            onCreateTable={handleCreateTable}
+            onUpdateTable={handleUpdateTable}
+            onDeleteTable={handleDeleteTable}
+            onAssignGuest={handleAssignGuestToTable}
+            onAssignGroup={handleAssignGroupToTable}
+            exportSlug={slug}
+          />
+        )}
+
+        {/* ═════════════════════════════════════════════════════════════════════
+         * 4. MIS JUEGOS (EDITOR SIMPLIFICADO)
          * ═════════════════════════════════════════════════════════════════════ */}
         {activeTab === 'mis_juegos' && !isDemoSandbox && <PlayContentEditor key={slug} slug={slug} />}
         {activeTab === 'mis_juegos' && isDemoSandbox && playEnabled && (
@@ -1421,6 +2170,19 @@ function PortalContentShell({
           />
         )}
       </main>
+
+      <ClientGuestFormModal
+        open={guestModalOpen}
+        mode={guestModalMode}
+        initialGuest={editingGuest}
+        existingGuests={effectiveGuests}
+        tables={tableOptions}
+        showDietaryField={config.rsvpFields?.dietaryRestrictions !== false}
+        isSubmitting={guestSaving}
+        errorMessage={guestModalError}
+        onClose={() => setGuestModalOpen(false)}
+        onSubmit={handleSaveManualOrEditedGuest}
+      />
     </div>
   );
 }

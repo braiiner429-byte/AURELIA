@@ -43,6 +43,7 @@ export function TablesManagerTab({ eventId }: TablesManagerTabProps) {
       queryClient.invalidateQueries({ queryKey: ['event-tables', eventId] }),
       queryClient.invalidateQueries({ queryKey: ['event-guests', eventId] }),
       queryClient.invalidateQueries({ queryKey: ['event-checkin', eventId] }),
+      queryClient.invalidateQueries({ queryKey: ['client-celebration-portal'] }),
     ]);
   };
 

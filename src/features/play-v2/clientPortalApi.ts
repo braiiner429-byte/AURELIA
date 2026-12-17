@@ -19,15 +19,112 @@ export interface EventClientAccessItem {
 
 export interface ClientPortalGuestRow {
   guest_id: string;
+  group_id?: string;
   full_name: string;
   group_name: string;
   group_quota: number;
+  category_label?: string;
   attendance_status: 'confirmed' | 'pending' | 'declined';
   group_status: 'confirmed' | 'partial' | 'pending' | 'declined';
   role_in_group?: string;
+  dietary_notes?: string;
+  observations?: string;
+  contact_phone?: string;
+  table_id?: string | null;
+  table_number?: number | null;
+  table_name?: string | null;
+  has_checkin?: boolean;
   submitted_at?: string | null;
   is_minor: boolean;
   updated_at: string;
+}
+
+export type GuestOriginType = 'digital' | 'manual_client' | 'manual_aurevia' | 'import';
+
+export function resolveGuestOrigin(categoryLabel?: string | null): {
+  type: GuestOriginType;
+  label: string;
+} {
+  const raw = (categoryLabel ?? '').toLowerCase();
+  if (raw.includes('manual') && raw.includes('cliente')) {
+    return { type: 'manual_client', label: 'Registro manual' };
+  }
+  if (raw.includes('manual') && raw.includes('aurevia')) {
+    return { type: 'manual_aurevia', label: 'Aurevia' };
+  }
+  if (raw.includes('import')) {
+    return { type: 'import', label: 'Importado' };
+  }
+  return { type: 'digital', label: 'Invitación digital' };
+}
+
+export async function clientRegisterManualGuest(params: {
+  eventId: string;
+  fullName: string;
+  companions: string[];
+  contactPhone?: string;
+  observations?: string;
+  dietaryNotes?: string;
+  tableId?: string | null;
+}): Promise<{ group_id: string; primary_guest_id: string; total_people: number }> {
+  const supabase = getSupabaseClient();
+  const { data, error } = await supabase.rpc('client_register_manual_guest' as never, {
+    p_event_id: params.eventId,
+    p_full_name: params.fullName.trim(),
+    p_companions: params.companions.map((c) => c.trim()).filter(Boolean),
+    p_contact_phone: params.contactPhone?.trim() ?? '',
+    p_observations: params.observations?.trim() ?? '',
+    p_dietary_notes: params.dietaryNotes?.trim() ?? '',
+    p_table_id: params.tableId ?? null,
+  } as never);
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') {
+      throw new Error('Aplica la migración 20261216000039_client_portal_guests_and_tables.sql en Supabase para habilitar el registro manual en servidor.');
+    }
+    throw new Error(error.message);
+  }
+  return data as { group_id: string; primary_guest_id: string; total_people: number };
+}
+
+export async function clientUpdateGuestRecord(params: {
+  eventId: string;
+  guestId: string;
+  fullName: string;
+  attendanceStatus: 'confirmed' | 'pending' | 'declined';
+  dietaryNotes?: string;
+  observations?: string;
+  tableId?: string | null;
+}): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.rpc('client_update_guest_record' as never, {
+    p_event_id: params.eventId,
+    p_guest_id: params.guestId,
+    p_full_name: params.fullName.trim(),
+    p_attendance_status: params.attendanceStatus,
+    p_dietary_notes: params.dietaryNotes?.trim() ?? '',
+    p_observations: params.observations?.trim() ?? '',
+    p_table_id: params.tableId ?? null,
+  } as never);
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') {
+      throw new Error('Aplica la migración 20261216000039_client_portal_guests_and_tables.sql en Supabase para editar invitados desde el portal.');
+    }
+    throw new Error(error.message);
+  }
+}
+
+export async function clientRemoveGuestRecord(eventId: string, guestId: string): Promise<void> {
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.rpc('client_remove_guest_record' as never, {
+    p_event_id: eventId,
+    p_guest_id: guestId,
+  } as never);
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') {
+      throw new Error('Aplica la migración 20261216000039_client_portal_guests_and_tables.sql en Supabase para retirar invitados desde el portal.');
+    }
+    throw new Error(error.message);
+  }
 }
 
 export interface ClientPortalRsvpStats {
