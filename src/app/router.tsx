@@ -804,7 +804,23 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/e/:slug/galeria',
+    element: (
+      <RouteLoader>
+        <AureviaSocialPage initialTab="galeria" />
+      </RouteLoader>
+    ),
+  },
+  {
     path: '/e/:slug/messages',
+    element: (
+      <RouteLoader>
+        <AureviaSocialPage initialTab="mensajes" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/e/:slug/dedicatorias',
     element: (
       <RouteLoader>
         <AureviaSocialPage initialTab="mensajes" />

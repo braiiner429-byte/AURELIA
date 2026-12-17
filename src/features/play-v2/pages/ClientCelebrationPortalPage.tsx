@@ -1615,8 +1615,12 @@ function PortalContentShell({
   };
 
   const publicInviteHref = isDemoSandbox ? `/local/invitacion/${slug}` : `/e/${slug}`;
-  const socialGalleryHref = isDemoSandbox ? `/social/boda-valeria-alejandro` : `/e/${slug}/galeria`;
-  const dedicationsHref = isDemoSandbox ? `/social/boda-valeria-alejandro` : `/e/${slug}/dedicatorias`;
+  const socialGalleryHref = isDemoSandbox
+    ? '/social/boda-valeria-alejandro?tab=galeria'
+    : `/social/${slug}?tab=galeria`;
+  const dedicationsHref = isDemoSandbox
+    ? '/social/boda-valeria-alejandro?tab=mensajes'
+    : `/social/${slug}?tab=mensajes`;
   const liveScreenHref = isDemoSandbox ? `/boda/pantalla` : `/live/${slug}`;
   const isPublished = eventStatus === 'published' || eventStatus === 'live';
 
