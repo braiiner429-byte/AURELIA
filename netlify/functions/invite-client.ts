@@ -132,25 +132,42 @@ export default async function handler(req: Request): Promise<Response> {
   );
   const alreadyVerified = Boolean(existingUser?.email_confirmed_at);
 
-  // 4. Registrar autorización en event_client_access
+  // 4. Registrar o actualizar autorización en event_client_access sin duplicar filas
   const initialInviteStatus = alreadyVerified ? 'active' : 'pending_send';
-  const { error: upsertErr } = await adminClient.from('event_client_access').upsert(
-    {
-      event_id: ev.id,
-      user_id: existingUser?.id ?? null,
-      authorized_email: email,
-      client_name: clientName,
-      status: alreadyVerified ? 'active' : 'pending',
-      invite_status: initialInviteStatus,
-      invite_error: null,
-      granted_by: callerData.user.id,
-      granted_at: new Date().toISOString(),
-      linked_at: alreadyVerified ? new Date().toISOString() : null,
-      revoked_by: null,
-      revoked_at: null,
-    },
-    { onConflict: 'event_id,authorized_email' },
-  );
+  const { data: existingAccess, error: findAccessErr } = await adminClient
+    .from('event_client_access')
+    .select('id, client_name, linked_at')
+    .eq('event_id', ev.id)
+    .ilike('authorized_email', email)
+    .maybeSingle();
+
+  if (findAccessErr) {
+    return jsonResponse(500, { error: `No se pudo consultar la autorización existente: ${findAccessErr.message}` });
+  }
+
+  const accessPayload = {
+    user_id: existingUser?.id ?? null,
+    authorized_email: email,
+    client_name: clientName || existingAccess?.client_name || '',
+    status: alreadyVerified ? 'active' : 'pending',
+    invite_status: initialInviteStatus,
+    invite_error: null,
+    granted_by: callerData.user.id,
+    granted_at: new Date().toISOString(),
+    linked_at: alreadyVerified ? (existingAccess?.linked_at ?? new Date().toISOString()) : null,
+    revoked_by: null,
+    revoked_at: null,
+  };
+
+  const { error: upsertErr } = existingAccess?.id
+    ? await adminClient
+        .from('event_client_access')
+        .update(accessPayload)
+        .eq('id', existingAccess.id)
+    : await adminClient.from('event_client_access').insert({
+        event_id: ev.id,
+        ...accessPayload,
+      });
 
   if (upsertErr) {
     return jsonResponse(500, { error: `No se pudo registrar la autorización: ${upsertErr.message}` });
