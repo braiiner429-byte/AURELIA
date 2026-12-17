@@ -16,6 +16,7 @@ import {
   MonitorPlay,
   Palette,
   QrCode,
+  RefreshCw,
   Save,
   Settings2,
   ShieldCheck,
@@ -52,9 +53,10 @@ import { TablesManagerTab } from '@/features/tables/components/TablesManagerTab'
 import { CheckInTab } from '@/features/checkin/components/CheckInTab';
 import { PlayAdminSettings } from '@/features/play-individual/PlayOperations';
 import {
-  grantEventClientAccess,
+  authorizeAndInviteClient,
   listEventClientAccess,
   revokeEventClientAccess,
+  type ClientInviteDeliveryStatus,
 } from '@/features/play-v2/clientPortalApi';
 import { AureviaSocialStudioPanel } from '@/features/social/components/AureviaSocialStudioPanel';
 import { createDefaultSocialConfig } from '@/features/social/types';
@@ -109,6 +111,7 @@ export function EventDirectorPage() {
 
   const [pinInput, setPinInput] = useState('');
   const [pinMsg, setPinMsg] = useState<string | null>(null);
+  const [clientNameInput, setClientNameInput] = useState('');
   const [clientEmailInput, setClientEmailInput] = useState('');
   const [clientAccessMsg, setClientAccessMsg] = useState<{
     tone: 'ok' | 'err';
@@ -143,23 +146,39 @@ export function EventDirectorPage() {
   });
 
   const grantClientMutation = useMutation({
-    mutationFn: (email: string) => grantEventClientAccess(eventId!, email),
-    onSuccess: (res) => {
-      setClientEmailInput('');
-      const isPending = res.status === 'pending' || res.email_verified === false;
-      setClientAccessMsg({
-        tone: 'ok',
-        text: isPending
-          ? `${res.email} fue autorizado. Comparte el enlace del portal; al verificar su correo ingresará automáticamente.`
-          : `Acceso activo para ${res.email}. Ya puede ingresar en /mi-celebracion/${eventQuery.data?.slug ?? draftSlug}.`,
-      });
+    mutationFn: (vars: { email: string; clientName?: string; resend?: boolean }) =>
+      authorizeAndInviteClient({
+        eventId: eventId!,
+        email: vars.email,
+        clientName: vars.clientName,
+        resend: vars.resend,
+      }),
+    onSuccess: (res, vars) => {
+      if (!vars.resend) {
+        setClientNameInput('');
+        setClientEmailInput('');
+      }
+      if (res.warning) {
+        setClientAccessMsg({ tone: 'ok', text: res.warning });
+      } else if (res.existing_account) {
+        setClientAccessMsg({
+          tone: 'ok',
+          text: `Acceso activo para ${res.email}. Se reutilizó su cuenta existente y se notificó el nuevo acceso.`,
+        });
+      } else {
+        setClientAccessMsg({
+          tone: 'ok',
+          text: `Invitación enviada a ${res.email}. Al pulsar «Activar mi cuenta» podrá crear su contraseña e ingresar.`,
+        });
+      }
       void queryClient.invalidateQueries({ queryKey: ['events', 'client-access', eventId] });
     },
     onError: (err) => {
       setClientAccessMsg({
         tone: 'err',
-        text: err instanceof Error ? err.message : 'No fue posible asignar acceso al cliente.',
+        text: err instanceof Error ? err.message : 'No fue posible autorizar o enviar la invitación.',
       });
+      void queryClient.invalidateQueries({ queryKey: ['events', 'client-access', eventId] });
     },
   });
 
@@ -1057,27 +1076,35 @@ export function EventDirectorPage() {
                     e.preventDefault();
                     setClientAccessMsg(null);
                     if (!clientEmailInput.trim()) return;
-                    grantClientMutation.mutate(clientEmailInput.trim());
+                    grantClientMutation.mutate({
+                      email: clientEmailInput.trim(),
+                      clientName: clientNameInput.trim(),
+                    });
                   }}
-                  className="mt-5 flex flex-col gap-3 sm:flex-row sm:items-end"
+                  className="mt-5 grid gap-3 sm:grid-cols-[1fr_1.2fr_auto] sm:items-end"
                 >
-                  <div className="flex-1">
-                    <Input
-                      label="Correo electrónico del cliente"
-                      type="email"
-                      required
-                      value={clientEmailInput}
-                      onChange={(e) => setClientEmailInput(e.target.value)}
-                      placeholder="cliente@ejemplo.com"
-                    />
-                  </div>
+                  <Input
+                    label="Nombre del cliente"
+                    type="text"
+                    value={clientNameInput}
+                    onChange={(e) => setClientNameInput(e.target.value)}
+                    placeholder="Ej. Valeria Restrepo"
+                  />
+                  <Input
+                    label="Correo electrónico del cliente"
+                    type="email"
+                    required
+                    value={clientEmailInput}
+                    onChange={(e) => setClientEmailInput(e.target.value)}
+                    placeholder="cliente@ejemplo.com"
+                  />
                   <Button
                     type="submit"
                     variant="primary"
                     isLoading={grantClientMutation.isPending}
                   >
                     <ShieldCheck className="h-3.5 w-3.5" />
-                    Autorizar cliente
+                    Autorizar y enviar invitación
                   </Button>
                 </form>
 
@@ -1101,28 +1128,45 @@ export function EventDirectorPage() {
                     <p className="text-xs text-[#666B75]">Consultando accesos...</p>
                   ) : (clientAccessQuery.data ?? []).length === 0 ? (
                     <p className="rounded-xl border border-dashed border-[#D9DCE2] bg-[#FAF7F2]/60 px-4 py-3 text-xs text-[#545963]">
-                      Aún no has autorizado correos para esta celebración. Ingresa uno o varios correos arriba (por ejemplo, ambos miembros de la pareja) y comparte el enlace privado del portal.
+                      Aún no has autorizado clientes para esta celebración. Ingresa el nombre y correo arriba para enviar la invitación privada de activación.
                     </p>
                   ) : (
                     <div className="divide-y divide-[#EAECEF] rounded-2xl border border-[#E3E5E9] bg-white">
                       {(clientAccessQuery.data ?? []).map((item) => {
-                        const resolvedStatus =
-                          item.status ?? (item.email_verified ? 'active' : 'pending');
-                        const statusMeta =
-                          resolvedStatus === 'active'
-                            ? {
-                                label: 'Acceso activo',
-                                pill: 'border-emerald-200 bg-emerald-50 text-emerald-800',
-                              }
-                            : resolvedStatus === 'revoked'
-                              ? {
-                                  label: 'Acceso revocado',
-                                  pill: 'border-rose-200 bg-rose-50 text-rose-800',
-                                }
-                              : {
-                                  label: 'Autorizado, pendiente de verificar correo',
-                                  pill: 'border-amber-200 bg-amber-50 text-amber-900',
-                                };
+                        const resolvedInviteStatus: ClientInviteDeliveryStatus =
+                          item.invite_status ??
+                          (item.status === 'revoked'
+                            ? 'revoked'
+                            : item.email_verified
+                              ? 'active'
+                              : 'pending_activation');
+                        const STATUS_MAP: Record<ClientInviteDeliveryStatus, { label: string; pill: string }> = {
+                          pending_send: {
+                            label: 'Invitación pendiente de envío',
+                            pill: 'border-slate-200 bg-slate-100 text-slate-700',
+                          },
+                          sent: {
+                            label: 'Invitación enviada',
+                            pill: 'border-sky-200 bg-sky-50 text-sky-800',
+                          },
+                          pending_activation: {
+                            label: 'Pendiente de activación',
+                            pill: 'border-amber-200 bg-amber-50 text-amber-900',
+                          },
+                          active: {
+                            label: 'Cuenta activa',
+                            pill: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+                          },
+                          revoked: {
+                            label: 'Acceso revocado',
+                            pill: 'border-rose-200 bg-rose-50 text-rose-800',
+                          },
+                          send_error: {
+                            label: 'Error de envío',
+                            pill: 'border-rose-300 bg-rose-50 text-rose-800',
+                          },
+                        };
+                        const statusMeta = STATUS_MAP[resolvedInviteStatus];
                         return (
                           <div
                             key={item.id ?? item.user_id ?? item.email}
@@ -1131,8 +1175,8 @@ export function EventDirectorPage() {
                             <div className="min-w-0 flex-1">
                               <div className="flex flex-wrap items-center gap-2">
                                 <p className="font-semibold text-[#202227]">
+                                  {item.full_name ? `${item.full_name} · ` : ''}
                                   {item.email}
-                                  {item.full_name ? ` · ${item.full_name}` : ''}
                                 </p>
                                 <span
                                   className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${statusMeta.pill}`}
@@ -1147,41 +1191,75 @@ export function EventDirectorPage() {
                                   month: 'short',
                                   year: 'numeric',
                                 })}
-                                {resolvedStatus === 'revoked' && item.revoked_at
+                                {item.invite_sent_at
+                                  ? ` · Enviado el ${new Date(item.invite_sent_at).toLocaleDateString('es-CO')}`
+                                  : ''}
+                                {resolvedInviteStatus === 'revoked' && item.revoked_at
                                   ? ` · Revocado el ${new Date(item.revoked_at).toLocaleDateString('es-CO')}`
                                   : ''}
                               </p>
+                              {resolvedInviteStatus === 'send_error' && item.invite_error && (
+                                <p className="mt-1 text-[11px] font-medium text-rose-700">
+                                  Detalle: {item.invite_error}
+                                </p>
+                              )}
                             </div>
-                            {resolvedStatus === 'revoked' ? (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                isLoading={grantClientMutation.isPending}
-                                onClick={() => grantClientMutation.mutate(item.email)}
-                              >
-                                <ShieldCheck className="h-3.5 w-3.5 text-[#9A7842]" />
-                                Reautorizar
-                              </Button>
-                            ) : (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                isLoading={revokeClientMutation.isPending}
-                                onClick={() =>
-                                  revokeClientMutation.mutate({
-                                    userId: item.user_id,
-                                    email: item.email,
-                                    accessId: item.id,
-                                  })
-                                }
-                                className="border-red-200 text-red-700 hover:bg-red-50"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                                Revocar acceso
-                              </Button>
-                            )}
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              {resolvedInviteStatus !== 'active' && resolvedInviteStatus !== 'revoked' && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  isLoading={grantClientMutation.isPending}
+                                  onClick={() =>
+                                    grantClientMutation.mutate({
+                                      email: item.email,
+                                      clientName: item.full_name,
+                                      resend: true,
+                                    })
+                                  }
+                                >
+                                  <RefreshCw className="h-3.5 w-3.5 text-[#9A7842]" />
+                                  Reenviar invitación
+                                </Button>
+                              )}
+                              {resolvedInviteStatus === 'revoked' ? (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  isLoading={grantClientMutation.isPending}
+                                  onClick={() =>
+                                    grantClientMutation.mutate({
+                                      email: item.email,
+                                      clientName: item.full_name,
+                                    })
+                                  }
+                                >
+                                  <ShieldCheck className="h-3.5 w-3.5 text-[#9A7842]" />
+                                  Reautorizar
+                                </Button>
+                              ) : (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  isLoading={revokeClientMutation.isPending}
+                                  onClick={() =>
+                                    revokeClientMutation.mutate({
+                                      userId: item.user_id,
+                                      email: item.email,
+                                      accessId: item.id,
+                                    })
+                                  }
+                                  className="border-red-200 text-red-700 hover:bg-red-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                  Revocar acceso
+                                </Button>
+                              )}
+                            </div>
                           </div>
                         );
                       })}

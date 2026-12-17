@@ -23,8 +23,11 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Eye,
+  EyeOff,
   Gamepad2,
   Heart,
+  KeyRound,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -37,7 +40,6 @@ import {
   Search,
   Sparkles,
   Trash2,
-  User as UserIcon,
   Users,
   UtensilsCrossed,
   XCircle,
@@ -150,9 +152,8 @@ export function ClientCelebrationPortalPage() {
     isAdminAuthorized,
     isVerifiedClientUser,
     signInWithEmail,
-    sendClientMagicLinkOrOtp,
-    verifyClientEmailOtp,
-    signUpClientAccount,
+    requestPasswordReset,
+    updatePassword,
     signOut,
   } = useAuth();
 
@@ -171,23 +172,42 @@ export function ClientCelebrationPortalPage() {
   const [rsvpSearch, setRsvpSearch] = useState('');
   const [rsvpFilter, setRsvpFilter] = useState<RsvpFilter>('all');
 
-  // Estado de inicio de sesión sin contraseña (código / enlace mágico) y con contraseña para cuentas previas
-  const [authMode, setAuthMode] = useState<'magic' | 'login' | 'signup'>('magic');
-  const [authName, setAuthName] = useState('');
+  // Autenticación privada por invitación + correo/contraseña + recuperación
+  const [authMode, setAuthMode] = useState<'login' | 'forgot'>('login');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
-  const [otpCode, setOtpCode] = useState('');
-  const [otpSent, setOtpSent] = useState(false);
-  const [otpCooldown, setOtpCooldown] = useState(0);
-  const [authError, setAuthError] = useState<string | null>(null);
+  const [showAuthPassword, setShowAuthPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [passwordSetupMode, setPasswordSetupMode] = useState<'activate' | 'recovery' | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const mode = params.get('mode');
+    if (mode === 'activate' || mode === 'recovery') return mode;
+    const hash = window.location.hash.toLowerCase();
+    if (hash.includes('type=invite')) return 'activate';
+    if (hash.includes('type=recovery')) return 'recovery';
+    return null;
+  });
+  const [authError, setAuthError] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null;
+    const params = new URLSearchParams(window.location.search);
+    const hashParams = new URLSearchParams(window.location.hash.replace(/^#/, ''));
+    const errCode = params.get('error_code') || hashParams.get('error_code') || params.get('error') || hashParams.get('error');
+    if (errCode) {
+      return 'El enlace de activación o recuperación ha expirado o ya fue utilizado. Solicita un nuevo enlace a tu asesor de Aurevia o usa «¿Olvidaste tu contraseña?».';
+    }
+    return null;
+  });
   const [authInfo, setAuthInfo] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
 
-  useEffect(() => {
-    if (otpCooldown <= 0) return;
-    const t = window.setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
-    return () => window.clearTimeout(t);
-  }, [otpCooldown]);
+  const urlModeParam = searchParams.get('mode');
+  const isPasswordSetupMode =
+    passwordSetupMode !== null || urlModeParam === 'activate' || urlModeParam === 'recovery';
+  const effectiveSetupMode: 'activate' | 'recovery' =
+    passwordSetupMode ?? (urlModeParam === 'recovery' ? 'recovery' : 'activate');
 
   /* ───────────────────────────────────────────────────────────────────────────
    * A. MODO DEMOSTRACIÓN LOCAL AISLADA (EXCLUSIVO PARA `valeria-alejandro`)
@@ -212,6 +232,7 @@ export function ClientCelebrationPortalPage() {
       isSupabaseConfigured &&
       cleanSlug.length >= 2 &&
       !authLoading &&
+      !isPasswordSetupMode &&
       user &&
       !user.is_anonymous &&
       (isAdminAuthorized || isVerifiedClientUser),
@@ -261,49 +282,84 @@ export function ClientCelebrationPortalPage() {
       return;
     }
 
+    const emailTrimmed = authEmail.trim().toLowerCase();
+    if (!emailTrimmed || !emailTrimmed.includes('@')) {
+      setAuthError('Ingresa un correo electrónico válido.');
+      return;
+    }
+
     setAuthSubmitting(true);
     try {
-      const redirectUrl =
-        typeof window !== 'undefined'
-          ? `${window.location.origin}/mi-celebracion/${cleanSlug}`
-          : undefined;
-
-      if (authMode === 'magic') {
-        if (otpSent && otpCode.trim().length >= 6) {
-          await verifyClientEmailOtp(authEmail.trim(), otpCode.trim());
-        } else {
-          if (otpCooldown > 0) {
-            throw new Error(`Espera ${otpCooldown} segundos antes de solicitar otro correo.`);
-          }
-          await sendClientMagicLinkOrOtp(authEmail.trim(), redirectUrl);
-          setOtpSent(true);
-          setOtpCooldown(45);
-          setAuthInfo(
-            'Si tu correo está autorizado, enviamos un enlace mágico y un código de verificación a tu bandeja de entrada. Abre el enlace o escribe el código aquí abajo.',
-          );
-        }
-      } else if (authMode === 'login') {
-        await signInWithEmail(authEmail.trim(), authPassword);
+      if (authMode === 'login') {
+        await signInWithEmail(emailTrimmed, authPassword);
       } else {
-        if (authName.trim().length < 2) {
-          throw new Error('Ingresa tu nombre completo.');
-        }
-        const { needsEmailConfirm } = await signUpClientAccount(
-          authEmail.trim(),
-          authPassword,
-          authName.trim(),
-          redirectUrl,
+        const redirectUrl =
+          typeof window !== 'undefined'
+            ? `${window.location.origin}/mi-celebracion/${cleanSlug}?mode=recovery`
+            : undefined;
+        await requestPasswordReset(emailTrimmed, redirectUrl);
+        setAuthInfo(
+          'Si existe una cuenta activa con ese correo, enviamos un enlace seguro para restablecer tu contraseña. Revisa tu bandeja de entrada o carpeta de correo no deseado.',
         );
-        if (needsEmailConfirm) {
-          setAuthInfo(
-            'Cuenta creada. Confirma tu correo desde el enlace enviado a tu bandeja de entrada para ingresar automáticamente si ya fuiste autorizado.',
-          );
-          setAuthMode('login');
-        }
       }
     } catch (err) {
+      const rawMsg = err instanceof Error ? err.message : '';
+      const lower = rawMsg.toLowerCase();
+      if (lower.includes('invalid login credentials') || lower.includes('invalid_credentials')) {
+        setAuthError(
+          'Correo o contraseña incorrectos. Verifica tus datos o selecciona «¿Olvidaste tu contraseña?».',
+        );
+      } else if (lower.includes('email not confirmed')) {
+        setAuthError(
+          'Tu correo electrónico aún no ha sido activado. Abre el enlace de invitación enviado por Aurevia.',
+        );
+      } else {
+        setAuthError(rawMsg || 'No fue posible iniciar sesión. Intenta nuevamente.');
+      }
+    } finally {
+      setAuthSubmitting(false);
+    }
+  }
+
+  async function handleSetPasswordSubmit(e: FormEvent) {
+    e.preventDefault();
+    setAuthError(null);
+    setAuthInfo(null);
+
+    if (newPassword.length < 8) {
+      setAuthError('La contraseña debe tener al menos 8 caracteres.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setAuthError('Las contraseñas no coinciden. Verifícalas e intenta de nuevo.');
+      return;
+    }
+
+    setAuthSubmitting(true);
+    try {
+      await updatePassword(newPassword);
+      try {
+        await getSupabaseClient().rpc('claim_verified_client_authorizations' as never);
+      } catch {
+        // Si la migración aún no se aplicó en el servidor, continuar con la sesión activa
+      }
+      setNewPassword('');
+      setConfirmPassword('');
+      setPasswordSetupMode(null);
+      if (searchParams.has('mode') || searchParams.has('error') || searchParams.has('error_code')) {
+        const next = new URLSearchParams(searchParams);
+        next.delete('mode');
+        next.delete('error');
+        next.delete('error_code');
+        next.delete('error_description');
+        setSearchParams(next, { replace: true });
+      }
+      await queryClient.invalidateQueries({ queryKey: ['client-celebration-portal'] });
+    } catch (err) {
       setAuthError(
-        err instanceof Error ? err.message : 'No fue posible iniciar sesión.',
+        err instanceof Error
+          ? err.message
+          : 'No fue posible guardar tu contraseña. Solicita un nuevo enlace.',
       );
     } finally {
       setAuthSubmitting(false);
@@ -458,115 +514,67 @@ export function ClientCelebrationPortalPage() {
     );
   }
 
-  // 1. Sin sesión autenticada (o sesión anónima de invitado): pedir inicio de sesión o registro de cuenta de cliente
+  // 1. Sin sesión autenticada (o sesión anónima de invitado): acceso privado con correo y contraseña
   if (!user || user.is_anonymous) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4 py-12">
         <div className="w-full max-w-md rounded-[32px] border border-[#E5D8C5] bg-[#FFFDFA] p-7 shadow-luxury sm:p-9">
           <div className="text-center">
             <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#B99A65]/50 bg-[#EDE2D2] text-[#876637]">
-              <Sparkles className="h-5 w-5" />
+              {authMode === 'forgot' ? (
+                <KeyRound className="h-5 w-5" />
+              ) : (
+                <Sparkles className="h-5 w-5" />
+              )}
             </div>
             <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#876637]">
               Mi celebración · Aurevia
             </p>
             <h1 className="mt-1.5 font-serif text-3xl font-semibold text-[#342D27]">
-              Portal privado de anfitriones
+              {authMode === 'forgot' ? 'Recuperar contraseña' : 'Portal privado de anfitriones'}
             </h1>
             <p className="mt-2 text-xs leading-relaxed text-[#716457]">
-              Ingresa con tu correo autorizado para consultar tus confirmaciones de asistencia y personalizar tu celebración.
+              {authMode === 'forgot'
+                ? 'Ingresa el correo electrónico con el que activaste tu cuenta y te enviaremos un enlace seguro para crear una nueva contraseña.'
+                : 'Ingresa con tu correo autorizado y tu contraseña para gestionar tus invitados, mesas y detalles de tu celebración.'}
             </p>
           </div>
 
-          <div className="mt-6 grid grid-cols-2 rounded-2xl border border-[#E5D8C5] bg-[#FAF7F2] p-1">
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('magic');
-                setAuthError(null);
-              }}
-              className={`rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition ${
-                authMode === 'magic'
-                  ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
-                  : 'text-[#716457] hover:text-[#342D27]'
-              }`}
-            >
-              Acceso por correo
-            </button>
-            <button
-              type="button"
-              onClick={() => {
-                setAuthMode('login');
-                setAuthError(null);
-              }}
-              className={`rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition ${
-                authMode === 'login' || authMode === 'signup'
-                  ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
-                  : 'text-[#716457] hover:text-[#342D27]'
-              }`}
-            >
-              Con contraseña
-            </button>
-          </div>
-
-          <form onSubmit={handleClientAuthSubmit} className="mt-5 space-y-4">
-            {authMode === 'signup' && (
-              <div className="relative">
-                <Input
-                  label="Tu nombre completo"
-                  type="text"
-                  required
-                  value={authName}
-                  onChange={(e) => setAuthName(e.target.value)}
-                  placeholder="Ej. Valeria Restrepo"
-                />
-                <UserIcon className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#716457]" />
-              </div>
-            )}
-
+          <form onSubmit={handleClientAuthSubmit} className="mt-6 space-y-4">
             <div className="relative">
               <Input
-                label="Correo electrónico autorizado"
+                label="Correo electrónico"
                 type="email"
                 required
                 autoComplete="email"
                 value={authEmail}
-                onChange={(e) => {
-                  setAuthEmail(e.target.value);
-                  if (otpSent) setOtpSent(false);
-                }}
+                onChange={(e) => setAuthEmail(e.target.value)}
                 placeholder="tu-correo@ejemplo.com"
               />
               <Mail className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#716457]" />
             </div>
 
-            {authMode === 'magic' && otpSent && (
-              <div>
-                <Input
-                  label="Código de verificación (opcional si abres el enlace)"
-                  type="text"
-                  inputMode="numeric"
-                  maxLength={8}
-                  value={otpCode}
-                  onChange={(e) => setOtpCode(e.target.value.replace(/\s+/g, ''))}
-                  placeholder="Ej. 123456"
-                />
-              </div>
-            )}
-
-            {(authMode === 'login' || authMode === 'signup') && (
+            {authMode === 'login' && (
               <div className="relative">
                 <Input
                   label="Contraseña"
-                  type="password"
+                  type={showAuthPassword ? 'text' : 'password'}
                   required
                   minLength={6}
-                  autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                  autoComplete="current-password"
                   value={authPassword}
                   onChange={(e) => setAuthPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="Tu contraseña"
+                  className="pr-10"
                 />
-                <Lock className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#716457]" />
+                <button
+                  type="button"
+                  onClick={() => setShowAuthPassword((prev) => !prev)}
+                  aria-label={showAuthPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                  className="absolute right-3 top-8 rounded-md p-1 text-[#716457] transition hover:text-[#342D27]"
+                >
+                  {showAuthPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                </button>
               </div>
             )}
 
@@ -589,33 +597,125 @@ export function ClientCelebrationPortalPage() {
               className="w-full"
               isLoading={authSubmitting}
             >
-              {authMode === 'magic'
-                ? otpSent && otpCode.trim().length >= 6
-                  ? 'Verificar código y entrar'
-                  : otpCooldown > 0
-                    ? `Reenviar correo (${otpCooldown}s)`
-                    : 'Enviar enlace de acceso al correo'
-                : authMode === 'login'
-                  ? 'Entrar a Mi celebración'
-                  : 'Crear cuenta y verificar correo'}
+              {authMode === 'login'
+                ? 'Entrar a Mi celebración'
+                : 'Enviar enlace de recuperación'}
             </Button>
 
-            {(authMode === 'login' || authMode === 'signup') && (
-              <div className="text-center">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setAuthMode(authMode === 'login' ? 'signup' : 'login');
-                    setAuthError(null);
-                  }}
-                  className="text-xs font-semibold text-[#876637] underline underline-offset-4"
-                >
-                  {authMode === 'login'
-                    ? '¿Prefieres crear una contraseña? Activar cuenta'
-                    : 'Ya tengo contraseña · Iniciar sesión'}
-                </button>
+            <div className="flex flex-col items-center gap-2 pt-1 text-center">
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthMode(authMode === 'login' ? 'forgot' : 'login');
+                  setAuthError(null);
+                  setAuthInfo(null);
+                }}
+                className="text-xs font-semibold text-[#876637] underline underline-offset-4 transition hover:text-[#342D27]"
+              >
+                {authMode === 'login'
+                  ? '¿Olvidaste tu contraseña?'
+                  : 'Volver a iniciar sesión'}
+              </button>
+              <p className="text-[11px] leading-relaxed text-[#716457]">
+                Acceso exclusivo por invitación privada. Si aún no recibes tu enlace de activación,
+                solicítalo a tu asesor de Aurevia.
+              </p>
+            </div>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
+  // 1B. Activación de cuenta o restablecimiento de contraseña desde enlace seguro
+  if (isPasswordSetupMode) {
+    const isRecovery = effectiveSetupMode === 'recovery';
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4 py-12">
+        <div className="w-full max-w-md rounded-[32px] border border-[#E5D8C5] bg-[#FFFDFA] p-7 shadow-luxury sm:p-9">
+          <div className="text-center">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#B99A65]/50 bg-[#EDE2D2] text-[#876637]">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#876637]">
+              Mi celebración · Aurevia
+            </p>
+            <h1 className="mt-1.5 font-serif text-3xl font-semibold text-[#342D27]">
+              {isRecovery ? 'Crea tu nueva contraseña' : 'Activa tu acceso privado'}
+            </h1>
+            <p className="mt-2 text-xs leading-relaxed text-[#716457]">
+              {isRecovery
+                ? 'Define una nueva contraseña segura para volver a ingresar a tu celebración.'
+                : 'Tu correo ha sido verificado. Crea tu contraseña personal para ingresar directamente a Mi celebración.'}
+            </p>
+          </div>
+
+          <div className="mt-5 flex items-center justify-center gap-2 rounded-2xl border border-[#E5D8C5] bg-[#FAF7F2] px-4 py-2.5 text-xs text-[#342D27]">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[#876637]" />
+            <span className="truncate font-medium">{user.email}</span>
+          </div>
+
+          <form onSubmit={handleSetPasswordSubmit} className="mt-5 space-y-4">
+            <div className="relative">
+              <Input
+                label="Nueva contraseña"
+                type={showNewPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={newPassword}
+                onChange={(e) => setNewPassword(e.target.value)}
+                placeholder="Mínimo 8 caracteres"
+                className="pr-10"
+              />
+              <button
+                type="button"
+                onClick={() => setShowNewPassword((prev) => !prev)}
+                aria-label={showNewPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+                className="absolute right-3 top-8 rounded-md p-1 text-[#716457] transition hover:text-[#342D27]"
+              >
+                {showNewPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+
+            <div>
+              <Input
+                label="Confirmar contraseña"
+                type={showNewPassword ? 'text' : 'password'}
+                required
+                minLength={8}
+                autoComplete="new-password"
+                value={confirmPassword}
+                onChange={(e) => setConfirmPassword(e.target.value)}
+                placeholder="Repite tu contraseña"
+              />
+            </div>
+
+            {authError && (
+              <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
+                {authError}
               </div>
             )}
+
+            <Button
+              type="submit"
+              variant="primary"
+              size="lg"
+              className="w-full"
+              isLoading={authSubmitting}
+            >
+              {isRecovery ? 'Guardar nueva contraseña' : 'Crear contraseña y entrar'}
+            </Button>
+
+            <div className="text-center">
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="text-xs font-medium text-[#716457] underline underline-offset-4 hover:text-[#342D27]"
+              >
+                Cerrar sesión
+              </button>
+            </div>
           </form>
         </div>
       </div>

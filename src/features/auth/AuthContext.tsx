@@ -19,9 +19,7 @@ interface AuthContextValue {
   isAdminAuthorized: boolean;
   isVerifiedClientUser: boolean;
   signInWithEmail: (email: string, password: string) => Promise<void>;
-  sendClientMagicLinkOrOtp: (email: string, emailRedirectTo?: string) => Promise<void>;
-  verifyClientEmailOtp: (email: string, token: string) => Promise<void>;
-  requestPasswordReset: (email: string) => Promise<void>;
+  requestPasswordReset: (email: string, redirectTo?: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signUpClientAccount: (
     email: string,
@@ -139,10 +137,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (error) throw new Error(authErrorInSpanish(error));
   }
 
-  async function requestPasswordReset(email: string) {
+  async function requestPasswordReset(email: string, redirectTo?: string) {
     const supabase = getSupabaseClient();
-    const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      redirectTo: `${window.location.origin}/admin/login?recovery=1`,
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim().toLowerCase(), {
+      redirectTo: redirectTo ?? `${window.location.origin}/admin/login?recovery=1`,
     });
     if (error) throw new Error(authErrorInSpanish(error));
   }
@@ -185,28 +183,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { needsEmailConfirm: Boolean(data.user && !data.session) };
   }
 
-  async function sendClientMagicLinkOrOtp(email: string, emailRedirectTo?: string) {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase.auth.signInWithOtp({
-      email: email.trim().toLowerCase(),
-      options: {
-        emailRedirectTo,
-        shouldCreateUser: true,
-      },
-    });
-    if (error) throw new Error(authErrorInSpanish(error));
-  }
-
-  async function verifyClientEmailOtp(email: string, token: string) {
-    const supabase = getSupabaseClient();
-    const { error } = await supabase.auth.verifyOtp({
-      email: email.trim().toLowerCase(),
-      token: token.trim(),
-      type: 'email',
-    });
-    if (error) throw new Error(authErrorInSpanish(error));
-  }
-
   async function signOut() {
     if (!isSupabaseConfigured) return;
     const supabase = getSupabaseClient();
@@ -245,8 +221,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdminAuthorized,
         isVerifiedClientUser,
         signInWithEmail,
-        sendClientMagicLinkOrOtp,
-        verifyClientEmailOtp,
         requestPasswordReset,
         updatePassword,
         signUpClientAccount,

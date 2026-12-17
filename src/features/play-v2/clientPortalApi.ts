@@ -10,6 +10,13 @@ import type { PlayV2Config } from './types';
 export type ServerPlaySessionStatus = 'idle' | 'running' | 'paused' | 'closed';
 
 export type ClientAccessStatus = 'pending' | 'active' | 'revoked';
+export type ClientInviteDeliveryStatus =
+  | 'pending_send'
+  | 'sent'
+  | 'pending_activation'
+  | 'active'
+  | 'revoked'
+  | 'send_error';
 
 export interface EventClientAccessItem {
   id?: string;
@@ -18,6 +25,9 @@ export interface EventClientAccessItem {
   full_name: string;
   email_verified: boolean;
   status?: ClientAccessStatus;
+  invite_status?: ClientInviteDeliveryStatus;
+  invite_sent_at?: string | null;
+  invite_error?: string | null;
   granted_at: string;
   linked_at?: string | null;
   revoked_at?: string | null;
@@ -178,27 +188,119 @@ export async function listEventClientAccess(eventId: string): Promise<EventClien
 export async function grantEventClientAccess(
   eventId: string,
   email: string,
+  clientName = '',
 ): Promise<{
   id?: string;
   user_id: string | null;
   email: string;
+  client_name?: string;
   status?: ClientAccessStatus;
+  invite_status?: ClientInviteDeliveryStatus;
   email_verified?: boolean;
+  existing_account?: boolean;
   granted_at: string;
 }> {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase.rpc('grant_event_client_access', {
     p_event_id: eventId,
     p_email: email.trim().toLowerCase(),
-  });
+    ...(clientName.trim() ? { p_client_name: clientName.trim() } : {}),
+  } as never);
   if (error) throw new Error(error.message);
   return data as {
     id?: string;
     user_id: string | null;
     email: string;
+    client_name?: string;
     status?: ClientAccessStatus;
+    invite_status?: ClientInviteDeliveryStatus;
     email_verified?: boolean;
+    existing_account?: boolean;
     granted_at: string;
+  };
+}
+
+/**
+ * Autoriza al cliente y dispara el envío real del correo de invitación desde la función protegida
+ * `/.netlify/functions/invite-client`. Nunca marca `sent` si el proveedor no aceptó el envío.
+ */
+export async function authorizeAndInviteClient(params: {
+  eventId: string;
+  email: string;
+  clientName?: string;
+  resend?: boolean;
+}): Promise<{
+  email: string;
+  invite_status: ClientInviteDeliveryStatus;
+  existing_account?: boolean;
+  delivery_provider?: string;
+  warning?: string | null;
+}> {
+  const supabase = getSupabaseClient();
+  const { data: sessionData } = await supabase.auth.getSession();
+  const accessToken = sessionData.session?.access_token;
+  if (!accessToken) {
+    throw new Error('Tu sesión administrativa expiró. Vuelve a iniciar sesión.');
+  }
+
+  const normalizedEmail = params.email.trim().toLowerCase();
+  const cleanName = (params.clientName ?? '').trim();
+
+  try {
+    const response = await fetch('/.netlify/functions/invite-client', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${accessToken}`,
+      },
+      body: JSON.stringify({
+        eventId: params.eventId,
+        email: normalizedEmail,
+        clientName: cleanName,
+        resend: Boolean(params.resend),
+      }),
+    });
+
+    const contentType = response.headers.get('content-type') || '';
+    if (contentType.includes('application/json')) {
+      const payload = (await response.json()) as {
+        authorized?: boolean;
+        email?: string;
+        invite_status?: ClientInviteDeliveryStatus;
+        existing_account?: boolean;
+        delivery_provider?: string;
+        warning?: string | null;
+        error?: string;
+        code?: string;
+      };
+      if (response.ok) {
+        return {
+          email: payload.email || normalizedEmail,
+          invite_status: payload.invite_status ?? 'sent',
+          existing_account: payload.existing_account,
+          delivery_provider: payload.delivery_provider,
+          warning: payload.warning,
+        };
+      }
+      if (payload.code !== 'SERVER_CONFIG_MISSING') {
+        throw new Error(payload.error || 'No fue posible completar el envío de la invitación.');
+      }
+    }
+  } catch (err) {
+    if (err instanceof Error && !err.message.includes('Failed to fetch')) {
+      throw err;
+    }
+  }
+
+  // Fallback local (Vite dev sin Netlify Functions): registra autorización en estado pendiente de envío
+  const granted = await grantEventClientAccess(params.eventId, normalizedEmail, cleanName);
+  return {
+    email: granted.email,
+    invite_status: granted.existing_account ? 'active' : 'pending_send',
+    existing_account: granted.existing_account,
+    warning: granted.existing_account
+      ? null
+      : 'Autorización guardada en estado «Invitación pendiente de envío» (el envío automático de correo requiere el entorno de funciones de Netlify con SUPABASE_SERVICE_ROLE_KEY y Resend/SMTP configurados).',
   };
 }
 
