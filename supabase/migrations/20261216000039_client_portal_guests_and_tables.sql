@@ -1,38 +1,40 @@
--- Migración pendiente de revisión y autorización antes de aplicar en Supabase de producción.
--- Unifica la gestión de invitados manuales y mesas entre «Mi celebración» (portal del cliente)
+-- Migración: Unifica la gestión de invitados manuales y mesas entre «Mi celebración» (portal del cliente)
 -- y «Aurevia Guest» (administrador), reutilizando exactamente las mismas tablas sin duplicar datos.
+-- Compatible con Supabase SQL Editor (evita el falso positivo de Auto-RLS en SELECT ... INTO).
+-- Idempotente: puede ejecutarse nuevamente de forma segura.
 
 BEGIN;
 
 -- 1. Políticas RLS seguras para clientes verificados del evento (exclusivamente su propio event_id)
-DO $$
+DO $mig$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='event_tables' AND policyname='tables_verified_client_all') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'event_tables' AND policyname = 'tables_verified_client_all') THEN
     CREATE POLICY "tables_verified_client_all" ON public.event_tables
       FOR ALL TO authenticated
       USING (public.is_verified_event_client(event_id))
       WITH CHECK (public.is_verified_event_client(event_id));
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='table_assignments' AND policyname='assignments_verified_client_all') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'table_assignments' AND policyname = 'assignments_verified_client_all') THEN
     CREATE POLICY "assignments_verified_client_all" ON public.table_assignments
       FOR ALL TO authenticated
       USING (public.is_verified_event_client(event_id))
       WITH CHECK (public.is_verified_event_client(event_id));
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='invitation_groups' AND policyname='groups_verified_client_select') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'invitation_groups' AND policyname = 'groups_verified_client_select') THEN
     CREATE POLICY "groups_verified_client_select" ON public.invitation_groups
       FOR SELECT TO authenticated
       USING (public.is_verified_event_client(event_id));
   END IF;
 
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname='public' AND tablename='guests' AND policyname='guests_verified_client_select') THEN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'guests' AND policyname = 'guests_verified_client_select') THEN
     CREATE POLICY "guests_verified_client_select" ON public.guests
       FOR SELECT TO authenticated
       USING (public.is_verified_event_client(event_id));
   END IF;
-END $$;
+END;
+$mig$;
 
 -- 2. Actualizar assign_guest_to_table con autorización para cliente verificado, bloqueo de sobreocupación y bloqueo a no asistentes
 CREATE OR REPLACE FUNCTION public.assign_guest_to_table(
@@ -45,7 +47,7 @@ RETURNS VOID
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $fn$
 DECLARE
   v_table public.event_tables%ROWTYPE;
   v_guest public.guests%ROWTYPE;
@@ -57,8 +59,10 @@ BEGIN
     RAISE EXCEPTION 'No tienes permisos para asignar mesas en esta celebración.' USING ERRCODE = '42501';
   END IF;
 
-  SELECT * INTO v_guest FROM public.guests WHERE id = p_guest_id AND event_id = p_event_id;
-  IF NOT FOUND THEN
+  v_guest := NULL;
+  FOR v_guest IN SELECT * FROM public.guests WHERE id = p_guest_id AND event_id = p_event_id LIMIT 1 LOOP
+  END LOOP;
+  IF v_guest.id IS NULL THEN
     RAISE EXCEPTION 'Invitado no encontrado en esta celebración.' USING ERRCODE = '22023';
   END IF;
 
@@ -71,14 +75,18 @@ BEGIN
     RAISE EXCEPTION 'No es posible asignar una mesa a una persona que indicó que no asistirá.' USING ERRCODE = '22023';
   END IF;
 
-  SELECT * INTO v_table FROM public.event_tables WHERE id = p_table_id AND event_id = p_event_id FOR UPDATE;
-  IF NOT FOUND THEN
+  v_table := NULL;
+  FOR v_table IN SELECT * FROM public.event_tables WHERE id = p_table_id AND event_id = p_event_id LIMIT 1 FOR UPDATE LOOP
+  END LOOP;
+  IF v_table.id IS NULL THEN
     RAISE EXCEPTION 'La mesa seleccionada no existe en esta celebración.' USING ERRCODE = '22023';
   END IF;
 
-  SELECT count(*)::integer INTO v_occupied
-  FROM public.table_assignments
-  WHERE table_id = p_table_id AND guest_id <> p_guest_id;
+  v_occupied := (
+    SELECT count(*)::integer
+    FROM public.table_assignments
+    WHERE table_id = p_table_id AND guest_id <> p_guest_id
+  );
 
   IF v_occupied >= v_table.capacity THEN
     RAISE EXCEPTION 'La mesa % ya alcanzó su capacidad máxima (% puestos).', v_table.table_number, v_table.capacity USING ERRCODE = '22023';
@@ -91,7 +99,7 @@ BEGIN
         seat_note = EXCLUDED.seat_note,
         updated_at = now();
 END;
-$$;
+$fn$;
 
 -- 3. Asignación atómica de una familia / grupo completo a una mesa
 CREATE OR REPLACE FUNCTION public.client_assign_group_to_table(
@@ -103,7 +111,7 @@ RETURNS INTEGER
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $fn$
 DECLARE
   v_table public.event_tables%ROWTYPE;
   v_member_ids UUID[];
@@ -114,9 +122,11 @@ BEGIN
     RAISE EXCEPTION 'No tienes permisos para organizar mesas en esta celebración.' USING ERRCODE = '42501';
   END IF;
 
-  SELECT array_agg(id) INTO v_member_ids
-  FROM public.guests
-  WHERE event_id = p_event_id AND group_id = p_group_id AND attendance_status <> 'declined';
+  v_member_ids := (
+    SELECT array_agg(id)
+    FROM public.guests
+    WHERE event_id = p_event_id AND group_id = p_group_id AND attendance_status <> 'declined'
+  );
 
   IF v_member_ids IS NULL OR array_length(v_member_ids, 1) IS NULL THEN
     RAISE EXCEPTION 'Esta familia no tiene asistentes activos para asignar.' USING ERRCODE = '22023';
@@ -127,14 +137,18 @@ BEGIN
     RETURN array_length(v_member_ids, 1);
   END IF;
 
-  SELECT * INTO v_table FROM public.event_tables WHERE id = p_table_id AND event_id = p_event_id FOR UPDATE;
-  IF NOT FOUND THEN
+  v_table := NULL;
+  FOR v_table IN SELECT * FROM public.event_tables WHERE id = p_table_id AND event_id = p_event_id LIMIT 1 FOR UPDATE LOOP
+  END LOOP;
+  IF v_table.id IS NULL THEN
     RAISE EXCEPTION 'La mesa seleccionada no existe.' USING ERRCODE = '22023';
   END IF;
 
-  SELECT count(*)::integer INTO v_occupied
-  FROM public.table_assignments
-  WHERE table_id = p_table_id AND NOT (guest_id = ANY(v_member_ids));
+  v_occupied := (
+    SELECT count(*)::integer
+    FROM public.table_assignments
+    WHERE table_id = p_table_id AND NOT (guest_id = ANY(v_member_ids))
+  );
 
   v_needed := array_length(v_member_ids, 1);
   IF v_occupied + v_needed > v_table.capacity THEN
@@ -150,7 +164,7 @@ BEGIN
 
   RETURN v_needed;
 END;
-$$;
+$fn$;
 
 -- 4. Registro manual unificado de invitado confirmado (+ acompañantes + mesa opcional)
 CREATE OR REPLACE FUNCTION public.client_register_manual_guest(
@@ -166,7 +180,7 @@ RETURNS JSONB
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $fn$
 DECLARE
   v_event public.events%ROWTYPE;
   v_is_admin BOOLEAN;
@@ -183,8 +197,12 @@ BEGIN
     RAISE EXCEPTION 'No tienes permisos para añadir invitados en esta celebración.' USING ERRCODE = '42501';
   END IF;
 
-  SELECT * INTO v_event FROM public.events WHERE id = p_event_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Celebración no encontrada.' USING ERRCODE = '22023'; END IF;
+  v_event := NULL;
+  FOR v_event IN SELECT * FROM public.events WHERE id = p_event_id LIMIT 1 LOOP
+  END LOOP;
+  IF v_event.id IS NULL THEN
+    RAISE EXCEPTION 'Celebración no encontrada.' USING ERRCODE = '22023';
+  END IF;
 
   IF length(v_name) NOT BETWEEN 2 AND 140 THEN
     RAISE EXCEPTION 'Escribe el nombre completo del invitado principal.' USING ERRCODE = '22023';
@@ -244,7 +262,7 @@ BEGIN
 
   RETURN jsonb_build_object('group_id', v_group_id, 'primary_guest_id', v_primary_id, 'total_people', 1 + v_comp_count);
 END;
-$$;
+$fn$;
 
 -- 5. Edición de invitado existente (libera mesa automáticamente al cambiar a declined)
 CREATE OR REPLACE FUNCTION public.client_update_guest_record(
@@ -260,7 +278,7 @@ RETURNS VOID
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $fn$
 DECLARE
   v_guest public.guests%ROWTYPE;
   v_name TEXT := regexp_replace(trim(COALESCE(p_full_name, '')), '\s+', ' ', 'g');
@@ -270,8 +288,12 @@ BEGIN
     RAISE EXCEPTION 'No tienes permisos para editar invitados en esta celebración.' USING ERRCODE = '42501';
   END IF;
 
-  SELECT * INTO v_guest FROM public.guests WHERE id = p_guest_id AND event_id = p_event_id;
-  IF NOT FOUND THEN RAISE EXCEPTION 'Invitado no encontrado.' USING ERRCODE = '22023'; END IF;
+  v_guest := NULL;
+  FOR v_guest IN SELECT * FROM public.guests WHERE id = p_guest_id AND event_id = p_event_id LIMIT 1 LOOP
+  END LOOP;
+  IF v_guest.id IS NULL THEN
+    RAISE EXCEPTION 'Invitado no encontrado.' USING ERRCODE = '22023';
+  END IF;
 
   IF length(v_name) NOT BETWEEN 2 AND 140 THEN
     RAISE EXCEPTION 'Escribe un nombre válido.' USING ERRCODE = '22023';
@@ -280,7 +302,9 @@ BEGIN
     RAISE EXCEPTION 'Estado de asistencia inválido.' USING ERRCODE = '22023';
   END IF;
 
-  SELECT EXISTS(SELECT 1 FROM public.check_ins WHERE event_id = p_event_id AND guest_id = p_guest_id AND status = 'checked_in') INTO v_checked_in;
+  v_checked_in := EXISTS (
+    SELECT 1 FROM public.check_ins WHERE event_id = p_event_id AND guest_id = p_guest_id AND status = 'checked_in'
+  );
   IF v_checked_in AND p_attendance_status = 'declined' THEN
     RAISE EXCEPTION 'Esta persona ya registró ingreso en recepción y no puede marcarse como no asistente.' USING ERRCODE = '22023';
   END IF;
@@ -307,7 +331,7 @@ BEGIN
     DELETE FROM public.table_assignments WHERE event_id = p_event_id AND guest_id = p_guest_id;
   END IF;
 END;
-$$;
+$fn$;
 
 -- 6. Retiro controlado de invitado (protege registros con check-in)
 CREATE OR REPLACE FUNCTION public.client_remove_guest_record(
@@ -318,7 +342,7 @@ RETURNS VOID
 LANGUAGE plpgsql
 SECURITY DEFINER
 SET search_path = public
-AS $$
+AS $fn$
 DECLARE
   v_guest public.guests%ROWTYPE;
   v_checked_in BOOLEAN;
@@ -328,10 +352,16 @@ BEGIN
     RAISE EXCEPTION 'No tienes permisos para retirar invitados en esta celebración.' USING ERRCODE = '42501';
   END IF;
 
-  SELECT * INTO v_guest FROM public.guests WHERE id = p_guest_id AND event_id = p_event_id;
-  IF NOT FOUND THEN RETURN; END IF;
+  v_guest := NULL;
+  FOR v_guest IN SELECT * FROM public.guests WHERE id = p_guest_id AND event_id = p_event_id LIMIT 1 LOOP
+  END LOOP;
+  IF v_guest.id IS NULL THEN
+    RETURN;
+  END IF;
 
-  SELECT EXISTS(SELECT 1 FROM public.check_ins WHERE event_id = p_event_id AND guest_id = p_guest_id) INTO v_checked_in;
+  v_checked_in := EXISTS (
+    SELECT 1 FROM public.check_ins WHERE event_id = p_event_id AND guest_id = p_guest_id
+  );
   IF v_checked_in THEN
     RAISE EXCEPTION 'No se puede retirar este registro porque ya tiene historial de acreditación o ingreso.' USING ERRCODE = '22023';
   END IF;
@@ -339,30 +369,52 @@ BEGIN
   DELETE FROM public.table_assignments WHERE event_id = p_event_id AND guest_id = p_guest_id;
   DELETE FROM public.guests WHERE id = p_guest_id AND event_id = p_event_id;
 
-  SELECT count(*)::integer INTO v_remaining FROM public.guests WHERE group_id = v_guest.group_id AND event_id = p_event_id;
+  v_remaining := (
+    SELECT count(*)::integer
+    FROM public.guests
+    WHERE group_id = v_guest.group_id AND event_id = p_event_id
+  );
+
   IF v_remaining = 0 THEN
     DELETE FROM public.invitation_groups WHERE id = v_guest.group_id AND event_id = p_event_id;
   END IF;
 END;
-$$;
+$fn$;
 
 -- 7. Grants seguros exclusivamente para usuarios autenticados
+REVOKE ALL ON FUNCTION public.assign_guest_to_table(UUID, UUID, UUID, TEXT) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.client_assign_group_to_table(UUID, UUID, UUID) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.client_register_manual_guest(UUID, TEXT, JSONB, TEXT, TEXT, TEXT, UUID) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.client_update_guest_record(UUID, UUID, TEXT, TEXT, TEXT, TEXT, UUID) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.client_remove_guest_record(UUID, UUID) FROM PUBLIC, anon;
 
+GRANT EXECUTE ON FUNCTION public.assign_guest_to_table(UUID, UUID, UUID, TEXT) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.client_assign_group_to_table(UUID, UUID, UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.client_register_manual_guest(UUID, TEXT, JSONB, TEXT, TEXT, TEXT, UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.client_update_guest_record(UUID, UUID, TEXT, TEXT, TEXT, TEXT, UUID) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.client_remove_guest_record(UUID, UUID) TO authenticated;
 
 -- 8. Realtime para sincronización en vivo entre cliente y administrador
-DO $$
+DO $mig$
 BEGIN
-  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.event_tables; EXCEPTION WHEN duplicate_object THEN NULL; END;
-  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.table_assignments; EXCEPTION WHEN duplicate_object THEN NULL; END;
-  BEGIN ALTER PUBLICATION supabase_realtime ADD TABLE public.guests; EXCEPTION WHEN duplicate_object THEN NULL; END;
-END $$;
+  BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.event_tables;
+  EXCEPTION WHEN duplicate_object THEN
+    NULL;
+  END;
+  BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.table_assignments;
+  EXCEPTION WHEN duplicate_object THEN
+    NULL;
+  END;
+  BEGIN
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.guests;
+  EXCEPTION WHEN duplicate_object THEN
+    NULL;
+  END;
+END;
+$mig$;
 
 COMMIT;
+
+NOTIFY pgrst, 'reload schema';
