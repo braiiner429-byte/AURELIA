@@ -48,8 +48,11 @@ async function sbFetch<T = unknown>(
 ): Promise<{ ok: boolean; status: number; data: T | null; errorText: string }> {
   const headers: Record<string, string> = {
     apikey: serviceRoleKey,
-    Authorization: `Bearer ${options.bearer ?? serviceRoleKey}`,
   };
+  const authToken = options.bearer ?? (serviceRoleKey.startsWith('eyJ') ? serviceRoleKey : '');
+  if (authToken) {
+    headers.Authorization = `Bearer ${authToken}`;
+  }
   if (options.body !== undefined) {
     headers['Content-Type'] = 'application/json';
   }
