@@ -1,5 +1,6 @@
 import { Plus, Trash2 } from 'lucide-react';
 import { Input } from '@/components/ui/Input';
+import { resolveRsvpPolicy } from '@/features/editor/rsvpPolicy';
 import type { InvitationConfig } from '@/types/template.types';
 
 interface AssistantAndRsvpEditorProps {
@@ -8,12 +9,15 @@ interface AssistantAndRsvpEditorProps {
 }
 
 export function AssistantAndRsvpEditor({ config, onChange }: AssistantAndRsvpEditorProps) {
-  const guestRsvp = config.guestRsvp ?? {
-    mode: 'advanced' as const,
-    allowCompanions: true,
-    plannedCapacity: null,
-    thankYouMessage: 'Gracias por responder. Nos alegra saber de ti.',
+  const guestRsvp = {
+    mode: config.guestRsvp?.mode ?? ('advanced' as const),
+    allowCompanions: config.guestRsvp?.allowCompanions ?? true,
+    requireCompanionNames: config.guestRsvp?.requireCompanionNames ?? true,
+    maxPeoplePerRsvp: config.guestRsvp?.maxPeoplePerRsvp ?? null,
+    plannedCapacity: config.guestRsvp?.plannedCapacity ?? null,
+    thankYouMessage: config.guestRsvp?.thankYouMessage ?? 'Gracias por responder. Nos alegra saber de ti.',
   };
+  const rsvpPolicy = resolveRsvpPolicy(guestRsvp);
   const rsvpFields = config.rsvpFields ?? {
     allergies: true,
     dietaryRestrictions: true,
@@ -45,23 +49,160 @@ export function AssistantAndRsvpEditor({ config, onChange }: AssistantAndRsvpEdi
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-champagne/30 bg-ivory-soft p-4 space-y-3">
-        <div>
-          <h4 className="text-xs font-bold uppercase tracking-wider text-emeraldDeep">Confirmación de asistencia</h4>
-          <p className="text-[11px] text-graphite-muted">El modo sencillo recibe respuestas desde el enlace público, sin crear listas antes de compartir la invitación. Los eventos anteriores conservan su modalidad.</p>
+      <div className="space-y-4 rounded-2xl border border-[#E3E5E9] bg-[#FAF7F2]/70 p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h4 className="text-xs font-bold uppercase tracking-wider text-[#202227]">
+              Confirmación de asistencia (RSVP)
+            </h4>
+            <p className="mt-0.5 text-[11px] text-[#545963]">
+              El modo sencillo recibe respuestas desde el enlace público sin crear listas previas.
+            </p>
+          </div>
+          {guestRsvp.mode === 'simple' && (
+            <span className="rounded-full border border-[#C5A572]/60 bg-white px-2.5 py-0.5 text-[10px] font-bold text-[#7D5E30]">
+              {rsvpPolicy.summaryLabel}
+            </span>
+          )}
         </div>
-        <label className="flex items-center gap-2 text-xs font-semibold text-emeraldDeep">
-          <input type="checkbox" checked={guestRsvp.mode === 'simple'} onChange={(e) => onChange({ ...config, guestRsvp: { ...guestRsvp, mode: e.target.checked ? 'simple' : 'advanced' } })} />
+
+        <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-[#202227]">
+          <input
+            type="checkbox"
+            checked={guestRsvp.mode === 'simple'}
+            onChange={(e) =>
+              onChange({
+                ...config,
+                guestRsvp: { ...guestRsvp, mode: e.target.checked ? 'simple' : 'advanced' },
+              })
+            }
+            className="h-4 w-4 accent-[#202227]"
+          />
           Confirmación sencilla desde la invitación
         </label>
-        {guestRsvp.mode === 'simple' && <>
-          <label className="flex items-center gap-2 text-xs text-graphite">
-            <input type="checkbox" checked={guestRsvp.allowCompanions} onChange={(e) => onChange({ ...config, guestRsvp: { ...guestRsvp, allowCompanions: e.target.checked } })} />
-            Permitir nombres de acompañantes
-          </label>
-          <Input label="Cupo previsto (opcional)" type="number" min={1} max={10000} value={guestRsvp.plannedCapacity ?? ''} onChange={(e) => onChange({ ...config, guestRsvp: { ...guestRsvp, plannedCapacity: e.target.value ? Number(e.target.value) : null } })} />
-          <Input label="Mensaje después de responder" value={guestRsvp.thankYouMessage} onChange={(e) => onChange({ ...config, guestRsvp: { ...guestRsvp, thankYouMessage: e.target.value } })} maxLength={240} />
-        </>}
+
+        {guestRsvp.mode === 'simple' && (
+          <div className="space-y-3.5 border-t border-[#E3E5E9] pt-3.5 transition-all duration-200">
+            {/* 1. Permitir acompañantes */}
+            <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-[#292D35]">
+              <input
+                type="checkbox"
+                checked={guestRsvp.allowCompanions}
+                onChange={(e) =>
+                  onChange({
+                    ...config,
+                    guestRsvp: { ...guestRsvp, allowCompanions: e.target.checked },
+                  })
+                }
+                className="h-4 w-4 accent-[#202227]"
+              />
+              Permitir acompañantes
+            </label>
+
+            {/* 2 y 3. Opciones condicionales cuando acompañantes están habilitados */}
+            {guestRsvp.allowCompanions && (
+              <div className="space-y-3 rounded-xl border border-[#E3E5E9] bg-white p-3.5 transition-all duration-200">
+                <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-[#292D35]">
+                  <input
+                    type="checkbox"
+                    checked={guestRsvp.requireCompanionNames}
+                    onChange={(e) =>
+                      onChange({
+                        ...config,
+                        guestRsvp: { ...guestRsvp, requireCompanionNames: e.target.checked },
+                      })
+                    }
+                    className="h-4 w-4 accent-[#202227]"
+                  />
+                  Solicitar nombres de acompañantes
+                </label>
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <label
+                      htmlFor="rsvp-max-people-input"
+                      className="text-[11px] font-bold uppercase tracking-wider text-[#292D35]"
+                    >
+                      Cupo máximo por confirmación (opcional)
+                    </label>
+                    <span className="text-[11px] font-semibold text-[#7D5E30]">
+                      {guestRsvp.maxPeoplePerRsvp === null ? 'Cupo flexible' : `Máx. ${guestRsvp.maxPeoplePerRsvp} ${guestRsvp.maxPeoplePerRsvp === 1 ? 'persona' : 'personas'}`}
+                    </span>
+                  </div>
+                  <input
+                    id="rsvp-max-people-input"
+                    type="number"
+                    min={1}
+                    max={9}
+                    step={1}
+                    placeholder="Vacío = Cupo flexible"
+                    value={guestRsvp.maxPeoplePerRsvp ?? ''}
+                    onChange={(e) => {
+                      const raw = e.target.value.trim();
+                      if (!raw) {
+                        onChange({
+                          ...config,
+                          guestRsvp: { ...guestRsvp, maxPeoplePerRsvp: null },
+                        });
+                        return;
+                      }
+                      const parsed = Number(raw);
+                      if (!Number.isInteger(parsed) || parsed < 1) return;
+                      onChange({
+                        ...config,
+                        guestRsvp: { ...guestRsvp, maxPeoplePerRsvp: Math.min(9, parsed) },
+                      });
+                    }}
+                    className="w-full rounded-xl border border-[#D4D7DD] bg-white px-3 py-2 text-sm font-medium text-[#292D35] placeholder:text-[#8A8F99] focus:border-[#C5A572] focus:outline-none focus:ring-2 focus:ring-[#C5A572]/35"
+                  />
+                  <p className="text-[11px] text-[#545963]">
+                    {guestRsvp.maxPeoplePerRsvp === null
+                      ? 'Cupo flexible: el invitado puede agregar acompañantes libremente según su necesidad.'
+                      : guestRsvp.maxPeoplePerRsvp === 1
+                        ? 'Solo podrá confirmar el invitado principal (0 acompañantes).'
+                        : `Incluye al titular + hasta ${guestRsvp.maxPeoplePerRsvp - 1} ${guestRsvp.maxPeoplePerRsvp - 1 === 1 ? 'acompañante' : 'acompañantes'}. Puede confirmar menos personas.`}
+                  </p>
+                </div>
+              </div>
+            )}
+
+            {/* Aforo general del evento (campo independiente conservado por compatibilidad) */}
+            <Input
+              label="Aforo general del evento (opcional)"
+              type="number"
+              min={1}
+              max={10000}
+              step={1}
+              value={guestRsvp.plannedCapacity ?? ''}
+              hint="Total de lugares previstos para toda la celebración (independiente del cupo por invitación)."
+              onChange={(e) => {
+                const raw = e.target.value.trim();
+                if (!raw) {
+                  onChange({ ...config, guestRsvp: { ...guestRsvp, plannedCapacity: null } });
+                  return;
+                }
+                const parsed = Number(raw);
+                if (!Number.isInteger(parsed) || parsed < 1) return;
+                onChange({
+                  ...config,
+                  guestRsvp: { ...guestRsvp, plannedCapacity: Math.min(10000, parsed) },
+                });
+              }}
+            />
+
+            <Input
+              label="Mensaje después de responder"
+              value={guestRsvp.thankYouMessage}
+              onChange={(e) =>
+                onChange({
+                  ...config,
+                  guestRsvp: { ...guestRsvp, thankYouMessage: e.target.value },
+                })
+              }
+              maxLength={240}
+            />
+          </div>
+        )}
       </div>
       {/* 1. Navegación móvil integrada */}
       <div className="rounded-2xl border border-champagne/30 bg-ivory-soft p-4 space-y-3">

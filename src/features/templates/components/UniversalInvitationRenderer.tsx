@@ -150,7 +150,11 @@ export function UniversalInvitationRenderer({
 
   useEffect(() => {
     if (isXvGlam) return;
-    if (forceShowIntro && introType !== 'none') {
+    if (introType === 'none') {
+      setIntroVisible(false);
+      return;
+    }
+    if (forceShowIntro) {
       setIntroVisible(true);
     }
   }, [isXvGlam, forceShowIntro, introType]);

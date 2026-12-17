@@ -27,7 +27,6 @@ import {
   deletePrivateAudioAsset,
   uploadPrivateAudioAsset,
 } from '@/features/events/api/eventsApi';
-import { INTRO_CATALOG } from '@/features/templates/components/EventIntroOverlay';
 import { OPENING_COLLECTION, isCollectionOpening } from '@/features/templates/components/openings/openingCatalog';
 import { SignatureSceneControls } from './SignatureSceneControls';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
@@ -886,8 +885,39 @@ export function MotionStudioPanel({
           </div>
 
           <div className="grid gap-2 sm:grid-cols-2">
+            {/* Opción genérica: Sin apertura */}
+            <button
+              type="button"
+              onClick={() => patchMotion({ introType: 'none' })}
+              className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition-all duration-150 ${
+                motion.introType === 'none'
+                  ? 'border-[#C5A572] bg-[#FAF4EA] text-[#202227] shadow-sm ring-1 ring-[#C5A572]/40'
+                  : 'border-[#E3E5E9] bg-white text-[#4A4F59] hover:border-[#C5A572]'
+              }`}
+            >
+              <span
+                aria-hidden="true"
+                className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-dashed border-[#C5A572]/70 bg-[#FAF7F2] text-xs font-bold text-[#7D5E30]"
+              >
+                00
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1">
+                  <span className="truncate text-xs font-bold text-[#202227]">
+                    Sin apertura
+                  </span>
+                  {motion.introType === 'none' && <Check className="h-3.5 w-3.5 shrink-0 text-[#876637]" />}
+                </div>
+                <p className="line-clamp-2 text-[11px] text-[#545963]">
+                  Mostrar directamente la invitación, sin una pantalla de apertura previa.
+                </p>
+              </div>
+            </button>
+
             {OPENING_COLLECTION.map((item) => {
-              const active = motion.introType === item.id;
+              const active =
+                motion.introType === item.id ||
+                (item.id === 'envelope_seal' && motion.introType === 'signature_gommage');
               return (
                 <button
                   key={item.id}
@@ -898,10 +928,10 @@ export function MotionStudioPanel({
                       introDurationMs: item.defaultDurationMs,
                     })
                   }
-                  className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition ${
+                  className={`flex items-center gap-3 rounded-xl border p-2.5 text-left transition-all duration-150 ${
                     active
-                      ? 'border-[#B99A65] bg-[#EDE2D2]/85 text-[#342D27] shadow-sm'
-                      : 'border-[#E5D8C5] bg-[#FFFDFA] text-[#68574A] hover:border-[#B99A65]'
+                      ? 'border-[#C5A572] bg-[#FAF4EA] text-[#202227] shadow-sm ring-1 ring-[#C5A572]/40'
+                      : 'border-[#E3E5E9] bg-white text-[#4A4F59] hover:border-[#C5A572]'
                   }`}
                 >
                   <span
@@ -910,48 +940,17 @@ export function MotionStudioPanel({
                   />
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-1">
-                      <span className="truncate text-xs font-bold text-[#342D27]">
+                      <span className="truncate text-xs font-bold text-[#202227]">
                         {item.number} · {item.label}
                       </span>
                       {active && <Check className="h-3.5 w-3.5 shrink-0 text-[#876637]" />}
                     </div>
-                    <p className="truncate text-[11px] text-[#716457]">{item.tagline}</p>
+                    <p className="truncate text-[11px] text-[#545963]">{item.tagline}</p>
                   </div>
                 </button>
               );
             })}
           </div>
-        </div>
-
-        <div className="grid gap-2 sm:grid-cols-2">
-          {INTRO_CATALOG.filter((item) => item.id !== 'envelope_seal').map((item) => {
-            const active =
-              motion.introType === item.id ||
-              (item.id === 'envelope_seal' && motion.introType === 'signature_gommage');
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => patchMotion({ introType: item.id })}
-                className={`rounded-xl border p-3 text-left transition ${
-                  active
-                    ? 'border-[#B99A65] bg-[#EDE2D2]/75 text-[#342D27]'
-                    : 'border-[#E5D8C5] bg-[#FFFDFA] text-[#68574A] hover:border-[#B99A65]'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold text-[#342D27]">
-                    {item.code !== '—' ? `${item.code}. ` : ''}
-                    {item.label}
-                  </span>
-                  {active && <Check className="h-3.5 w-3.5 text-[#876637]" />}
-                </div>
-                <p className="mt-1 text-[11px] leading-snug text-[#716457]">
-                  {item.description}
-                </p>
-              </button>
-            );
-          })}
         </div>
 
         {motion.introType !== 'none' && (

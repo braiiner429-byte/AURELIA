@@ -1,7 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
 import {
-  ArrowDown,
-  ArrowUp,
   FolderOpen,
   ImagePlus,
   Monitor,
@@ -9,7 +7,6 @@ import {
   Play,
   Plus,
   Smartphone,
-  Sparkles,
   Tablet,
   Trash2,
 } from 'lucide-react';
@@ -24,6 +21,8 @@ import {
 } from '@/features/editor/CreativeStudioPanels';
 import { MediaLibraryModal } from '@/features/editor/MediaLibraryModal';
 import { AssistantAndRsvpEditor } from '@/features/editor/AssistantAndRsvpEditor';
+import { ColombianDateTimePicker } from '@/features/editor/ColombianDateTimePicker';
+import { SortableSectionsList } from '@/features/editor/SortableSectionsList';
 import type { EnabledModules } from '@/types/event.types';
 import {
   deletePrivateAssetByPath,
@@ -37,7 +36,6 @@ import { shouldShowPlay } from '@/features/play-individual/playVisibility.mjs';
 import { useQuery } from '@tanstack/react-query';
 import { slugify } from '@/lib/utils';
 import {
-  SECTION_LABELS,
   TEMPLATE_PRESETS,
   type AnimationStyle,
   type InvitationConfig,
@@ -195,13 +193,8 @@ export function EventVisualEditor({
     });
   }
 
-  function moveSection(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= config.sections.length) return;
-    const copy = [...config.sections];
-    const [removed] = copy.splice(index, 1);
-    copy.splice(target, 0, removed);
-    onChange({ ...config, sections: copy });
+  function reorderSections(nextSections: InvitationConfig['sections']) {
+    onChange({ ...config, sections: nextSections });
   }
 
   function toggleSection(id: SectionId) {
@@ -223,36 +216,65 @@ export function EventVisualEditor({
     });
   }
 
+  const STUDIO_SUBSECTIONS = [
+    { id: 'identity', num: '01', label: 'Identidad' },
+    { id: 'template', num: '02', label: 'Colecciones y colores' },
+    { id: 'motion', num: '03', label: 'Ambientación visual' },
+    { id: 'media', num: '04', label: 'Fotografías' },
+    { id: 'location', num: '05', label: 'Lugar y cronograma' },
+    { id: 'sections', num: '06', label: 'Secciones y RSVP' },
+  ] as const;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
+    <div className="space-y-4">
+      {/* NAVEGACIÓN HORIZONTAL MINIMALISTA (INDEPENDIENTE DEL FORMULARIO Y LA VISTA PREVIA) */}
+      <nav
+        aria-label="Subsecciones de personalización"
+        className="w-full overflow-x-auto border-b border-[#E3E5E9] bg-white/95 px-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <ol className="flex min-w-max items-center justify-between gap-1 sm:gap-2">
+          {STUDIO_SUBSECTIONS.map((t) => {
+            const active = subTab === t.id;
+            return (
+              <li key={t.id} className="shrink-0">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSubTab(t.id)}
+                  className={`group relative flex items-center gap-2 whitespace-nowrap px-3 py-3 text-xs font-semibold transition-colors duration-200 ${
+                    active
+                      ? 'text-[#202227]'
+                      : 'text-[#5C616B] hover:text-[#202227]'
+                  }`}
+                >
+                  <span
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold transition-colors duration-200 ${
+                      active
+                        ? 'bg-[#202227] text-[#FAF7F2]'
+                        : 'bg-[#F1F3F6] text-[#5C616B] group-hover:bg-[#E7E9EE] group-hover:text-[#202227]'
+                    }`}
+                  >
+                    {t.num}
+                  </span>
+                  <span>{t.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute bottom-0 left-2 right-2 h-[2.5px] rounded-full bg-[#C5A572] transition-all duration-200 ${
+                      active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
+                    }`}
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      <div className="grid gap-6 lg:grid-cols-12">
       {/* PANEL DE DISEÑO Y CONTENIDO DE LA INVITACIÓN */}
-      <div className="space-y-4 lg:col-span-7">
-        <Card className="p-4 sm:p-6">
-          <div className="mb-5 flex flex-wrap gap-1.5 border-b border-champagne/25 pb-3">
-            {(
-              [
-                { id: 'identity', label: 'Identidad' },
-                { id: 'template', label: 'Colecciones y colores' },
-                { id: 'motion', label: 'Ambientación visual' },
-                { id: 'media', label: 'Fotografías' },
-                { id: 'location', label: 'Lugar y cronograma' },
-                { id: 'sections', label: 'Secciones y RSVP' },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setSubTab(t.id)}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
-                  subTab === t.id
-                    ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27]'
-                    : 'bg-[#FAF7F2] text-[#716457] hover:text-[#342D27]'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+      <div className="min-w-0 space-y-4 lg:col-span-7">
+        <Card className="min-w-0 overflow-hidden p-4 transition-opacity duration-200 sm:p-6">
 
           {/* SUBTAB 1: IDENTIDAD */}
           {subTab === 'identity' && (
@@ -450,14 +472,15 @@ export function EventVisualEditor({
                     )}
                   </div>
                 )}
-                <Input
+                <ColombianDateTimePicker
                   label="Fecha y Hora"
-                  type="datetime-local"
-                  value={config.eventDate ? config.eventDate.slice(0, 16) : ''}
-                  onChange={(e) =>
+                  value={config.eventDate}
+                  timezone={config.timezone || 'America/Bogota'}
+                  onChange={(iso) =>
                     onChange({
                       ...config,
-                      eventDate: e.target.value ? new Date(e.target.value).toISOString() : null,
+                      eventDate: iso,
+                      timezone: config.timezone || 'America/Bogota',
                     })
                   }
                 />
@@ -465,6 +488,7 @@ export function EventVisualEditor({
                   label="Zona Horaria"
                   value={config.timezone}
                   onChange={(e) => onChange({ ...config, timezone: e.target.value })}
+                  placeholder="America/Bogota"
                 />
               </div>
 
@@ -1062,53 +1086,13 @@ export function EventVisualEditor({
           {/* SUBTAB 6: SECCIONES, ASISTENTE Y RSVP */}
           {subTab === 'sections' && (
             <div className="space-y-6">
-              <div className="space-y-2.5">
-                <p className="mb-3 flex items-center gap-1.5 text-xs text-graphite-muted">
-                  <Sparkles className="h-3.5 w-3.5 text-champagne-dark" />
-                  Activa, desactiva y ordena las secciones visibles en tu invitación:
-                </p>
-                {config.sections.map((sec, idx) => (
-                  <div
-                    key={sec.id}
-                    className="flex items-center justify-between rounded-xl border border-champagne/35 bg-ivory-soft px-3.5 py-2.5"
-                  >
-                    <label className="flex cursor-pointer items-center gap-3">
-                      <input
-                        type="checkbox"
-                        checked={sec.enabled}
-                        onChange={() => toggleSection(sec.id)}
-                        className="h-4 w-4 accent-emeraldDeep"
-                      />
-                      <span className="text-xs font-bold text-emeraldDeep">
-                        {SECTION_LABELS[sec.id]}
-                      </span>
-                    </label>
+              <SortableSectionsList
+                sections={config.sections}
+                onReorder={reorderSections}
+                onToggle={toggleSection}
+              />
 
-                    <div className="flex items-center gap-1">
-                      <button
-                        type="button"
-                        disabled={idx === 0}
-                        onClick={() => moveSection(idx, -1)}
-                        className="rounded-lg border border-champagne/30 bg-white p-1.5 text-emeraldDeep disabled:opacity-35"
-                        title="Subir"
-                      >
-                        <ArrowUp className="h-3.5 w-3.5" />
-                      </button>
-                      <button
-                        type="button"
-                        disabled={idx === config.sections.length - 1}
-                        onClick={() => moveSection(idx, 1)}
-                        className="rounded-lg border border-champagne/30 bg-white p-1.5 text-emeraldDeep disabled:opacity-35"
-                        title="Bajar"
-                      >
-                        <ArrowDown className="h-3.5 w-3.5" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              <div className="border-t border-champagne/25 pt-5">
+              <div className="border-t border-[#E3E5E9] pt-5">
                 <AssistantAndRsvpEditor config={config} onChange={onChange} />
               </div>
             </div>
@@ -1213,6 +1197,7 @@ export function EventVisualEditor({
         ].filter(Boolean)}
         onSelectPrivateAsset={(path) => onChange({ ...config, heroPhotoPath: path, heroPhotoFocalPoint: undefined })}
       />
+      </div>
     </div>
   );
 }

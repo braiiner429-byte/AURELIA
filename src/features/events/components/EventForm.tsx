@@ -9,6 +9,7 @@ import {
 import { slugify } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { ColombianDateTimePicker } from '@/features/editor/ColombianDateTimePicker';
 
 export interface EventFormProps {
   initialValues?: Partial<EventFormValues>;
@@ -69,10 +70,7 @@ export function EventForm({
   const [status, setStatus] = useState<EventFormValues['status']>(
     initialValues?.status ?? 'draft',
   );
-  const [eventDate, setEventDate] = useState(() => {
-    if (!initialValues?.event_date) return '';
-    return initialValues.event_date.slice(0, 16);
-  });
+  const [eventDate, setEventDate] = useState(() => initialValues?.event_date ?? '');
   const [timezone, setTimezone] = useState(initialValues?.timezone ?? 'America/Bogota');
   const [venueName, setVenueName] = useState(initialValues?.venue_name ?? '');
   const [venueAddress, setVenueAddress] = useState(initialValues?.venue_address ?? '');
@@ -197,11 +195,11 @@ export function EventForm({
 
       {/* Fecha y lugar */}
       <div className="grid gap-4 border-t border-champagne/25 pt-5 sm:grid-cols-2">
-        <Input
+        <ColombianDateTimePicker
           label="Fecha y Hora"
-          type="datetime-local"
-          value={eventDate}
-          onChange={(e) => setEventDate(e.target.value)}
+          value={eventDate || null}
+          timezone={timezone || 'America/Bogota'}
+          onChange={(iso) => setEventDate(iso ?? '')}
         />
         <Input
           label="Zona Horaria"

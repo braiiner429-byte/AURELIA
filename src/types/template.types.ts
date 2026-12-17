@@ -287,6 +287,8 @@ export const rsvpFieldsConfigSchema = z.object({
 export const guestRsvpConfigSchema = z.object({
   mode: z.enum(['simple', 'advanced']),
   allowCompanions: z.boolean().default(true),
+  requireCompanionNames: z.boolean().default(true),
+  maxPeoplePerRsvp: z.number().int().min(1).max(9).nullable().default(null),
   plannedCapacity: z.number().int().min(1).max(10000).nullable().default(null),
   thankYouMessage: z.string().trim().max(240).default('Gracias por responder. Nos alegra saber de ti.'),
 });
@@ -750,6 +752,8 @@ export function createDefaultInvitationConfig(
     guestRsvp: overrides?.guestRsvp ?? {
       mode: 'simple',
       allowCompanions: true,
+      requireCompanionNames: true,
+      maxPeoplePerRsvp: null,
       plannedCapacity: null,
       thankYouMessage: 'Gracias por responder. Nos alegra saber de ti.',
     },
