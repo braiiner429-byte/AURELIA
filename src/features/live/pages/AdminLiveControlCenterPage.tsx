@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { getEventDirectorReturnPath } from '@/features/events/pages/EventDirectorPage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
@@ -321,7 +322,7 @@ export function AdminLiveControlCenterPage() {
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5D8C5] pb-5">
           <div className="space-y-1.5">
             <Link
-              to={`/admin/events/${eventId}`}
+              to={eventId ? getEventDirectorReturnPath(eventId) : '/admin'}
               className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#876637] transition hover:text-[#342D27]"
             >
               <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />

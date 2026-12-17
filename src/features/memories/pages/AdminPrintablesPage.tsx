@@ -5,6 +5,7 @@ import jsQR from 'jsqr';
 import JSZip from 'jszip';
 import { ArrowLeft, Download, ExternalLink, Package, ScanLine } from 'lucide-react';
 import { AdminLayout } from '@/components/layout/AdminLayout';
+import { getEventDirectorReturnPath } from '@/features/events/pages/EventDirectorPage';
 import { getEventById, resolveSignedUrlsForPaths } from '@/features/events/api/eventsApi';
 import type { EventRecord } from '@/types/event.types';
 import { getTablesBoardData } from '@/features/tables/api/tablesApi';
@@ -200,7 +201,7 @@ export function PrintStudio({ event, playEnabled = false, tables = [] }: {
           <p className="text-sm text-[#68574A]">{config.honorees || event.title}</p>
           <h1 className="mt-1 font-serif text-3xl font-semibold sm:text-4xl">Aurevia — Estudio de material gráfico</h1>
         </div>
-        <Link to={`/admin/events/${event.id}`} className={button}><ArrowLeft size={16} /> Studio</Link>
+        <Link to={getEventDirectorReturnPath(event.id)} className={button}><ArrowLeft size={16} /> Studio</Link>
       </div>
       <div className="grid gap-5 lg:grid-cols-[minmax(290px,1fr)_minmax(0,1.65fr)]">
         <div className="space-y-4">

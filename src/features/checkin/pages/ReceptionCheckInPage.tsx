@@ -1,4 +1,5 @@
 ﻿import { Link, useParams } from 'react-router-dom';
+import { getEventDirectorReturnPath } from '@/features/events/pages/EventDirectorPage';
 import { useQuery } from '@tanstack/react-query';
 import { getEventById } from '@/features/events/api/eventsApi';
 import { CheckInTab } from '@/features/checkin/components/CheckInTab';
@@ -45,7 +46,7 @@ export function ReceptionCheckInPage() {
             <h1 className="font-serif text-2xl text-emeraldDeep">{event.title}</h1>
           </div>
           <Link
-            to={`/admin/events/${eventId}`}
+            to={eventId ? getEventDirectorReturnPath(eventId) : '/admin'}
             className="rounded-full border border-graphite/15 px-4 py-2 text-xs font-medium text-graphite hover:bg-ivory-muted"
           >
             ← Volver al Director del Evento

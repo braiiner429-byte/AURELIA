@@ -1,4 +1,5 @@
 import { useState, type ChangeEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
   FolderOpen,
   ImagePlus,
@@ -67,6 +68,15 @@ type EditorSubTab =
   | 'location'
   | 'sections';
 
+const VALID_EDITOR_SUBTABS: readonly EditorSubTab[] = [
+  'identity',
+  'template',
+  'motion',
+  'media',
+  'location',
+  'sections',
+];
+
 const FONT_HEADING_OPTIONS = [
   'Cormorant Garamond',
   'Cinzel',
@@ -92,7 +102,17 @@ export function EventVisualEditor({
     queryFn: () => getPlaySettings(slug),
     enabled: Boolean(slug),
   });
-  const [subTab, setSubTab] = useState<EditorSubTab>('identity');
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawEditor = searchParams.get('editor') as EditorSubTab | null;
+  const subTab: EditorSubTab =
+    rawEditor && VALID_EDITOR_SUBTABS.includes(rawEditor) ? rawEditor : 'identity';
+  const setSubTab = (nextTab: EditorSubTab) => {
+    if (nextTab === subTab) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('group', 'design');
+    next.set('editor', nextTab);
+    setSearchParams(next);
+  };
   const [viewportMode, setViewportMode] = useState<'mobile' | 'tablet' | 'desktop'>('mobile');
   const [forceShowIntro, setForceShowIntro] = useState(false);
   const [openingReplay, setOpeningReplay] = useState(0);

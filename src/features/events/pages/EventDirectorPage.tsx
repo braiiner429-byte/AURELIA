@@ -78,6 +78,21 @@ type EnabledModuleTabId = 'guest' | 'social' | 'play' | 'live';
 type GuestSubViewId = 'rsvp' | 'tables' | 'checkin';
 type DeliverySubViewId = 'links' | 'security' | 'assets' | 'versions';
 
+const VALID_MAIN_GROUPS: readonly StudioMainGroup[] = ['design', 'modules', 'delivery'];
+const VALID_MODULE_TABS: readonly EnabledModuleTabId[] = ['guest', 'social', 'play', 'live'];
+const VALID_GUEST_SUBS: readonly GuestSubViewId[] = ['rsvp', 'tables', 'checkin'];
+const VALID_DELIVERY_SUBS: readonly DeliverySubViewId[] = ['links', 'security', 'assets', 'versions'];
+
+export function getEventDirectorReturnPath(eventId: string): string {
+  try {
+    const saved = window.sessionStorage.getItem(`aurevia:director-nav:${eventId}`);
+    if (saved) return `/admin/events/${eventId}?${saved}`;
+  } catch {
+    // ignore storage errors
+  }
+  return `/admin/events/${eventId}`;
+}
+
 export function EventDirectorPage() {
   const { eventId } = useParams<{ eventId: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -85,10 +100,57 @@ export function EventDirectorPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
 
-  const [mainGroup, setMainGroup] = useState<StudioMainGroup>('design');
-  const [moduleTab, setModuleTab] = useState<EnabledModuleTabId>('guest');
-  const [guestSubView, setGuestSubView] = useState<GuestSubViewId>('rsvp');
-  const [deliverySubView, setDeliverySubView] = useState<DeliverySubViewId>('links');
+  const rawGroup = searchParams.get('group') as StudioMainGroup | null;
+  const rawTab = searchParams.get('tab');
+  const mainGroup: StudioMainGroup =
+    rawGroup && VALID_MAIN_GROUPS.includes(rawGroup)
+      ? rawGroup
+      : rawTab === 'play' || rawTab === 'social'
+        ? 'modules'
+        : 'design';
+
+  const rawMod = searchParams.get('mod') as EnabledModuleTabId | null;
+  const moduleTab: EnabledModuleTabId =
+    rawMod && VALID_MODULE_TABS.includes(rawMod)
+      ? rawMod
+      : rawTab === 'play' || rawTab === 'social'
+        ? rawTab
+        : 'guest';
+
+  const rawGuest = searchParams.get('guest') as GuestSubViewId | null;
+  const guestSubView: GuestSubViewId =
+    rawGuest && VALID_GUEST_SUBS.includes(rawGuest) ? rawGuest : 'rsvp';
+
+  const rawDelivery = searchParams.get('delivery') as DeliverySubViewId | null;
+  const deliverySubView: DeliverySubViewId =
+    rawDelivery && VALID_DELIVERY_SUBS.includes(rawDelivery) ? rawDelivery : 'links';
+
+  const updateNavParams = (
+    patch: Partial<{
+      group: StudioMainGroup;
+      mod: EnabledModuleTabId;
+      guest: GuestSubViewId;
+      delivery: DeliverySubViewId;
+    }>,
+    options?: { replace?: boolean },
+  ) => {
+    const next = new URLSearchParams(searchParams);
+    next.delete('tab');
+    if (patch.group !== undefined) next.set('group', patch.group);
+    if (patch.mod !== undefined) next.set('mod', patch.mod);
+    if (patch.guest !== undefined) next.set('guest', patch.guest);
+    if (patch.delivery !== undefined) next.set('delivery', patch.delivery);
+    if (next.toString() === searchParams.toString()) return;
+    setSearchParams(next, { replace: Boolean(options?.replace) });
+  };
+
+  const setMainGroup = (nextGroup: StudioMainGroup) => updateNavParams({ group: nextGroup });
+  const setModuleTab = (nextMod: EnabledModuleTabId) => updateNavParams({ group: 'modules', mod: nextMod });
+  const setGuestSubView = (nextGuest: GuestSubViewId) =>
+    updateNavParams({ group: 'modules', mod: 'guest', guest: nextGuest });
+  const setDeliverySubView = (nextDelivery: DeliverySubViewId) =>
+    updateNavParams({ group: 'delivery', delivery: nextDelivery });
+
   const [showModuleManager, setShowModuleManager] = useState(false);
 
   const [draftConfig, setDraftConfig] = useState<InvitationConfig | null>(null);
@@ -246,20 +308,29 @@ export function EventDirectorPage() {
     void resolveSignedUrlsForPaths(paths).then((urls) => setSignedUrls(urls));
   }, [eventQuery.data]);
 
-  // Soporte compatible para enlaces directos (?tab=play o ?tab=social)
+  // Persistir la última vista activa por evento para volver exactamente al mismo punto desde subpáginas
+  useEffect(() => {
+    if (!eventId) return;
+    try {
+      const qs = searchParams.toString();
+      if (qs) {
+        window.sessionStorage.setItem(`aurevia:director-nav:${eventId}`, qs);
+      } else {
+        window.sessionStorage.removeItem(`aurevia:director-nav:${eventId}`);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [eventId, searchParams]);
+
+  // Normalizar enlaces antiguos (?tab=play o ?tab=social) conservando el historial limpio
   useEffect(() => {
     const requested = searchParams.get('tab');
-    if (requested === 'play') {
-      setMainGroup('modules');
-      setModuleTab('play');
+    if (requested === 'play' || requested === 'social') {
       const next = new URLSearchParams(searchParams);
       next.delete('tab');
-      setSearchParams(next, { replace: true });
-    } else if (requested === 'social') {
-      setMainGroup('modules');
-      setModuleTab('social');
-      const next = new URLSearchParams(searchParams);
-      next.delete('tab');
+      next.set('group', 'modules');
+      next.set('mod', requested);
       setSearchParams(next, { replace: true });
     }
   }, [searchParams, setSearchParams]);
