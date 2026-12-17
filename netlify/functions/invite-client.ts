@@ -203,82 +203,48 @@ export default async function handler(req: Request): Promise<Response> {
   const portalUrl = `${siteUrl}/mi-celebracion/${ev.slug}`;
   const activationRedirect = `${portalUrl}?mode=activate`;
 
-  // 3. Consultar si el usuario ya existe en Supabase Auth
-  const usersRes = await sbFetch<{ users?: SupabaseAuthUser[] }>(
-    supabaseUrl,
-    '/auth/v1/admin/users?page=1&per_page=1000',
-    serviceRoleKey,
-  );
-  const existingUser = (usersRes.data?.users ?? []).find(
-    (u) => !u.is_anonymous && (u.email || '').trim().toLowerCase() === email,
-  );
-  const alreadyVerified = Boolean(existingUser?.email_confirmed_at);
+  // 3. Registrar o actualizar autorización mediante el RPC oficial SECURITY DEFINER (sin duplicar filas)
+  const grantRes = await sbFetch<{
+    id?: string;
+    user_id?: string | null;
+    email?: string;
+    client_name?: string;
+    status?: string;
+    invite_status?: string;
+    email_verified?: boolean;
+    existing_account?: boolean;
+  }>(supabaseUrl, '/rest/v1/rpc/grant_event_client_access', serviceRoleKey, {
+    method: 'POST',
+    bearer,
+    body: {
+      p_event_id: ev.id,
+      p_email: email,
+      p_client_name: clientName,
+    },
+  });
 
-  // 4. Registrar o actualizar autorización en event_client_access sin duplicar filas
-  const initialInviteStatus = alreadyVerified ? 'active' : 'pending_send';
-  const existingAccessRes = await sbFetch<
-    Array<{ id: string; client_name?: string; linked_at?: string | null }>
-  >(
-    supabaseUrl,
-    `/rest/v1/event_client_access?event_id=eq.${encodeURIComponent(ev.id)}&authorized_email=ilike.${encodeURIComponent(email)}&select=id,client_name,linked_at&limit=1`,
-    serviceRoleKey,
-    { bearer },
-  );
-  if (!existingAccessRes.ok) {
+  if (!grantRes.ok || !grantRes.data) {
     return jsonResponse(500, {
-      error: `No se pudo consultar la autorización existente: ${existingAccessRes.errorText}`,
-    });
-  }
-  const existingAccess = existingAccessRes.data?.[0];
-
-  const accessPayload = {
-    user_id: existingUser?.id ?? null,
-    authorized_email: email,
-    client_name: clientName || existingAccess?.client_name || '',
-    status: alreadyVerified ? 'active' : 'pending',
-    invite_status: initialInviteStatus,
-    invite_error: null,
-    granted_by: callerId,
-    granted_at: new Date().toISOString(),
-    linked_at: alreadyVerified ? (existingAccess?.linked_at ?? new Date().toISOString()) : null,
-    revoked_by: null,
-    revoked_at: null,
-  };
-
-  const writeRes = existingAccess?.id
-    ? await sbFetch(
-        supabaseUrl,
-        `/rest/v1/event_client_access?id=eq.${encodeURIComponent(existingAccess.id)}`,
-        serviceRoleKey,
-        { method: 'PATCH', bearer, body: accessPayload, prefer: 'return=minimal' },
-      )
-    : await sbFetch(supabaseUrl, '/rest/v1/event_client_access', serviceRoleKey, {
-        method: 'POST',
-        bearer,
-        body: { event_id: ev.id, ...accessPayload },
-        prefer: 'return=minimal',
-      });
-
-  if (!writeRes.ok) {
-    return jsonResponse(500, {
-      error: `No se pudo registrar la autorización: ${writeRes.errorText}`,
+      error: `No se pudo registrar la autorización: ${grantRes.errorText || 'Error desconocido'}`,
     });
   }
 
-  // 5. Enviar correo real (Resend si está configurado, o /auth/v1/invite nativo de Supabase)
+  const alreadyVerified = Boolean(grantRes.data.existing_account || grantRes.data.email_verified);
+  const resolvedClientName = (grantRes.data.client_name || clientName || '').trim();
+
+  // 4. Enviar correo real (Resend si está configurado, o /auth/v1/invite nativo de Supabase)
   const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
   const mailFrom = (process.env.AUREVIA_MAIL_FROM || 'Aurevia Eventos <no-reply@aureviaeventos.com>').trim();
 
   let finalInviteStatus: 'sent' | 'active' | 'send_error' = alreadyVerified ? 'active' : 'sent';
   let deliveryError: string | null = null;
   let deliveryProvider = 'none';
-  let linkedUserId: string | null = existingUser?.id ?? null;
 
   try {
     if (alreadyVerified) {
       if (resendApiKey) {
         const mail = buildExistingClientAccessEmail({
-          clientName: accessPayload.client_name,
+          clientName: resolvedClientName,
           celebrationName: ev.title,
           portalUrl,
         });
@@ -308,7 +274,7 @@ export default async function handler(req: Request): Promise<Response> {
           type: 'invite',
           email,
           redirect_to: activationRedirect,
-          data: accessPayload.client_name ? { full_name: accessPayload.client_name } : undefined,
+          data: resolvedClientName ? { full_name: resolvedClientName } : undefined,
         },
       });
       const actionLink = linkRes.data?.action_link || linkRes.data?.properties?.action_link;
@@ -316,9 +282,8 @@ export default async function handler(req: Request): Promise<Response> {
         throw new Error(linkRes.errorText || 'No se pudo generar el enlace seguro de activación.');
       }
 
-      linkedUserId = linkRes.data?.id || linkRes.data?.user?.id || linkedUserId;
       const mail = buildClientInviteEmail({
-        clientName: accessPayload.client_name,
+        clientName: resolvedClientName,
         celebrationName: ev.title,
         activationUrl: actionLink,
       });
@@ -344,14 +309,13 @@ export default async function handler(req: Request): Promise<Response> {
           method: 'POST',
           body: {
             email,
-            data: accessPayload.client_name ? { full_name: accessPayload.client_name } : undefined,
+            data: resolvedClientName ? { full_name: resolvedClientName } : undefined,
           },
         },
       );
       if (!inviteRes.ok) {
         throw new Error(inviteRes.errorText || 'Supabase Auth rechazó el envío de la invitación.');
       }
-      linkedUserId = inviteRes.data?.id || inviteRes.data?.user?.id || linkedUserId;
       deliveryProvider = 'supabase_smtp';
       finalInviteStatus = 'sent';
     }
@@ -360,24 +324,20 @@ export default async function handler(req: Request): Promise<Response> {
     deliveryError = err instanceof Error ? err.message : 'El proveedor de correo rechazó el envío.';
   }
 
-  // 6. Actualizar estado honesto en event_client_access
+  // 5. Registrar estado real del envío mediante RPC oficial record_client_invite_delivery
   await sbFetch(
     supabaseUrl,
-    `/rest/v1/event_client_access?event_id=eq.${encodeURIComponent(ev.id)}&authorized_email=ilike.${encodeURIComponent(email)}`,
+    '/rest/v1/rpc/record_client_invite_delivery',
     serviceRoleKey,
     {
-      method: 'PATCH',
+      method: 'POST',
       bearer,
       body: {
-        ...(linkedUserId ? { user_id: linkedUserId } : {}),
-        invite_status: finalInviteStatus,
-        invite_sent_at:
-          finalInviteStatus === 'sent' || (alreadyVerified && !deliveryError)
-            ? new Date().toISOString()
-            : null,
-        invite_error: deliveryError ? deliveryError.slice(0, 300) : null,
+        p_event_id: ev.id,
+        p_email: email,
+        p_invite_status: finalInviteStatus,
+        p_error: deliveryError ? deliveryError.slice(0, 300) : null,
       },
-      prefer: 'return=minimal',
     },
   );
 
@@ -393,7 +353,7 @@ export default async function handler(req: Request): Promise<Response> {
   return jsonResponse(200, {
     authorized: true,
     email,
-    client_name: accessPayload.client_name,
+    client_name: resolvedClientName,
     existing_account: alreadyVerified,
     invite_status: finalInviteStatus,
     delivery_provider: deliveryProvider,
