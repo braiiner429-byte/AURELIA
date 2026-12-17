@@ -2,11 +2,10 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { AureviaEmblemAnimated } from './AureviaEmblemAnimated';
+import { AureviaBrand } from '@/components/brand';
 import DriftWall, { type DriftWallItem } from './DriftWall';
 import { getHeroDriftMedia } from './media/celebrationMediaLibrary';
 import {
-  MOTION_EASING,
   useSceneViewportActive,
 } from './motionDesignSystem';
 
@@ -102,25 +101,6 @@ export const CinematicHero = memo(function CinematicHero({ reducedMotion }: Cine
       const copy = copyRef.current;
       if (reducedMotion || !section || !copy) return;
 
-      const emblem = copy.querySelector<HTMLElement>('[data-hero-emblem]');
-      const title = copy.querySelector<HTMLElement>('[data-hero-title]');
-
-      const introTl = gsap.timeline({ defaults: { ease: MOTION_EASING.editorialReveal } });
-
-      introTl
-        .fromTo(
-          emblem,
-          { opacity: 0, scale: 0.84, y: 14 },
-          { opacity: 1, scale: 1, y: 0, duration: 0.58 },
-          0,
-        )
-        .fromTo(
-          title,
-          { opacity: 0, y: 24, letterSpacing: '0.12em' },
-          { opacity: 1, y: 0, letterSpacing: '0.06em', duration: 0.72 },
-          0.18,
-        );
-
       const mm = gsap.matchMedia();
       mm.add('(min-width: 1024px)', () => {
         gsap.to(copy, {
@@ -138,7 +118,6 @@ export const CinematicHero = memo(function CinematicHero({ reducedMotion }: Cine
       });
 
       return () => {
-        introTl.kill();
         mm.revert();
       };
     },
@@ -198,24 +177,22 @@ export const CinematicHero = memo(function CinematicHero({ reducedMotion }: Cine
         }}
       />
 
-      {/* Monograma superior + Logotipo central AUREVIA */}
+      {/* Firma oficial animada AUREVIA (Nivel 1 — apertura principal) */}
       <div
         ref={copyRef}
-        className="pointer-events-none relative z-20 mx-auto flex max-w-5xl flex-col items-center px-5 text-center sm:px-8"
+        className="pointer-events-none relative z-20 mx-auto flex w-full max-w-4xl flex-col items-center px-5 text-center sm:px-8"
       >
-        <div data-hero-emblem="">
-          <AureviaEmblemAnimated tone="light" size="monument" animateEntry={!reducedMotion} />
+        <h1 className="sr-only">AUREVIA — El Arte de Celebrar</h1>
+        <div data-hero-emblem="" className="w-full max-w-[680px]">
+          <AureviaBrand
+            variant="animated"
+            tone="light"
+            size="hero"
+            autoplay={!reducedMotion}
+            reducedMotion={reducedMotion}
+            ariaLabel="AUREVIA"
+          />
         </div>
-
-        <h1
-          data-hero-title=""
-          style={{
-            backgroundImage: 'linear-gradient(180deg, #FAF7F2 0%, #D7BD91 55%, #B99A65 100%)',
-          }}
-          className="mt-5 bg-clip-text font-display text-[clamp(3.2rem,12.2vw,9.2rem)] font-semibold uppercase leading-[0.88] tracking-[0.06em] text-transparent drop-shadow-[0_12px_36px_rgba(8,8,8,0.85)]"
-        >
-          AUREVIA
-        </h1>
       </div>
     </section>
   );

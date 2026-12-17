@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
-import { Image as ImageIcon, Lock, Maximize2, Quote, Sparkles, Trophy, Users } from 'lucide-react';
+import { Lock, Maximize2, Quote, Sparkles, Trophy, Users } from 'lucide-react';
+import { AureviaDiamond } from '@/components/brand';
 import { validateGuestEventAccess, resolveSignedUrlsForPaths } from '@/features/events/api/eventsApi';
 import { listAllApprovedBigScreenMedia, listApprovedGuestMessages } from '@/features/memories/api/memoriesApi';
 import { subscribeToEventSocialChanges } from '@/features/memories/api/socialRealtime';
@@ -694,7 +695,10 @@ function AutomaticScreen({ slug, rehearsalPass }: { slug: string; rehearsalPass:
       )}
 
       <footer className="flex items-center justify-between px-1 text-[11px] uppercase tracking-[0.22em]" style={{ color: resolved.stageMutedText }}>
-        <span className="inline-flex items-center gap-1.5"><ImageIcon size={13} aria-hidden="true" /> Aurevia Live</span>
+        <span className="inline-flex items-center gap-2">
+          <AureviaDiamond behavior="glint" size={13} triggerKey={scene.id} />
+          <span>Aurevia Live</span>
+        </span>
         <span>{scene.label}</span>
       </footer>
     </PlayInvitationTheme>

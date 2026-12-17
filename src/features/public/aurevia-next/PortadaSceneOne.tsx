@@ -348,9 +348,9 @@ export function PortadaSceneOne({
           <div className="mt-14 grid gap-8 border-t border-[#DFD2BE] pt-10 md:grid-cols-[1fr_auto] md:items-end">
             <p className="max-w-lg text-sm leading-relaxed text-[#5E5044] sm:text-base">
               Desde <strong className="font-semibold text-[#261F1A]">$60.000 COP</strong> (Invita),{' '}
-              <strong className="font-semibold text-[#261F1A]">$120.000 COP</strong> (Recuerda) y el plan{' '}
-              <strong className="font-semibold text-[#261F1A]">Celebra</strong> con Aurevia Play, Live y
-              Aurevia Film. Pago único por celebración, sin aplicaciones ni fricción para tus invitados.
+              <strong className="font-semibold text-[#261F1A]">$120.000 COP</strong> (Recuerda) y{' '}
+              <strong className="font-semibold text-[#261F1A]">$180.000 COP</strong> (Celebra). Pago único
+              por celebración, sin aplicaciones ni fricción para tus invitados.
             </p>
 
             <div className="flex flex-wrap items-center gap-3.5">

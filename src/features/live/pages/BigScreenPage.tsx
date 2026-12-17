@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { Maximize2, Minimize2, Volume2, VolumeX, WifiOff } from 'lucide-react';
+import { AureviaBrand } from '@/components/brand';
 import { fetchBigScreenState } from '@/features/live/api/liveApi';
 import { SceneRenderer } from '@/features/live/components/SceneRenderer';
 import { useLiveRealtime } from '@/features/live/hooks/useLiveRealtime';
@@ -63,7 +64,7 @@ export function BigScreenPage() {
   if (!screenData) {
     return (
       <div className="flex h-screen w-screen items-center justify-center bg-[#0C1713] text-[#FAF7F2]">
-        <div className="h-10 w-10 animate-spin rounded-full border-2 border-[#C5A059] border-t-transparent" />
+        <AureviaBrand variant="loader" tone="light" size="lg" caption="Aurevia Live" />
       </div>
     );
   }
@@ -71,7 +72,8 @@ export function BigScreenPage() {
   if (screenData.error) {
     return (
       <div className="flex h-screen w-screen flex-col items-center justify-center bg-[#0C1713] p-6 text-center text-[#FAF7F2]">
-        <h1 className="font-serif text-3xl font-bold text-[#C5A059]">
+        <AureviaBrand variant="signature" tone="light" size="sm" caption="Aurevia Live" />
+        <h1 className="mt-6 font-serif text-3xl font-bold text-[#B99A61]">
           {screenData.revoked ? 'Pantalla Desvinculada' : 'Pantalla en Espera'}
         </h1>
         <p className="mt-2 text-sm text-white/75">{screenData.error}</p>

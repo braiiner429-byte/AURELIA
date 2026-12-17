@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AureviaAnimatedTitle } from '@/components/brand';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
@@ -280,12 +281,14 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
                 id={`plan-editorial-${plan.code}`}
                 className="scroll-mt-20 border-t border-[#D9C8B3]/70 pt-8 sm:pt-12"
               >
-                {/* 1. PALABRA MONUMENTAL CON COMPRESIÓN VERTICAL */}
+                {/* 1. PALABRA MONUMENTAL CON IDENTIDAD, "A" SIMÉTRICA Y MOVIMIENTO DE AUREVIA */}
                 <div className="overflow-hidden py-2 text-center sm:py-4">
                   <div data-loop-word className="will-change-transform">
-                    <span className="block font-serif text-[clamp(3.35rem,15.5vw,11.5rem)] font-light uppercase leading-[0.86] tracking-[-0.03em] text-[#211C18]">
-                      {plan.navLabel}
-                    </span>
+                    <AureviaAnimatedTitle
+                      text={plan.navLabel}
+                      tone="dark"
+                      reducedMotion={reducedMotion}
+                    />
                   </div>
                 </div>
 

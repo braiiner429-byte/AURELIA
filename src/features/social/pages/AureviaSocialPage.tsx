@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { SIGNATURE_DEMO } from '@/features/demo/signatureDemo';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { AureviaBrand, AureviaDiamond } from '@/components/brand';
 import {
   ArrowLeft,
   BookHeart,
@@ -433,10 +434,7 @@ export function AureviaSocialPage({
   if (resolution.status === 'loading') {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#FAF8F3] px-6 text-center">
-        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#C5A059] border-t-[#193B32]" />
-        <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.26em] text-[#193B32]">
-          Abriendo Aurevia Social…
-        </p>
+        <AureviaBrand variant="loader" tone="emerald" size="md" caption="Abriendo Aurevia Social…" />
       </div>
     );
   }
@@ -758,10 +756,11 @@ export function AureviaSocialPage({
             )}
             <div>
               <p
-                className="text-[9px] font-bold uppercase tracking-[0.26em]"
+                className="inline-flex items-center gap-1.5 text-[9px] font-bold uppercase tracking-[0.26em]"
                 style={{ color: themeTokens.accent }}
               >
-                Aurevia Social
+                <AureviaDiamond behavior="static" size={10} />
+                <span>Aurevia Social</span>
               </p>
               <p
                 className="text-base font-semibold leading-tight"

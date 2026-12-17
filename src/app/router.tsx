@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router-dom';
+import { AureviaBrand } from '@/components/brand';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { HomePage } from '@/features/public/HomePage';
 
@@ -216,7 +217,7 @@ function RouteLoader({ children }: { children: React.ReactNode }) {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3]">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#B99A61] border-t-[#193B32]" />
+          <AureviaBrand variant="loader" tone="emerald" size="md" />
         </div>
       }
     >

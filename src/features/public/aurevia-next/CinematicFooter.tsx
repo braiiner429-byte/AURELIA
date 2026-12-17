@@ -5,7 +5,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { ArrowUpRight, ChevronDown, Lock, Mail, MessageCircle } from 'lucide-react';
 import { AUREVIA_CONTACT } from '@/lib/brandConfig';
-import { AureviaEmblemAnimated } from './AureviaEmblemAnimated';
+import { AureviaBrand } from '@/components/brand';
 import { InfiniteGradientCarousel } from './closing-carousel/InfiniteGradientCarousel';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -23,7 +23,7 @@ const COMMERCIAL_FAQS = [
   },
   {
     q: '¿El pago es único o existe alguna mensualidad?',
-    a: 'Es un pago único por celebración en pesos colombianos ($60.000 Invita, $120.000 Recuerda y plan Celebra con cotización directa, incluyendo Aurevia Play, Live y video recordatorio Aurevia Film). No existen suscripciones ni cobros recurrentes.',
+    a: 'Es un pago único por celebración en pesos colombianos ($60.000 Invita, $120.000 Recuerda o $180.000 Celebra). No existen suscripciones ni cobros recurrentes.',
   },
   {
     q: '¿Cuánto tarda la entrega de mi invitación personalizada?',
@@ -130,7 +130,7 @@ export const CinematicFooter = memo(function CinematicFooter({
             <h3 className="mt-3 font-serif text-3xl font-light leading-tight text-[#FAF7F2] sm:text-4xl">
               Claridad total antes de tu celebración.
             </h3>
-            <p className="mt-3 text-base leading-relaxed text-[#EDE2D2]/80">
+            <p className="mt-3 text-sm leading-relaxed text-[#EDE2D2]/72">
               Acompañamos cada etapa desde la personalización de tu invitación hasta la entrega de
               tus recuerdos.
             </p>
@@ -140,11 +140,11 @@ export const CinematicFooter = memo(function CinematicFooter({
             {COMMERCIAL_FAQS.map((item, idx) => {
               const isOpen = openFaq === idx;
               return (
-                <div key={item.q} className="py-3">
+                <div key={item.q} className="py-4">
                   <button
                     type="button"
                     onClick={() => setOpenFaq(isOpen ? null : idx)}
-                    className="flex min-h-[44px] w-full items-center justify-between gap-4 py-1 text-left"
+                    className="flex w-full items-center justify-between gap-4 text-left"
                   >
                     <span className="font-serif text-lg font-normal text-[#FAF7F2] sm:text-xl">
                       {item.q}
@@ -157,10 +157,10 @@ export const CinematicFooter = memo(function CinematicFooter({
                   </button>
                   <div
                     className={`grid transition-[grid-template-rows,opacity] duration-300 ${
-                      isOpen ? 'mt-2.5 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                      isOpen ? 'mt-3 grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
                     }`}
                   >
-                    <p className="overflow-hidden text-sm leading-relaxed text-[#EDE2D2]/82 sm:text-base">
+                    <p className="overflow-hidden text-xs leading-relaxed text-[#EDE2D2]/78 sm:text-sm">
                       {item.a}
                     </p>
                   </div>
@@ -170,46 +170,50 @@ export const CinematicFooter = memo(function CinematicFooter({
           </div>
         </div>
 
-        {/* Firma cinematográfica final con animación breve del logotipo original */}
+        {/* Firma cinematográfica final con la identidad oficial de AUREVIA */}
         <div
           ref={closingCrestRef}
           className="mt-16 flex flex-col items-center border-t border-[#EDE2D2]/12 pt-12 text-center"
         >
-          <AureviaEmblemAnimated tone="light" size="monument" animateEntry={!reducedMotion} />
-          <p className="mt-3 font-display text-sm tracking-[0.38em] text-[#EDE2D2]/85 uppercase">
-            AUREVIA
-          </p>
-          <p className="mt-1 font-serif text-sm italic text-[#D7BD91]">
+          <AureviaBrand
+            variant={reducedMotion ? 'signature' : 'animated'}
+            tone="light"
+            size="sm"
+            speed={1.25}
+            autoplay={!reducedMotion}
+            reducedMotion={reducedMotion}
+          />
+          <p className="mt-2 font-serif text-sm italic text-[#D7BD91]">
             El arte de celebrar.
           </p>
         </div>
 
         {/* Enlaces comerciales, legales y acceso al portal privado */}
-        <footer className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-[#EDE2D2]/10 pt-6 text-xs text-[#EDE2D2]/72 sm:flex-row">
-          <span className="text-xs">
+        <footer className="mt-10 flex flex-col items-center justify-between gap-4 border-t border-[#EDE2D2]/10 pt-6 text-xs text-[#EDE2D2]/65 sm:flex-row">
+          <span className="text-[11px]">
             © 2026 AUREVIA · Invitaciones Digitales y Experiencias Interactivas
           </span>
 
-          <div className="flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs font-medium uppercase tracking-[0.14em]">
+          <div className="flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[11px] font-medium uppercase tracking-[0.16em]">
             {!signatureDemoHref && (
-              <Link to="/#planes" className="inline-flex min-h-[36px] items-center transition hover:text-[#D7BD91]">
+              <Link to="/#planes" className="transition hover:text-[#D7BD91]">
                 Planes y precios
               </Link>
             )}
-            <Link to={signatureDemoHref ?? "/demo"} className="inline-flex min-h-[36px] items-center transition hover:text-[#D7BD91]">
+            <Link to={signatureDemoHref ?? "/demo"} className="transition hover:text-[#D7BD91]">
               {signatureDemoHref ? 'Invitación demo' : 'Demostraciones'}
             </Link>
-            <Link to="/privacidad" className="inline-flex min-h-[36px] items-center transition hover:text-[#D7BD91]">
+            <Link to="/privacidad" className="transition hover:text-[#D7BD91]">
               Privacidad
             </Link>
-            <Link to="/terminos" className="inline-flex min-h-[36px] items-center transition hover:text-[#D7BD91]">
+            <Link to="/terminos" className="transition hover:text-[#D7BD91]">
               Términos
             </Link>
             <Link
               to="/admin/login"
-              className="inline-flex min-h-[36px] items-center gap-1.5 text-[#D7BD91] transition hover:text-[#FAF7F2]"
+              className="inline-flex items-center gap-1 text-[#D7BD91] transition hover:text-[#FAF7F2]"
             >
-              <Lock className="h-3.5 w-3.5" />
+              <Lock className="h-3 w-3" />
               <span>Mi Celebración / Studio</span>
             </Link>
           </div>

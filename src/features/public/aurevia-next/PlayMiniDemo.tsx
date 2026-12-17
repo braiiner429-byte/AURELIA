@@ -53,7 +53,7 @@ export default function PlayMiniDemo(props: PlayMiniDemoProps) {
                 Imagina esta experiencia con tus propios invitados.
               </h4>
               <p className="mt-1 text-sm font-medium text-[#68574A]">
-                Disponible en el <strong className="text-[#342D27]">Plan Celebra — $130.000 COP</strong>.
+                Disponible en el <strong className="text-[#342D27]">Plan Celebra — $180.000 COP</strong>.
               </p>
             </div>
           </div>

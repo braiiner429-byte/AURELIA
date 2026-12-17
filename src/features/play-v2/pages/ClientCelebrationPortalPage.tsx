@@ -27,7 +27,6 @@ import {
   EyeOff,
   Gamepad2,
   Heart,
-  KeyRound,
   LayoutDashboard,
   Lock,
   LogOut,
@@ -38,7 +37,6 @@ import {
   Plus,
   RefreshCw,
   Search,
-  Sparkles,
   Trash2,
   Users,
   UtensilsCrossed,
@@ -47,6 +45,7 @@ import {
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { useAuth } from '@/features/auth/AuthContext';
+import { AureviaBrand } from '@/components/brand';
 import { getSupabaseClient, isSupabaseConfigured } from '@/lib/supabase';
 import { usePageSeo } from '@/lib/seo';
 import type { InvitationConfig } from '@/types/template.types';
@@ -519,16 +518,10 @@ export function ClientCelebrationPortalPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4 py-12">
         <div className="w-full max-w-md rounded-[32px] border border-[#E5D8C5] bg-[#FFFDFA] p-7 shadow-luxury sm:p-9">
-          <div className="text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#B99A65]/50 bg-[#EDE2D2] text-[#876637]">
-              {authMode === 'forgot' ? (
-                <KeyRound className="h-5 w-5" />
-              ) : (
-                <Sparkles className="h-5 w-5" />
-              )}
-            </div>
-            <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#876637]">
-              Mi celebración · Aurevia
+          <div className="flex flex-col items-center text-center">
+            <AureviaBrand variant="compact" tone="emerald" size="sm" />
+            <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.28em] text-[#876637]">
+              Mi celebración
             </p>
             <h1 className="mt-1.5 font-serif text-3xl font-semibold text-[#342D27]">
               {authMode === 'forgot' ? 'Recuperar contraseña' : 'Portal privado de anfitriones'}
@@ -633,12 +626,10 @@ export function ClientCelebrationPortalPage() {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#FAF7F2] px-4 py-12">
         <div className="w-full max-w-md rounded-[32px] border border-[#E5D8C5] bg-[#FFFDFA] p-7 shadow-luxury sm:p-9">
-          <div className="text-center">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full border border-[#B99A65]/50 bg-[#EDE2D2] text-[#876637]">
-              <KeyRound className="h-5 w-5" />
-            </div>
-            <p className="mt-4 text-[10px] font-bold uppercase tracking-[0.28em] text-[#876637]">
-              Mi celebración · Aurevia
+          <div className="flex flex-col items-center text-center">
+            <AureviaBrand variant="compact" tone="emerald" size="sm" />
+            <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.28em] text-[#876637]">
+              Mi celebración
             </p>
             <h1 className="mt-1.5 font-serif text-3xl font-semibold text-[#342D27]">
               {isRecovery ? 'Crea tu nueva contraseña' : 'Activa tu acceso privado'}
@@ -1641,9 +1632,11 @@ function PortalContentShell({
           <div className="flex items-center gap-4">
             <SignatureMonogramCrest monogram={theme.monogram} theme={theme} size="sm" />
             <div>
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <AureviaBrand variant="compact" tone="emerald" size="xs" />
+                <span className="h-3 w-px bg-[#D9C8B3]" aria-hidden="true" />
                 <p className="text-[10px] font-bold uppercase tracking-[0.28em] text-[#876637]">
-                  Mi celebración · Aurevia
+                  Mi celebración
                 </p>
                 {isDemoSandbox && (
                   <span className="rounded-full border border-[#B99A65]/50 bg-[#EDE2D2]/75 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#876637]">

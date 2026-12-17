@@ -42,62 +42,6 @@ function resolveStageFromProgress(p: number): ImmersiveGalleryStage {
   return 'E';
 }
 
-/**
- * Monograma vectorial oficial de AUREVIA («A» geométrica exacta de AureviaLogo)
- * enmarcado con detalle editorial inspirado en el sello museográfico central.
- */
-function AureviaGalleryCrest() {
-  return (
-    <div
-      className="inline-flex items-center gap-3.5 text-[#EAE0D0]/95"
-      aria-label="Aurevia"
-    >
-      <span className="font-serif text-[11px] tracking-[0.36em] text-[#C6A56B] uppercase">
-        A
-      </span>
-
-      <svg
-        width="40"
-        height="40"
-        viewBox="0 0 64 64"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-        className="shrink-0 drop-shadow-[0_4px_16px_rgba(2,2,2,0.85)]"
-      >
-        <circle
-          cx="32"
-          cy="32"
-          r="27.5"
-          stroke="#C6A56B"
-          strokeOpacity="0.88"
-          strokeWidth="1.5"
-        />
-        <rect
-          x="32"
-          y="8.5"
-          width="33.2"
-          height="33.2"
-          transform="rotate(45 32 8.5)"
-          stroke="#FAF7F2"
-          strokeOpacity="0.5"
-          strokeWidth="1.1"
-        />
-        <path
-          fillRule="evenodd"
-          clipRule="evenodd"
-          d="M32 16L43 45H38.1L35.5 37.8H28.5L25.9 45H21L32 16ZM29.7 34.1H34.3L32 26.5L29.7 34.1Z"
-          fill="#FAF7F2"
-        />
-      </svg>
-
-      <span className="font-serif text-[11px] tracking-[0.36em] text-[#C6A56B] uppercase">
-        E
-      </span>
-    </div>
-  );
-}
-
 interface GalleryPhotoSlotProps {
   item: ImmersiveGalleryItemConfig;
   viewportTier: 'desktop' | 'tablet' | 'mobile';
@@ -157,8 +101,8 @@ const GalleryPhotoSlot = memo(function GalleryPhotoSlot({
       className="absolute"
     >
       <Link
-        to={item.directHref ?? demoHref ?? item.href}
-        aria-label={`${item.categoryLabel} — ${item.editorialNote}. ${item.directHref ? 'Explorar demostración oficial' : demoHref ? 'Ver la demostraci\u00f3n insignia' : 'Ir al selector de experiencias'}`}
+        to={demoHref ?? item.href}
+        aria-label={`${item.categoryLabel} — ${item.editorialNote}. ${demoHref ? 'Ver la demostraci\u00f3n insignia' : 'Ir al selector de experiencias'}`}
         onMouseEnter={() => onHoverEnter(item.id)}
         onMouseLeave={() => onHoverLeave(item.id)}
         onFocus={() => onHoverEnter(item.id)}
@@ -388,10 +332,8 @@ export function AureviaImmersiveGallery({
 
           const zScale = isDesktop ? 1 : isTablet ? 0.78 : 0.56;
 
-          const overlineEl = stage.querySelector<HTMLElement>('[data-ig-overline]');
           const line1El = stage.querySelector<HTMLElement>('[data-ig-line="1"]');
           const line2El = stage.querySelector<HTMLElement>('[data-ig-line="2"]');
-          const crestEl = stage.querySelector<HTMLElement>('[data-ig-crest]');
           const titleGroupEl = stage.querySelector<HTMLElement>('[data-ig-title-group]');
           const slotEls = Array.from(stage.querySelectorAll<HTMLElement>('[data-ig-slot]'));
 
@@ -417,37 +359,25 @@ export function AureviaImmersiveGallery({
             .addLabel('stageE', 0.86);
 
           // El plano tipográfico permanece siempre por delante en Z (>130 * zScale) para evitar intersecciones 3D sobre las letras
-          if (overlineEl && line1El && line2El && crestEl && titleGroupEl) {
+          if (line1El && line2El && titleGroupEl) {
             gsap.set(titleGroupEl, { y: 0, z: 145 * zScale, opacity: 1 });
-            gsap.set(overlineEl, { opacity: 0, y: 16 });
             gsap.set([line1El, line2El], {
               opacity: 0,
               yPercent: 32,
               clipPath: 'inset(0% -10% 105% -10%)',
             });
-            gsap.set(crestEl, { opacity: 0, y: 12, scale: 0.88 });
 
             tl.to(
-              overlineEl,
+              line1El,
               {
                 opacity: 1,
-                y: 0,
-                duration: 0.22,
-                ease: 'power2.out',
+                yPercent: 0,
+                clipPath: 'inset(-24% -10% -28% -10%)',
+                duration: 0.26,
+                ease: 'power3.out',
               },
-              0.22,
+              0.27,
             )
-              .to(
-                line1El,
-                {
-                  opacity: 1,
-                  yPercent: 0,
-                  clipPath: 'inset(-24% -10% -28% -10%)',
-                  duration: 0.26,
-                  ease: 'power3.out',
-                },
-                0.27,
-              )
               .to(
                 line2El,
                 {
@@ -458,17 +388,6 @@ export function AureviaImmersiveGallery({
                   ease: 'power3.out',
                 },
                 0.33,
-              )
-              .to(
-                crestEl,
-                {
-                  opacity: 1,
-                  y: 0,
-                  scale: 1,
-                  duration: 0.22,
-                  ease: 'power2.out',
-                },
-                0.42,
               )
               .to(
                 titleGroupEl,
@@ -645,8 +564,8 @@ export function AureviaImmersiveGallery({
               transform: 'translate3d(0px, 0px, 76px)',
               background:
                 viewportTier === 'mobile'
-                  ? 'radial-gradient(ellipse 84% 44% at 50% 46%, rgba(4,4,4,0.84) 0%, rgba(4,4,4,0.52) 56%, rgba(4,4,4,0) 100%)'
-                  : 'radial-gradient(ellipse 62% 46% at 50% 50%, rgba(4,4,4,0.80) 0%, rgba(4,4,4,0.46) 56%, rgba(4,4,4,0) 100%)',
+                  ? 'radial-gradient(ellipse 76% 36% at 50% 46%, rgba(2,2,2,0.74) 0%, rgba(2,2,2,0.42) 58%, rgba(2,2,2,0) 100%)'
+                  : 'radial-gradient(ellipse 48% 36% at 50% 50%, rgba(2,2,2,0.62) 0%, rgba(2,2,2,0.28) 58%, rgba(2,2,2,0) 100%)',
             }}
             className="pointer-events-none absolute inset-0 z-20"
           />
@@ -659,19 +578,6 @@ export function AureviaImmersiveGallery({
             }}
             className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-2 text-center sm:px-4"
           >
-            <p
-              data-ig-overline=""
-              style={{
-                fontFamily: "'Pinyon Script', 'Cormorant Garamond', Georgia, cursive",
-                fontSize: 'clamp(1.85rem, 3.35vw, 3.35rem)',
-                lineHeight: 1.05,
-                textShadow: '0 6px 28px rgba(2, 2, 2, 0.94)',
-              }}
-              className="pointer-events-none mb-1 min-h-[1.1em] font-normal tracking-[0.01em] text-[#F7F0E4] sm:mb-2"
-            >
-              {config.calligraphyOverline}
-            </p>
-
             <h2
               style={{
                 fontFamily: "'Cormorant Garamond', Georgia, serif",
@@ -702,10 +608,6 @@ export function AureviaImmersiveGallery({
                 {config.titleLineTwo}
               </span>
             </h2>
-
-            <div data-ig-crest="" className="pointer-events-none mt-4 sm:mt-6">
-              <AureviaGalleryCrest />
-            </div>
           </div>
         </div>
 

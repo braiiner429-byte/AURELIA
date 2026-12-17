@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
+import { AureviaDiamond } from '@/components/brand';
 import type { PlayV2ResolvedTheme } from '../themeAdapter';
 
 /**
@@ -140,10 +141,7 @@ export function SignatureEditorialDivider({
           background: `linear-gradient(90deg, transparent, ${accentColor}88)`,
         }}
       />
-      <svg viewBox="0 0 16 16" className="h-3 w-3 shrink-0" fill="none">
-        <path d="M8 1L15 8L8 15L1 8L8 1Z" stroke={accentColor} strokeWidth="1.3" />
-        <circle cx="8" cy="8" r="1.8" fill={accentColor} />
-      </svg>
+      <AureviaDiamond behavior="static" size={14} color={accentColor} />
       <span
         className="h-px flex-1 max-w-[96px]"
         style={{

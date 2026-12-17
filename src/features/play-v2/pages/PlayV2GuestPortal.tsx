@@ -28,6 +28,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { StylePresetId } from '@/lib/stylePresets';
+import { AureviaBrand, AureviaDiamond } from '@/components/brand';
 import { appendReturnTo, HOME_SECTION_ROUTES, resolveContextualReturn } from '@/lib/demoReturnNavigation';
 import {
   createDefaultPlayV2Config,
@@ -563,10 +564,7 @@ export function PlayV2GuestPortal({
   if (isRealEventRoute && resolvedEvent.status === 'loading') {
     return (
       <div className="flex min-h-[100dvh] flex-col items-center justify-center bg-[#0F1513] px-6 text-center text-[#FAF8F3]">
-        <div className="h-9 w-9 animate-spin rounded-full border-2 border-[#B99A61] border-t-transparent" />
-        <p className="mt-4 text-xs uppercase tracking-[0.26em] text-[#B99A61]">
-          Conectando con la celebración…
-        </p>
+        <AureviaBrand variant="loader" tone="light" size="md" caption="Conectando con la celebración…" />
       </div>
     );
   }
@@ -1082,10 +1080,11 @@ export function PlayV2GuestPortal({
               <>
                 <section className="pt-1">
                   <p
-                    className="text-[10px] font-bold uppercase tracking-[0.26em]"
+                    className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.26em]"
                     style={{ color: theme.accentColor }}
                   >
-                    Aurevia Play · Demostración Interactiva
+                    <AureviaDiamond behavior="glint" size={11} />
+                    <span>Aurevia Play · Demostración Interactiva</span>
                   </p>
                   <h1
                     className="mt-1 text-3xl font-semibold leading-[1.15] sm:text-4xl"
@@ -1096,6 +1095,7 @@ export function PlayV2GuestPortal({
                   <p className="mt-1.5 text-xs leading-relaxed" style={{ color: theme.mutedTextColor }}>
                     Prueba individualmente cualquiera de los juegos oficiales y la Gran Final sin esperar tiempos de evento ni completar fases previas.
                   </p>
+                  <SignatureEditorialDivider accentColor={theme.accentColor} className="mt-5" />
                 </section>
 
                 <div className="grid gap-4">

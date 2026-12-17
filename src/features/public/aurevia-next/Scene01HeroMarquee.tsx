@@ -238,7 +238,7 @@ export function Scene01HeroMarquee({ reducedMotion }: Scene01HeroMarqueeProps) {
             onClick={() => scrollToScene('planes')}
             className="inline-flex min-h-[50px] items-center justify-center rounded-full border border-[#E8DCC8]/35 bg-[#14100D]/70 px-7 text-xs font-semibold uppercase tracking-[0.18em] text-[#FAF6EE] backdrop-blur-md transition duration-300 hover:border-[#C6A56B] hover:text-[#C6A56B]"
           >
-            Planes desde $50.000 COP
+            Planes desde $60.000 COP
           </button>
         </div>
       </div>

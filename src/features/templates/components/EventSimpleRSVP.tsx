@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import { CalendarCheck, Check, Heart, Minus, Plus, Sparkles, Trash2, Users } from 'lucide-react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { CalendarCheck, Check, Heart, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { saveDemoRsvp, useDemoRsvp } from '@/features/demo/demoRsvp';
-import { buildValidatedRsvpSubmission, resolveRsvpPolicy } from '@/features/editor/rsvpPolicy';
+import { AureviaDiamond } from '@/components/brand';
 import { getSimpleGuestRsvp, submitSimpleGuestRsvp, type SimpleGuestRsvp } from '@/features/guests/api/guestsApi';
 import type { InvitationConfig } from '@/types/template.types';
 
@@ -31,26 +31,14 @@ export function EventSimpleRSVP({ config, slug, preview, demo, demoScope }: {
   const [name, setName] = useState('');
   const [decision, setDecision] = useState<'confirmed' | 'declined'>('confirmed');
   const [companions, setCompanions] = useState<string[]>([]);
-  const [companionCount, setCompanionCount] = useState(0);
   const [consent, setConsent] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [reveal, setReveal] = useState<'idle' | 'handoff' | 'card'>('idle');
   const [error, setError] = useState<string | null>(null);
   const submission = useRef(false);
   const saved = scope ? demoAnswer : remote?.response;
-  const policy = useMemo(() => resolveRsvpPolicy(config.guestRsvp), [config.guestRsvp]);
+  const canAddCompanions = Boolean(config.guestRsvp?.allowCompanions);
   const handoff = reveal === 'handoff';
-
-  // Sincronizar límites dinámicamente en vista previa o al cambiar configuración
-  useEffect(() => {
-    if (!policy.canAddCompanions) {
-      setCompanions([]);
-      setCompanionCount(0);
-      return;
-    }
-    setCompanions((rows) => (rows.length > policy.maxCompanions ? rows.slice(0, policy.maxCompanions) : rows));
-    setCompanionCount((cnt) => Math.min(cnt, policy.maxCompanions));
-  }, [policy.canAddCompanions, policy.maxCompanions]);
 
   useEffect(() => {
     if (preview || demo || !slug) return;
@@ -72,7 +60,6 @@ export function EventSimpleRSVP({ config, slug, preview, demo, demoScope }: {
     if (!scope || demoAnswer) return;
     setName('');
     setCompanions([]);
-    setCompanionCount(0);
     setConsent(false);
     setDecision('confirmed');
     setReveal('idle');
@@ -83,25 +70,17 @@ export function EventSimpleRSVP({ config, slug, preview, demo, demoScope }: {
     event.preventDefault();
     if (preview || saved || submission.current || (!scope && (!slug || !remote || remote.deadline_passed))) return;
     setError(null);
-
-    const validated = buildValidatedRsvpSubmission({
-      policy,
-      name,
-      decision,
-      companionNames: companions,
-      companionCount,
-      dataConsent: consent,
-    });
-    if (!validated.ok) return setError(validated.error);
+    const cleanName = name.trim().replace(/\s+/g, ' ');
+    const guestNames = decision === 'confirmed' && canAddCompanions ? companions.map((value) => value.trim().replace(/\s+/g, ' ')) : [];
+    if (cleanName.length < 2) return setError('Escribe tu nombre completo.');
+    if (guestNames.some((value) => value.length < 2)) return setError('Completa el nombre de cada acompañante.');
+    const uniqueNames = new Set([cleanName, ...guestNames].map((value) => value.toLocaleLowerCase('es-CO')));
+    if (uniqueNames.size !== 1 + guestNames.length) return setError('Escribe un nombre diferente para cada persona.');
+    if (!consent) return setError('Autoriza el tratamiento de datos para confirmar.');
 
     submission.current = true;
     setSubmitting(true);
-    const input = {
-      name: validated.name,
-      decision: validated.decision,
-      companions: validated.companions,
-      dataConsent: validated.dataConsent,
-    };
+    const input = { name: cleanName, decision, companions: guestNames, dataConsent: consent };
     try {
       let response: SimpleGuestRsvp['response'];
       if (scope) {
@@ -124,15 +103,7 @@ export function EventSimpleRSVP({ config, slug, preview, demo, demoScope }: {
   }
 
   const confirmed = saved?.decision === 'confirmed';
-  const count = saved ? (confirmed ? 1 + saved.companions.length : 0) : 0;
-  const activeCompanionQty =
-    decision === 'confirmed' && policy.canAddCompanions
-      ? policy.requireCompanionNames
-        ? companions.length
-        : companionCount
-      : 0;
-  const liveConfirmedTotal = decision === 'confirmed' ? 1 + activeCompanionQty : 0;
-  const remainingCompanions = Math.max(0, policy.maxCompanions - activeCompanionQty);
+  const count = saved ? 1 + saved.companions.length : 0;
 
   return (
     <section id="aurevia-rsvp-section" aria-label="Confirmación de asistencia" className="mx-auto my-4 w-[calc(100%-2rem)] max-w-lg scroll-mt-32 rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-5 text-[#342D27] shadow-sm sm:p-7">
@@ -150,6 +121,9 @@ export function EventSimpleRSVP({ config, slug, preview, demo, demoScope }: {
             <p className="mt-2 text-sm font-semibold">{saved.name}{confirmed && ` · ${count} ${count === 1 ? 'persona confirmada' : 'personas confirmadas'}`}</p>
             {confirmed && saved.companions.length > 0 && <p className="mt-1 text-sm text-[#68574A]">Acompañantes: {saved.companions.join(', ')}</p>}
             {confirmed && config.guestRsvp?.thankYouMessage && <p className="mt-2 text-sm text-[#68574A]">{remote?.thank_you_message || config.guestRsvp.thankYouMessage}</p>}
+            <div className="mt-4 flex justify-center">
+              <AureviaDiamond behavior={confirmed ? 'confirm' : 'static'} size={16} withLines triggerKey={saved.name} />
+            </div>
           </div>
         </div>
       ) : (
@@ -181,106 +155,13 @@ export function EventSimpleRSVP({ config, slug, preview, demo, demoScope }: {
                   </button>
                 ))}
               </div>
-              {decision === 'confirmed' && (
-                <div className="space-y-3 rounded-2xl border border-[#E5D8C5] bg-[#FAF7F2] p-3.5 transition-all duration-200">
-                  <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
-                    <span className="inline-flex items-center gap-1.5 font-bold text-[#342D27]">
-                      <Users size={14} className="text-[#876637]" />
-                      {liveConfirmedTotal} {liveConfirmedTotal === 1 ? 'persona confirmada' : 'personas confirmadas'}
-                    </span>
-                    {policy.canAddCompanions && !policy.isFlexible && (
-                      <span className="font-semibold text-[#68574A]">
-                        {remainingCompanions > 0
-                          ? `${remainingCompanions} ${remainingCompanions === 1 ? 'acompañante disponible' : 'acompañantes disponibles'}`
-                          : `Cupo completo (${policy.maxPeoplePerRsvp} de ${policy.maxPeoplePerRsvp})`}
-                      </span>
-                    )}
-                    {!policy.canAddCompanions && (
-                      <span className="font-medium text-[#68574A]">Solo invitado principal</span>
-                    )}
-                  </div>
-
-                  {policy.canAddCompanions && policy.requireCompanionNames && (
-                    <div className="space-y-2">
-                      {companions.map((value, index) => (
-                        <div key={index} className="flex gap-2">
-                          <input
-                            required
-                            minLength={2}
-                            maxLength={140}
-                            aria-label={`Nombre del acompañante ${index + 1}`}
-                            placeholder={`Nombre del acompañante ${index + 1}`}
-                            value={value}
-                            onChange={(event) =>
-                              setCompanions((rows) =>
-                                rows.map((row, i) => (i === index ? event.target.value : row)),
-                              )
-                            }
-                            className={`${inputClass} min-w-0 flex-1`}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => setCompanions((rows) => rows.filter((_, i) => i !== index))}
-                            aria-label={`Quitar acompañante ${index + 1}`}
-                            className="rounded-xl border border-[#D9C8B3] bg-white px-3 text-[#68574A] hover:border-rose-300 hover:text-rose-700"
-                          >
-                            <Trash2 size={16} />
-                          </button>
-                        </div>
-                      ))}
-                      {companions.length < policy.maxCompanions && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setCompanions((rows) =>
-                              rows.length < policy.maxCompanions ? [...rows, ''] : rows,
-                            )
-                          }
-                          className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-[#B99A65] bg-white px-3.5 text-xs font-semibold text-[#342D27] transition hover:bg-[#EDE2D2]"
-                        >
-                          <Plus size={14} /> Añadir acompañante
-                        </button>
-                      )}
-                    </div>
-                  )}
-
-                  {policy.canAddCompanions && !policy.requireCompanionNames && (
-                    <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E5D8C5] bg-white px-3.5 py-2.5">
-                      <div>
-                        <p className="text-xs font-semibold text-[#342D27]">Acompañantes adicionales</p>
-                        <p className="text-[11px] text-[#68574A]">
-                          {policy.isFlexible
-                            ? 'Indica cuántas personas asistirán contigo'
-                            : `Máximo ${policy.maxCompanions} ${policy.maxCompanions === 1 ? 'acompañante' : 'acompañantes'}`}
-                        </p>
-                      </div>
-                      <div className="flex items-center gap-2">
-                        <button
-                          type="button"
-                          disabled={companionCount <= 0}
-                          onClick={() => setCompanionCount((c) => Math.max(0, c - 1))}
-                          aria-label="Reducir acompañantes"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D9C8B3] bg-[#FAF7F2] text-[#342D27] disabled:opacity-35"
-                        >
-                          <Minus size={14} />
-                        </button>
-                        <span className="min-w-[24px] text-center text-sm font-bold text-[#342D27]">
-                          {companionCount}
-                        </span>
-                        <button
-                          type="button"
-                          disabled={companionCount >= policy.maxCompanions}
-                          onClick={() => setCompanionCount((c) => Math.min(policy.maxCompanions, c + 1))}
-                          aria-label="Aumentar acompañantes"
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-[#D9C8B3] bg-[#FAF7F2] text-[#342D27] disabled:opacity-35"
-                        >
-                          <Plus size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
+              {decision === 'confirmed' && canAddCompanions && <div className="space-y-2">
+                {companions.map((value, index) => <div key={index} className="flex gap-2">
+                  <input required minLength={2} maxLength={140} aria-label={`Nombre del acompañante ${index + 1}`} placeholder="Nombre del acompañante" value={value} onChange={(event) => setCompanions((rows) => rows.map((row, i) => i === index ? event.target.value : row))} className={`${inputClass} min-w-0 flex-1`} />
+                  <button type="button" onClick={() => setCompanions((rows) => rows.filter((_, i) => i !== index))} aria-label={`Quitar acompañante ${index + 1}`} className="rounded-xl border border-[#D9C8B3] px-3"><Trash2 size={16} /></button>
+                </div>)}
+                {companions.length < 8 && <button type="button" onClick={() => setCompanions((rows) => [...rows, ''])} className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[#D9C8B3] px-3 text-xs font-semibold"><Plus size={14} /> Añadir acompañante</button>}
+              </div>}
               <label className="flex items-start gap-2 text-xs leading-5 text-[#68574A]">
                 <input required type="checkbox" checked={consent} onChange={(event) => setConsent(event.target.checked)} className="mt-1 h-4 w-4 shrink-0 accent-[#68574A]" />
                 Autorizo el tratamiento de estos datos para organizar la asistencia a esta celebración.
