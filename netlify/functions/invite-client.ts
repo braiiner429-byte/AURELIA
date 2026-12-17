@@ -1,4 +1,3 @@
-import { createClient } from '@supabase/supabase-js';
 import {
   buildClientInviteEmail,
   buildExistingClientAccessEmail,
@@ -6,10 +5,10 @@ import {
 
 /**
  * Netlify Function protegida: POST /.netlify/functions/invite-client
+ * - Sin dependencias npm externas (100% fetch nativo contra Supabase Auth Admin + PostgREST + Resend).
  * - Requiere JWT válido de un superadministrador verificado en `profiles`.
  * - Usa SUPABASE_SERVICE_ROLE_KEY exclusivamente en servidor (nunca en navegador).
- * - Genera enlaces oficiales de invitación de Supabase Auth y envía correo HTML con Resend
- *   (o respaldo nativo de Supabase si RESEND_API_KEY aún no está configurada).
+ * - Genera/envía invitación oficial de Supabase Auth (Resend si RESEND_API_KEY existe, o /auth/v1/invite nativo).
  * - Solo marca `invite_status = 'sent'` cuando el proveedor acepta realmente el envío.
  */
 interface InviteRequestBody {
@@ -17,6 +16,13 @@ interface InviteRequestBody {
   email?: string;
   clientName?: string;
   resend?: boolean;
+}
+
+interface SupabaseAuthUser {
+  id: string;
+  email?: string | null;
+  email_confirmed_at?: string | null;
+  is_anonymous?: boolean;
 }
 
 function jsonResponse(status: number, body: Record<string, unknown>) {
@@ -27,6 +33,59 @@ function jsonResponse(status: number, body: Record<string, unknown>) {
       'Cache-Control': 'no-store',
     },
   });
+}
+
+async function sbFetch<T = unknown>(
+  baseUrl: string,
+  path: string,
+  serviceRoleKey: string,
+  options: {
+    method?: string;
+    bearer?: string;
+    body?: unknown;
+    prefer?: string;
+  } = {},
+): Promise<{ ok: boolean; status: number; data: T | null; errorText: string }> {
+  const headers: Record<string, string> = {
+    apikey: serviceRoleKey,
+    Authorization: `Bearer ${options.bearer ?? serviceRoleKey}`,
+  };
+  if (options.body !== undefined) {
+    headers['Content-Type'] = 'application/json';
+  }
+  if (options.prefer) {
+    headers.Prefer = options.prefer;
+  }
+
+  const res = await fetch(`${baseUrl}${path}`, {
+    method: options.method ?? 'GET',
+    headers,
+    body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
+  });
+
+  const rawText = await res.text();
+  let parsed: T | null = null;
+  if (rawText) {
+    try {
+      parsed = JSON.parse(rawText) as T;
+    } catch {
+      parsed = null;
+    }
+  }
+
+  if (!res.ok) {
+    const errObj = parsed as { msg?: string; message?: string; error_description?: string; error?: string } | null;
+    const errorText =
+      errObj?.msg ||
+      errObj?.message ||
+      errObj?.error_description ||
+      errObj?.error ||
+      rawText ||
+      `HTTP ${res.status}`;
+    return { ok: false, status: res.status, data: parsed, errorText };
+  }
+
+  return { ok: true, status: res.status, data: parsed, errorText: '' };
 }
 
 async function sendViaResend(params: {
@@ -61,8 +120,8 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse(405, { error: 'Método no permitido.' });
   }
 
-  const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL;
-  const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const supabaseUrl = (process.env.VITE_SUPABASE_URL || process.env.SUPABASE_URL || '').replace(/\/+$/, '');
+  const serviceRoleKey = (process.env.SUPABASE_SERVICE_ROLE_KEY || '').trim();
   const siteUrl = (
     process.env.VITE_PUBLIC_SITE_URL ||
     process.env.URL ||
@@ -82,23 +141,21 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse(401, { error: 'Sesión administrativa requerida.' });
   }
 
-  const adminClient = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { autoRefreshToken: false, persistSession: false },
-  });
-
   // 1. Verificar JWT y rol superadmin del solicitante
-  const { data: callerData, error: callerErr } = await adminClient.auth.getUser(bearer);
-  if (callerErr || !callerData.user) {
+  const callerRes = await sbFetch<SupabaseAuthUser>(supabaseUrl, '/auth/v1/user', serviceRoleKey, {
+    bearer,
+  });
+  if (!callerRes.ok || !callerRes.data?.id) {
     return jsonResponse(401, { error: 'Token administrativo inválido o expirado.' });
   }
+  const callerId = callerRes.data.id;
 
-  const { data: profile } = await adminClient
-    .from('profiles')
-    .select('role')
-    .eq('id', callerData.user.id)
-    .maybeSingle();
-
-  if (profile?.role !== 'superadmin') {
+  const profileRes = await sbFetch<Array<{ role?: string }>>(
+    supabaseUrl,
+    `/rest/v1/profiles?id=eq.${encodeURIComponent(callerId)}&select=role&limit=1`,
+    serviceRoleKey,
+  );
+  if (!profileRes.ok || profileRes.data?.[0]?.role !== 'superadmin') {
     return jsonResponse(403, { error: 'Solo el administrador de Aurevia puede autorizar clientes.' });
   }
 
@@ -112,13 +169,13 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse(400, { error: 'Indica un evento válido y un correo electrónico correcto.' });
   }
 
-  const { data: ev, error: evErr } = await adminClient
-    .from('events')
-    .select('id, slug, title')
-    .eq('id', eventId)
-    .maybeSingle();
-
-  if (evErr || !ev) {
+  const evRes = await sbFetch<Array<{ id: string; slug: string; title: string }>>(
+    supabaseUrl,
+    `/rest/v1/events?id=eq.${encodeURIComponent(eventId)}&select=id,slug,title&limit=1`,
+    serviceRoleKey,
+  );
+  const ev = evRes.data?.[0];
+  if (!evRes.ok || !ev) {
     return jsonResponse(404, { error: 'Celebración no encontrada.' });
   }
 
@@ -126,24 +183,31 @@ export default async function handler(req: Request): Promise<Response> {
   const activationRedirect = `${portalUrl}?mode=activate`;
 
   // 3. Consultar si el usuario ya existe en Supabase Auth
-  const { data: usersPage } = await adminClient.auth.admin.listUsers({ page: 1, perPage: 1000 });
-  const existingUser = (usersPage?.users ?? []).find(
+  const usersRes = await sbFetch<{ users?: SupabaseAuthUser[] }>(
+    supabaseUrl,
+    '/auth/v1/admin/users?page=1&per_page=1000',
+    serviceRoleKey,
+  );
+  const existingUser = (usersRes.data?.users ?? []).find(
     (u) => !u.is_anonymous && (u.email || '').trim().toLowerCase() === email,
   );
   const alreadyVerified = Boolean(existingUser?.email_confirmed_at);
 
   // 4. Registrar o actualizar autorización en event_client_access sin duplicar filas
   const initialInviteStatus = alreadyVerified ? 'active' : 'pending_send';
-  const { data: existingAccess, error: findAccessErr } = await adminClient
-    .from('event_client_access')
-    .select('id, client_name, linked_at')
-    .eq('event_id', ev.id)
-    .ilike('authorized_email', email)
-    .maybeSingle();
-
-  if (findAccessErr) {
-    return jsonResponse(500, { error: `No se pudo consultar la autorización existente: ${findAccessErr.message}` });
+  const existingAccessRes = await sbFetch<
+    Array<{ id: string; client_name?: string; linked_at?: string | null }>
+  >(
+    supabaseUrl,
+    `/rest/v1/event_client_access?event_id=eq.${encodeURIComponent(ev.id)}&authorized_email=ilike.${encodeURIComponent(email)}&select=id,client_name,linked_at&limit=1`,
+    serviceRoleKey,
+  );
+  if (!existingAccessRes.ok) {
+    return jsonResponse(500, {
+      error: `No se pudo consultar la autorización existente: ${existingAccessRes.errorText}`,
+    });
   }
+  const existingAccess = existingAccessRes.data?.[0];
 
   const accessPayload = {
     user_id: existingUser?.id ?? null,
@@ -152,40 +216,46 @@ export default async function handler(req: Request): Promise<Response> {
     status: alreadyVerified ? 'active' : 'pending',
     invite_status: initialInviteStatus,
     invite_error: null,
-    granted_by: callerData.user.id,
+    granted_by: callerId,
     granted_at: new Date().toISOString(),
     linked_at: alreadyVerified ? (existingAccess?.linked_at ?? new Date().toISOString()) : null,
     revoked_by: null,
     revoked_at: null,
   };
 
-  const { error: upsertErr } = existingAccess?.id
-    ? await adminClient
-        .from('event_client_access')
-        .update(accessPayload)
-        .eq('id', existingAccess.id)
-    : await adminClient.from('event_client_access').insert({
-        event_id: ev.id,
-        ...accessPayload,
+  const writeRes = existingAccess?.id
+    ? await sbFetch(
+        supabaseUrl,
+        `/rest/v1/event_client_access?id=eq.${encodeURIComponent(existingAccess.id)}`,
+        serviceRoleKey,
+        { method: 'PATCH', body: accessPayload, prefer: 'return=minimal' },
+      )
+    : await sbFetch(supabaseUrl, '/rest/v1/event_client_access', serviceRoleKey, {
+        method: 'POST',
+        body: { event_id: ev.id, ...accessPayload },
+        prefer: 'return=minimal',
       });
 
-  if (upsertErr) {
-    return jsonResponse(500, { error: `No se pudo registrar la autorización: ${upsertErr.message}` });
+  if (!writeRes.ok) {
+    return jsonResponse(500, {
+      error: `No se pudo registrar la autorización: ${writeRes.errorText}`,
+    });
   }
 
-  // 5. Enviar correo real (Resend si está configurado, o inviteUserByEmail nativo de Supabase)
-  const resendApiKey = process.env.RESEND_API_KEY;
-  const mailFrom = process.env.AUREVIA_MAIL_FROM || 'Aurevia Eventos <no-reply@aureviaeventos.com>';
+  // 5. Enviar correo real (Resend si está configurado, o /auth/v1/invite nativo de Supabase)
+  const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
+  const mailFrom = (process.env.AUREVIA_MAIL_FROM || 'Aurevia Eventos <no-reply@aureviaeventos.com>').trim();
 
   let finalInviteStatus: 'sent' | 'active' | 'send_error' = alreadyVerified ? 'active' : 'sent';
   let deliveryError: string | null = null;
   let deliveryProvider = 'none';
+  let linkedUserId: string | null = existingUser?.id ?? null;
 
   try {
     if (alreadyVerified) {
       if (resendApiKey) {
         const mail = buildExistingClientAccessEmail({
-          clientName,
+          clientName: accessPayload.client_name,
           celebrationName: ev.title,
           portalUrl,
         });
@@ -204,32 +274,30 @@ export default async function handler(req: Request): Promise<Response> {
       }
       finalInviteStatus = 'active';
     } else if (resendApiKey) {
-      // Generar enlace oficial temporal de invitación de Supabase Auth sin exponer contraseñas
-      const { data: linkData, error: linkErr } = await adminClient.auth.admin.generateLink({
-        type: 'invite',
-        email,
-        options: {
-          redirectTo: activationRedirect,
-          data: clientName ? { full_name: clientName } : undefined,
+      const linkRes = await sbFetch<{
+        id?: string;
+        action_link?: string;
+        user?: { id?: string };
+        properties?: { action_link?: string };
+      }>(supabaseUrl, '/auth/v1/admin/generate_link', serviceRoleKey, {
+        method: 'POST',
+        body: {
+          type: 'invite',
+          email,
+          redirect_to: activationRedirect,
+          data: accessPayload.client_name ? { full_name: accessPayload.client_name } : undefined,
         },
       });
-      if (linkErr || !linkData?.properties?.action_link) {
-        throw new Error(linkErr?.message || 'No se pudo generar el enlace seguro de activación.');
+      const actionLink = linkRes.data?.action_link || linkRes.data?.properties?.action_link;
+      if (!linkRes.ok || !actionLink) {
+        throw new Error(linkRes.errorText || 'No se pudo generar el enlace seguro de activación.');
       }
 
-      const invitedUserId = linkData.user?.id ?? existingUser?.id ?? null;
-      if (invitedUserId) {
-        await adminClient
-          .from('event_client_access')
-          .update({ user_id: invitedUserId })
-          .eq('event_id', ev.id)
-          .eq('authorized_email', email);
-      }
-
+      linkedUserId = linkRes.data?.id || linkRes.data?.user?.id || linkedUserId;
       const mail = buildClientInviteEmail({
-        clientName,
+        clientName: accessPayload.client_name,
         celebrationName: ev.title,
-        activationUrl: linkData.properties.action_link,
+        activationUrl: actionLink,
       });
       const sent = await sendViaResend({
         apiKey: resendApiKey,
@@ -244,21 +312,23 @@ export default async function handler(req: Request): Promise<Response> {
       deliveryProvider = 'resend';
       finalInviteStatus = 'sent';
     } else {
-      // Respaldo con el flujo oficial inviteUserByEmail de Supabase Auth (usa SMTP configurado en Supabase)
-      const { data: invited, error: inviteErr } = await adminClient.auth.admin.inviteUserByEmail(email, {
-        redirectTo: activationRedirect,
-        data: clientName ? { full_name: clientName } : undefined,
-      });
-      if (inviteErr) {
-        throw new Error(inviteErr.message);
+      // Flujo oficial de invitación de Supabase Auth (/auth/v1/invite)
+      const inviteRes = await sbFetch<{ id?: string; user?: { id?: string } }>(
+        supabaseUrl,
+        `/auth/v1/invite?redirect_to=${encodeURIComponent(activationRedirect)}`,
+        serviceRoleKey,
+        {
+          method: 'POST',
+          body: {
+            email,
+            data: accessPayload.client_name ? { full_name: accessPayload.client_name } : undefined,
+          },
+        },
+      );
+      if (!inviteRes.ok) {
+        throw new Error(inviteRes.errorText || 'Supabase Auth rechazó el envío de la invitación.');
       }
-      if (invited.user?.id) {
-        await adminClient
-          .from('event_client_access')
-          .update({ user_id: invited.user.id })
-          .eq('event_id', ev.id)
-          .eq('authorized_email', email);
-      }
+      linkedUserId = inviteRes.data?.id || inviteRes.data?.user?.id || linkedUserId;
       deliveryProvider = 'supabase_smtp';
       finalInviteStatus = 'sent';
     }
@@ -268,15 +338,24 @@ export default async function handler(req: Request): Promise<Response> {
   }
 
   // 6. Actualizar estado honesto en event_client_access
-  await adminClient
-    .from('event_client_access')
-    .update({
-      invite_status: finalInviteStatus,
-      invite_sent_at: finalInviteStatus === 'sent' || (alreadyVerified && !deliveryError) ? new Date().toISOString() : null,
-      invite_error: deliveryError ? deliveryError.slice(0, 300) : null,
-    })
-    .eq('event_id', ev.id)
-    .eq('authorized_email', email);
+  await sbFetch(
+    supabaseUrl,
+    `/rest/v1/event_client_access?event_id=eq.${encodeURIComponent(ev.id)}&authorized_email=ilike.${encodeURIComponent(email)}`,
+    serviceRoleKey,
+    {
+      method: 'PATCH',
+      body: {
+        ...(linkedUserId ? { user_id: linkedUserId } : {}),
+        invite_status: finalInviteStatus,
+        invite_sent_at:
+          finalInviteStatus === 'sent' || (alreadyVerified && !deliveryError)
+            ? new Date().toISOString()
+            : null,
+        invite_error: deliveryError ? deliveryError.slice(0, 300) : null,
+      },
+      prefer: 'return=minimal',
+    },
+  );
 
   if (finalInviteStatus === 'send_error') {
     return jsonResponse(502, {
@@ -290,7 +369,7 @@ export default async function handler(req: Request): Promise<Response> {
   return jsonResponse(200, {
     authorized: true,
     email,
-    client_name: clientName,
+    client_name: accessPayload.client_name,
     existing_account: alreadyVerified,
     invite_status: finalInviteStatus,
     delivery_provider: deliveryProvider,
