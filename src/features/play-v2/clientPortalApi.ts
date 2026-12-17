@@ -9,12 +9,18 @@ import type { PlayV2Config } from './types';
 
 export type ServerPlaySessionStatus = 'idle' | 'running' | 'paused' | 'closed';
 
+export type ClientAccessStatus = 'pending' | 'active' | 'revoked';
+
 export interface EventClientAccessItem {
-  user_id: string;
+  id?: string;
+  user_id: string | null;
   email: string;
   full_name: string;
   email_verified: boolean;
+  status?: ClientAccessStatus;
   granted_at: string;
+  linked_at?: string | null;
+  revoked_at?: string | null;
 }
 
 export interface ClientPortalGuestRow {
@@ -172,29 +178,58 @@ export async function listEventClientAccess(eventId: string): Promise<EventClien
 export async function grantEventClientAccess(
   eventId: string,
   email: string,
-): Promise<{ user_id: string; email: string; granted_at: string }> {
+): Promise<{
+  id?: string;
+  user_id: string | null;
+  email: string;
+  status?: ClientAccessStatus;
+  email_verified?: boolean;
+  granted_at: string;
+}> {
   const supabase = getSupabaseClient();
   const { data, error } = await supabase.rpc('grant_event_client_access', {
     p_event_id: eventId,
-    p_email: email.trim(),
+    p_email: email.trim().toLowerCase(),
   });
   if (error) throw new Error(error.message);
-  return data as { user_id: string; email: string; granted_at: string };
+  return data as {
+    id?: string;
+    user_id: string | null;
+    email: string;
+    status?: ClientAccessStatus;
+    email_verified?: boolean;
+    granted_at: string;
+  };
 }
 
-export async function revokeEventClientAccess(eventId: string, userId: string): Promise<void> {
+export async function revokeEventClientAccess(
+  eventId: string,
+  target: { userId?: string | null; email: string; accessId?: string },
+): Promise<void> {
   const supabase = getSupabaseClient();
-  const { error } = await supabase.rpc('revoke_event_client_access', {
+  const { error: byEmailErr } = await supabase.rpc('revoke_event_client_access_by_email' as never, {
     p_event_id: eventId,
-    p_user_id: userId,
-  });
-  if (error) throw new Error(error.message);
+    p_email: target.email.trim().toLowerCase(),
+  } as never);
+  if (!byEmailErr) return;
+
+  if ((byEmailErr.code === 'PGRST202' || byEmailErr.code === '42883') && (target.userId || target.accessId)) {
+    const { error } = await supabase.rpc('revoke_event_client_access', {
+      p_event_id: eventId,
+      p_user_id: (target.userId || target.accessId)!,
+    });
+    if (error) throw new Error(error.message);
+    return;
+  }
+  throw new Error(byEmailErr.message);
 }
 
 export async function getClientCelebrationPortal(
   slug: string,
 ): Promise<ClientCelebrationPortalPayload> {
   const supabase = getSupabaseClient();
+  // Reclamación automática de pre-autorizaciones por correo verificado (silenciosa si la RPC aún no existe)
+  await supabase.rpc('claim_verified_client_authorizations' as never).then(() => undefined, () => undefined);
   const { data, error } = await supabase.rpc('get_client_celebration_portal', {
     p_slug: slug.trim().toLowerCase(),
   });

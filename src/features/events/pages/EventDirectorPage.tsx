@@ -146,9 +146,12 @@ export function EventDirectorPage() {
     mutationFn: (email: string) => grantEventClientAccess(eventId!, email),
     onSuccess: (res) => {
       setClientEmailInput('');
+      const isPending = res.status === 'pending' || res.email_verified === false;
       setClientAccessMsg({
         tone: 'ok',
-        text: `Acceso otorgado a ${res.email}. Ya puede ingresar en /mi-celebracion/${eventQuery.data?.slug ?? draftSlug}.`,
+        text: isPending
+          ? `${res.email} fue autorizado. Comparte el enlace del portal; al verificar su correo ingresará automáticamente.`
+          : `Acceso activo para ${res.email}. Ya puede ingresar en /mi-celebracion/${eventQuery.data?.slug ?? draftSlug}.`,
       });
       void queryClient.invalidateQueries({ queryKey: ['events', 'client-access', eventId] });
     },
@@ -161,7 +164,8 @@ export function EventDirectorPage() {
   });
 
   const revokeClientMutation = useMutation({
-    mutationFn: (targetUserId: string) => revokeEventClientAccess(eventId!, targetUserId),
+    mutationFn: (target: { userId?: string | null; email: string; accessId?: string }) =>
+      revokeEventClientAccess(eventId!, target),
     onSuccess: () => {
       setClientAccessMsg({
         tone: 'ok',
@@ -1006,14 +1010,14 @@ export function EventDirectorPage() {
               <Card className="p-5 sm:p-7">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                   <div>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-champagne-dark">
-                      Portal Privado del Cliente
+                    <p className="text-[10px] font-bold uppercase tracking-[0.24em] text-[#9A7842]">
+                      Mi celebración
                     </p>
-                    <h2 className="mt-0.5 font-serif text-2xl font-bold text-emeraldDeep">
-                      Acceso verificado a «Mi celebración»
+                    <h2 className="mt-0.5 font-serif text-2xl font-bold text-[#202227]">
+                      Acceso al portal del cliente
                     </h2>
-                    <p className="mt-1 text-xs leading-relaxed text-graphite-muted">
-                      Vincula el correo autenticado y confirmado del cliente para que consulte sus confirmaciones RSVP reales y personalice únicamente las preguntas autorizadas de sus juegos.
+                    <p className="mt-1 text-xs leading-relaxed text-[#545963]">
+                      Autoriza el correo electrónico de tu cliente para que pueda gestionar su celebración de manera privada.
                     </p>
                   </div>
 
@@ -1040,10 +1044,10 @@ export function EventDirectorPage() {
                       href={`/mi-celebracion/${ev.slug}`}
                       target="_blank"
                       rel="noreferrer"
-                      className="inline-flex items-center gap-1.5 rounded-full border border-champagne/45 bg-ivory-soft px-3.5 py-2 text-xs font-semibold text-emeraldDeep hover:bg-champagne/20"
+                      className="inline-flex items-center gap-1.5 rounded-full border border-[#D4D7DD] bg-white px-3.5 py-2 text-xs font-semibold text-[#202227] transition hover:border-[#C5A572] hover:bg-[#FAF7F2]"
                     >
                       <span>Abrir portal</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
+                      <ExternalLink className="h-3.5 w-3.5 text-[#9A7842]" />
                     </a>
                   </div>
                 </div>
@@ -1059,7 +1063,7 @@ export function EventDirectorPage() {
                 >
                   <div className="flex-1">
                     <Input
-                      label="Correo verificado del cliente"
+                      label="Correo electrónico del cliente"
                       type="email"
                       required
                       value={clientEmailInput}
@@ -1081,7 +1085,7 @@ export function EventDirectorPage() {
                   <div
                     className={`mt-3 rounded-xl border px-3.5 py-2.5 text-xs font-medium ${
                       clientAccessMsg.tone === 'ok'
-                        ? 'border-[#B99A65]/55 bg-[#EDE2D2]/70 text-[#342D27]'
+                        ? 'border-[#C5A572]/60 bg-[#FAF4EA] text-[#202227]'
                         : 'border-rose-200 bg-rose-50 text-rose-700'
                     }`}
                   >
@@ -1090,45 +1094,97 @@ export function EventDirectorPage() {
                 )}
 
                 <div className="mt-5 space-y-2">
-                  <p className="text-[11px] font-bold uppercase tracking-wider text-graphite-muted">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-[#545963]">
                     Clientes autorizados en este evento ({(clientAccessQuery.data ?? []).length})
                   </p>
                   {clientAccessQuery.isLoading ? (
-                    <p className="text-xs text-graphite-muted">Consultando accesos...</p>
+                    <p className="text-xs text-[#666B75]">Consultando accesos...</p>
                   ) : (clientAccessQuery.data ?? []).length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-champagne/45 bg-ivory-soft px-4 py-3 text-xs text-graphite-muted">
-                      Ningún cliente vinculado todavía. Comparte primero <code className="font-mono">/mi-celebracion/{ev.slug}</code> para que el cliente cree y confirme su correo, y luego autorízalo aquí.
+                    <p className="rounded-xl border border-dashed border-[#D9DCE2] bg-[#FAF7F2]/60 px-4 py-3 text-xs text-[#545963]">
+                      Aún no has autorizado correos para esta celebración. Ingresa uno o varios correos arriba (por ejemplo, ambos miembros de la pareja) y comparte el enlace privado del portal.
                     </p>
                   ) : (
-                    <div className="divide-y divide-champagne/25 rounded-2xl border border-champagne/35 bg-ivory-soft">
-                      {(clientAccessQuery.data ?? []).map((item) => (
-                        <div
-                          key={item.user_id}
-                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
-                        >
-                          <div>
-                            <p className="font-semibold text-emeraldDeep">
-                              {item.email}
-                              {item.full_name ? ` · ${item.full_name}` : ''}
-                            </p>
-                            <p className="text-[11px] text-graphite-muted">
-                              {item.email_verified ? 'Correo verificado' : 'Pendiente de verificar'} · Autorizado el{' '}
-                              {new Date(item.granted_at).toLocaleDateString('es-CO')}
-                            </p>
-                          </div>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            isLoading={revokeClientMutation.isPending}
-                            onClick={() => revokeClientMutation.mutate(item.user_id)}
-                            className="border-red-200 text-red-700 hover:bg-red-50"
+                    <div className="divide-y divide-[#EAECEF] rounded-2xl border border-[#E3E5E9] bg-white">
+                      {(clientAccessQuery.data ?? []).map((item) => {
+                        const resolvedStatus =
+                          item.status ?? (item.email_verified ? 'active' : 'pending');
+                        const statusMeta =
+                          resolvedStatus === 'active'
+                            ? {
+                                label: 'Acceso activo',
+                                pill: 'border-emerald-200 bg-emerald-50 text-emerald-800',
+                              }
+                            : resolvedStatus === 'revoked'
+                              ? {
+                                  label: 'Acceso revocado',
+                                  pill: 'border-rose-200 bg-rose-50 text-rose-800',
+                                }
+                              : {
+                                  label: 'Autorizado, pendiente de verificar correo',
+                                  pill: 'border-amber-200 bg-amber-50 text-amber-900',
+                                };
+                        return (
+                          <div
+                            key={item.id ?? item.user_id ?? item.email}
+                            className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
                           >
-                            <Trash2 className="h-3.5 w-3.5" />
-                            Revocar acceso
-                          </Button>
-                        </div>
-                      ))}
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <p className="font-semibold text-[#202227]">
+                                  {item.email}
+                                  {item.full_name ? ` · ${item.full_name}` : ''}
+                                </p>
+                                <span
+                                  className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold ${statusMeta.pill}`}
+                                >
+                                  {statusMeta.label}
+                                </span>
+                              </div>
+                              <p className="mt-0.5 text-[11px] text-[#666B75]">
+                                Autorizado el{' '}
+                                {new Date(item.granted_at).toLocaleDateString('es-CO', {
+                                  day: '2-digit',
+                                  month: 'short',
+                                  year: 'numeric',
+                                })}
+                                {resolvedStatus === 'revoked' && item.revoked_at
+                                  ? ` · Revocado el ${new Date(item.revoked_at).toLocaleDateString('es-CO')}`
+                                  : ''}
+                              </p>
+                            </div>
+                            {resolvedStatus === 'revoked' ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                isLoading={grantClientMutation.isPending}
+                                onClick={() => grantClientMutation.mutate(item.email)}
+                              >
+                                <ShieldCheck className="h-3.5 w-3.5 text-[#9A7842]" />
+                                Reautorizar
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                isLoading={revokeClientMutation.isPending}
+                                onClick={() =>
+                                  revokeClientMutation.mutate({
+                                    userId: item.user_id,
+                                    email: item.email,
+                                    accessId: item.id,
+                                  })
+                                }
+                                className="border-red-200 text-red-700 hover:bg-red-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                Revocar acceso
+                              </Button>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>

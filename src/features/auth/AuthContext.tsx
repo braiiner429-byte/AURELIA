@@ -19,6 +19,8 @@ interface AuthContextValue {
   isAdminAuthorized: boolean;
   isVerifiedClientUser: boolean;
   signInWithEmail: (email: string, password: string) => Promise<void>;
+  sendClientMagicLinkOrOtp: (email: string, emailRedirectTo?: string) => Promise<void>;
+  verifyClientEmailOtp: (email: string, token: string) => Promise<void>;
   requestPasswordReset: (email: string) => Promise<void>;
   updatePassword: (password: string) => Promise<void>;
   signUpClientAccount: (
@@ -86,6 +88,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       timer = setTimeout(() => {
         void (async () => {
           try {
+            if (nextSession.user.email_confirmed_at) {
+              // Vincula automáticamente pre-autorizaciones de «Mi celebración» asociadas a este correo verificado
+              await supabase.rpc('claim_verified_client_authorizations' as never).then(() => undefined, () => undefined);
+            }
             const { data, error } = await supabase
               .from('profiles')
               .select('*')
@@ -179,6 +185,28 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return { needsEmailConfirm: Boolean(data.user && !data.session) };
   }
 
+  async function sendClientMagicLinkOrOtp(email: string, emailRedirectTo?: string) {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.auth.signInWithOtp({
+      email: email.trim().toLowerCase(),
+      options: {
+        emailRedirectTo,
+        shouldCreateUser: true,
+      },
+    });
+    if (error) throw new Error(authErrorInSpanish(error));
+  }
+
+  async function verifyClientEmailOtp(email: string, token: string) {
+    const supabase = getSupabaseClient();
+    const { error } = await supabase.auth.verifyOtp({
+      email: email.trim().toLowerCase(),
+      token: token.trim(),
+      type: 'email',
+    });
+    if (error) throw new Error(authErrorInSpanish(error));
+  }
+
   async function signOut() {
     if (!isSupabaseConfigured) return;
     const supabase = getSupabaseClient();
@@ -217,6 +245,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isAdminAuthorized,
         isVerifiedClientUser,
         signInWithEmail,
+        sendClientMagicLinkOrOtp,
+        verifyClientEmailOtp,
         requestPasswordReset,
         updatePassword,
         signUpClientAccount,

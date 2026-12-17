@@ -150,6 +150,8 @@ export function ClientCelebrationPortalPage() {
     isAdminAuthorized,
     isVerifiedClientUser,
     signInWithEmail,
+    sendClientMagicLinkOrOtp,
+    verifyClientEmailOtp,
     signUpClientAccount,
     signOut,
   } = useAuth();
@@ -169,14 +171,23 @@ export function ClientCelebrationPortalPage() {
   const [rsvpSearch, setRsvpSearch] = useState('');
   const [rsvpFilter, setRsvpFilter] = useState<RsvpFilter>('all');
 
-  // Estado de inicio de sesión / creación de cuenta de cliente en el portal
-  const [authMode, setAuthMode] = useState<'login' | 'signup'>('login');
+  // Estado de inicio de sesión sin contraseña (código / enlace mágico) y con contraseña para cuentas previas
+  const [authMode, setAuthMode] = useState<'magic' | 'login' | 'signup'>('magic');
   const [authName, setAuthName] = useState('');
   const [authEmail, setAuthEmail] = useState('');
   const [authPassword, setAuthPassword] = useState('');
+  const [otpCode, setOtpCode] = useState('');
+  const [otpSent, setOtpSent] = useState(false);
+  const [otpCooldown, setOtpCooldown] = useState(0);
   const [authError, setAuthError] = useState<string | null>(null);
   const [authInfo, setAuthInfo] = useState<string | null>(null);
   const [authSubmitting, setAuthSubmitting] = useState(false);
+
+  useEffect(() => {
+    if (otpCooldown <= 0) return;
+    const t = window.setTimeout(() => setOtpCooldown((c) => Math.max(0, c - 1)), 1000);
+    return () => window.clearTimeout(t);
+  }, [otpCooldown]);
 
   /* ───────────────────────────────────────────────────────────────────────────
    * A. MODO DEMOSTRACIÓN LOCAL AISLADA (EXCLUSIVO PARA `valeria-alejandro`)
@@ -252,16 +263,31 @@ export function ClientCelebrationPortalPage() {
 
     setAuthSubmitting(true);
     try {
-      if (authMode === 'login') {
+      const redirectUrl =
+        typeof window !== 'undefined'
+          ? `${window.location.origin}/mi-celebracion/${cleanSlug}`
+          : undefined;
+
+      if (authMode === 'magic') {
+        if (otpSent && otpCode.trim().length >= 6) {
+          await verifyClientEmailOtp(authEmail.trim(), otpCode.trim());
+        } else {
+          if (otpCooldown > 0) {
+            throw new Error(`Espera ${otpCooldown} segundos antes de solicitar otro correo.`);
+          }
+          await sendClientMagicLinkOrOtp(authEmail.trim(), redirectUrl);
+          setOtpSent(true);
+          setOtpCooldown(45);
+          setAuthInfo(
+            'Si tu correo está autorizado, enviamos un enlace mágico y un código de verificación a tu bandeja de entrada. Abre el enlace o escribe el código aquí abajo.',
+          );
+        }
+      } else if (authMode === 'login') {
         await signInWithEmail(authEmail.trim(), authPassword);
       } else {
         if (authName.trim().length < 2) {
           throw new Error('Ingresa tu nombre completo.');
         }
-        const redirectUrl =
-          typeof window !== 'undefined'
-            ? `${window.location.origin}/mi-celebracion/${cleanSlug}`
-            : undefined;
         const { needsEmailConfirm } = await signUpClientAccount(
           authEmail.trim(),
           authPassword,
@@ -270,7 +296,7 @@ export function ClientCelebrationPortalPage() {
         );
         if (needsEmailConfirm) {
           setAuthInfo(
-            'Cuenta creada correctamente. Abre el correo de confirmación que acabamos de enviarte y avísale a tu asesor de Aurevia para vincular tu evento.',
+            'Cuenta creada. Confirma tu correo desde el enlace enviado a tu bandeja de entrada para ingresar automáticamente si ya fuiste autorizado.',
           );
           setAuthMode('login');
         }
@@ -456,30 +482,30 @@ export function ClientCelebrationPortalPage() {
             <button
               type="button"
               onClick={() => {
-                setAuthMode('login');
+                setAuthMode('magic');
                 setAuthError(null);
               }}
               className={`rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition ${
-                authMode === 'login'
+                authMode === 'magic'
                   ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
                   : 'text-[#716457] hover:text-[#342D27]'
               }`}
             >
-              Iniciar sesión
+              Acceso por correo
             </button>
             <button
               type="button"
               onClick={() => {
-                setAuthMode('signup');
+                setAuthMode('login');
                 setAuthError(null);
               }}
               className={`rounded-xl py-2 text-xs font-bold uppercase tracking-wider transition ${
-                authMode === 'signup'
+                authMode === 'login' || authMode === 'signup'
                   ? 'border border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
                   : 'text-[#716457] hover:text-[#342D27]'
               }`}
             >
-              Activar mi correo
+              Con contraseña
             </button>
           </div>
 
@@ -500,30 +526,49 @@ export function ClientCelebrationPortalPage() {
 
             <div className="relative">
               <Input
-                label="Correo electrónico"
+                label="Correo electrónico autorizado"
                 type="email"
                 required
                 autoComplete="email"
                 value={authEmail}
-                onChange={(e) => setAuthEmail(e.target.value)}
+                onChange={(e) => {
+                  setAuthEmail(e.target.value);
+                  if (otpSent) setOtpSent(false);
+                }}
                 placeholder="tu-correo@ejemplo.com"
               />
               <Mail className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#716457]" />
             </div>
 
-            <div className="relative">
-              <Input
-                label="Contraseña"
-                type="password"
-                required
-                minLength={6}
-                autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
-                value={authPassword}
-                onChange={(e) => setAuthPassword(e.target.value)}
-                placeholder="••••••••"
-              />
-              <Lock className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#716457]" />
-            </div>
+            {authMode === 'magic' && otpSent && (
+              <div>
+                <Input
+                  label="Código de verificación (opcional si abres el enlace)"
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={8}
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value.replace(/\s+/g, ''))}
+                  placeholder="Ej. 123456"
+                />
+              </div>
+            )}
+
+            {(authMode === 'login' || authMode === 'signup') && (
+              <div className="relative">
+                <Input
+                  label="Contraseña"
+                  type="password"
+                  required
+                  minLength={6}
+                  autoComplete={authMode === 'login' ? 'current-password' : 'new-password'}
+                  value={authPassword}
+                  onChange={(e) => setAuthPassword(e.target.value)}
+                  placeholder="••••••••"
+                />
+                <Lock className="pointer-events-none absolute right-3.5 top-9 h-4 w-4 text-[#716457]" />
+              </div>
+            )}
 
             {authError && (
               <div className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-700">
@@ -544,8 +589,33 @@ export function ClientCelebrationPortalPage() {
               className="w-full"
               isLoading={authSubmitting}
             >
-              {authMode === 'login' ? 'Entrar a Mi celebración' : 'Crear cuenta y verificar correo'}
+              {authMode === 'magic'
+                ? otpSent && otpCode.trim().length >= 6
+                  ? 'Verificar código y entrar'
+                  : otpCooldown > 0
+                    ? `Reenviar correo (${otpCooldown}s)`
+                    : 'Enviar enlace de acceso al correo'
+                : authMode === 'login'
+                  ? 'Entrar a Mi celebración'
+                  : 'Crear cuenta y verificar correo'}
             </Button>
+
+            {(authMode === 'login' || authMode === 'signup') && (
+              <div className="text-center">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setAuthMode(authMode === 'login' ? 'signup' : 'login');
+                    setAuthError(null);
+                  }}
+                  className="text-xs font-semibold text-[#876637] underline underline-offset-4"
+                >
+                  {authMode === 'login'
+                    ? '¿Prefieres crear una contraseña? Activar cuenta'
+                    : 'Ya tengo contraseña · Iniciar sesión'}
+                </button>
+              </div>
+            )}
           </form>
         </div>
       </div>
