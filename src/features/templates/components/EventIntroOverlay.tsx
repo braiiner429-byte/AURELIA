@@ -10,6 +10,7 @@ import {
   SilkMotion,
 } from '@/components/cinematic/LightingEffects';
 import { useMotionPreferences } from '@/components/cinematic/MotionContext';
+import { AureviaDiamond } from '@/components/brand';
 import type { InvitationConfig, IntroType } from '@/types/template.types';
 import { CollectionOpeningOverlay } from './openings/CollectionOpeningOverlay';
 import { isCollectionOpening } from './openings/openingCatalog';
@@ -255,6 +256,17 @@ export function EventIntroOverlay({
               )}
             </div>
           </div>
+      </div>
+
+      {/* Detalle sutil del rombo geométrico en la apertura (sin texto publicitario) */}
+      <div className="pointer-events-none absolute bottom-5 left-1/2 z-20 -translate-x-1/2 opacity-80">
+        <AureviaDiamond
+          behavior="expand-lines"
+          size={14}
+          color={accent}
+          withLines
+          reducedMotion={reducedMotion}
+        />
       </div>
     </div>
   );

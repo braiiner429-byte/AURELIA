@@ -1,4 +1,5 @@
 import type { InvitationConfig } from '@/types/template.types';
+import { AureviaDiamond } from '@/components/brand';
 import { GoldenLightSweep } from '@/features/templates/motion/SignatureMotionPrimitives';
 import { resolveSignatureMotionProfile } from '@/features/templates/motion/signatureMotionSystem';
 import { SignatureFrameLight } from '@/features/templates/motion/SignatureSceneLayer';
@@ -67,7 +68,8 @@ export function EventCover({
           </GoldenLightSweep>
         </div>
       ) : config.monogram ? (
-        <div className="mb-2 flex justify-center" data-cover-monogram>
+        <div className="mb-2 flex items-center justify-center gap-2.5" data-cover-monogram>
+          <AureviaDiamond behavior="static" size={8} color="var(--ev-accent)" className="opacity-70" />
           <GoldenLightSweep
             enabled={sweepEnabled}
             className="inline-block rounded-full px-3 py-0.5"
@@ -82,6 +84,7 @@ export function EventCover({
               {config.monogram}
             </p>
           </GoldenLightSweep>
+          <AureviaDiamond behavior="static" size={8} color="var(--ev-accent)" className="opacity-70" />
         </div>
       ) : null}
 
