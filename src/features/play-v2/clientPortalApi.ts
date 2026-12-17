@@ -397,23 +397,51 @@ export async function getClientCelebrationPortal(
     schedule: [],
     galleryPhotos: [],
   });
-  const projected = { ...raw.config };
-  // Optional Zod fields accept undefined, not SQL JSON null.
-  for (const key of ['stylePresetId', 'templateCategory']) {
-    if (projected[key] === null) delete projected[key];
-  }
+  const stripNullsDeep = (value: unknown): unknown => {
+    if (Array.isArray(value)) {
+      return value.map(stripNullsDeep);
+    }
+    if (value && typeof value === 'object') {
+      const out: Record<string, unknown> = {};
+      for (const [k, v] of Object.entries(value as Record<string, unknown>)) {
+        if (v === null || v === undefined) continue;
+        out[k] = stripNullsDeep(v);
+      }
+      return out;
+    }
+    return value;
+  };
+
+  const projected = stripNullsDeep(raw.config) as Record<string, unknown>;
   if (raw.event.play_enabled === false) {
     delete projected.playV2;
   } else if (raw.event.play_enabled !== true || !projected.playV2) {
     throw new Error('No se pudo verificar la configuración de Aurevia Play.');
   }
-  const parsedConfig = invitationConfigSchema.safeParse({
+  const candidateConfig = {
     ...base,
     ...projected,
-    guestRsvp: raw.event.rsvp_mode ? { ...base.guestRsvp, mode: raw.event.rsvp_mode } : undefined,
-    theme: { ...base.theme, ...(raw.config.theme as object | undefined) },
+    guestRsvp: raw.event.rsvp_mode ? { ...base.guestRsvp, mode: raw.event.rsvp_mode } : base.guestRsvp,
+    theme: { ...base.theme, ...(projected.theme as object | undefined) },
     location: { ...base.location, venueName: raw.event.venue_name ?? '' },
-  });
+  };
+  let parsedConfig = invitationConfigSchema.safeParse(candidateConfig);
+  if (!parsedConfig.success) {
+    // Respaldo seguro: si un subcampo opcional secundario falla Zod, conservar el portal operativo con base válida
+    const sanitizedFallback = {
+      ...base,
+      title: typeof projected.title === 'string' && projected.title.trim() ? projected.title : raw.event.title,
+      subtitle: typeof projected.subtitle === 'string' ? projected.subtitle : raw.event.subtitle ?? '',
+      honorees: typeof projected.honorees === 'string' && projected.honorees.trim() ? projected.honorees : raw.event.title,
+      monogram: typeof projected.monogram === 'string' ? projected.monogram : base.monogram,
+      eventDate: typeof projected.eventDate === 'string' ? projected.eventDate : raw.event.event_date ?? '',
+      guestRsvp: raw.event.rsvp_mode ? { ...base.guestRsvp, mode: raw.event.rsvp_mode } : base.guestRsvp,
+      theme: { ...base.theme, ...(projected.theme as object | undefined) },
+      location: { ...base.location, venueName: raw.event.venue_name ?? '' },
+      ...(raw.event.play_enabled && projected.playV2 ? { playV2: projected.playV2 } : {}),
+    };
+    parsedConfig = invitationConfigSchema.safeParse(sanitizedFallback);
+  }
   if (!parsedConfig.success) {
     throw new Error('La configuración de la celebración no es compatible con el portal.');
   }
