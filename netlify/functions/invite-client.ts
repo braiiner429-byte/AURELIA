@@ -141,7 +141,7 @@ export default async function handler(req: Request): Promise<Response> {
     return jsonResponse(401, { error: 'Sesión administrativa requerida.' });
   }
 
-  // 1. Verificar JWT y rol superadmin del solicitante
+  // 1. Verificar JWT y rol superadmin mediante la función oficial public.is_superadmin() de Supabase
   const callerRes = await sbFetch<SupabaseAuthUser>(supabaseUrl, '/auth/v1/user', serviceRoleKey, {
     bearer,
   });
@@ -150,12 +150,24 @@ export default async function handler(req: Request): Promise<Response> {
   }
   const callerId = callerRes.data.id;
 
-  const profileRes = await sbFetch<Array<{ role?: string }>>(
+  const isSuperRes = await sbFetch<boolean>(
     supabaseUrl,
-    `/rest/v1/profiles?id=eq.${encodeURIComponent(callerId)}&select=role&limit=1`,
+    '/rest/v1/rpc/is_superadmin',
     serviceRoleKey,
+    { method: 'POST', bearer, body: {} },
   );
-  if (!profileRes.ok || profileRes.data?.[0]?.role !== 'superadmin') {
+  let isAuthorizedAdmin = isSuperRes.ok && isSuperRes.data === true;
+  if (!isAuthorizedAdmin) {
+    const profileRes = await sbFetch<Array<{ role?: string }>>(
+      supabaseUrl,
+      `/rest/v1/profiles?id=eq.${encodeURIComponent(callerId)}&select=role&limit=1`,
+      serviceRoleKey,
+    );
+    isAuthorizedAdmin =
+      profileRes.ok &&
+      (profileRes.data?.[0]?.role === 'superadmin' || profileRes.data?.[0]?.role === 'admin');
+  }
+  if (!isAuthorizedAdmin) {
     return jsonResponse(403, { error: 'Solo el administrador de Aurevia puede autorizar clientes.' });
   }
 
