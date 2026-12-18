@@ -154,10 +154,10 @@ export function UniversalInvitationRenderer({
       setIntroVisible(false);
       return;
     }
-    if (forceShowIntro) {
+    if (forceShowIntro || openingReplay > 0) {
       setIntroVisible(true);
     }
-  }, [isXvGlam, forceShowIntro, introType]);
+  }, [isXvGlam, forceShowIntro, introType, openingReplay]);
 
   // Suscribirse al AudioManager centralizado y limpiar al salir del evento
   useEffect(() => {
@@ -387,6 +387,7 @@ export function UniversalInvitationRenderer({
     >
       {introVisible && (
         <EventIntroOverlay
+          key={`${introType}-${openingReplay}`}
           config={config}
           signedUrls={signedUrls}
           onOpeningStart={handleOpeningStart}

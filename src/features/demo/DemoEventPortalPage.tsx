@@ -35,7 +35,20 @@ import type { GuestInvitationContext } from '@/types/rsvp.types';
 import { motionConfigSchema, resolveInvitationConfig, signatureSceneSchema, type InvitationConfig } from '@/types/template.types';
 import { SIGNATURE_STYLES } from '@/features/templates/motion/signatureStudioCatalog';
 import { MARBLE_PALETTES, type MarblePaletteId } from '@/features/templates/components/marble/marblePalettes';
-import { pickRandomCollectionOpening } from '@/features/templates/components/openings/openingCatalog';
+import {
+  pickRandomCollectionOpening,
+  type CollectionOpeningId,
+} from '@/features/templates/components/openings/openingCatalog';
+
+const DEMO_DEFAULT_OPENING: Record<DemoSlug, CollectionOpeningId> = {
+  'boda-valeria-alejandro': 'envelope_seal',
+  'marble-signature': 'envelope_seal',
+  'xv-isabella': 'silk_motion',
+  'cumpleanos-golden-night': 'cinematic_aperture',
+  'baby-shower-emma': 'aurora_veil',
+  'graduacion-valentina': 'kinetic_editorial',
+  'aurevia-business-summit-2027': 'light_sculpture',
+};
 
 type DemoExperienceView = 'invitation' | 'social' | 'play';
 
@@ -214,48 +227,58 @@ export function DemoEventPortalPage({
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  // Apertura aleatoria (sin repetir las recientes) para los ejemplos comerciales de la página principal
+  // Apertura explícita por URL (?opening=...) o apertura configurada por cada plantilla
   const requestedOpening = searchParams.get('opening');
-  const selectedDemoOpening = useMemo(
-    () => pickRandomCollectionOpening(requestedOpening),
-    [resolvedSlug, requestedOpening],
+  const explicitUrlOpening = useMemo(
+    () =>
+      requestedOpening && requestedOpening !== 'none'
+        ? pickRandomCollectionOpening(requestedOpening)
+        : null,
+    [requestedOpening],
   );
 
   // Configuración sincronizada estrictamente con los permisos reales del plan e identidad Luxury Light
   const effectiveConfig: InvitationConfig = useMemo(() => {
-    if (resolvedSlug === 'boda-valeria-alejandro' && liveDemoOverride?.config) {
-      return {
-        ...liveDemoOverride.config,
-        sections: liveDemoOverride.config.sections.map((section) =>
-          section.id === 'rsvp' ? { ...section, enabled: perms.rsvp } : section,
-        ),
-      };
-    }
-    const base = def.config;
+    const isLiveSyncedDemo = Boolean(
+      resolvedSlug === 'boda-valeria-alejandro' && liveDemoOverride?.config,
+    );
+    const base = isLiveSyncedDemo ? liveDemoOverride!.config : def.config;
     const socialEnabled = perms.liveGallery;
     const playEnabled = perms.games;
     const lightIdentity = DEMO_SLUG_LIGHT_IDENTITIES[resolvedSlug];
     const planKey: CommercialPlanKey = effectivePlanCode;
     const planCover = EXPERIENCE_PLAN_COVERS[showroomCategory]?.[planKey]?.src;
 
+    const baseIntroType = base.motion?.introType;
+    const configuredIntroType =
+      requestedOpening === 'none'
+        ? 'none'
+        : explicitUrlOpening
+          ? explicitUrlOpening.id
+          : baseIntroType && baseIntroType !== 'none'
+            ? baseIntroType
+            : DEMO_DEFAULT_OPENING[resolvedSlug];
+
     const config: InvitationConfig = {
       ...base,
-      sections: base.sections.map((section) => section.id === 'rsvp' ? { ...section, enabled: perms.rsvp } : section),
-      heroPhotoPath: isMarbleDemo ? base.heroPhotoPath : (planCover ?? base.heroPhotoPath),
-      ...(isSignatureDemo && {
-        galleryPhotos: [
-          { id: 'signature-ceremonia', storagePath: '/images/editorial/wedding-moment-1.webp', caption: 'La ceremonia' },
-          { id: 'signature-baile', storagePath: '/images/editorial/wedding-moment-2.webp', caption: 'El primer baile' },
-        ],
-        motion: base.motion && {
-          ...base.motion,
-          introType: selectedDemoOpening.id,
-          introDurationMs: selectedDemoOpening.defaultDurationMs,
-          introHeadline: 'Valeria & Alejandro',
-        },
-        audio: base.audio && { ...base.audio, enabled: true, customTrackPath: SIGNATURE_DEMO.audio, volume: 0.3 },
-      }),
-      theme: isMarbleDemo
+      sections: base.sections.map((section) =>
+        section.id === 'rsvp' ? { ...section, enabled: perms.rsvp } : section,
+      ),
+      heroPhotoPath:
+        isLiveSyncedDemo || isMarbleDemo
+          ? base.heroPhotoPath
+          : (planCover ?? base.heroPhotoPath),
+      ...(!isLiveSyncedDemo &&
+        isSignatureDemo && {
+          galleryPhotos: [
+            { id: 'signature-ceremonia', storagePath: '/images/editorial/wedding-moment-1.webp', caption: 'La ceremonia' },
+            { id: 'signature-baile', storagePath: '/images/editorial/wedding-moment-2.webp', caption: 'El primer baile' },
+          ],
+          audio: base.audio && { ...base.audio, enabled: true, customTrackPath: SIGNATURE_DEMO.audio, volume: 0.3 },
+        }),
+      theme: isLiveSyncedDemo
+        ? base.theme
+        : isMarbleDemo
         ? {
             ...base.theme,
             primaryColor: activeMarblePalette.theme.primaryColor,
@@ -295,21 +318,12 @@ export function DemoEventPortalPage({
     if (showSignatureMotion) {
       const style = SIGNATURE_STYLES.find((item) => item.category === config.templateCategory) ?? SIGNATURE_STYLES[0];
       config.motion = motionConfigSchema.parse({ ...config.motion, signatureScene: signatureSceneSchema.parse(style) });
-    } else if (
-      !presentation &&
-      (resolvedSlug === 'boda-valeria-alejandro' ||
-        resolvedSlug === 'marble-signature' ||
-        resolvedSlug === 'xv-isabella' ||
-        resolvedSlug === 'cumpleanos-golden-night' ||
-        resolvedSlug === 'baby-shower-emma' ||
-        resolvedSlug === 'graduacion-valentina' ||
-        resolvedSlug === 'aurevia-business-summit-2027')
-    ) {
+    } else if (!presentation) {
       config.motion = motionConfigSchema.parse({
         ...(config.motion ?? {}),
-        introType: selectedDemoOpening.id,
+        introType: configuredIntroType,
         introFirstVisitOnly: false,
-        introDurationMs: selectedDemoOpening.defaultDurationMs,
+        ...(explicitUrlOpening ? { introDurationMs: explicitUrlOpening.defaultDurationMs } : {}),
       });
     }
     return presentation?.configure(config, base) ?? config;
@@ -321,6 +335,7 @@ export function DemoEventPortalPage({
     def.coupleOrHonoree,
     def.headline,
     effectivePlanCode,
+    explicitUrlOpening,
     isMarbleDemo,
     isSignatureDemo,
     liveDemoOverride,
@@ -328,8 +343,8 @@ export function DemoEventPortalPage({
     perms.games,
     perms.liveGallery,
     perms.rsvp,
+    requestedOpening,
     resolvedSlug,
-    selectedDemoOpening,
     showroomCategory,
   ]);
 

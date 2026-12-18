@@ -63,7 +63,11 @@ export function CollectionOpeningOverlay({
       onEnter={onEnter}
     >
       {(ctx) => (
-        <Suspense fallback={null}>
+        <Suspense
+          fallback={
+            <div className="h-full w-full" style={{ backgroundColor: ctx.bg }} />
+          }
+        >
           {openingId === 'envelope_seal' && (
             <LazySobreSignature ctx={ctx} onEnvelopeClick={() => ctx.triggerOpen(hasAudio)} />
           )}

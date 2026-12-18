@@ -83,8 +83,9 @@ export function XvGlamInvitationView({
   openingReplay = 0,
   onIntroDismissed,
 }: XvGlamInvitationViewProps) {
-  const [doorsOpen, setDoorsOpen] = useState(isDraftPreview && !forceShowIntro);
-  const [overlayHidden, setOverlayHidden] = useState(isDraftPreview && !forceShowIntro);
+  const isIntroDisabled = config.motion?.introType === 'none';
+  const [doorsOpen, setDoorsOpen] = useState(isIntroDisabled || (isDraftPreview && !forceShowIntro));
+  const [overlayHidden, setOverlayHidden] = useState(isIntroDisabled || (isDraftPreview && !forceShowIntro));
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [audioProgress, setAudioProgress] = useState(18);
   const [countdown, setCountdown] = useState(() => getCountdownParts(config.eventDate));
@@ -95,11 +96,16 @@ export function XvGlamInvitationView({
   const isPlayActive = playEnabledOverride === true;
 
   useEffect(() => {
-    if (forceShowIntro) {
+    if (isIntroDisabled) {
+      setDoorsOpen(true);
+      setOverlayHidden(true);
+      return;
+    }
+    if (forceShowIntro || openingReplay > 0) {
       setDoorsOpen(false);
       setOverlayHidden(false);
     }
-  }, [forceShowIntro]);
+  }, [forceShowIntro, isIntroDisabled, openingReplay]);
 
   useEffect(() => {
     const t = window.setInterval(() => {
@@ -228,7 +234,7 @@ export function XvGlamInvitationView({
       {/* APERTURA DE SOBRE / PUERTAS ART DECO */}
       {!overlayHidden && (
         <div
-          className={`fixed inset-0 z-50 flex items-center justify-center overflow-hidden transition-opacity duration-700 ${
+          className={`fixed inset-0 z-[70] flex items-center justify-center overflow-hidden transition-opacity duration-700 touch-manipulation ${
             doorsOpen ? 'pointer-events-none opacity-0' : 'opacity-100'
           }`}
           style={{ perspective: '1400px' }}

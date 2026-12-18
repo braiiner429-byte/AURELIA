@@ -99,7 +99,7 @@ export function LiquidLuxuryScene({ ctx }: { ctx: OpeningRuntimeContext }) {
       window.removeEventListener('resize', resize);
       window.cancelAnimationFrame(raf);
     };
-  }, [ctx]);
+  }, [ctx.phase, ctx.durationMs, ctx.bg, ctx.accent, ctx.secondary, ctx.finish]);
 
   return (
     <div ref={rootRef} className="relative flex h-full w-full items-center justify-center overflow-hidden">
@@ -278,7 +278,7 @@ export function SilkMotionScene({ ctx }: { ctx: OpeningRuntimeContext }) {
       window.removeEventListener('resize', resize);
       window.cancelAnimationFrame(raf);
     };
-  }, [ctx]);
+  }, [ctx.phase, ctx.durationMs, ctx.bg, ctx.accent, ctx.secondary, ctx.finish]);
 
   return (
     <div ref={rootRef} className="relative flex h-full w-full items-center justify-center overflow-hidden">

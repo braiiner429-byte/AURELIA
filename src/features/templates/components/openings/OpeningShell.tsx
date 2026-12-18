@@ -65,6 +65,7 @@ export function OpeningShell({
 }: OpeningShellProps) {
   const { reducedMotion } = useMotionPreferences();
   const [phase, setPhase] = useState<'idle' | 'animating'>('idle');
+  const animatingRef = useRef(false);
   const finishedRef = useRef(false);
   const soundChoiceRef = useRef(false);
   const safetyTimerRef = useRef<number>(0);
@@ -123,7 +124,8 @@ export function OpeningShell({
   }, []);
 
   const triggerOpen = (withSound: boolean) => {
-    if (phase === 'animating') return;
+    if (animatingRef.current || phase === 'animating') return;
+    animatingRef.current = true;
     soundChoiceRef.current = withSound;
     // Iniciar música sincrónicamente dentro del gesto de clic/toque (política de autoplay móvil)
     onOpeningStart?.(withSound);
@@ -165,14 +167,23 @@ export function OpeningShell({
 
   return (
     <div
-      className="fixed inset-0 z-50 overflow-hidden select-none"
-      style={{ color: textColor }}
+      className="fixed inset-0 z-[70] overflow-hidden select-none touch-manipulation"
+      style={{
+        color: textColor,
+        backgroundColor: phase === 'idle' ? bg : 'transparent',
+      }}
+      onClick={() => {
+        if (phase === 'idle') triggerOpen(hasAudio);
+      }}
     >
       {children(runtime)}
 
       {/* Controles accesibles compartidos (estado inicial) */}
       {phase === 'idle' && (
-        <div className="pointer-events-none fixed inset-x-0 bottom-10 z-30 flex flex-col items-center gap-3 px-5 sm:bottom-14">
+        <div
+          className="pointer-events-none fixed inset-x-0 bottom-10 z-30 flex flex-col items-center gap-3 px-5 sm:bottom-14"
+          onClick={(e) => e.stopPropagation()}
+        >
           <div className="pointer-events-auto flex flex-wrap items-center justify-center gap-3">
             {hasAudio ? (
               <>

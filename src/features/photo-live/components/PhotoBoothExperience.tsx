@@ -1,8 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, CloudOff, Images, RefreshCw } from 'lucide-react';
 import { CameraCapture } from './CameraCapture';
 import { PhotoPreview } from './PhotoPreview';
-import { getDefaultFramesForEvent } from '@/features/photo-live/defaultFrames';
 import {
   enqueueOfflinePhoto,
   listOfflinePhotos,
@@ -13,7 +12,21 @@ import {
   composeFramedPhoto,
   type ComposedPhotoResult,
 } from '@/features/photo-live/photoComposer';
+import {
+  buildSocialKitFrames,
+  getRequiredSlotCount,
+  type SocialKitPhotoFormat,
+} from '@/features/photo-live/socialFrameKit';
 import type { PhotoFrameDefinition } from '@/features/photo-live/types';
+
+interface CapturedSlot {
+  blob: Blob;
+  previewUrl: string;
+  mirror: boolean;
+  zoom: number;
+  offsetX: number;
+  offsetY: number;
+}
 
 interface PhotoBoothExperienceProps {
   slug: string;
@@ -42,10 +55,7 @@ interface PhotoBoothExperienceProps {
 
 export function PhotoBoothExperience({
   slug,
-  eventType,
   honorees,
-  monogram,
-  subtitleDate,
   theme,
   customFrames,
   signedFrameUrls = {},
@@ -58,25 +68,43 @@ export function PhotoBoothExperience({
   onOpenGallery,
   onUploadReadyPhoto,
 }: PhotoBoothExperienceProps) {
+  const [activeFormat, setActiveFormat] = useState<SocialKitPhotoFormat>('vertical_9_16');
+
+  // Colección oficial de 14 marcos PNG + "Sin marco", preservando marcos personalizados del evento
   const frames = useMemo(() => {
-    const activeCustom = (customFrames ?? []).filter((f) => f.active);
-    if (activeCustom.length > 0) return activeCustom;
-    return getDefaultFramesForEvent(eventType, honorees, {
-      monogram,
-      subtitleDate,
+    const kitFrames = buildSocialKitFrames(activeFormat, honorees, {
       primaryColor: theme.primaryColor,
       accentColor: theme.accentColor,
+      includeNoFrame: true,
     });
-  }, [customFrames, eventType, honorees, monogram, subtitleDate, theme.primaryColor, theme.accentColor]);
+    const activeCustom = (customFrames ?? []).filter((f) => f.active);
+    if (activeCustom.length === 0) return kitFrames;
 
-  const defaultFrame = useMemo(
-    () => frames.find((f) => f.isDefault) ?? frames[0],
-    [frames],
+    // Preservar marcos personalizados del evento sin duplicar IDs del kit
+    const kitIds = new Set(kitFrames.map((f) => f.id));
+    const uniqueCustom = activeCustom
+      .filter((f) => !kitIds.has(f.id))
+      .map((f, idx) => ({ ...f, order: kitFrames.length + idx + 1 }));
+    return [...kitFrames, ...uniqueCustom];
+  }, [activeFormat, customFrames, honorees, theme.primaryColor, theme.accentColor]);
+
+  const [selectedFrameId, setSelectedFrameId] = useState<string>(() => {
+    const def = frames.find((f) => f.isDefault) ?? frames[0];
+    return def.id;
+  });
+
+  // Resolución estricta por ID estable (un cambio de orden nunca reasigna marcos)
+  const selectedFrame = useMemo(
+    () =>
+      frames.find((f) => f.id === selectedFrameId) ??
+      frames.find((f) => f.isDefault) ??
+      frames[0],
+    [frames, selectedFrameId],
   );
 
-  const [selectedFrame, setSelectedFrame] = useState<PhotoFrameDefinition>(defaultFrame);
-  const [rawBlob, setRawBlob] = useState<Blob | null>(null);
-  const [wasFrontMirror, setWasFrontMirror] = useState(false);
+  const [slots, setSlots] = useState<Array<CapturedSlot | null>>([]);
+  const slotsRef = useRef<Array<CapturedSlot | null>>([]);
+  const [activeSlotIndex, setActiveSlotIndex] = useState(0);
   const [composed, setComposed] = useState<ComposedPhotoResult | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
@@ -87,8 +115,8 @@ export function PhotoBoothExperience({
   const [offlineQueue, setOfflineQueue] = useState<PendingOfflinePhoto[]>([]);
 
   useEffect(() => {
-    setSelectedFrame(defaultFrame);
-  }, [defaultFrame]);
+    slotsRef.current = slots;
+  }, [slots]);
 
   useEffect(() => {
     void listOfflinePhotos(slug).then(setOfflineQueue);
@@ -96,49 +124,227 @@ export function PhotoBoothExperience({
 
   useEffect(() => {
     return () => {
+      slotsRef.current.forEach((slot) => {
+        if (slot?.previewUrl) URL.revokeObjectURL(slot.previewUrl);
+      });
+    };
+  }, []);
+
+  useEffect(() => {
+    return () => {
       if (composed?.previewUrl) URL.revokeObjectURL(composed.previewUrl);
     };
   }, [composed]);
 
-  const runComposition = async (
-    blob: Blob,
-    frame: PhotoFrameDefinition,
-    mirror: boolean,
-    zoom = 1,
-    offsetX = 0,
-    offsetY = 0,
-  ) => {
-    const frameUrl = frame.storagePath ? signedFrameUrls[frame.storagePath] : undefined;
-    const res = await composeFramedPhoto({
-      source: blob,
-      frame,
-      framePngUrl: frameUrl,
-      theme,
-      mirrorSourceHorizontally: mirror,
-      zoom,
-      offsetX,
-      offsetY,
-      maxResolutionPx,
+  const clearAllSlots = useCallback(() => {
+    setSlots((prev) => {
+      prev.forEach((s) => {
+        if (s?.previewUrl) URL.revokeObjectURL(s.previewUrl);
+      });
+      return [];
     });
-    setComposed((prev) => {
-      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
-      return res;
-    });
+    setActiveSlotIndex(0);
+  }, []);
+
+  const runComposition = useCallback(
+    async (nextSlots: Array<CapturedSlot | null>, frame: PhotoFrameDefinition) => {
+      const required = getRequiredSlotCount(frame);
+      const validSlots = nextSlots.slice(0, required);
+      if (validSlots.length < required || validSlots.some((s) => !s)) {
+        setComposed(null);
+        return false;
+      }
+
+      const frameUrl = frame.storagePath ? signedFrameUrls[frame.storagePath] : undefined;
+      try {
+        const res = await composeFramedPhoto({
+          sources: validSlots.map((s) => ({
+            source: s!.blob,
+            mirrorSourceHorizontally: s!.mirror,
+            zoom: s!.zoom,
+            offsetX: s!.offsetX,
+            offsetY: s!.offsetY,
+          })),
+          frame,
+          framePngUrl: frameUrl,
+          theme,
+          maxResolutionPx,
+        });
+        setComposed((prev) => {
+          if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
+          return res;
+        });
+        return true;
+      } catch (err) {
+        setStatusMsg(
+          err instanceof Error ? err.message : 'No fue posible componer la fotografía.',
+        );
+        return false;
+      }
+    },
+    [maxResolutionPx, signedFrameUrls, theme],
+  );
+
+  const findNextEmptySlot = (list: Array<CapturedSlot | null>, required: number): number => {
+    for (let i = 0; i < required; i += 1) {
+      if (!list[i]) return i;
+    }
+    return Math.min(required - 1, Math.max(0, list.length - 1));
   };
 
   const handleCaptured = async (blob: Blob, mirror: boolean) => {
     setStatusMsg(null);
-    setUploadStage('preparing');
-    setUploadProgress(20);
-    setRawBlob(blob);
-    setWasFrontMirror(mirror);
-    await runComposition(blob, selectedFrame, mirror);
-    setUploadStage('idle');
-    setUploadProgress(0);
+    const required = getRequiredSlotCount(selectedFrame);
+    const nextSlots = [...slots];
+    const targetIdx = Math.min(activeSlotIndex, required - 1);
+    const prevSlot = nextSlots[targetIdx];
+    if (prevSlot?.previewUrl) URL.revokeObjectURL(prevSlot.previewUrl);
+
+    nextSlots[targetIdx] = {
+      blob,
+      previewUrl: URL.createObjectURL(blob),
+      mirror,
+      zoom: 1,
+      offsetX: 0,
+      offsetY: 0,
+    };
+    setSlots(nextSlots);
+
+    const filled = nextSlots.slice(0, required).filter(Boolean).length;
+    if (filled >= required) {
+      setUploadStage('preparing');
+      await runComposition(nextSlots, selectedFrame);
+      setUploadStage('idle');
+    } else {
+      setActiveSlotIndex(findNextEmptySlot(nextSlots, required));
+    }
+  };
+
+  const handleFilesPicked = async (files: File[]) => {
+    setStatusMsg(null);
+    const required = getRequiredSlotCount(selectedFrame);
+    const nextSlots = [...slots];
+    let cursor = Math.min(activeSlotIndex, required - 1);
+
+    for (const file of files.slice(0, required)) {
+      if (cursor >= required) break;
+      const prevSlot = nextSlots[cursor];
+      if (prevSlot?.previewUrl) URL.revokeObjectURL(prevSlot.previewUrl);
+      nextSlots[cursor] = {
+        blob: file,
+        previewUrl: URL.createObjectURL(file),
+        mirror: false,
+        zoom: 1,
+        offsetX: 0,
+        offsetY: 0,
+      };
+      cursor = findNextEmptySlot(nextSlots, required);
+    }
+
+    setSlots(nextSlots);
+    const filled = nextSlots.slice(0, required).filter(Boolean).length;
+    if (filled >= required) {
+      setUploadStage('preparing');
+      await runComposition(nextSlots, selectedFrame);
+      setUploadStage('idle');
+    } else {
+      setActiveSlotIndex(findNextEmptySlot(nextSlots, required));
+    }
+  };
+
+  const handleSelectFrame = (nextFrame: PhotoFrameDefinition) => {
+    setSelectedFrameId(nextFrame.id);
+    setStatusMsg(null);
+    const nextRequired = getRequiredSlotCount(nextFrame);
+    const filled = slots.slice(0, nextRequired).filter(Boolean).length;
+
+    if (composed) {
+      if (filled >= nextRequired) {
+        void runComposition(slots, nextFrame);
+      } else {
+        // Conserva las fotos ya capturadas y vuelve a cámara para completar las faltantes
+        setComposed(null);
+        setActiveSlotIndex(findNextEmptySlot(slots, nextRequired));
+        setStatusMsg(
+          `Este marco necesita ${nextRequired} fotos. Conservamos tus ${filled} toma(s) para que completes las faltantes.`,
+        );
+      }
+    } else {
+      setActiveSlotIndex((prev) =>
+        prev < nextRequired ? prev : findNextEmptySlot(slots, nextRequired),
+      );
+    }
+  };
+
+  const handleChangeFormat = (nextFormat: SocialKitPhotoFormat) => {
+    if (nextFormat === activeFormat) return;
+    setActiveFormat(nextFormat);
+
+    // Reconstruye el marco equivalente por ID estable sin perder las fotos
+    const nextFrames = buildSocialKitFrames(nextFormat, honorees, {
+      primaryColor: theme.primaryColor,
+      accentColor: theme.accentColor,
+      includeNoFrame: true,
+    });
+    const matchedFrame =
+      nextFrames.find((f) => f.id === selectedFrame.id) ??
+      nextFrames.find((f) => f.isDefault) ??
+      nextFrames[0];
+
+    if (composed) {
+      void runComposition(slots, matchedFrame);
+    }
+  };
+
+  const handleAdjustTransform = (
+    zoom: number,
+    offsetX: number,
+    offsetY: number,
+    slotIndex = 0,
+  ) => {
+    const nextSlots = slots.map((s, idx) =>
+      idx === slotIndex && s ? { ...s, zoom, offsetX, offsetY } : s,
+    );
+    setSlots(nextSlots);
+    void runComposition(nextSlots, selectedFrame);
+  };
+
+  const handleReplaceSlotFile = (slotIndex: number, file: File) => {
+    const nextSlots = [...slots];
+    const prevSlot = nextSlots[slotIndex];
+    if (prevSlot?.previewUrl) URL.revokeObjectURL(prevSlot.previewUrl);
+    nextSlots[slotIndex] = {
+      blob: file,
+      previewUrl: URL.createObjectURL(file),
+      mirror: false,
+      zoom: 1,
+      offsetX: 0,
+      offsetY: 0,
+    };
+    setSlots(nextSlots);
+    void runComposition(nextSlots, selectedFrame);
+  };
+
+  const handleClearSlot = (slotIndex: number) => {
+    const nextSlots = [...slots];
+    const prevSlot = nextSlots[slotIndex];
+    if (prevSlot?.previewUrl) URL.revokeObjectURL(prevSlot.previewUrl);
+    nextSlots[slotIndex] = null;
+    setSlots(nextSlots);
+    setActiveSlotIndex(slotIndex);
+    setComposed(null);
   };
 
   const handleConfirmSend = async (caption: string) => {
-    if (!composed) return;
+    const required = getRequiredSlotCount(selectedFrame);
+    const filled = slots.slice(0, required).filter(Boolean).length;
+    if (!composed || filled < required) {
+      setStatusMsg(
+        `Completa las ${required} fotografías requeridas antes de compartir.`,
+      );
+      return;
+    }
+
     setSubmitting(true);
     setUploadStage('saving');
     setUploadProgress(15);
@@ -151,7 +357,7 @@ export function PhotoBoothExperience({
         }
       });
       setComposed(null);
-      setRawBlob(null);
+      clearAllSlots();
       setUploadProgress(100);
       setUploadStage(moderationRequired ? 'sent_pending' : 'published');
       setStatusMsg(
@@ -179,7 +385,7 @@ export function PhotoBoothExperience({
       await enqueueOfflinePhoto(pending);
       setOfflineQueue(await listOfflinePhotos(slug));
       setComposed(null);
-      setRawBlob(null);
+      clearAllSlots();
       setStatusMsg(
         err instanceof Error
           ? `${err.message} Guardada en este dispositivo para reintentar.`
@@ -298,8 +504,16 @@ export function PhotoBoothExperience({
           theme={theme}
           allowFileFallback={allowFileFallback}
           dark
-          onSelectFrame={(f) => setSelectedFrame(f)}
+          activeFormat={activeFormat}
+          onChangeFormat={handleChangeFormat}
+          capturedSlots={slots.map((s) => (s ? { previewUrl: s.previewUrl } : null))}
+          activeSlotIndex={activeSlotIndex}
+          onSelectSlot={(idx) => setActiveSlotIndex(idx)}
+          onClearSlot={handleClearSlot}
+          onReviewReady={() => void runComposition(slots, selectedFrame)}
+          onSelectFrame={handleSelectFrame}
           onCaptured={(blob, mirror) => void handleCaptured(blob, mirror)}
+          onFilesPicked={(files) => void handleFilesPicked(files)}
         />
       ) : (
         <PhotoPreview
@@ -312,18 +526,26 @@ export function PhotoBoothExperience({
           moderationRequired={moderationRequired}
           isSubmitting={submitting}
           dark
-          onChangeFrame={(f) => {
-            setSelectedFrame(f);
-            if (rawBlob) void runComposition(rawBlob, f, wasFrontMirror);
+          activeFormat={activeFormat}
+          onChangeFormat={handleChangeFormat}
+          slotTransforms={slots.map((s) =>
+            s
+              ? { zoom: s.zoom, offsetX: s.offsetX, offsetY: s.offsetY }
+              : { zoom: 1, offsetX: 0, offsetY: 0 },
+          )}
+          onChangeFrame={handleSelectFrame}
+          onAdjustTransform={handleAdjustTransform}
+          onReplaceSlotCamera={(slotIdx) => {
+            setActiveSlotIndex(slotIdx);
+            setComposed(null);
           }}
-          onAdjustTransform={(z, ox, oy) => {
-            if (rawBlob) void runComposition(rawBlob, selectedFrame, wasFrontMirror, z, ox, oy);
-          }}
+          onReplaceSlotFile={handleReplaceSlotFile}
           onRetake={() => {
             setComposed(null);
-            setRawBlob(null);
+            clearAllSlots();
+            setStatusMsg(null);
           }}
-          onConfirmSend={(cap) => void handleConfirmSend(cap)}
+          onConfirmSend={(caption) => void handleConfirmSend(caption)}
         />
       )}
     </div>
@@ -331,19 +553,14 @@ export function PhotoBoothExperience({
 
   if (mode === 'modal') {
     return (
-      <div
-        className="fixed inset-0 z-50 overflow-y-auto bg-[#0B1411]/95 px-4 py-4 backdrop-blur-md"
-        role="dialog"
-        aria-modal="true"
-        aria-label="Cámara de recuerdos"
-      >
+      <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0D1412]/95 px-4 py-6 backdrop-blur-md">
         {innerContent}
       </div>
     );
   }
 
   return (
-    <div className="rounded-[2rem] border border-[#B99A61]/30 bg-[#0F201B] p-4 shadow-xl sm:p-6">
+    <div className="rounded-[2rem] border border-white/10 bg-[#121C19] px-4 py-6 shadow-2xl sm:px-6">
       {innerContent}
     </div>
   );

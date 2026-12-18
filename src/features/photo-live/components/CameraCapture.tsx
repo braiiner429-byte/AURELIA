@@ -1,13 +1,19 @@
 import { useEffect, useRef, useState, type ChangeEvent, type TouchEvent } from 'react';
 import {
   Camera,
+  Check,
   ChevronLeft,
   ChevronRight,
   ImagePlus,
   RefreshCw,
+  RotateCcw,
   Timer,
 } from 'lucide-react';
-import { FrameOverlay, FrameSelector } from './FrameOverlay';
+import { FrameOverlay, FrameSelector, type LiveSlotPreview } from './FrameOverlay';
+import {
+  getRequiredSlotCount,
+  type SocialKitPhotoFormat,
+} from '@/features/photo-live/socialFrameKit';
 import { PHOTO_FORMATS, type PhotoFrameDefinition } from '@/features/photo-live/types';
 
 interface CameraCaptureProps {
@@ -18,8 +24,18 @@ interface CameraCaptureProps {
   theme: { primaryColor: string; accentColor: string };
   allowFileFallback?: boolean;
   dark?: boolean;
+  /** Formato activo del kit ('vertical_9_16' o 'portrait_3_4') */
+  activeFormat?: SocialKitPhotoFormat;
+  onChangeFormat?: (format: SocialKitPhotoFormat) => void;
+  /** Tomas ya capturadas para marcos multi-espacio */
+  capturedSlots?: Array<LiveSlotPreview | null>;
+  activeSlotIndex?: number;
+  onSelectSlot?: (index: number) => void;
+  onClearSlot?: (index: number) => void;
+  onReviewReady?: () => void;
   onSelectFrame: (frame: PhotoFrameDefinition) => void;
   onCaptured: (source: Blob, wasFrontMirror: boolean) => void;
+  onFilesPicked?: (files: File[]) => void;
 }
 
 export function CameraCapture({
@@ -30,8 +46,16 @@ export function CameraCapture({
   theme,
   allowFileFallback = true,
   dark = true,
+  activeFormat,
+  onChangeFormat,
+  capturedSlots = [],
+  activeSlotIndex = 0,
+  onSelectSlot,
+  onClearSlot,
+  onReviewReady,
   onSelectFrame,
   onCaptured,
+  onFilesPicked,
 }: CameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
@@ -46,6 +70,10 @@ export function CameraCapture({
   const [timerSec, setTimerSec] = useState<0 | 3 | 5 | 10>(0);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [camError, setCamError] = useState<string | null>(null);
+
+  const requiredSlots = getRequiredSlotCount(frame);
+  const filledCount = capturedSlots.slice(0, requiredSlots).filter(Boolean).length;
+  const allSlotsReady = filledCount >= requiredSlots;
 
   const isWhatsAppBrowser =
     typeof navigator !== 'undefined' && /WhatsApp|FBAN|FBAV|Instagram/i.test(navigator.userAgent);
@@ -87,7 +115,7 @@ export function CameraCapture({
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       setCamError(
-        'Tu navegador no permite cámara web directa. Usa el botón de galería para elegir una fotografía.',
+        'Tu navegador no permite cámara web directa. Usa el botón de galería para elegir tus fotografías.',
       );
       startingRef.current = false;
       return;
@@ -117,15 +145,15 @@ export function CameraCapture({
       const name = err instanceof DOMException ? err.name : '';
       if (isWhatsAppBrowser) {
         setCamError(
-          'El navegador interno bloqueó la cámara. Ábrelo en Safari o Chrome, o toca el ícono de galería para subir una foto.',
+          'El navegador interno bloqueó la cámara. Ábrelo en Safari o Chrome, o toca el ícono de galería para subir tus fotos.',
         );
       } else if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {
         setCamError(
-          'Permiso de cámara denegado. Toca el ícono de candado junto a la barra de dirección para permitir la cámara y vuelve a intentar, o elige una foto de tu galería.',
+          'Permiso de cámara denegado. Permite el acceso en la barra del navegador o elige tus fotos desde la galería.',
         );
       } else {
         setCamError(
-          'No pudimos acceder a la cámara. Verifica que otra aplicación no la esté usando o elige una foto de tu galería.',
+          'No pudimos acceder a la cámara. Verifica que otra aplicación no la esté usando o elige tus fotos desde la galería.',
         );
       }
     } finally {
@@ -180,10 +208,14 @@ export function CameraCapture({
     if (!ctx) return;
     ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
     const request = requestRef.current;
+    const willComplete =
+      filledCount + (capturedSlots[activeSlotIndex] ? 0 : 1) >= requiredSlots;
+
     canvas.toBlob(
       (blob) => {
         if (blob && request === requestRef.current) {
-          stopStream();
+          // Mantener el lente activo entre tomas consecutivas; detener solo al completar
+          if (willComplete) stopStream();
           onCaptured(blob, facingMode === 'user');
         }
       },
@@ -217,20 +249,135 @@ export function CameraCapture({
   };
 
   const handleFilePick = (e: ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
+    const files = Array.from(e.target.files ?? []);
     e.target.value = '';
-    if (!file) return;
+    if (files.length === 0) return;
     stopStream();
-    onCaptured(file, false);
+    if (onFilesPicked) {
+      onFilesPicked(files);
+    } else {
+      onCaptured(files[0], false);
+    }
   };
 
-  const formatSpec = PHOTO_FORMATS[frame.format];
+  const formatW = frame.kitFrameId ? frame.width : PHOTO_FORMATS[frame.format].width;
+  const formatH = frame.kitFrameId ? frame.height : PHOTO_FORMATS[frame.format].height;
 
   return (
-    <div className="flex flex-col items-center gap-4">
+    <div className="flex flex-col items-center gap-3.5">
       {isWhatsAppBrowser && (
         <div className="w-full max-w-md rounded-2xl border border-amber-400/50 bg-amber-950/70 px-3.5 py-2.5 text-center text-[11px] text-amber-100">
-          Si la cámara no abre desde este enlace, ábrelo en <strong>Chrome o Safari</strong> o elige una fotografía de tu galería.
+          Si la cámara no abre desde este enlace, ábrelo en <strong>Chrome o Safari</strong> o elige fotografías de tu galería.
+        </div>
+      )}
+
+      {/* Selector rápido de formato (Historia 9:16 / Retrato 3:4) sin perder las fotos */}
+      {activeFormat && onChangeFormat && (
+        <div
+          role="group"
+          aria-label="Formato de fotografía"
+          className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 p-1 text-[11px]"
+        >
+          <button
+            type="button"
+            onClick={() => onChangeFormat('vertical_9_16')}
+            aria-pressed={activeFormat === 'vertical_9_16'}
+            className={`rounded-full px-3.5 py-1.5 font-semibold transition ${
+              activeFormat === 'vertical_9_16'
+                ? 'bg-[#D9B66F] text-[#141210]'
+                : 'text-white/80 hover:text-white'
+            }`}
+          >
+            Historia · 9:16
+          </button>
+          <button
+            type="button"
+            onClick={() => onChangeFormat('portrait_3_4')}
+            aria-pressed={activeFormat === 'portrait_3_4'}
+            className={`rounded-full px-3.5 py-1.5 font-semibold transition ${
+              activeFormat === 'portrait_3_4'
+                ? 'bg-[#D9B66F] text-[#141210]'
+                : 'text-white/80 hover:text-white'
+            }`}
+          >
+            Retrato · 3:4
+          </button>
+        </div>
+      )}
+
+      {/* Indicador de progreso y gestión por toma cuando el marco tiene múltiples espacios */}
+      {requiredSlots > 1 && (
+        <div className="w-full max-w-[360px] space-y-2 rounded-2xl border border-white/15 bg-white/5 px-3 py-2.5">
+          <div className="flex items-center justify-between gap-2 text-[11px]">
+            <span className="font-semibold text-[#FAF8F3]">
+              Toma {activeSlotIndex + 1} de {requiredSlots}
+            </span>
+            <span className="text-[#D9B66F]">
+              {filledCount} de {requiredSlots} listas
+            </span>
+          </div>
+
+          <div className="flex items-center gap-2">
+            {Array.from({ length: requiredSlots }).map((_, idx) => {
+              const slot = capturedSlots[idx];
+              const isSelected = idx === activeSlotIndex;
+              return (
+                <div key={idx} className="relative flex-1">
+                  <button
+                    type="button"
+                    onClick={() => onSelectSlot?.(idx)}
+                    aria-label={
+                      slot
+                        ? `Repetir o reemplazar foto ${idx + 1}`
+                        : `Seleccionar espacio ${idx + 1}`
+                    }
+                    className={`flex h-11 w-full items-center justify-center overflow-hidden rounded-xl border text-[11px] font-semibold transition ${
+                      isSelected
+                        ? 'border-[#D9B66F] bg-[#D9B66F]/20 text-[#FAF8F3]'
+                        : slot
+                          ? 'border-emerald-400/60 bg-black/30 text-emerald-200'
+                          : 'border-white/15 bg-black/25 text-white/65 hover:border-white/35'
+                    }`}
+                  >
+                    {slot ? (
+                      <img
+                        src={slot.previewUrl}
+                        alt={`Foto ${idx + 1}`}
+                        className="h-full w-full object-cover"
+                      />
+                    ) : (
+                      <span>{idx + 1}</span>
+                    )}
+                  </button>
+                  {slot && onClearSlot && (
+                    <button
+                      type="button"
+                      onClick={() => onClearSlot(idx)}
+                      aria-label={`Borrar foto ${idx + 1}`}
+                      title={`Repetir foto ${idx + 1}`}
+                      className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/80 text-white ring-1 ring-white/30 hover:bg-rose-600"
+                    >
+                      <RotateCcw className="h-2.5 w-2.5" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+
+            {allSlotsReady && onReviewReady && (
+              <button
+                type="button"
+                onClick={() => {
+                  stopStream();
+                  onReviewReady();
+                }}
+                className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl bg-[#D9B66F] px-3 text-[11px] font-bold text-[#141210] shadow-md transition hover:bg-[#FAF8F3]"
+              >
+                <Check className="h-3.5 w-3.5" />
+                <span>Ver</span>
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -238,8 +385,8 @@ export function CameraCapture({
       <div
         onTouchStart={handleTouchStart}
         onTouchEnd={handleTouchEnd}
-        className="relative w-full max-w-[360px] touch-pan-y overflow-hidden rounded-[2rem] border border-[#E5D8C5] bg-[#EDE2D2] shadow-2xl"
-        style={{ aspectRatio: `${formatSpec.width} / ${formatSpec.height}`, maxHeight: '58vh' }}
+        className="relative w-full max-w-[360px] touch-pan-y overflow-hidden rounded-[2rem] border border-[#E5D8C5]/60 bg-[#181614] shadow-2xl"
+        style={{ aspectRatio: `${formatW} / ${formatH}`, maxHeight: '56vh' }}
       >
         <video
           ref={videoRef}
@@ -251,7 +398,13 @@ export function CameraCapture({
           } ${cameraActive ? 'opacity-100' : 'opacity-0'}`}
         />
 
-        <FrameOverlay frame={frame} framePngUrl={framePngUrl} theme={theme} />
+        <FrameOverlay
+          frame={frame}
+          framePngUrl={framePngUrl}
+          theme={theme}
+          capturedSlots={capturedSlots}
+          activeSlotIndex={activeSlotIndex}
+        />
 
         {activeFrames.length > 1 && cameraActive && (
           <>
@@ -275,28 +428,42 @@ export function CameraCapture({
         )}
 
         {!cameraActive && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#FAF7F2]/90 p-6 text-center text-[#342D27] backdrop-blur-[2px]">
+          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#141210]/70 p-6 text-center text-[#FAF8F3] backdrop-blur-[2px]">
             <button
               type="button"
               onClick={() => void startCamera(facingMode)}
-              className="inline-flex h-16 w-16 items-center justify-center rounded-full border border-[#B99A65] bg-[#FFFDFA] text-[#876637] transition hover:scale-105"
+              className="inline-flex h-16 w-16 items-center justify-center rounded-full border border-[#D9B66F] bg-[#1D1915]/90 text-[#D9B66F] transition hover:scale-105"
               aria-label="Activar cámara"
             >
               <Camera className="h-7 w-7" />
             </button>
-            <p className="mt-4 font-serif text-xl font-medium tracking-wide">
+            <p className="mt-3.5 font-serif text-xl font-medium tracking-wide">
               Toca para activar tu cámara
             </p>
-            <p className="mt-1 max-w-[240px] text-[11px] text-[#68574A]">
-              Solo solicitamos acceso al lente cuando decides capturar. Desliza para cambiar de marco.
+            <p className="mt-1 max-w-[240px] text-[11px] text-[#EDE2D2]/85">
+              {requiredSlots > 1
+                ? `Este marco reúne ${requiredSlots} fotos. Puedes tomarlas seguidas o elegirlas de tu galería.`
+                : 'Desliza para cambiar de marco o elige una foto desde tu galería.'}
             </p>
-            <button
-              type="button"
-              onClick={() => void startCamera(facingMode)}
-              className="mt-4 rounded-full bg-[#68574A] px-5 py-2.5 text-xs font-semibold text-white shadow-lg transition hover:bg-[#4B3D33]"
-            >
-              Activar cámara
-            </button>
+            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => void startCamera(facingMode)}
+                className="rounded-full bg-[#D9B66F] px-5 py-2.5 text-xs font-bold text-[#141210] shadow-lg transition hover:bg-[#FAF8F3]"
+              >
+                Activar cámara
+              </button>
+              {allowFileFallback && (
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/45 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-black/65"
+                >
+                  <ImagePlus className="h-3.5 w-3.5 text-[#D9B66F]" />
+                  <span>{requiredSlots > 1 ? `Elegir ${requiredSlots} fotos` : 'Galería'}</span>
+                </button>
+              )}
+            </div>
           </div>
         )}
 
@@ -310,14 +477,17 @@ export function CameraCapture({
       </div>
 
       {camError && (
-        <div role="alert" className="max-w-md rounded-2xl border border-amber-300/35 bg-amber-950/60 px-4 py-2.5 text-center text-xs leading-relaxed text-amber-100">
+        <div
+          role="alert"
+          className="max-w-md rounded-2xl border border-amber-300/35 bg-amber-950/60 px-4 py-2.5 text-center text-xs leading-relaxed text-amber-100"
+        >
           {camError}
         </div>
       )}
 
-      {/* Selector horizontal de marcos con miniaturas reales */}
+      {/* Selector horizontal táctil de marcos con miniaturas ligeras */}
       <div className="w-full max-w-lg space-y-1">
-        <p className="text-center text-[10px] font-medium uppercase tracking-[0.2em] opacity-60">
+        <p className="text-center text-[10px] font-medium uppercase tracking-[0.2em] opacity-70">
           Desliza o elige un marco · {frame.name}
         </p>
         <FrameSelector
@@ -341,7 +511,11 @@ export function CameraCapture({
                 ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
                 : 'border-[#68574A]/20 bg-white text-[#68574A]'
             }`}
-            aria-label="Seleccionar fotografía existente"
+            aria-label={
+              requiredSlots > 1
+                ? `Seleccionar hasta ${requiredSlots} fotografías de la galería`
+                : 'Seleccionar fotografía existente'
+            }
             title="Elegir de la galería"
           >
             <ImagePlus className="h-5 w-5" />
@@ -372,7 +546,13 @@ export function CameraCapture({
           type="button"
           onClick={handleShutter}
           disabled={countdown !== null}
-          aria-label={cameraActive ? 'Tomar fotografía' : 'Activar cámara'}
+          aria-label={
+            cameraActive
+              ? requiredSlots > 1
+                ? `Tomar fotografía ${activeSlotIndex + 1} de ${requiredSlots}`
+                : 'Tomar fotografía'
+              : 'Activar cámara'
+          }
           className="flex h-20 w-20 items-center justify-center rounded-full border-[3px] border-[#FAF8F3] bg-white/15 p-1.5 shadow-2xl transition active:scale-95 disabled:opacity-50"
         >
           <span className="h-full w-full rounded-full bg-[#FAF8F3] transition hover:bg-[#F5E6C4]" />
@@ -401,6 +581,7 @@ export function CameraCapture({
             ref={fileInputRef}
             type="file"
             accept="image/*"
+            multiple={requiredSlots > 1}
             onChange={handleFilePick}
             className="hidden"
           />

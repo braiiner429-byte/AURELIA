@@ -98,7 +98,7 @@ export function EventIntroOverlay({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex flex-col items-center justify-center overflow-hidden px-5 py-10"
+      className="fixed inset-0 z-[70] flex flex-col items-center justify-center overflow-hidden px-5 py-10 touch-manipulation"
       style={{ backgroundColor: bg, color: text }}
     >
       {/* Efectos ambientales según configuración */}
