@@ -128,7 +128,7 @@ export default async function handler(req: Request): Promise<Response> {
   const siteUrl = (
     process.env.VITE_PUBLIC_SITE_URL ||
     process.env.URL ||
-    'https://aureviaeventos.netlify.app'
+    'https://aurevia.com.co'
   ).replace(/\/+$/, '');
 
   if (!supabaseUrl || !serviceRoleKey) {
@@ -234,7 +234,7 @@ export default async function handler(req: Request): Promise<Response> {
 
   // 4. Enviar correo real (Resend si está configurado, o /auth/v1/invite nativo de Supabase)
   const resendApiKey = (process.env.RESEND_API_KEY || '').trim();
-  const mailFrom = (process.env.AUREVIA_MAIL_FROM || 'Aurevia Eventos <no-reply@aureviaeventos.com>').trim();
+  const mailFrom = (process.env.AUREVIA_MAIL_FROM || 'Aurevia <no-reply@aurevia.com.co>').trim();
 
   let finalInviteStatus: 'sent' | 'active' | 'send_error' = alreadyVerified ? 'active' : 'sent';
   let deliveryError: string | null = null;

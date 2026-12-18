@@ -15,7 +15,7 @@ export function getPublicOrigin(): string {
   if (typeof window !== 'undefined' && window.location?.origin) {
     return window.location.origin;
   }
-  return 'https://aureviaeventos.netlify.app';
+  return 'https://aurevia.com.co';
 }
 
 export const RESERVED_SLUGS = new Set([

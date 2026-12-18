@@ -339,7 +339,7 @@ export function DemoBigScreenPage({
   }, [refreshSocialMedia, resolvedSlug]);
 
   useEffect(() => {
-    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://aureviaeventos.netlify.app';
+    const origin = typeof window !== 'undefined' ? window.location.origin : 'https://aurevia.com.co';
     const joinTarget = `${origin}${SLUG_TO_PORTAL_ROUTE[resolvedSlug]}`;
     void QRCode.toDataURL(joinTarget, {
       width: 360,

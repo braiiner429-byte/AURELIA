@@ -1,27 +1,27 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://aureviaeventos.netlify.app/</loc>
+    <loc>https://aurevia.com.co/</loc>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://aureviaeventos.netlify.app/experiencias</loc>
+    <loc>https://aurevia.com.co/experiencias</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://aureviaeventos.netlify.app/demo</loc>
+    <loc>https://aurevia.com.co/demo</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://aureviaeventos.netlify.app/privacidad</loc>
+    <loc>https://aurevia.com.co/privacidad</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
   <url>
-    <loc>https://aureviaeventos.netlify.app/terminos</loc>
+    <loc>https://aurevia.com.co/terminos</loc>
     <changefreq>monthly</changefreq>
     <priority>0.4</priority>
   </url>
