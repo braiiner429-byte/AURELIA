@@ -51,11 +51,31 @@ export const PHOTO_FORMATS: Record<PhotoFormatId, PhotoFormatSpec> = {
   },
 };
 
-export type FrameFamily = 'signature' | 'botanical' | 'editorial' | 'golden_night';
+export type FrameFamily =
+  | 'signature'
+  | 'royal_celebration'
+  | 'golden_night'
+  | 'editorial'
+  | 'botanical'
+  | 'photo_stories'
+  | 'memories_collection';
 
 export type LegacyPresetStyle = 'wedding_ivory' | 'xv_emerald' | 'birthday_gold' | 'minimal_gold';
 
 export type PhotoLiveAvailability = 'always' | 'before' | 'during' | 'after';
+
+export type KitCaptionFont = 'serif' | 'mono' | 'sans';
+
+export type KitHoleRect = readonly [x: number, y: number, w: number, h: number];
+
+export type KitCaptionSpec = readonly [
+  cx: number,
+  cy: number,
+  size: number,
+  color: string,
+  font: KitCaptionFont,
+  maxWidth: number,
+];
 
 export interface PhotoFrameDefinition {
   id: string;
@@ -81,6 +101,18 @@ export interface PhotoFrameDefinition {
   accentColor?: string;
   textPosition?: 'top' | 'bottom';
   version: number;
+  /** Identificador estable del kit oficial de 14 marcos (o 'sin-marco') */
+  kitFrameId?: string;
+  /** Ruta pública al PNG transparente a resolución completa (1080x1440 o 1080x1920) */
+  kitOverlayUrl?: string;
+  /** Ruta pública a la miniatura ligera para el carrusel táctil */
+  kitThumbUrl?: string;
+  /** Rectángulos [x, y, w, h] en píxeles donde se recortan las fotografías */
+  kitHoles?: readonly KitHoleRect[];
+  /** Especificación de texto al pie [cx, cy, size, color, font, maxWidth] */
+  kitCaption?: KitCaptionSpec;
+  /** Indica la opción "Sin marco" (foto limpia a pantalla completa) */
+  isFrameless?: boolean;
 }
 
 export interface PhotoLiveSettings {

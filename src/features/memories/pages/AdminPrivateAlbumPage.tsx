@@ -211,7 +211,7 @@ export function AdminPrivateAlbumPage() {
           </div>
           <div className="rounded-2xl border border-graphite/10 bg-white p-4 shadow-sm">
             <p className="text-[11px] uppercase tracking-wider text-graphite/55">Dedicatorias</p>
-            <p className="mt-1 font-serif text-2xl text-emerald-700">{approvedMessages.length}</p>
+            <p className="mt-1 font-serif text-2xl text-[#68574A]">{approvedMessages.length}</p>
           </div>
           <div className="rounded-2xl border border-graphite/10 bg-white p-4 shadow-sm">
             <p className="text-[11px] uppercase tracking-wider text-graphite/55">Almacenamiento</p>

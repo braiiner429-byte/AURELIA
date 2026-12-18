@@ -1,0 +1,9 @@
+AUREVIA GUEST SIMPLE · MIGRACIÓN 033
+Destino único: aurevia-dev · referencia qyjiqluwzhkyiwvfwepe.
+No ejecutar en aurevia-platform. Confirma el proyecto seleccionado en Supabase Dashboard antes de pegar SQL.
+
+1. Ejecutar 00_VALIDAR.sql. Debe terminar sin excepción; el ROLLBACK revierte toda la prueba.
+2. Ejecutar 01_INSTALAR.sql una sola vez en aurevia-dev.
+3. Ejecutar 02_COMPROBAR.sql. Debe mostrar las tres RPC, RLS=true; anon_can_read_identity=false; guest_can_read_identity=false; anon_can_submit=false; authenticated_can_submit=true.
+
+La migración reutiliza invitation_groups, guests y rsvp_responses. No inserta ni modifica invitados existentes.

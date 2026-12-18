@@ -22,6 +22,17 @@ additional_redirect_urls = ["http://localhost:5173/**"]
 enable_signup = true
 enable_anonymous_sign_ins = true
 
+[auth.email]
+enable_confirmations = true
+
+[auth.email.template.magic_link]
+subject = "Tu código de Aurevia Play"
+content_path = "./supabase/templates/play-access.html"
+
+[auth.email.template.confirmation]
+subject = "Tu código de Aurevia Play"
+content_path = "./supabase/templates/play-access.html"
+
 [storage]
 enabled = true
 file_size_limit = "10MiB"

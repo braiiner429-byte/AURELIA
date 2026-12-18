@@ -1,6 +1,16 @@
 import { createDefaultInvitationConfig, type InvitationConfig, type TemplateId } from '@/types/template.types';
+import { createDefaultPlayV2Config } from '@/features/play-v2/types';
+import { CATEGORY_LIGHT_IDENTITIES } from '@/lib/luxuryLightTheme';
+import { getShowcaseByPreset } from '@/features/templates/data/newCategoryTemplates';
 
-export type DemoSlug = 'boda-valeria-alejandro' | 'xv-isabella' | 'cumpleanos-golden-night';
+export type DemoSlug =
+  | 'boda-valeria-alejandro'
+  | 'marble-signature'
+  | 'xv-isabella'
+  | 'cumpleanos-golden-night'
+  | 'baby-shower-emma'
+  | 'graduacion-valentina'
+  | 'aurevia-business-summit-2027';
 export type DemoStage = 'before' | 'during' | 'after';
 
 export interface DemoTriviaQuestion {
@@ -88,15 +98,42 @@ function makeEditorialArtwork(bg1: string, bg2: string, accent: string, monogram
   return `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
 }
 
+const WEDDING_TRIVIA = [
+  {
+    id: 'wt1',
+    question: '¿En qué ciudad se comprometieron Valeria y Alejandro?',
+    options: ['Cartagena', 'Medellín', 'Villa de Leyva', 'Bogotá'],
+    correctIndex: 0,
+    points: 100,
+  },
+  {
+    id: 'wt2',
+    question: '¿Cuál fue su primer viaje juntos?',
+    options: ['Eje Cafetero', 'Santa Marta', 'San Andrés', 'Barichara'],
+    correctIndex: 3,
+    points: 120,
+  },
+  {
+    id: 'wt3',
+    question: '¿Qué canción eligieron para su primer baile?',
+    options: ['Mi Bendición', 'Photograph', 'La Vida Entera', 'Perfect'],
+    correctIndex: 0,
+    points: 150,
+  },
+] satisfies Array<DemoTriviaQuestion & {
+  options: [string, string, string, string];
+  correctIndex: 0 | 1 | 2 | 3;
+}>;
+
 export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
   'boda-valeria-alejandro': {
     slug: 'boda-valeria-alejandro',
     templateId: 'luxury_classic',
-    recommendedPackageCode: 'signature',
+    recommendedPackageCode: 'experience',
     categoryLabel: 'Boda · Luxury Classic',
     headline: 'Valeria & Alejandro',
     coupleOrHonoree: 'Valeria & Alejandro',
-    dateLabel: '19 de Diciembre · Villa Campestre',
+    dateLabel: '19 de diciembre de 2027 · Hacienda San Gabriel',
     cityLabel: 'Medellín, Colombia',
     cardBg: '#FAF8F3',
     cardText: '#202320',
@@ -108,10 +145,11 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
         title: 'Valeria & Alejandro',
         subtitle: 'Nos casamos para celebrar una vida juntos',
         honorees: 'Valeria & Alejandro',
+        stylePresetId: 'romantic_ivory',
         monogram: 'V & A',
         heroPhotoPath: '/images/editorial/demo-wedding-cover.jpg',
         eventType: 'wedding',
-        eventDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 32).toISOString(),
+        eventDate: '2027-12-19T16:30:00-05:00',
         timezone: 'America/Bogota',
         location: {
           venueName: 'Hacienda San Gabriel',
@@ -136,7 +174,52 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
           { id: 'w4', time: '22:00', title: 'Hora Loca & Pista', description: 'Música en vivo y cabina interactiva.' },
         ],
       });
+      const identity = CATEGORY_LIGHT_IDENTITIES.wedding;
+      cfg.theme = {
+        ...cfg.theme,
+        primaryColor: identity.ink,
+        secondaryColor: identity.softAccent,
+        accentColor: identity.gold,
+        backgroundColor: identity.bg,
+        surfaceColor: identity.surface,
+        textColor: identity.ink,
+      };
       cfg.sections = cfg.sections.map((s) => ({ ...s, enabled: true }));
+      const play = createDefaultPlayV2Config(cfg.honorees, cfg.title, { enabled: true });
+      cfg.playV2 = {
+        ...play,
+        trivia: {
+          ...play.trivia,
+          questions: WEDDING_TRIVIA.map(({ id, question, options, correctIndex }) => ({
+            id,
+            prompt: question,
+            options,
+            correctIndex,
+            correctConfirmed: true,
+          })),
+        },
+        dilemma: {
+          ...play.dilemma,
+          items: [
+            {
+              id: 'wedding-first-step',
+              prompt: '¿Quién dio el primer paso?',
+              optionALabel: 'Valeria',
+              optionAPhotoUrl: '/images/editorial/wedding-moment-1.jpg',
+              optionBLabel: 'Alejandro',
+              optionBPhotoUrl: '/images/editorial/wedding-moment-2.jpg',
+              officialIndex: 0,
+              officialConfirmed: true,
+              explanation: 'Valeria escribió el primer mensaje.',
+            },
+          ],
+        },
+        secretMessage: {
+          ...play.secretMessage,
+          phrase: 'Gracias por celebrar con nosotros',
+          signature: 'Valeria & Alejandro',
+        },
+      };
       return cfg;
     })(),
     exampleGuest: {
@@ -153,29 +236,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
       { id: 't3', name: 'Mesa 3 · Jardín de Olivos', color: '#826735', basePoints: 390, membersCount: 6 },
       { id: 't4', name: 'Mesa 4 · Amigos Universidad', color: '#202320', basePoints: 310, membersCount: 10 },
     ],
-    trivia: [
-      {
-        id: 'wt1',
-        question: '¿En qué ciudad se comprometieron Valeria y Alejandro?',
-        options: ['Cartagena', 'Medellín', 'Villa de Leyva', 'Bogotá'],
-        correctIndex: 0,
-        points: 100,
-      },
-      {
-        id: 'wt2',
-        question: '¿Cuál fue su primer viaje juntos?',
-        options: ['Eje Cafetero', 'Santa Marta', 'San Andrés', 'Barichara'],
-        correctIndex: 3,
-        points: 120,
-      },
-      {
-        id: 'wt3',
-        question: '¿Qué canción eligieron para su primer baile?',
-        options: ['Mi Bendición', 'Photograph', 'La Vida Entera', 'Perfect'],
-        correctIndex: 0,
-        points: 150,
-      },
-    ],
+    trivia: WEDDING_TRIVIA,
     bingoMissions: [
       'Selfie con tu mesa',
       'El primer brindis',
@@ -407,7 +468,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
   'cumpleanos-golden-night': {
     slug: 'cumpleanos-golden-night',
     templateId: 'golden_night',
-    recommendedPackageCode: 'signature',
+    recommendedPackageCode: 'experience',
     categoryLabel: 'Cumpleaños VIP · Golden Night',
     headline: 'Celebración Golden Night',
     coupleOrHonoree: 'Mateo Valencia · 40 Años',
@@ -525,6 +586,472 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
       },
     ],
   },
+  'baby-shower-emma': (() => {
+    const showcase = getShowcaseByPreset('sweet_bloom')!;
+    return {
+      slug: 'baby-shower-emma',
+      templateId: showcase.config.templateId,
+      recommendedPackageCode: 'memories',
+      categoryLabel: 'Baby Shower · Sweet Bloom',
+      headline: showcase.config.title,
+      coupleOrHonoree: showcase.config.honorees,
+      dateLabel: 'Sábado · 3:00 PM · Jardín La Toscana',
+      cityLabel: 'Medellín, Colombia',
+      cardBg: showcase.config.theme.backgroundColor,
+      cardText: showcase.config.theme.textColor,
+      cardAccent: showcase.config.theme.accentColor,
+      heroSvgDataUri: makeEditorialArtwork('#FAF4EE', '#F3E4E6', '#8E9E8B', 'E · M', 'SWEET BLOOM · BABY SHOWER'),
+      coverPhotoUrl: showcase.coverUrl,
+      config: showcase.config,
+      exampleGuest: {
+        groupName: 'Familia Restrepo (Ejemplo)',
+        authorizedQuota: 3,
+        members: ['Lucía Restrepo', 'Martín Restrepo', 'Ana Restrepo'],
+        tableNumber: 2,
+        tableName: 'Rincón de Flores',
+        passCode: 'DEMO-EMMA-02',
+      },
+      tables: [
+        { id: 'bst1', name: 'Mesa 1 · Futuros Papás & Abuelos', color: '#E2A3B0', basePoints: 260, membersCount: 6 },
+        { id: 'bst2', name: 'Mesa 2 · Rincón de Flores', color: '#8E9E8B', basePoints: 240, membersCount: 6 },
+      ],
+      trivia: [
+        {
+          id: 'bstq1',
+          question: '¿Cómo eligieron Camila y Andrés el nombre de Emma?',
+          options: ['Por un viaje especial', 'Tradición familiar', 'Les encantó su significado', 'Sugerencia de la abuela'],
+          correctIndex: 2,
+          points: 100,
+        },
+        {
+          id: 'bstq2',
+          question: '¿Cuál es el color favorito para la habitación de Emma?',
+          options: ['Rosa empolvado y salvia', 'Amarillo brillante', 'Azul eléctrico', 'Gris oscuro'],
+          correctIndex: 0,
+          points: 120,
+        },
+      ],
+      bingoMissions: [
+        'Selfie con los futuros papás',
+        'Detalle floral de la mesa',
+        'Body pintado con dedicatoria',
+        'Foto en la estación dulce',
+        'Sonrisa de abuelos felices',
+        'Brindis sin alcohol',
+        'Mensaje escrito para Emma',
+        'Foto grupal del recuerdo',
+        'Regalo envuelto con lazo',
+      ],
+      rafflePrizes: [
+        'Canasta Gourmet Floral',
+        'Velas Aromáticas Botánicas',
+      ],
+      songs: [
+        { id: 'bss1', title: 'What a Wonderful World', artist: 'Louis Armstrong', votes: 22, status: 'approved' },
+        { id: 'bss2', title: 'Isn\'t She Lovely', artist: 'Stevie Wonder', votes: 26, status: 'approved' },
+      ],
+      qrStations: [
+        { id: 'bsq1', order: 1, title: 'Mesa de Bodys', clue: 'Junto a los pinceles pastel', points: 100 },
+      ],
+      initialPhotos: [
+        {
+          id: 'bsp1',
+          title: 'Bienvenida de Emma (Ejemplo)',
+          author: 'Camila & Andrés',
+          tableName: 'Mesa 1',
+          dataUrl: showcase.coverUrl,
+          isExample: true,
+        },
+        {
+          id: 'bsp2',
+          title: 'Detalles de la Tarde (Ejemplo)',
+          author: 'Tía Sofía',
+          tableName: 'Mesa 2',
+          dataUrl: makeEditorialArtwork('#FAF4EE', '#EFE6DE', '#8E9E8B', 'EMMA', 'DULCE ESPERA'),
+          isExample: true,
+        },
+      ],
+      initialMessages: [
+        {
+          id: 'bsm1',
+          author: 'Abuela Elena (Ejemplo)',
+          text: 'Emma llega a un hogar lleno de amor, paciencia y alegría infinita. ¡Ya queremos abrazarte!',
+          isExample: true,
+          createdAt: 'Ejemplo precargado',
+        },
+      ],
+    };
+  })(),
+  'graduacion-valentina': (() => {
+    const showcase = getShowcaseByPreset('golden_achievement')!;
+    return {
+      slug: 'graduacion-valentina',
+      templateId: showcase.config.templateId,
+      recommendedPackageCode: 'experience',
+      categoryLabel: 'Graduaciones · Golden Achievement',
+      headline: showcase.config.title,
+      coupleOrHonoree: showcase.config.honorees,
+      dateLabel: 'Viernes · 7:00 PM · Grand Ballroom',
+      cityLabel: 'Bogotá, Colombia',
+      cardBg: showcase.config.theme.backgroundColor,
+      cardText: showcase.config.theme.textColor,
+      cardAccent: showcase.config.theme.accentColor,
+      heroSvgDataUri: makeEditorialArtwork('#0D0E12', '#171920', '#D4AF37', 'V · 27', 'GOLDEN ACHIEVEMENT'),
+      coverPhotoUrl: showcase.coverUrl,
+      config: showcase.config,
+      exampleGuest: {
+        groupName: 'Familia Gómez & Amigos (Ejemplo)',
+        authorizedQuota: 4,
+        members: ['Carlos Gómez', 'Marta Ríos', 'Valeria Gómez', 'Mateo Silva'],
+        tableNumber: 1,
+        tableName: 'Mesa de Honor · Promoción 2027',
+        passCode: 'DEMO-GRAD-01',
+      },
+      tables: [
+        { id: 'grt1', name: 'Mesa 1 · Familia Gómez', color: '#D4AF37', basePoints: 490, membersCount: 8 },
+        { id: 'grt2', name: 'Mesa 2 · Taller Arquitectura', color: '#242733', basePoints: 440, membersCount: 10 },
+        { id: 'grt3', name: 'Mesa 3 · Mejores Amigos', color: '#826735', basePoints: 395, membersCount: 8 },
+      ],
+      trivia: [
+        {
+          id: 'grq1',
+          question: '¿Cuál fue la mención honorífica del proyecto de grado de Valentina?',
+          options: ['Suma Cum Laude', 'Mención Especial', 'Tesis Laureada', 'Premio Diseño'],
+          correctIndex: 0,
+          points: 120,
+        },
+        {
+          id: 'grq2',
+          question: '¿En qué universidad culminó su carrera profesional?',
+          options: ['Universidad de los Andes', 'Universidad Nacional', 'Universidad Javeriana', 'Universidad EAFIT'],
+          correctIndex: 0,
+          points: 100,
+        },
+      ],
+      bingoMissions: [
+        'Selfie con la graduada',
+        'Foto con toga o diploma',
+        'Brindis de promoción',
+        'Foto en la alfombra dorada',
+        'Sonrisa con padres orgullosos',
+        'Mesa más animada',
+        'Paso épico en la pista',
+        'Detalle dorado de gala',
+        'Último brindis de la noche',
+      ],
+      rafflePrizes: [
+        'Botella de Champaña Edición Gala',
+        'Sesión Fotográfica Editorial',
+        'Bono Cena Celebración',
+      ],
+      songs: [
+        { id: 'grs1', title: 'Viva La Vida', artist: 'Coldplay', votes: 34, status: 'approved', duelTag: 'Duelo Celebración' },
+        { id: 'grs2', title: 'Don\'t Stop Me Now', artist: 'Queen', votes: 31, status: 'approved', duelTag: 'Duelo Celebración' },
+        { id: 'grs3', title: 'We Are the Champions', artist: 'Queen', votes: 22, status: 'played' },
+      ],
+      qrStations: [
+        { id: 'grqr1', order: 1, title: 'Muro de Títulos', clue: 'Junto a la entrada del salón dorado', points: 120 },
+        { id: 'grqr2', order: 2, title: 'Cabina 360°', clue: 'A un costado de la pista central', points: 150 },
+      ],
+      initialPhotos: [
+        {
+          id: 'grp1',
+          title: 'Retrato Oficial de Grado (Ejemplo)',
+          author: 'Valentina Gómez',
+          tableName: 'Mesa 1',
+          dataUrl: showcase.coverUrl,
+          isExample: true,
+        },
+        {
+          id: 'grp2',
+          title: 'Gala Promoción 2027 (Ejemplo)',
+          author: 'Taller Arquitectura',
+          tableName: 'Mesa 2',
+          dataUrl: makeEditorialArtwork('#0D0E12', '#171920', '#D4AF37', 'SUMA CUM LAUDE', 'PROMOCIÓN 2027'),
+          isExample: true,
+        },
+      ],
+      initialMessages: [
+        {
+          id: 'grm1',
+          author: 'Carlos & Marta · Padres (Ejemplo)',
+          text: 'Verte alcanzar este título nos llena el alma de orgullo. ¡El mundo espera todo tu talento!',
+          isExample: true,
+          createdAt: 'Ejemplo precargado',
+        },
+      ],
+    };
+  })(),
+  'aurevia-business-summit-2027': (() => {
+    const showcase = getShowcaseByPreset('executive_black')!;
+    return {
+      slug: 'aurevia-business-summit-2027',
+      templateId: showcase.config.templateId,
+      recommendedPackageCode: 'experience',
+      categoryLabel: 'Corporativo · Executive Black',
+      headline: showcase.config.title,
+      coupleOrHonoree: showcase.config.honorees,
+      dateLabel: 'Jueves · 8:30 AM · Ágora Bogotá',
+      cityLabel: 'Bogotá, Colombia',
+      cardBg: showcase.config.theme.backgroundColor,
+      cardText: showcase.config.theme.textColor,
+      cardAccent: showcase.config.theme.accentColor,
+      heroSvgDataUri: makeEditorialArtwork('#101215', '#191C22', '#C9A86A', 'ABS · 27', 'EXECUTIVE SUMMIT'),
+      coverPhotoUrl: showcase.coverUrl,
+      config: showcase.config,
+      exampleGuest: {
+        groupName: 'Credencial VIP · Dirección Ejecutiva (Ejemplo)',
+        authorizedQuota: 2,
+        members: ['Carolina Vélez', 'Andrés Sarmiento'],
+        tableNumber: 1,
+        tableName: 'Zona Ejecutiva A',
+        passCode: 'CORP-VIP-01',
+      },
+      tables: [
+        { id: 'cpt1', name: 'Mesa 1 · Directivos & Speakers', color: '#C9A86A', basePoints: 510, membersCount: 8 },
+        { id: 'cpt2', name: 'Mesa 2 · Aliados Estratégicos', color: '#191C22', basePoints: 470, membersCount: 10 },
+        { id: 'cpt3', name: 'Mesa 3 · Innovación & Producto', color: '#3A4252', basePoints: 430, membersCount: 8 },
+      ],
+      trivia: [
+        {
+          id: 'cpq1',
+          question: '¿Cuál es el eje central de Aurevia Business Summit 2027?',
+          options: [
+            'Liderazgo, innovación y experiencia',
+            'Exclusivamente manufactura',
+            'Feria gastronómica',
+            'Torneo deportivo',
+          ],
+          correctIndex: 0,
+          points: 100,
+        },
+        {
+          id: 'cpq2',
+          question: '¿Qué herramienta permite registrar la asistencia empresarial sin filas?',
+          options: ['Lista impresa', 'Credencial QR en vivo', 'Llamada telefónica', 'Correo manual'],
+          correctIndex: 1,
+          points: 120,
+        },
+      ],
+      bingoMissions: [
+        'Networking con un speaker',
+        'Foto en el escenario principal',
+        'Café de bienvenida',
+        'Escaneo de credencial QR',
+        'Foto con aliados estratégicos',
+        'Nota clave del Keynote',
+        'Mesa de innovación',
+        'Brindis de cierre ejecutivo',
+        'Foto del equipo directivo',
+      ],
+      rafflePrizes: [
+        'Pase VIP Summit Internacional',
+        'Consultoría Estratégica Ejecutiva',
+      ],
+      songs: [
+        { id: 'cps1', title: 'Midnight City (Instrumental Lounge)', artist: 'Executive Sessions', votes: 19, status: 'approved' },
+        { id: 'cps2', title: 'Golden Hour Ambient', artist: 'Summit Collective', votes: 17, status: 'played' },
+      ],
+      qrStations: [
+        { id: 'cpqr1', order: 1, title: 'Stand Grupo Altura', clue: 'Junto al lobby de acreditación', points: 100 },
+        { id: 'cpqr2', order: 2, title: 'Zona CloudLatam', clue: 'Frente al auditorio principal', points: 150 },
+      ],
+      initialPhotos: [
+        {
+          id: 'cpp1',
+          title: 'Keynote en Escenario Principal (Ejemplo)',
+          author: 'Comité Organizador',
+          tableName: 'Mesa 1',
+          dataUrl: showcase.coverUrl,
+          isExample: true,
+        },
+        {
+          id: 'cpp2',
+          title: 'Espacio de Networking (Ejemplo)',
+          author: 'Aliados Summit',
+          tableName: 'Mesa 2',
+          dataUrl: makeEditorialArtwork('#101215', '#191C22', '#C9A86A', 'EXECUTIVE', 'BUSINESS SUMMIT 2027'),
+          isExample: true,
+        },
+      ],
+      initialMessages: [
+        {
+          id: 'cpm1',
+          author: 'Dirección General · Grupo Altura (Ejemplo)',
+          text: 'Una experiencia digital impecable que elevó la imagen y la organización de nuestro encuentro anual.',
+          isExample: true,
+          createdAt: 'Ejemplo precargado',
+        },
+      ],
+    };
+  })(),
+  'marble-signature': (() => {
+    const baseWedding = createDefaultInvitationConfig('luxury_classic', {
+      title: 'Nuestra Boda',
+      subtitle: 'Nos casamos para celebrar el comienzo de nuestra historia juntos',
+      honorees: 'Valeria & Alejandro',
+      monogram: 'V & A',
+      eventType: 'wedding',
+      eventDate: new Date(Date.now() + 1000 * 60 * 60 * 24 * 60).toISOString(),
+      timezone: 'America/Bogota',
+      heroPhotoPath: '/images/editorial/demo-wedding-cover.webp',
+      galleryPhotos: [
+        { id: 'ms-1', storagePath: '/images/editorial/demo-wedding-cover.webp', caption: 'El comienzo de nuestra historia' },
+        { id: 'ms-2', storagePath: '/images/editorial/wedding-moment-1.webp', caption: 'La ceremonia' },
+        { id: 'ms-3', storagePath: '/images/editorial/wedding-moment-2.webp', caption: 'El primer baile' },
+        { id: 'ms-4', storagePath: '/images/editorial/hero-celebration.webp', caption: 'Brindis bajo las luces' },
+      ],
+      location: {
+        venueName: 'Hacienda San Rafael · Jardín Principal',
+        address: 'Vía Las Palmas Km 7, Medellín, Colombia',
+        googleMapsUrl: 'https://maps.google.com/?q=Medellin+Colombia',
+        wazeUrl: 'https://waze.com/ul?ll=6.2442,-75.5812&navigate=yes',
+      },
+      ceremonyLocation: {
+        enabled: true,
+        title: 'Ceremonia Religiosa',
+        timeLabel: '4:30 PM',
+        venueName: 'Capilla Santa María de los Ángeles',
+        address: 'Calle 10 Sur # 42-20, El Poblado, Medellín',
+        googleMapsUrl: 'https://maps.google.com/?q=Medellin+Colombia',
+        wazeUrl: 'https://waze.com/ul?ll=6.2088,-75.5681&navigate=yes',
+      },
+      familySection: {
+        enabled: true,
+        parentsTitle: 'Con la bendición de nuestros padres',
+        parentsNames: 'Carlos Morales & Elena Restrepo · Jorge Herrera & Sofía Arango',
+        godparentsTitle: 'Nuestros Padrinos',
+        godparentsNames: 'Andrés Salcedo & Camila Mejía',
+      },
+    });
+    baseWedding.stylePresetId = 'marble_signature';
+    baseWedding.theme = {
+      ...baseWedding.theme,
+      primaryColor: '#5B4938',
+      secondaryColor: '#EFE4D2',
+      accentColor: '#C5A059',
+      backgroundColor: '#FCF9F2',
+      surfaceColor: '#FFFFFF',
+      textColor: '#4A3C2E',
+    };
+    baseWedding.motion = {
+      ...(baseWedding.motion ?? {
+        introFirstVisitOnly: false,
+        introDurationMs: 2600,
+        introHeadline: 'Valeria & Alejandro',
+        titleReveal: 'fade',
+        photoMotion: 'ken_burns',
+        particlesEnabled: true,
+        particlesDensity: 'medium',
+        particlesType: 'golden_dust',
+        lightingEffect: 'ambient_glow',
+        lightingIntensity: 'soft',
+        lightingColor: '#C5A059',
+        sectionTransition: 'fade',
+        buttonAnimation: 'lift',
+        confettiEnabled: true,
+        parallaxEnabled: false,
+      }),
+      introType: 'envelope_seal',
+      introFirstVisitOnly: false,
+      introDurationMs: 2600,
+      introHeadline: 'Valeria & Alejandro',
+    };
+    baseWedding.sections = baseWedding.sections.map((s) => ({ ...s, enabled: true }));
+    const play = createDefaultPlayV2Config(baseWedding.honorees, baseWedding.title, { enabled: true });
+    baseWedding.playV2 = {
+      ...play,
+      trivia: {
+        ...play.trivia,
+        questions: WEDDING_TRIVIA.map(({ id, question, options, correctIndex }) => ({
+          id,
+          prompt: question,
+          options,
+          correctIndex,
+          correctConfirmed: true,
+        })),
+      },
+      secretMessage: {
+        ...play.secretMessage,
+        phrase: 'Gracias por celebrar con nosotros',
+        signature: 'Valeria & Alejandro',
+      },
+    };
+    return {
+      slug: 'marble-signature',
+      templateId: 'luxury_classic',
+      recommendedPackageCode: 'experience',
+      categoryLabel: 'Boda · Colección Marble Signature',
+      headline: 'Valeria & Alejandro · Marble Signature',
+      coupleOrHonoree: 'Valeria & Alejandro',
+      dateLabel: 'Sábado 19 de Diciembre · 4:30 PM',
+      cityLabel: 'Hacienda San Rafael · Medellín',
+      cardBg: '#FCF9F2',
+      cardText: '#4A3C2E',
+      cardAccent: '#C5A059',
+      heroSvgDataUri: makeEditorialArtwork('#FCF9F2', '#EFE4D2', '#C5A059', 'V & A', 'MARBLE SIGNATURE'),
+      coverPhotoUrl: '/images/editorial/demo-wedding-cover.webp',
+      config: baseWedding,
+      exampleGuest: {
+        groupName: 'Familia Mendoza (Ejemplo)',
+        authorizedQuota: 3,
+        members: ['Camila Mendoza', 'Andrés Mendoza', 'Sofía Mendoza'],
+        tableNumber: 3,
+        tableName: 'Jardín de Olivos',
+        passCode: 'DEMO-MS-03',
+      },
+      tables: [
+        { id: 'mst1', name: 'Mesa 1 · Novios & Padrinos', color: '#C5A059', basePoints: 420, membersCount: 8 },
+        { id: 'mst2', name: 'Mesa 2 · Familia Gómez', color: '#5B4938', basePoints: 360, membersCount: 8 },
+        { id: 'mst3', name: 'Mesa 3 · Jardín de Olivos', color: '#826735', basePoints: 390, membersCount: 6 },
+      ],
+      trivia: WEDDING_TRIVIA,
+      bingoMissions: [
+        'Selfie con tu mesa',
+        'El primer brindis',
+        'Detalle floral del jardín',
+        'Momento del primer baile',
+        'Foto con los novios',
+        'Sonrisa espontánea',
+      ],
+      rafflePrizes: ['Botella de Vino Reserva Especial', 'Recuerdo Editorial Enmarcado'],
+      songs: [
+        { id: 'mss1', title: 'Mi Bendición', artist: 'Juan Luis Guerra', votes: 24, status: 'approved' },
+        { id: 'mss2', title: 'Perfect', artist: 'Ed Sheeran', votes: 19, status: 'played' },
+      ],
+      qrStations: [
+        { id: 'msqr1', order: 1, title: 'Arco Floral', clue: 'En la entrada del jardín', points: 100 },
+        { id: 'msqr2', order: 2, title: 'Mesa de Brindis', clue: 'Junto al salón principal', points: 120 },
+      ],
+      initialPhotos: [
+        {
+          id: 'msp1',
+          title: 'La ceremonia (Ejemplo)',
+          author: 'Familia Mendoza',
+          tableName: 'Mesa 3',
+          dataUrl: '/images/editorial/wedding-moment-1.webp',
+          isExample: true,
+        },
+        {
+          id: 'msp2',
+          title: 'El primer baile (Ejemplo)',
+          author: 'Camila & Andrés',
+          tableName: 'Mesa 1',
+          dataUrl: '/images/editorial/wedding-moment-2.webp',
+          isExample: true,
+        },
+      ],
+      initialMessages: [
+        {
+          id: 'msm1',
+          author: 'Familia Mendoza (Ejemplo)',
+          text: '¡Qué emoción acompañarlos en este capítulo tan especial! Les deseamos una vida llena de luz.',
+          isExample: true,
+          createdAt: 'Ejemplo precargado',
+        },
+      ],
+    };
+  })(),
 };
 
 export const DEMO_EVENTS_LIST = Object.values(DEMO_EVENTS);

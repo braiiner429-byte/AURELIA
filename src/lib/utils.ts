@@ -1,5 +1,6 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { formatSafeEventDate, normalizeEventDate } from './eventDate.mjs';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -17,13 +18,7 @@ export function slugify(text: string): string {
 }
 
 export function formatEventDate(iso: string | null): string {
-  if (!iso) return 'Fecha por definir';
-  try {
-    return new Intl.DateTimeFormat('es-ES', {
-      dateStyle: 'long',
-      timeStyle: 'short',
-    }).format(new Date(iso));
-  } catch {
-    return iso;
-  }
+  return formatSafeEventDate(iso, { dateStyle: 'long', timeStyle: 'short' }, 'es-CO', 'America/Bogota', 'Fecha por definir');
 }
+
+export { formatSafeEventDate, normalizeEventDate };

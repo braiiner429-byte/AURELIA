@@ -151,7 +151,7 @@ export function AdminMediaModerationPage() {
       });
     },
     onSuccess: async () => {
-      setBanner({ tone: 'ok', text: 'Configuración de AUREVIA MEMORIES guardada.' });
+      setBanner({ tone: 'ok', text: 'Configuración de Aurevia Social guardada.' });
       setShowSettings(false);
       await invalidate();
     },
@@ -238,7 +238,7 @@ export function AdminMediaModerationPage() {
             to={`/admin/events/${eventId}/printables`}
             className="rounded-full bg-champagne px-4 py-2 text-xs font-semibold text-white hover:bg-champagne-dark"
           >
-            Material QR
+            Estudio de material gráfico
           </Link>
         </div>
       </div>
@@ -613,7 +613,7 @@ export function AdminMediaModerationPage() {
                     <button
                       type="button"
                       onClick={() => moderateMutation.mutate({ ids: selectedIds, action: 'approve' })}
-                      className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-xs font-medium text-white"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#B99A65] bg-[#EDE2D2] px-3 py-1 text-xs font-semibold text-[#342D27] hover:brightness-95"
                     >
                       <Check className="h-3.5 w-3.5" />
                       Aprobar lote

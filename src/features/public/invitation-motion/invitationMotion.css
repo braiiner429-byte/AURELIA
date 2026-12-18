@@ -1,0 +1,279 @@
+@font-face {
+  font-family: Motion Cormorant;
+  src: url('/fonts/lite/cormorantgaramond.woff2') format('woff2');
+  font-weight: 400 600;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Motion Manrope;
+  src: url('/fonts/lite/manrope.woff2') format('woff2');
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.motion-lab {
+  margin: 0;
+  background: #faf7f2;
+  color: #342d27;
+  font: 400 1rem/1.55 'Motion Manrope', system-ui, sans-serif;
+}
+
+.motion-invite *, .motion-invite *::before, .motion-invite *::after { box-sizing: border-box; }
+.motion-invite :focus-visible { outline: 2px solid #b68d53; outline-offset: 4px; }
+.motion-invite button, .motion-invite a { -webkit-tap-highlight-color: transparent; }
+
+.motion-stage {
+  --portrait-width: min(84%, 462px);
+  --portrait-top: clamp(72px, 10svh, 94px);
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  height: clamp(646px, 100svh, 890px);
+  color: #fff7e9;
+  background: #211e16;
+}
+
+.motion-background, .motion-atmosphere, .motion-opening {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.motion-background { z-index: 0; overflow: hidden; }
+.motion-background img {
+  display: block;
+  width: 100%;
+  height: calc(100% + 60px);
+  object-fit: cover;
+  object-position: 48% 35%;
+  opacity: .26;
+}
+.motion-atmosphere {
+  z-index: 1;
+  background:
+    radial-gradient(ellipse at 18% 17%, #bf87532b, transparent 54%),
+    linear-gradient(180deg, #211e1633 4%, #211e1633 32%, #1f1a13eb 76%, #1a1610);
+}
+
+.motion-portrait, .motion-frame {
+  position: absolute;
+  top: var(--portrait-top);
+  left: 50%;
+  width: var(--portrait-width);
+  aspect-ratio: 320 / 400;
+  translate: -50% 0;
+}
+.motion-portrait { z-index: 3; padding: 5px; }
+.motion-portrait-opening {
+  height: 100%;
+  border-radius: 51% 51% 4px 4px / 35% 35% 4px 4px;
+  overflow: hidden;
+  background: #4b3d2b;
+  position: relative;
+}
+.motion-portrait-opening::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(0deg, #1d1914c2, transparent 48%);
+}
+.motion-portrait img {
+  display: block;
+  height: 100%;
+  width: 100%;
+  object-fit: cover;
+  object-position: 51% 48%;
+}
+.motion-frame {
+  z-index: 5;
+  pointer-events: none;
+  fill: none;
+  stroke: #d5b177;
+  stroke-width: 0.9;
+  filter: drop-shadow(0 1px 2px #442e1b);
+}
+.motion-frame [data-frame-highlight] {
+  opacity: .26;
+  stroke: #f4d9a6;
+  stroke-width: 2;
+  stroke-dasharray: 30 76;
+}
+.motion-frame [data-frame-leaves] { fill: #a07e46; fill-opacity: .34; }
+.motion-frame [data-frame-leaves] path { stroke-width: 1.25; }
+
+.motion-petal-plane {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.motion-petal-back { z-index: 2; }
+.motion-petal-front { z-index: 6; }
+.motion-petal { visibility: hidden; }
+
+.motion-copy {
+  z-index: 4;
+  position: absolute;
+  bottom: clamp(93px, 13.7svh, 122px);
+  left: 0;
+  right: 0;
+  padding-inline: clamp(1rem, 4vw, 2rem);
+  text-align: center;
+  perspective: 640px;
+  text-shadow: 0 2px 15px #17100cbf;
+}
+.motion-label {
+  margin: 0;
+  font-size: .78rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: .13em;
+}
+.motion-stage .motion-label { color: #ebca92; }
+.motion-copy h1 {
+  max-width: 10ch;
+  margin: .26rem auto .58rem;
+  font: 600 clamp(3.18rem, 13vw, 6rem)/.79 'Motion Cormorant', Georgia, serif;
+  letter-spacing: -.04em;
+  text-wrap: balance;
+}
+.motion-copy h1 span { display: block; }
+.motion-copy h1 em { display: inline-block; color: #e3bd84; font-size: .62em; line-height: .9; }
+.motion-date { margin: 0; font-size: .88rem; font-weight: 600; color: #f1e2c8; }
+
+.motion-header, .motion-stage-actions {
+  position: absolute;
+  z-index: 9;
+  inset-inline: 0;
+  max-width: 690px;
+  margin-inline: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding-inline: clamp(.85rem, 5vw, 1.7rem);
+}
+.motion-header { top: max(11px, env(safe-area-inset-top)); }
+.motion-stage-actions { bottom: max(16px, env(safe-area-inset-bottom)); }
+.motion-wordmark {
+  font: 600 .9rem/1 'Motion Cormorant', Georgia, serif;
+  color: #f3dfbd;
+  letter-spacing: .27em;
+}
+.motion-control, .motion-stage-actions a, .motion-open-music {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .45rem;
+  min-height: 44px;
+  padding: .45rem .77rem;
+  border: 1px solid #debb8270;
+  border-radius: 2px;
+  background: #241c12cf;
+  color: #fff7e9;
+  font: 700 .78rem/1.15 'Motion Manrope', system-ui, sans-serif;
+  text-decoration: none;
+  cursor: pointer;
+}
+.motion-stage-actions a { color: #30251a; background: #f5e6cb; border-color: #f5e6cb; }
+
+.motion-opening { z-index: 8; perspective: 900px; }
+.motion-curtain {
+  position: absolute;
+  inset-inline: 0;
+  height: 50.1%;
+  background:
+    repeating-linear-gradient(100deg, #cba87506 0 1px, transparent 1px 5px),
+    radial-gradient(ellipse at 50% 45%, #59432c, #2c2117 69%, #211910);
+}
+.motion-curtain-top {
+  top: 0;
+  transform-origin: 50% 0;
+  border-bottom: 1px solid #b9915670;
+}
+.motion-curtain-bottom { bottom: 0; transform-origin: 50% 100%; }
+.motion-curtain::after {
+  content: '';
+  position: absolute;
+  inset: 12px;
+  border: 1px solid #d2ac7044;
+}
+.motion-curtain-top::after {
+  background:
+    linear-gradient(28deg, transparent 49.8%, #caa36740 50%, transparent 50.2%) left bottom / 50% 63% no-repeat,
+    linear-gradient(-28deg, transparent 49.8%, #caa36740 50%, transparent 50.2%) right bottom / 50% 63% no-repeat;
+}
+.motion-seal-area {
+  position: absolute;
+  top: 49%;
+  left: 50%;
+  width: min(88%, 365px);
+  translate: -50% -44%;
+  text-align: center;
+}
+.motion-seal-button {
+  width: clamp(90px, 29vw, 125px);
+  aspect-ratio: 1;
+  margin: 1.2rem auto .6rem;
+  border: 1px solid #e0b879;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 6px #9c703b, inset 0 0 0 7px #dfb87e, 0 14px 28px #0d0907a1;
+  background: radial-gradient(circle at 34% 26%, #cda164, #9a6336 73%);
+  color: #fff3d6;
+  font: 600 1.6rem/1 'Motion Cormorant', Georgia, serif;
+  letter-spacing: .05em;
+  pointer-events: auto;
+  cursor: pointer;
+}
+.motion-seal-instruction { margin: .25rem 0 1.1rem; font-size: .88rem; color: #fbecce; }
+.motion-open-music { pointer-events: auto; }
+
+.motion-status { margin: 0; padding: 1.1rem; text-align: center; background: #fffdfa; }
+.motion-details { background: #faf7f2; color: #342d27; }
+.motion-details-inner { width: min(calc(100% - 24px), 870px); margin-inline: auto; padding-block: 2.7rem; }
+.motion-details-header { margin: 0 auto 1.45rem; text-align: center; }
+.motion-details-header .motion-label { color: #876637; }
+.motion-details-header h2, .motion-experiences h2 {
+  margin: .44rem 0 .3rem;
+  font: 600 clamp(2.1rem, 7vw, 3rem)/.98 'Motion Cormorant', Georgia, serif;
+}
+.motion-event-grid { display: grid; align-items: stretch; gap: .8rem; margin-inline: .25rem; }
+.motion-event-grid section { margin: 0; animation: none; }
+.motion-event-grid a { min-height: 44px; }
+.motion-rsvp { margin-block: 1.95rem; }
+.motion-experiences { text-align: center; }
+.motion-experiences-list { display: grid; gap: .55rem; max-width: 550px; margin: 1rem auto 0; }
+.motion-experiences-list a {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .65rem;
+  min-height: 58px;
+  padding: .7rem .85rem;
+  border: 1px solid #d9c8b3;
+  background: #fffdfa;
+  color: #342d27;
+  text-decoration: none;
+  text-align: left;
+}
+.motion-experiences-list svg { color: #876637; }
+.motion-experiences-list strong, .motion-experiences-list small { display: block; }
+.motion-experiences-list small { color: #68574a; }
+.motion-footer { border-top: 1px solid #d9c8b3; padding: 1.1rem; text-align: center; color: #68574a; font-size: .82rem; }
+
+@media (min-width: 700px) {
+  .motion-event-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .motion-copy h1 { max-width: none; font-size: clamp(4rem, 8vw, 6rem); }
+  .motion-copy h1 span { display: inline; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-invite *, .motion-invite *::before, .motion-invite *::after {
+    animation-duration: .01ms !important;
+    transition-duration: .01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+[data-motion-mode="ligero"] .motion-details * { animation: none !important; }

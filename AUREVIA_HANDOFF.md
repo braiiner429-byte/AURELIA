@@ -1,66 +1,67 @@
-# AUREVIA — Documento Maestro de Contexto y Continuidad
+# AUREVIA_HANDOFF.md — Coordinación Colaborativa (Antigravity + Codex)
 
-> **Propósito:** Archivo de traspaso completo para iniciar una nueva conversación enfocada exclusivamente en cambios, operación y mejoras de **AUREVIA**, sin perder historial técnico ni decisiones de arquitectura.
-
----
-
-## 1. Ubicación y Entorno Técnico
-- **Proyecto local:** `C:\Users\braiiner\.gemini\antigravity\scratch\aurevia`
-- **Repositorio GitHub:** `https://github.com/braiiner429-byte/AURELIA.git`
-- **Rama principal estable (Fases 1–5):** `master`
-- **Rama actual completa (Fases 1–7.5 + Showroom):** `feat/phase7-aurevia-signature` (último código verificado y compilado sin errores)
-- **Supabase:** Proyecto `aurevia-platform` (`xaqlpbtobdnqpooostfd`, región `us-east-1`, Plan Free)
-  - 15 migraciones aplicadas (`20261126000001` a `20261126000015`)
-  - Buckets Storage privados: `aurevia-private` (editor/portadas) y `aurevia-memories` (fotos de invitados + miniaturas WebP)
-- **Netlify:** Equipo `braiiner-stk` (Plan Free, 300 créditos/mes)
-  - **Estable (`master` Fases 1–5):** `https://aurevia-demo-8cr5.netlify.app` (`siteId: 988649e4-b6ec-46ac-aaa4-22120c58b765`)
-  - **Vista Previa Completa (Fase 7.5 + Showroom):** `https://aurevia-signature-preview.netlify.app` (`siteId: dbf7c024-7382-4ca1-aa6b-980fa61200ff`)
-- **Red Local (iPad / Móvil en Wi-Fi):** `http://192.168.80.28:5173/` (`npm run dev -- --port 5173 --host`)
+**Fecha:** 2026-12-14  
+**Commit base común:** `da70e71` (`Consolidar Aurevia Signature Motion, Motion Lab, diferenciación por plan y auditoría SEO`)
 
 ---
 
-## 2. Módulos y Rutas Implementadas (Fases 1 a 7.5)
-- **Sitio Comercial & Legal:** `/` (editorial, 5 productos, paquetes desde BD, cotizador verificado + PDF + WhatsApp), `/privacidad`, `/terminos`.
-- **Showroom Editorial (Sesiones aisladas):** `/demo`, `/demo/:demoSlug` (`boda-valeria-alejandro`, `xv-isabella`, `cumpleanos-golden-night`), `/demo/:demoSlug/screen`.
-- **Invitación y Experiencia Invitado Real:** `/e/:slug` (opcional `?t=<token>`), `/e/:slug/memories`, `/e/:slug/gallery`, `/e/:slug/messages`, `/e/:slug/play`, `/e/:slug/ranking`, `/e/:slug/dj`, `/e/:slug/dj-live`.
-- **Pantalla Gigante & Vinculación:** `/screen`, `/screen/:slug`.
-- **Panel Administrativo (`ProtectedRoute` + `noindex`):**
-  - `/admin/login`, `/admin`, `/admin/events/new`, `/admin/events/:eventId` (Director: Editor visual, Invitados/RSVP, Mesas, Check-in, Memories & QR, Seguridad, Storage, Versiones)
-  - `/admin/events/:eventId/checkin`, `/media`, `/messages`, `/album`, `/printables`
-  - `/admin/events/:eventId/play`, `/play/ranking`, `/play/:activityId`
-  - `/admin/events/:eventId/live` (Control Center PREVIEW/PROGRAM)
-  - `/admin/commercial` (Paquetes, CRM, Pedidos, Pagos manuales, Entitlements, Costos)
-  - `/admin/storage` (Storage Manager real con ZIP y eliminación controlada)
-  - `/admin/help` (Centro de Ayuda interno)
+## 1. Entornos y Ramas Activas
+
+| Agente | Rama | Directorio | Puerto |
+|---|---|---|---|
+| **Antigravity (original)** | `feat/aurevia-play-individual` | `C:\Users\braiiner\.gemini\antigravity\scratch\aurevia` | `5174` |
+| **Codex (creativo / preview)** | `experiment/codex-signature-motion` | `C:\Users\braiiner\AppData\Local\Temp\aurevia-codex-signature-motion` | `5177` |
+| **Aurevia Integrada** | `integration/aurevia-signature` | `C:\Users\braiiner\.gemini\antigravity\scratch\aurevia-integration` | `5178` |
 
 ---
 
-## 3. Documentación y Manuales Disponibles en la Raíz
-- `MANUAL_DE_USUARIO.md` y `MANUAL_DE_USUARIO_AUREVIA.pdf` (PDF con índice y capturas reales)
-- `ARQUITECTURA_EXPLICADA.md` · `INVENTARIO_DE_DATOS.md` · `STORAGE_MAP.md`
-- `BACKUP_AND_RECOVERY.md` · `COSTOS_Y_LIMITES.md` · `INVENTARIO_FUNCIONAL.md`
-- `DESIGN_SYSTEM.md` · `SECURITY_AUDIT.md` · `COMMERCIAL_MODEL.md` · `PILOT_EVENT_CHECKLIST.md`
-- `PHASE_1_REPORT.md` .. `PHASE_7_5_REPORT.md` y `SESSION_STATUS.md`
+## 2. Clasificación de Componentes Integrados
+
+- **REUTILIZAR DESDE CODEX:**
+  - `SignatureSceneLayer.tsx`, `signatureScene.css`, `signatureScenePresets.ts`, `signatureStudioCatalog.ts`, `useSignatureMotion.ts` (motor de escenas cinematográficas en Studio y renderizador).
+  - `SignatureSceneControls.tsx`, `LocalInvitationDesign.tsx` (controles intuitivos de paletas, encuadre horizontal/vertical, composición fotográfica y movimiento por sección).
+  - `CommercialRehearsalPanel.tsx` (ensayo comercial en Studio).
+  - Mejoras en `LocalStudioWorkspacePage.tsx`, `localEventStore.ts`, `AdminCommercialPage.tsx`, `EventVisualEditor.tsx`.
+- **REUTILIZAR DESDE ANTIGRAVITY:**
+  - `LightingEffects.tsx` (`GoldenDust` multicapa con orbes difusos, polvo orgánico y destellos 4-puntas).
+  - `AmbientSceneLayer.tsx` (halos cálidos `watercolor_motion`).
+  - `EventLocation.tsx` (contraste automático `--ev-bg` en botón Google Maps).
+  - `ArtisticThemeShowcasePage.tsx` (`/demo/tema/:themeId` con las 3 variantes de Isabella Restrepo y 8 paletas).
+  - `newCategoryTemplates.ts` (`sweet_bloom` enriquecido para Baby Emma).
+  - `MotionLabPage.tsx` (`/demo/motion-lab`) y diferenciación estricta de planes (`Invita`, `Recuerda`, `Celebra` en `DemoEventPortalPage.tsx` y `EditorialPlans.tsx`).
+- **COMBINAR / MEJORAS DE INTEGRACIÓN APLICADAS:**
+  - Enlace bidireccional **CRM ↔ Studio**: botón `CRM Comercial` (`/admin/commercial`) en `LocalStudioWorkspacePage.tsx` y botón `Abrir Aurevia Studio` (`/local/studio`) en `AdminCommercialPage.tsx`.
+  - Corrección de cabecera móvil en `LocalStudioWorkspacePage.tsx` (`md:sticky md:top-0` para no tapar el contenido al hacer scroll en `390px`).
+  - Corrección de contraste en `AureviaSocialStudioPanel.tsx` (gradiente oscuro `#14261F -> #111815` bajo texto claro).
+  - Registro conjunto en `router.tsx` de todas las rutas de Codex (`/local/studio/:eventId`, `/demo/signature-motion/...`) y Antigravity (`/demo/tema/:themeId`, `/demo/motion-lab`).
 
 ---
 
-## 4. Prompt Listo para Copiar en tu Nueva Conversación
+## 3. Persistencia y Modelo de Datos
+- **Entorno local aislado:** `localEventStore.ts` persiste eventos, diseño, paletas, encuadre (`heroFocusX/Y`), configuración de `Signature Motion`, secciones, Aurevia Play y Aurevia Social en `localStorage` (`aurevia_play_v2_local_events_v1`), manteniéndose tras recargar y cerrar/reabrir Studio.
+- **Producción / Supabase:** Los cambios en `EventVisualEditor.tsx` y `CreativeStudioPanels.tsx` utilizan el mismo esquema `InvitationConfig` (`config.theme`, `config.motion`, `config.sections`, `config.social`, `config.playV2`) sin duplicar tablas ni ejecutar migraciones sobre producción.
 
-```text
-Hola. Vamos a trabajar únicamente en cambios, ajustes y funcionamiento de mi proyecto AUREVIA ubicado en:
-C:\Users\braiiner\.gemini\antigravity\scratch\aurevia
+---
 
-Antes de responder o modificar algo, lee estos archivos de contexto:
-- AUREVIA_HANDOFF.md
-- SESSION_STATUS.md
-- PHASE_7_5_REPORT.md
+## 4. Aurevia Living Background (Consolidación Aprobada)
+- **Componente único reutilizable:** `src/components/cinematic/AureviaLivingBackground.tsx` (combina *Silk Flow*, *Luminous Dust*, *Living Reflections* y *Interactive Atmosphere*, respetando `prefers-reduced-motion`, pausa fuera de pantalla y adaptación automática de contraste para fondos claros y oscuros).
+- **Integración global en el motor:** `UniversalInvitationRenderer.tsx` utiliza `AureviaLivingBackground` como fondo ambiental predeterminado para todas las categorías (`Bodas`, `XV Años`, `Cumpleaños`, `Baby Shower`, `Graduaciones`, `Corporativos`), planes (`Invita`, `Recuerda`, `Celebra`), `/experiencias` y eventos creados o editados desde Studio (`/local/studio` y `MotionStudioPanel` en `CreativeStudioPanels.tsx`).
+- **Herencia y controles:** Hereda automáticamente `theme.backgroundColor`, `theme.accentColor`, `theme.secondaryColor` y `motion.lightingColor`, además de activación/desactivación e intensidad desde `config.motion` sin duplicar motores.
 
-Ten en cuenta:
-- La rama con todo el desarrollo completo (Fases 1 a 7.5) es feat/phase7-aurevia-signature.
-- La rama master estable está en https://aurevia-demo-8cr5.netlify.app y la vista previa Fase 7.5 está en https://aurevia-signature-preview.netlify.app.
-- El proyecto Supabase es xaqlpbtobdnqpooostfd (aurevia-platform).
-- No borres tablas ni datos existentes, no agregues n8n/IA/pasarelas de pago sin autorización, y mantén las políticas RLS.
+## Ambientación de invitaciones · Motion Pro
 
-Hoy quiero revisar/cambiar lo siguiente:
-[ESCRIBE AQUÍ TU CAMBIO O PREGUNTA]
-```
+Base Neon 6d03c2f. Implementación 5d6e653. Usar el parche Aurevia-Motion-Pro.patch una sola vez, después de comprobar git apply --check sobre un árbol sin cambios concurrentes. Sin migraciones ni nuevas dependencias.
+
+AmbientControls en CreativeStudioPanels comparte los controles con LocalInvitationDesign. AmbientSceneLayer consume motion en UniversalInvitationRenderer. ambientPaint.ts define la pintura de invitaciones y miniaturas. ambientAutoColor es opcional. La profundidad guarda el nivel y cada nivel propone velocidad, densidad y opacidad editables. Mantener la capa Marble y los controles de apertura y audio de Neon.
+
+Para reproducir la comparación local, compilar la versión previa en dist-before y la nueva en dist con Vite. Ejecutar node scripts/motion-preview/build.mjs y servir los dos directorios en 127.0.0.1 con Vite preview, puertos 5180 y 5181 respectivamente. Abrir /compare.html en 5181. Los ejemplos usan el almacén de eventos locales y conservan los borradores entre visitas. No incorporar los archivos de prueba al despliegue público.
+
+Verificado en Chromium con las tres invitaciones, guardado local, recarga, cambio de efecto, color e intensidad. Pendientes Safari, teléfonos físicos y persistencia remota. No se probó el panel con sesión administrativa real.
+
+## Corrección global de ambientación · c0b8dd3
+
+Base 20cedba. La capa compartida mide el contenedor, suaviza los cuatro bordes, compensa el desplazamiento y mantiene trayectorias deterministas. XV Glam monta una sola capa de ambientación. La paleta conserva las preferencias ambientales y el color manual explícito. No hay migraciones ni cambios de planes.
+
+Compilar la base en dist y la revisión en dist-responsive. Ejecutar node scripts/motion-preview/build.mjs. Servir con vite preview --configLoader runner --host 127.0.0.1 --strictPort en 5180 y 5181 respectivamente usando --outDir y --port. Abrir /compare.html?id=7, /review.html y /review.html?paint en 5181. Estos auxiliares son solo para pruebas locales.
+
+Se verificaron 64 disposiciones en Chromium, las seis categorías y Marble, los 14 efectos y 182 pares ordenados, y la pintura con 39 colecciones por 8 paletas. Los controles persistieron en un borrador local. Pendientes dispositivos físicos, Safari y persistencia remota. Mantener intactos los cambios concurrentes de Neon.

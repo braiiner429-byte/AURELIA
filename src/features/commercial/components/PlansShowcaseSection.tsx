@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
+import { buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
 import {
   Camera,
   Check,
@@ -28,6 +29,7 @@ import {
 import { RevealOnScroll } from '@/components/cinematic/RevealOnScroll';
 import {
   COMMERCIAL_EXCLUSIONS,
+  PUBLIC_PLAN_CODES,
   RESTRUCTURED_PLANS,
   type PlanBenefitHighlight,
   type PlanCode,
@@ -63,106 +65,106 @@ const PLAN_CARD_THEMES: Record<
   { wrapper: string; badge: string; accent: string; pillBg: string; ctaPrimary: string; ctaSecondary: string }
 > = {
   essential: {
-    wrapper: 'border-[#E6D9BE] bg-[#FFFDF9] text-[#202320] hover:border-[#C5A059]',
-    badge: 'bg-[#FAF3E3] text-[#826735]',
-    accent: 'text-[#826735]',
-    pillBg: 'bg-[#FAF8F3] text-[#202320]',
-    ctaPrimary: 'bg-[#193B32] text-[#FAF8F3] hover:bg-[#235044]',
-    ctaSecondary: 'border-[#E6D9BE] text-[#193B32] hover:bg-[#FAF8F3]',
+    wrapper: 'border-[#E5D8C5] bg-[#FFFDF9] text-[#342D27] hover:border-[#C5A059]',
+    badge: 'bg-[#EDE2D2] text-[#876637]',
+    accent: 'text-[#876637]',
+    pillBg: 'bg-[#FFFDFA] text-[#342D27]',
+    ctaPrimary: 'bg-[#68574A] text-[#FFFDFA] hover:bg-[#342D27]',
+    ctaSecondary: 'border-[#E5D8C5] text-[#68574A] hover:bg-[#FFFDFA]',
   },
   memories: {
-    wrapper: 'border-[#DFCDB8] bg-[#FCF7F0] text-[#202320] hover:border-[#B88B58]',
-    badge: 'bg-[#F3E6D8] text-[#7A4E24]',
-    accent: 'text-[#7A4E24]',
-    pillBg: 'bg-white/90 text-[#202320]',
-    ctaPrimary: 'bg-[#7A4E24] text-[#FAF8F3] hover:bg-[#613C1A]',
-    ctaSecondary: 'border-[#DFCDB8] text-[#7A4E24] hover:bg-white',
+    wrapper: 'border-[#E5D8C5] bg-[#FCF7F0] text-[#342D27] hover:border-[#B88B58]',
+    badge: 'bg-[#EDE2D2] text-[#68574A]',
+    accent: 'text-[#68574A]',
+    pillBg: 'bg-white/90 text-[#342D27]',
+    ctaPrimary: 'bg-[#68574A] text-[#FFFDFA] hover:bg-[#342D27]',
+    ctaSecondary: 'border-[#E5D8C5] text-[#68574A] hover:bg-white',
   },
   experience: {
-    wrapper: 'border-[#193B32] bg-[#193B32] text-[#FAF8F3] shadow-luxury',
-    badge: 'bg-[#B99A61] text-[#193B32]',
-    accent: 'text-[#B99A61]',
-    pillBg: 'bg-white/10 text-[#FAF8F3]',
-    ctaPrimary: 'bg-[#B99A61] text-[#193B32] hover:bg-[#FAF8F3]',
-    ctaSecondary: 'border-white/25 text-[#FAF8F3] hover:bg-white/10',
+    wrapper: 'border-[#D9C8B3] bg-[#EDE2D2] text-[#342D27] shadow-luxury hover:border-[#B99A65]',
+    badge: 'bg-[#FFFDFA] text-[#68574A]',
+    accent: 'text-[#68574A]',
+    pillBg: 'bg-[#FFFDFA]/80 text-[#342D27]',
+    ctaPrimary: 'bg-[#876637] text-[#FFFDFA] hover:bg-[#68574A]',
+    ctaSecondary: 'border-[#B99A65]/50 text-[#68574A] hover:bg-[#FFFDFA]/70',
   },
   signature: {
-    wrapper: 'border-[#D4AF37]/50 bg-[#0F1115] text-[#FAF6EE] hover:border-[#D4AF37]',
-    badge: 'bg-[#D4AF37]/20 text-[#E7C873] border border-[#D4AF37]/40',
-    accent: 'text-[#E7C873]',
+    wrapper: 'border-[#B99A65]/50 bg-[#FAF7F2] text-[#FAF6EE] hover:border-[#B99A65]',
+    badge: 'bg-[#B99A65]/20 text-[#876637] border border-[#B99A65]/40',
+    accent: 'text-[#876637]',
     pillBg: 'bg-white/5 text-[#FAF6EE]',
-    ctaPrimary: 'bg-gradient-to-r from-[#D4AF37] to-[#E7C873] text-[#0B0B0D] hover:opacity-95',
-    ctaSecondary: 'border-[#D4AF37]/40 text-[#E7C873] hover:bg-white/5',
+    ctaPrimary: 'bg-gradient-to-r from-[#B99A65] to-[#876637] text-[#FFFDFA] hover:opacity-95',
+    ctaSecondary: 'border-[#B99A65]/40 text-[#876637] hover:bg-white/5',
   },
 };
 
 function GuidedBenefitIllustration({ plan }: { plan: StructuredPlanSpec }) {
   return (
-    <div className="rounded-2xl border border-[#EDE5D8] bg-[#FAF8F3] p-5 text-[#202320]">
+    <div className="rounded-2xl border border-[#EDE2D2] bg-[#FFFDFA] p-5 text-[#342D27]">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#826735]">
+        <span className="text-[10px] font-bold uppercase tracking-[0.22em] text-[#876637]">
           Ilustración del flujo real · Plan {plan.displayName}
         </span>
-        <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#585E58]">
+        <span className="rounded-full bg-white px-2.5 py-0.5 text-[10px] font-semibold text-[#716457]">
           Ejemplo visual
         </span>
       </div>
 
       {plan.code === 'essential' && (
-        <div className="mt-4 flex flex-col items-center gap-3 rounded-xl border border-[#D4AF37]/40 bg-[#0B0B0D] p-5 text-center text-[#FAF6EE]">
-          <div className="flex h-14 w-14 rotate-45 items-center justify-center rounded-xl border border-[#E7C873] bg-[#D4AF37] text-[#0B0B0D] shadow-lg">
-            <span className="-rotate-45 font-serif text-lg font-bold">XV</span>
+        <div className="mt-4 flex flex-col items-center gap-3 rounded-xl border border-[#E5D8C5] bg-[#FAF7F2] p-5 text-center text-[#342D27]">
+          <div className="flex h-14 w-14 rotate-45 items-center justify-center rounded-xl border border-[#B99A65] bg-[#EDE2D2] text-[#68574A] shadow-sm">
+            <span className="-rotate-45 font-serif text-lg font-bold">R</span>
           </div>
-          <p className="text-xs font-semibold text-[#E7C873]">
-            1. El invitado toca el sello → 2. El sobre se abre con música → 3. Confirma su asistencia en segundos.
+          <p className="text-xs font-semibold text-[#876637]">
+            1. Comparte tu invitación → 2. Cada invitado responde Sí o No → 3. Consulta las respuestas en Mi celebración.
           </p>
         </div>
       )}
 
       {plan.code === 'memories' && (
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-[#DFCDB8] bg-white p-3 text-center">
-            <Camera className="mx-auto h-5 w-5 text-[#7A4E24]" />
+          <div className="rounded-xl border border-[#E5D8C5] bg-white p-3 text-center">
+            <Camera className="mx-auto h-5 w-5 text-[#68574A]" />
             <p className="mt-1.5 text-xs font-bold">1. Toma su foto</p>
-            <p className="text-[11px] text-[#585E58]">Elige uno de los 3 marcos personalizados.</p>
+            <p className="text-[11px] text-[#716457]">Elige uno de los 3 marcos personalizados.</p>
           </div>
-          <div className="rounded-xl border border-[#DFCDB8] bg-white p-3 text-center">
-            <Images className="mx-auto h-5 w-5 text-[#7A4E24]" />
+          <div className="rounded-xl border border-[#E5D8C5] bg-white p-3 text-center">
+            <Images className="mx-auto h-5 w-5 text-[#68574A]" />
             <p className="mt-1.5 text-xs font-bold">2. Crece la galería</p>
-            <p className="text-[11px] text-[#585E58]">Aparece en vivo dentro de la invitación.</p>
+            <p className="text-[11px] text-[#716457]">Aparece en vivo dentro de la invitación.</p>
           </div>
-          <div className="rounded-xl border border-[#DFCDB8] bg-white p-3 text-center">
-            <Mic className="mx-auto h-5 w-5 text-[#7A4E24]" />
-            <p className="mt-1.5 text-xs font-bold">3. Deja su voz</p>
-            <p className="text-[11px] text-[#585E58]">Graba un saludo especial para recordar.</p>
+          <div className="rounded-xl border border-[#E5D8C5] bg-white p-3 text-center">
+            <Monitor className="mx-auto h-5 w-5 text-[#68574A]" />
+            <p className="mt-1.5 text-xs font-bold">3. Recuerdos en Live</p>
+            <p className="text-[11px] text-[#716457]">Proyecta fotografías y dedicatorias autorizadas.</p>
           </div>
         </div>
       )}
 
       {plan.code === 'experience' && (
         <div className="mt-4 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl border border-[#193B32]/20 bg-white p-3 text-center">
-            <Sparkles className="mx-auto h-5 w-5 text-[#193B32]" />
+          <div className="rounded-xl border border-[#E5D8C5] bg-[#FFFDFA] p-3 text-center">
+            <Sparkles className="mx-auto h-5 w-5 text-[#876637]" />
             <p className="mt-1.5 text-xs font-bold">1. Responde trivia</p>
-            <p className="text-[11px] text-[#585E58]">Todos participan desde su celular.</p>
+            <p className="text-[11px] text-[#716457]">Diez preguntas personalizadas.</p>
           </div>
-          <div className="rounded-xl border border-[#193B32]/20 bg-white p-3 text-center">
-            <Disc3 className="mx-auto h-5 w-5 text-[#193B32]" />
-            <p className="mt-1.5 text-xs font-bold">2. Vota la música</p>
-            <p className="text-[11px] text-[#585E58]">Eligen sus canciones favoritas para el DJ.</p>
+          <div className="rounded-xl border border-[#E5D8C5] bg-[#FFFDFA] p-3 text-center">
+            <Camera className="mx-auto h-5 w-5 text-[#876637]" />
+            <p className="mt-1.5 text-xs font-bold">2. Juega a tu ritmo</p>
+            <p className="text-[11px] text-[#716457]">Dilema, fotos y mensaje secreto.</p>
           </div>
-          <div className="rounded-xl border border-[#193B32]/20 bg-white p-3 text-center">
-            <Trophy className="mx-auto h-5 w-5 text-[#193B32]" />
-            <p className="mt-1.5 text-xs font-bold">3. Sube su mesa</p>
-            <p className="text-[11px] text-[#585E58]">Compiten en la tabla de puntos en vivo.</p>
+          <div className="rounded-xl border border-[#E5D8C5] bg-[#FFFDFA] p-3 text-center">
+            <Trophy className="mx-auto h-5 w-5 text-[#876637]" />
+            <p className="mt-1.5 text-xs font-bold">3. Resultados oficiales</p>
+            <p className="text-[11px] text-[#716457]">Sorteo al cierre si hay empate.</p>
           </div>
         </div>
       )}
 
       {plan.code === 'signature' && (
-        <div className="mt-4 flex flex-col items-center gap-2 rounded-xl border border-[#D4AF37]/40 bg-[#0F1115] p-5 text-center text-[#FAF6EE]">
-          <Monitor className="h-7 w-7 text-[#E7C873]" />
-          <p className="text-xs font-semibold text-[#E7C873]">
+        <div className="mt-4 flex flex-col items-center gap-2 rounded-xl border border-[#B99A65]/40 bg-[#FAF7F2] p-5 text-center text-[#FAF6EE]">
+          <Monitor className="h-7 w-7 text-[#876637]" />
+          <p className="text-xs font-semibold text-[#876637]">
             Fotos, dedicatorias, ruleta, votaciones y hora loca proyectadas al instante en la pantalla gigante del salón.
           </p>
         </div>
@@ -183,14 +185,14 @@ export function PlansShowcaseSection({
   const [expandedCode, setExpandedCode] = useState<PlanCode>('experience');
   const [showServiceDetails, setShowServiceDetails] = useState(false);
 
-  const orderedCodes: PlanCode[] = ['essential', 'memories', 'experience', 'signature'];
+  const orderedCodes: PlanCode[] = PUBLIC_PLAN_CODES;
 
   const resolvePkg = (code: PlanCode) => {
     const found = packages.find((p) => p.code === code);
     const spec = RESTRUCTURED_PLANS[code];
     return {
       pkgId: found?.id ?? code,
-      priceCop: found?.price_cop ?? spec.priceCop,
+      priceCop: spec.priceCop,
       spec,
     };
   };
@@ -202,16 +204,16 @@ export function PlansShowcaseSection({
       {/* Encabezado */}
       <RevealOnScroll variant="fade-up">
         <div className="mx-auto max-w-3xl text-center">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#826735]">
+          <p className="text-[11px] font-semibold uppercase tracking-[0.24em] text-[#876637]">
             Planes y Experiencias AUREVIA
           </p>
-          <h2 className="mt-2 font-serif text-3xl font-semibold text-[#193B32] sm:text-5xl">
-            Cuatro maneras de celebrar. Una experiencia inolvidable.
+          <h2 className="mt-2 font-serif text-3xl font-semibold text-[#68574A] sm:text-5xl">
+            Tres maneras de celebrar. Una experiencia inolvidable.
           </h2>
-          <p className="mt-3 text-sm leading-relaxed text-[#585E58]">
+          <p className="mt-3 text-sm leading-relaxed text-[#716457]">
             Desde una invitación que enamora hasta una fiesta donde todos son protagonistas. Elige cómo quieres vivir tu celebración y nosotros personalizamos cada detalle.
           </p>
-          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#EDE5D8] bg-[#FAF8F3] px-4 py-1 text-xs font-semibold text-[#193B32]">
+          <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-[#EDE2D2] bg-[#FFFDFA] px-4 py-1 text-xs font-semibold text-[#68574A]">
             Un solo pago por celebración. Sin instalar aplicaciones.
           </p>
         </div>
@@ -228,7 +230,7 @@ export function PlansShowcaseSection({
             <RevealOnScroll key={code} variant="fade-up" delayMs={idx * 70}>
               <article
                 className={`flex h-full flex-col justify-between overflow-hidden rounded-3xl border transition duration-300 hover:-translate-y-1 ${theme.wrapper} ${
-                  isExpanded ? 'ring-2 ring-[#C5A059] ring-offset-2 ring-offset-[#FAF8F3]' : ''
+                  isExpanded ? 'ring-2 ring-[#C5A059] ring-offset-2 ring-offset-[#FFFDFA]' : ''
                 }`}
               >
                 <div>
@@ -245,7 +247,7 @@ export function PlansShowcaseSection({
                         {spec.displayName}
                       </span>
                       {spec.recommended && (
-                        <span className="rounded-full bg-[#B99A61] px-2.5 py-0.5 text-[10px] font-bold text-[#193B32]">
+                        <span className="rounded-full bg-[#B99A65] px-2.5 py-0.5 text-[10px] font-bold text-[#68574A]">
                           Recomendado
                         </span>
                       )}
@@ -290,9 +292,9 @@ export function PlansShowcaseSection({
                     Conocer todos los beneficios
                   </button>
                   <a
-                    href={`https://wa.me/573000000000?text=${encodeURIComponent(
-                      `Hola AUREVIA, quiero solicitar cotización del paquete ${spec.displayName}.`,
-                    )}`}
+                    href={buildAureviaWhatsAppUrl(
+                      `Hola AUREVIA, me interesa el paquete ${spec.displayName} y quiero solicitar cotización para mi evento.`,
+                    )}
                     target="_blank"
                     rel="noreferrer"
                     onClick={() => onSelectPackageForQuote?.(pkgId)}
@@ -310,10 +312,10 @@ export function PlansShowcaseSection({
       {/* SEGUNDO NIVEL: Presentación Completa del Plan Seleccionado */}
       <div
         id="plan-detail-panel"
-        className="rounded-[2rem] border border-[#EDE5D8] bg-white p-6 shadow-luxury sm:p-10"
+        className="rounded-[2rem] border border-[#EDE2D2] bg-white p-6 shadow-luxury sm:p-10"
       >
         {/* Tabs rápidos para cambiar de plan en el segundo nivel */}
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#EDE5D8] pb-4">
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-[#EDE2D2] pb-4">
           <div className="flex flex-wrap gap-2">
             {orderedCodes.map((code) => {
               const s = RESTRUCTURED_PLANS[code];
@@ -325,8 +327,8 @@ export function PlansShowcaseSection({
                   onClick={() => setExpandedCode(code)}
                   className={`rounded-full px-4 py-1.5 text-xs font-semibold transition ${
                     active
-                      ? 'bg-[#193B32] text-[#FAF8F3]'
-                      : 'border border-[#EDE5D8] bg-[#FAF8F3] text-[#585E58] hover:text-[#193B32]'
+                      ? 'bg-[#68574A] text-[#FFFDFA]'
+                      : 'border border-[#EDE2D2] bg-[#FFFDFA] text-[#716457] hover:text-[#68574A]'
                   }`}
                 >
                   {s.displayName} · {formatCop(s.priceCop)}
@@ -335,7 +337,7 @@ export function PlansShowcaseSection({
             })}
           </div>
           {expanded.spec.recommended && (
-            <span className="rounded-full bg-[#B99A61]/20 px-3 py-1 text-[11px] font-bold text-[#826735]">
+            <span className="rounded-full bg-[#B99A65]/20 px-3 py-1 text-[11px] font-bold text-[#876637]">
               Opción Recomendada
             </span>
           )}
@@ -343,13 +345,13 @@ export function PlansShowcaseSection({
 
         <div className="grid gap-8 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-5">
-            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#826735]">
+            <p className="text-[11px] font-bold uppercase tracking-[0.22em] text-[#876637]">
               Plan {expanded.spec.displayName} · {formatCop(expanded.priceCop)}
             </p>
-            <h3 className="font-serif text-3xl font-semibold text-[#193B32]">
+            <h3 className="font-serif text-3xl font-semibold text-[#68574A]">
               {expanded.spec.commercialTitle}
             </h3>
-            <p className="text-sm leading-relaxed text-[#585E58]">
+            <p className="text-sm leading-relaxed text-[#716457]">
               {expanded.spec.commercialDescription}
             </p>
 
@@ -358,19 +360,19 @@ export function PlansShowcaseSection({
             <div className="flex flex-wrap gap-3 pt-2">
               <Link
                 to={expanded.spec.demoPath}
-                className="inline-flex items-center gap-2 rounded-full bg-[#193B32] px-6 py-3 text-xs font-bold text-[#FAF8F3] transition hover:bg-[#235044]"
+                className="inline-flex items-center gap-2 rounded-full bg-[#68574A] px-6 py-3 text-xs font-bold text-[#FFFDFA] transition hover:bg-[#342D27]"
               >
                 {expanded.spec.primaryCtaLabel}
                 <ExternalLink className="h-3.5 w-3.5" />
               </Link>
               <a
-                href={`https://wa.me/573000000000?text=${encodeURIComponent(
-                  `Hola AUREVIA, quiero solicitar cotización del paquete ${expanded.spec.displayName}.`,
-                )}`}
+                href={buildAureviaWhatsAppUrl(
+                  `Hola AUREVIA, quiero solicitar información y disponibilidad del paquete ${expanded.spec.displayName}.`,
+                )}
                 target="_blank"
                 rel="noreferrer"
                 onClick={() => onSelectPackageForQuote?.(expanded.pkgId)}
-                className="inline-flex items-center gap-2 rounded-full border border-[#193B32]/30 bg-[#FAF8F3] px-5 py-3 text-xs font-semibold text-[#193B32] transition hover:bg-[#EDE5D8]"
+                className="inline-flex items-center gap-2 rounded-full border border-[#68574A]/30 bg-[#FFFDFA] px-5 py-3 text-xs font-semibold text-[#68574A] transition hover:bg-[#EDE2D2]"
               >
                 {expanded.spec.secondaryCtaLabel}
               </a>
@@ -383,15 +385,15 @@ export function PlansShowcaseSection({
               return (
                 <div
                   key={item.title}
-                  className="rounded-2xl border border-[#EDE5D8] bg-[#FAF8F3]/75 p-4"
+                  className="rounded-2xl border border-[#EDE2D2] bg-[#FFFDFA]/75 p-4"
                 >
-                  <div className="flex items-center gap-2 text-[#193B32]">
-                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#B99A61]/20 text-[#826735]">
+                  <div className="flex items-center gap-2 text-[#68574A]">
+                    <span className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#B99A65]/20 text-[#876637]">
                       <Icon className="h-4 w-4" />
                     </span>
                     <h4 className="text-xs font-bold uppercase tracking-wider">{item.title}</h4>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-[#585E58]">
+                  <p className="mt-2 text-xs leading-relaxed text-[#716457]">
                     {item.description}
                   </p>
                 </div>
@@ -401,24 +403,24 @@ export function PlansShowcaseSection({
         </div>
 
         {/* DESPLEGABLE: DETALLES DEL SERVICIO (Condiciones transparentes) */}
-        <div className="mt-8 border-t border-[#EDE5D8] pt-5">
+        <div className="mt-8 border-t border-[#EDE2D2] pt-5">
           <button
             type="button"
             onClick={() => setShowServiceDetails((v) => !v)}
-            className="flex w-full items-center justify-between rounded-2xl border border-[#EDE5D8] bg-[#FAF8F3] px-5 py-3.5 text-left text-xs font-bold text-[#193B32] transition hover:bg-[#EDE5D8]/60"
+            className="flex w-full items-center justify-between rounded-2xl border border-[#EDE2D2] bg-[#FFFDFA] px-5 py-3.5 text-left text-xs font-bold text-[#68574A] transition hover:bg-[#EDE2D2]/60"
           >
             <span>Detalles del servicio — Plan {expanded.spec.displayName} (condiciones transparentes antes de contratar)</span>
             {showServiceDetails ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
           </button>
 
           {showServiceDetails && (
-            <div className="mt-3 grid gap-4 rounded-2xl border border-[#EDE5D8] bg-white p-5 text-xs text-[#585E58] sm:grid-cols-2 lg:grid-cols-3">
+            <div className="mt-3 grid gap-4 rounded-2xl border border-[#EDE2D2] bg-white p-5 text-xs text-[#716457] sm:grid-cols-2 lg:grid-cols-3">
               <div>
-                <p className="font-bold text-[#193B32]">Capacidad y alcance</p>
+                <p className="font-bold text-[#68574A]">Capacidad y alcance</p>
                 <p className="mt-1">Hasta {expanded.spec.maxGuests} invitados · {expanded.spec.framesIncluded > 0 ? `${expanded.spec.framesIncluded} marcos fotográficos personalizados` : 'Invitación digital sin cabina de marcos'}.</p>
               </div>
               <div>
-                <p className="font-bold text-[#193B32]">Disponibilidad y álbum</p>
+                <p className="font-bold text-[#68574A]">Disponibilidad y álbum</p>
                 <p className="mt-1">
                   Invitación activa por {expanded.spec.invitationValidityDays} días.{' '}
                   {expanded.spec.galleryDaysAfterEvent > 0
@@ -427,13 +429,13 @@ export function PlansShowcaseSection({
                 </p>
               </div>
               <div>
-                <p className="font-bold text-[#193B32]">Entrega, ajustes y soporte</p>
+                <p className="font-bold text-[#68574A]">Entrega, ajustes y soporte</p>
                 <p className="mt-1">
                   Entrega en {expanded.spec.deliveryHours} · {expanded.spec.adjustmentRounds} rondas de ajustes · Acompañamiento por WhatsApp ({expanded.spec.code === 'signature' ? 'incluye 1 sesión de preparación técnica' : 'soporte remoto en horario hábil'}).
                 </p>
               </div>
-              <div className="sm:col-span-2 lg:col-span-3 border-t border-[#EDE5D8] pt-3">
-                <p className="font-bold text-[#193B32]">Privacidad, conexión y aclaraciones</p>
+              <div className="sm:col-span-2 lg:col-span-3 border-t border-[#EDE2D2] pt-3">
+                <p className="font-bold text-[#68574A]">Privacidad, conexión y aclaraciones</p>
                 <ul className="mt-1 list-disc space-y-0.5 pl-4">
                   <li>Moderación previa disponible para fotos, mensajes escritos y grabaciones de voz antes de mostrarse.</li>
                   {COMMERCIAL_EXCLUSIONS.map((exc) => (

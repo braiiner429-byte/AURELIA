@@ -1,22 +1,30 @@
-import { Camera, Images } from 'lucide-react';
 import type { InvitationConfig } from '@/types/template.types';
+import { AureviaDiamond } from '@/components/brand';
+import { GoldenLightSweep } from '@/features/templates/motion/SignatureMotionPrimitives';
+import { resolveSignatureMotionProfile } from '@/features/templates/motion/signatureMotionSystem';
+import { SignatureFrameLight } from '@/features/templates/motion/SignatureSceneLayer';
 import { TemplateOrnament } from './TemplateOrnament';
+import { formatSafeEventDate } from '@/lib/eventDate.mjs';
 
 interface EventCoverProps {
   config: InvitationConfig;
   signedUrls: Record<string, string>;
-  canUsePhotoLive?: boolean;
-  onOpenCamera?: () => void;
-  onOpenGallery?: () => void;
 }
 
 export function EventCover({
   config,
   signedUrls,
-  canUsePhotoLive = false,
-  onOpenCamera,
-  onOpenGallery,
 }: EventCoverProps) {
+  const cleanLabel = (value: string) => value
+    .split(/\s*[·•|]\s*/)
+    .filter((part, index, parts) => index === 0 || part.trim().toLocaleLowerCase('es-CO') !== parts[index - 1].trim().toLocaleLowerCase('es-CO'))
+    .join(' · ')
+    .trim();
+  const displayTitle = cleanLabel(config.title);
+  const displayHonorees = cleanLabel(config.honorees).replace(
+    new RegExp(`^${displayTitle.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[·•|:]\\s*`, 'i'),
+    '',
+  ).trim();
   const heroUrl = config.heroPhotoPath
     ? signedUrls[config.heroPhotoPath] ||
       (config.heroPhotoPath.startsWith('/') || config.heroPhotoPath.startsWith('http')
@@ -25,72 +33,108 @@ export function EventCover({
     : undefined;
   const logoUrl = config.logoPath ? signedUrls[config.logoPath] : undefined;
 
-  const formattedDate = config.eventDate
-    ? new Intl.DateTimeFormat('es-ES', {
-        dateStyle: 'full',
-        timeZone: config.timezone || 'America/Bogota',
-      }).format(new Date(config.eventDate))
-    : 'Fecha por confirmar';
+  const formattedDate = formatSafeEventDate(
+    config.eventDate,
+    { dateStyle: 'full' },
+    'es-CO',
+    config.timezone,
+    'Fecha por confirmar',
+  );
+
+  const scene = config.motion?.signatureScene;
+  const composition = scene?.composition;
+  const focalPoint = config.heroPhotoFocalPoint;
+  const motionProfile = resolveSignatureMotionProfile(config);
+  const sweepEnabled =
+    motionProfile.goldSweepEnabled && config.motion?.goldSweepEnabled !== false;
 
   return (
     <section
-      className={`px-5 pt-8 pb-6 text-center anim-${config.animationStyle}`}
+      data-reveal={scene?.effects.reveals && scene.scenes.cover !== 'estatica'}
+      className={`px-5 pt-7 pb-5 text-center ${scene ? 'signature-scene-cover' : ''} anim-${config.animationStyle}`}
       aria-label="Portada del evento"
     >
       {logoUrl ? (
-        <img
-          src={logoUrl}
-          alt={config.monogram || config.honorees}
-          className="mx-auto mb-4 h-14 w-auto object-contain"
-        />
+        <div className="mb-4 flex justify-center" data-cover-monogram>
+          <GoldenLightSweep
+            enabled={sweepEnabled}
+            className="inline-block rounded-2xl px-2 py-1"
+          >
+            <img
+              src={logoUrl}
+              alt={config.monogram || displayHonorees}
+              className="mx-auto h-14 w-auto object-contain"
+            />
+          </GoldenLightSweep>
+        </div>
       ) : config.monogram ? (
-        <p
-          className="mb-2 text-base font-bold tracking-[0.35em] uppercase"
-          style={{
-            color: 'var(--ev-accent)',
-            fontFamily: 'var(--ev-font-heading)',
-          }}
-        >
-          {config.monogram}
-        </p>
+        <div className="mb-2 flex items-center justify-center gap-2.5" data-cover-monogram>
+          <AureviaDiamond behavior="static" size={8} color="var(--ev-accent)" className="opacity-70" />
+          <GoldenLightSweep
+            enabled={sweepEnabled}
+            className="inline-block rounded-full px-3 py-0.5"
+          >
+            <p
+              className="text-base font-bold tracking-[0.35em] uppercase"
+              style={{
+                color: 'var(--ev-accent-ink, var(--ev-accent))',
+                fontFamily: 'var(--ev-font-heading)',
+              }}
+            >
+              {config.monogram}
+            </p>
+          </GoldenLightSweep>
+          <AureviaDiamond behavior="static" size={8} color="var(--ev-accent)" className="opacity-70" />
+        </div>
       ) : null}
 
       <p
+        data-cover-title
         className="text-[10px] font-bold uppercase tracking-[0.3em]"
-        style={{ color: 'var(--ev-accent)' }}
+        style={{ color: 'var(--ev-accent-ink, var(--ev-accent))' }}
       >
-        {config.title}
+        {displayTitle}
       </p>
 
       <h1
+        data-cover-title
         className="mt-1.5 text-4xl font-bold leading-tight sm:text-5xl"
         style={{
           color: 'var(--ev-primary)',
           fontFamily: 'var(--ev-font-heading)',
         }}
       >
-        {config.honorees}
+        {displayHonorees || config.honorees}
       </h1>
 
       <TemplateOrnament templateId={config.templateId} />
 
       {config.subtitle && (
-        <p className="mt-1 text-xs italic opacity-80">{config.subtitle}</p>
+        <p data-cover-meta className="mt-1 text-xs italic opacity-85">{config.subtitle}</p>
       )}
-      <p className="mt-1 text-[11px] font-medium capitalize opacity-75">{formattedDate}</p>
+      <p data-cover-meta className="mt-1 text-[11px] font-medium capitalize opacity-80">{formattedDate}</p>
 
-      <div
-        className="relative mx-auto mt-5 aspect-[4/5] w-full max-w-[360px] overflow-hidden rounded-3xl border-2 shadow-xl"
-        style={{
-          borderColor: 'var(--ev-accent)',
-          backgroundColor: 'var(--ev-surface)',
-        }}
+      <GoldenLightSweep
+        enabled={!scene && sweepEnabled}
+        className="signature-scene-photo-wrap mx-auto mt-5 w-full max-w-[360px] rounded-3xl"
       >
+        <div
+          data-cover-photo
+          data-ambient-frame=""
+          data-motion-frame={scene ? '' : undefined}
+          data-photo-composition={composition}
+          className="relative aspect-[4/5] w-full overflow-hidden rounded-3xl border-2 shadow-xl"
+          style={{
+            borderColor: 'var(--ev-accent)',
+            backgroundColor: 'var(--ev-surface)',
+          }}
+        >
         {heroUrl ? (
           <img
             src={heroUrl}
             alt={config.honorees}
             className="h-full w-full object-cover"
+            style={focalPoint ? { objectPosition: `${focalPoint.x}% ${focalPoint.y}%` } : undefined}
           />
         ) : (
           <div
@@ -117,6 +161,7 @@ export function EventCover({
           </div>
         )}
 
+        {composition && scene.effects.reflections && scene.scenes.cover !== 'estatica' && <SignatureFrameLight composition={composition} />}
         {config.location.venueName && (
           <div
             className="absolute bottom-3 left-1/2 -translate-x-1/2 whitespace-nowrap rounded-full border px-4 py-1 text-[10px] font-bold uppercase tracking-widest backdrop-blur-md"
@@ -129,47 +174,8 @@ export function EventCover({
             {config.location.venueName}
           </div>
         )}
-      </div>
-
-      {canUsePhotoLive && config.photoLive?.enabled !== false && (
-        <div
-          className="mx-auto mt-6 max-w-[360px] rounded-3xl border px-5 py-5 text-center shadow-sm"
-          style={{
-            backgroundColor: 'var(--ev-surface)',
-            borderColor: 'color-mix(in srgb, var(--ev-accent) 40%, transparent)',
-          }}
-        >
-          <p
-            className="text-[10px] font-bold uppercase tracking-[0.26em]"
-            style={{ color: 'var(--ev-accent)' }}
-          >
-            CAPTURA EL MOMENTO
-          </p>
-          <p className="mt-1.5 text-xs leading-relaxed opacity-85">
-            Toma una fotografía con nuestros marcos especiales y comparte tus mejores recuerdos.
-          </p>
-          <div className="mt-4 flex flex-col items-center gap-2.5">
-            <button
-              type="button"
-              onClick={onOpenCamera}
-              className="inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-xs font-bold uppercase tracking-[0.14em] text-[#FAF8F3] shadow-md transition hover:opacity-90"
-              style={{ backgroundColor: 'var(--ev-primary)' }}
-            >
-              <Camera className="h-4 w-4" />
-              Tomar una foto
-            </button>
-            <button
-              type="button"
-              onClick={onOpenGallery}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold underline underline-offset-4 transition hover:opacity-75"
-              style={{ color: 'var(--ev-primary)' }}
-            >
-              <Images className="h-3.5 w-3.5" />
-              Ver recuerdos en vivo
-            </button>
-          </div>
         </div>
-      )}
+      </GoldenLightSweep>
     </section>
   );
 }

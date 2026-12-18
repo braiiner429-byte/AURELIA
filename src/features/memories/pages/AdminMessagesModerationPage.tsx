@@ -73,7 +73,7 @@ export function AdminMessagesModerationPage() {
     doc.setFont('times', 'bold');
     doc.setFontSize(18);
     doc.setTextColor(20, 38, 31);
-    doc.text(eventQuery.data?.title ?? 'AUREVIA MEMORIES', 20, 22);
+    doc.text(eventQuery.data?.title ?? 'Aurevia Social', 20, 22);
 
     doc.setFont('helvetica', 'normal');
     doc.setFontSize(10);
@@ -246,7 +246,7 @@ export function AdminMessagesModerationPage() {
                     <button
                       type="button"
                       onClick={() => modMutation.mutate({ id: msg.id, action: 'approve' })}
-                      className="inline-flex items-center gap-1 rounded-full bg-emerald-700 px-3 py-1 text-xs font-medium text-white"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#B99A65] bg-[#EDE2D2] px-3 py-1 text-xs font-semibold text-[#342D27] hover:brightness-95"
                     >
                       <Check className="h-3 w-3" />
                       Aprobar

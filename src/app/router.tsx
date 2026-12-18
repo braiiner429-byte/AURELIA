@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
-import { createBrowserRouter, Navigate } from 'react-router-dom';
+import { createBrowserRouter, Navigate, useLocation, useParams } from 'react-router-dom';
+import { AureviaBrand } from '@/components/brand';
 import { ProtectedRoute } from '@/features/auth/ProtectedRoute';
 import { HomePage } from '@/features/public/HomePage';
 
@@ -28,6 +29,7 @@ const DemoInvitationViewPage = lazy(() =>
     default: m.DemoInvitationViewPage,
   })),
 );
+const BabyEmmaCodexPage = lazy(() => import('@/features/demo/signatureMotion/BabyEmmaCodexPage'));
 const DemoEventPortalPage = lazy(() =>
   import('@/features/demo/DemoEventPortalPage').then((m) => ({
     default: m.DemoEventPortalPage,
@@ -43,9 +45,100 @@ const DemoInvitaXvGlamPage = lazy(() =>
     default: m.DemoInvitaXvGlamPage,
   })),
 );
-const DemoFrameStudioPage = lazy(() =>
-  import('@/features/photo-live/pages/DemoFrameStudioPage').then((m) => ({
-    default: m.DemoFrameStudioPage,
+const MotionLabPage = lazy(() =>
+  import('@/features/demo/MotionLabPage').then((m) => ({
+    default: m.MotionLabPage,
+  })),
+);
+const OpeningsCollectionLabPage = lazy(() =>
+  import('@/features/demo/OpeningsCollectionLabPage').then((m) => ({
+    default: m.OpeningsCollectionLabPage,
+  })),
+);
+const ArtisticThemeShowcasePage = lazy(() =>
+  import('@/features/demo/ArtisticThemeShowcasePage').then((m) => ({
+    default: m.ArtisticThemeShowcasePage,
+  })),
+);
+const DemoImmersiveGalleryPage = lazy(() =>
+  import('@/features/public/aurevia-next/DemoImmersiveGalleryPage').then((m) => ({
+    default: m.DemoImmersiveGalleryPage,
+  })),
+);
+const NewCategoriesShowroomPage = lazy(() =>
+  import('@/features/demo/NewCategoriesShowroomPage').then((m) => ({
+    default: m.NewCategoriesShowroomPage,
+  })),
+);
+const PlayV2GuestPortal = lazy(() =>
+  import('@/features/play-v2/pages/PlayV2GuestPortal').then((m) => ({
+    default: m.PlayV2GuestPortal,
+  })),
+);
+const PLAY_V2_PLATFORM_SLUGS = new Set([
+  'valeria-alejandro',
+  'boda-valeria-alejandro',
+  'marble-signature',
+  'xv-isabella',
+  'cumpleanos-golden-night',
+  'baby-shower-emma',
+  'graduacion-valentina',
+  'aurevia-business-summit-2027',
+]);
+
+function LegacyPlayV2Entry() {
+  const { eventSlug } = useParams<{ eventSlug: string }>();
+  if (eventSlug && (PLAY_V2_PLATFORM_SLUGS.has(eventSlug) || eventSlug.startsWith('local-'))) {
+    return <PlayV2GuestPortal />;
+  }
+  return <Navigate to={`/play/${encodeURIComponent(eventSlug ?? '')}/individual`} replace />;
+}
+const PlayIndividualPage = lazy(() =>
+  import('@/features/play-individual/PlayIndividualPage').then((m) => ({
+    default: m.PlayIndividualPage,
+  })),
+);
+const AureviaLivePage = lazy(() =>
+  import('@/features/live/pages/AureviaLivePage').then((m) => ({ default: m.AureviaLivePage })),
+);
+function LegacyAutomaticLiveRedirect() {
+  const { eventSlug = '' } = useParams<{ eventSlug: string }>();
+  const { search, hash } = useLocation();
+  return <Navigate to={`/live/${encodeURIComponent(eventSlug)}${search}${hash}`} replace />;
+}
+const PlayV2ControlPage = lazy(() =>
+  import('@/features/play-v2/pages/PlayV2ControlPage').then((m) => ({
+    default: m.PlayV2ControlPage,
+  })),
+);
+const PlayV2TvPage = lazy(() =>
+  import('@/features/play-v2/pages/PlayV2TvPage').then((m) => ({
+    default: m.PlayV2TvPage,
+  })),
+);
+const PlayV2LabPage = lazy(() =>
+  import('@/features/play-v2/pages/PlayV2LabPage').then((m) => ({
+    default: m.PlayV2LabPage,
+  })),
+);
+const ClientCelebrationPortalPage = lazy(() =>
+  import('@/features/play-v2/pages/ClientCelebrationPortalPage').then((m) => ({
+    default: m.ClientCelebrationPortalPage,
+  })),
+);
+const LocalStudioWorkspacePage = lazy(() =>
+  import('@/features/play-v2/pages/LocalStudioWorkspacePage').then((m) => ({
+    default: m.LocalStudioWorkspacePage,
+  })),
+);
+const LocalInvitationPage = lazy(() =>
+  import('@/features/play-v2/pages/LocalStudioWorkspacePage').then((m) => ({
+    default: m.LocalInvitationPage,
+  })),
+);
+const AureviaSocialPage = lazy(() =>
+  import('@/features/social/pages/AureviaSocialPage').then((m) => ({
+    default: m.AureviaSocialPage,
   })),
 );
 const PublicEventGatePage = lazy(() =>
@@ -54,11 +147,6 @@ const PublicEventGatePage = lazy(() =>
 const ReceptionCheckInPage = lazy(() =>
   import('@/features/checkin/pages/ReceptionCheckInPage').then((m) => ({
     default: m.ReceptionCheckInPage,
-  })),
-);
-const MemoriesPortalPage = lazy(() =>
-  import('@/features/memories/pages/MemoriesPortalPage').then((m) => ({
-    default: m.MemoriesPortalPage,
   })),
 );
 const AdminMediaModerationPage = lazy(() =>
@@ -81,25 +169,6 @@ const AdminPrintablesPage = lazy(() =>
     default: m.AdminPrintablesPage,
   })),
 );
-const PlayPortalPage = lazy(() =>
-  import('@/features/play/pages/PlayPortalPage').then((m) => ({ default: m.PlayPortalPage })),
-);
-const EventRankingPage = lazy(() =>
-  import('@/features/play/pages/EventRankingPage').then((m) => ({ default: m.EventRankingPage })),
-);
-const AdminPlayHubPage = lazy(() =>
-  import('@/features/play/pages/AdminPlayHubPage').then((m) => ({ default: m.AdminPlayHubPage })),
-);
-const AdminPlayActivityPage = lazy(() =>
-  import('@/features/play/pages/AdminPlayActivityPage').then((m) => ({
-    default: m.AdminPlayActivityPage,
-  })),
-);
-const AdminPlayRankingPage = lazy(() =>
-  import('@/features/play/pages/AdminPlayRankingPage').then((m) => ({
-    default: m.AdminPlayRankingPage,
-  })),
-);
 const ScreenPairingPage = lazy(() =>
   import('@/features/live/pages/ScreenPairingPage').then((m) => ({ default: m.ScreenPairingPage })),
 );
@@ -109,6 +178,11 @@ const BigScreenPage = lazy(() =>
 const AdminLiveControlCenterPage = lazy(() =>
   import('@/features/live/pages/AdminLiveControlCenterPage').then((m) => ({
     default: m.AdminLiveControlCenterPage,
+  })),
+);
+const AdminDemoExperiencePage = lazy(() =>
+  import('@/features/demo/AdminDemoExperiencePage').then((m) => ({
+    default: m.AdminDemoExperiencePage,
   })),
 );
 const DjAuxiliaryPanelPage = lazy(() =>
@@ -143,7 +217,7 @@ function RouteLoader({ children }: { children: React.ReactNode }) {
     <Suspense
       fallback={
         <div className="flex min-h-screen items-center justify-center bg-[#FAF8F3]">
-          <div className="h-8 w-8 animate-spin rounded-full border-2 border-[#B99A61] border-t-[#193B32]" />
+          <AureviaBrand variant="loader" tone="emerald" size="md" />
         </div>
       }
     >
@@ -151,6 +225,27 @@ function RouteLoader({ children }: { children: React.ReactNode }) {
     </Suspense>
   );
 }
+
+/**
+ * Capa de compatibilidad histórica (Sección 4):
+ * Redirige enlaces administrativos o públicos antiguos (Play V1) hacia la versión oficial
+ * consolidada de Aurevia Play V2 sin duplicar portales ni exponer pantallas heredadas.
+ */
+function LegacyAdminPlayRedirect() {
+  const { eventId } = useParams<{ eventId: string }>();
+  return <Navigate to={eventId ? `/admin/events/${eventId}?tab=play` : '/admin'} replace />;
+}
+
+function LegacyGuestPlayRedirect({ tab }: { tab?: 'ranking' }) {
+  const { slug } = useParams<{ slug: string }>();
+  if (!slug) return <Navigate to="/" replace />;
+  return <Navigate to={`/play/${slug}${tab === 'ranking' ? '?tab=ranking' : ''}`} replace />;
+}
+
+const socialMotionLabRoutes = import.meta.env.DEV ? (() => {
+  const Page = lazy(() => import('@/features/public/aurevia-next/social-motion-lab/SocialMotionLabPage'));
+  return [{ path: '/demo/social-motion-lab', element: <RouteLoader><Page /></RouteLoader> }];
+})() : [];
 
 export const router = createBrowserRouter([
   { path: '/', element: <HomePage /> },
@@ -276,9 +371,175 @@ export const router = createBrowserRouter([
   },
   {
     path: '/demo/marcos-studio',
+    element: <Navigate to="/experiencias" replace />,
+  },
+  {
+    path: '/demo/templates/new-categories',
     element: (
       <RouteLoader>
-        <DemoFrameStudioPage />
+        <NewCategoriesShowroomPage defaultCategory="all" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/live',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="boda-valeria-alejandro" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/play',
+    element: (
+      <RouteLoader>
+        <PlayV2GuestPortal />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/play/control',
+    element: (
+      <RouteLoader>
+        <PlayV2ControlPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/play/tv',
+    element: (
+      <RouteLoader>
+        <PlayV2TvPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/play/lab',
+    element: (
+      <RouteLoader>
+        <PlayV2LabPage />
+      </RouteLoader>
+    ),
+  },
+  /* ── Ecosistema Real Aurevia Play V2 & Entorno Local Aislado (Fases 1–12) ── */
+  {
+    path: '/local/studio',
+    element: (
+      <RouteLoader>
+        <LocalStudioWorkspacePage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/local/studio/:eventId',
+    element: (
+      <RouteLoader>
+        <LocalStudioWorkspacePage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/local/invitacion/:eventSlug',
+    element: (
+      <RouteLoader>
+        <LocalInvitationPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/mi-celebracion/:eventSlug',
+    element: (
+      <RouteLoader>
+        <ClientCelebrationPortalPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/play/:eventSlug',
+    element: (
+      <RouteLoader>
+        <LegacyPlayV2Entry />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/play/:eventSlug/individual',
+    element: <RouteLoader><PlayIndividualPage /></RouteLoader>,
+  },
+  {
+    path: '/play/:eventSlug/individual/live',
+    element: <RouteLoader><LegacyAutomaticLiveRedirect /></RouteLoader>,
+  },
+  {
+    path: '/live/:eventSlug',
+    element: <RouteLoader><AureviaLivePage /></RouteLoader>,
+  },
+  {
+    path: '/play/:eventSlug/control',
+    element: (
+      <RouteLoader>
+        <PlayV2ControlPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/play/:eventSlug/tv',
+    element: (
+      <RouteLoader>
+        <PlayV2TvPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/baby-emma-codex',
+    element: <RouteLoader><BabyEmmaCodexPage /></RouteLoader>,
+  },
+  {
+    path: '/demo/baby-shower',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="baby-shower-emma" planCode="memories" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/graduacion',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="graduacion-valentina" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/graduacion/pantalla',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="graduacion-valentina" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/corporativo',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="aurevia-business-summit-2027" planCode="signature" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/corporativo/pantalla',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="aurevia-business-summit-2027" />
+      </RouteLoader>
+    ),
+  },
+  ...socialMotionLabRoutes,
+  {
+    path: '/demo/immersive-gallery',
+    element: (
+      <RouteLoader>
+        <DemoImmersiveGalleryPage />
       </RouteLoader>
     ),
   },
@@ -295,6 +556,34 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <DemoInvitationViewPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/motion-lab',
+    element: (
+      <RouteLoader>
+        <MotionLabPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/openings',
+    element: (
+      <RouteLoader>
+        <OpeningsCollectionLabPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/demo/experimental/marble-signature',
+    element: <Navigate to="/demo/marble-signature" replace />,
+  },
+  {
+    path: '/demo/tema/:themeId',
+    element: (
+      <RouteLoader>
+        <ArtisticThemeShowcasePage />
       </RouteLoader>
     ),
   },
@@ -330,6 +619,14 @@ export const router = createBrowserRouter([
         element: (
           <RouteLoader>
             <DashboardPage />
+          </RouteLoader>
+        ),
+      },
+      {
+        path: '/admin/demo-experience',
+        element: (
+          <RouteLoader>
+            <AdminDemoExperiencePage />
           </RouteLoader>
         ),
       },
@@ -423,27 +720,15 @@ export const router = createBrowserRouter([
       },
       {
         path: '/admin/events/:eventId/play',
-        element: (
-          <RouteLoader>
-            <AdminPlayHubPage />
-          </RouteLoader>
-        ),
+        element: <LegacyAdminPlayRedirect />,
       },
       {
         path: '/admin/events/:eventId/play/ranking',
-        element: (
-          <RouteLoader>
-            <AdminPlayRankingPage />
-          </RouteLoader>
-        ),
+        element: <LegacyAdminPlayRedirect />,
       },
       {
         path: '/admin/events/:eventId/play/:activityId',
-        element: (
-          <RouteLoader>
-            <AdminPlayActivityPage />
-          </RouteLoader>
-        ),
+        element: <LegacyAdminPlayRedirect />,
       },
       {
         path: '/admin/events/:eventId/live',
@@ -472,6 +757,22 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/demo/social',
+    element: (
+      <RouteLoader>
+        <AureviaSocialPage />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/social/:eventSlug',
+    element: (
+      <RouteLoader>
+        <AureviaSocialPage />
+      </RouteLoader>
+    ),
+  },
+  {
     path: '/e/:slug',
     element: (
       <RouteLoader>
@@ -483,7 +784,7 @@ export const router = createBrowserRouter([
     path: '/e/:slug/memories',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="upload" />
+        <AureviaSocialPage initialTab="inicio" />
       </RouteLoader>
     ),
   },
@@ -491,7 +792,7 @@ export const router = createBrowserRouter([
     path: '/e/:slug/camara',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="camera" />
+        <AureviaSocialPage initialTab="camara" />
       </RouteLoader>
     ),
   },
@@ -499,7 +800,15 @@ export const router = createBrowserRouter([
     path: '/e/:slug/gallery',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="gallery" />
+        <AureviaSocialPage initialTab="galeria" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/e/:slug/galeria',
+    element: (
+      <RouteLoader>
+        <AureviaSocialPage initialTab="galeria" />
       </RouteLoader>
     ),
   },
@@ -507,41 +816,33 @@ export const router = createBrowserRouter([
     path: '/e/:slug/messages',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="messages" />
+        <AureviaSocialPage initialTab="mensajes" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/e/:slug/dedicatorias',
+    element: (
+      <RouteLoader>
+        <AureviaSocialPage initialTab="mensajes" />
       </RouteLoader>
     ),
   },
   {
     path: '/e/:slug/play',
-    element: (
-      <RouteLoader>
-        <PlayPortalPage />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect />,
   },
   {
     path: '/e/:slug/play/:activityId',
-    element: (
-      <RouteLoader>
-        <PlayPortalPage />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect />,
   },
   {
     path: '/e/:slug/ranking',
-    element: (
-      <RouteLoader>
-        <EventRankingPage />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect tab="ranking" />,
   },
   {
     path: '/e/:slug/dj',
-    element: (
-      <RouteLoader>
-        <PlayPortalPage forceDjMode />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect />,
   },
   {
     path: '/e/:slug/dj-live',
@@ -580,7 +881,7 @@ export const router = createBrowserRouter([
     path: '/:slug/fotos',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="upload" />
+        <AureviaSocialPage initialTab="inicio" />
       </RouteLoader>
     ),
   },
@@ -588,7 +889,7 @@ export const router = createBrowserRouter([
     path: '/:slug/camara',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="camera" />
+        <AureviaSocialPage initialTab="camara" />
       </RouteLoader>
     ),
   },
@@ -596,7 +897,7 @@ export const router = createBrowserRouter([
     path: '/:slug/cabina',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="camera" />
+        <AureviaSocialPage initialTab="camara" />
       </RouteLoader>
     ),
   },
@@ -604,7 +905,7 @@ export const router = createBrowserRouter([
     path: '/:slug/galeria',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="gallery" />
+        <AureviaSocialPage initialTab="galeria" />
       </RouteLoader>
     ),
   },
@@ -612,7 +913,7 @@ export const router = createBrowserRouter([
     path: '/:slug/recuerdos',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="messages" />
+        <AureviaSocialPage initialTab="mensajes" />
       </RouteLoader>
     ),
   },
@@ -620,33 +921,21 @@ export const router = createBrowserRouter([
     path: '/:slug/dedicatorias',
     element: (
       <RouteLoader>
-        <MemoriesPortalPage initialTab="messages" />
+        <AureviaSocialPage initialTab="mensajes" />
       </RouteLoader>
     ),
   },
   {
     path: '/:slug/juegos',
-    element: (
-      <RouteLoader>
-        <PlayPortalPage />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect />,
   },
   {
     path: '/:slug/musica',
-    element: (
-      <RouteLoader>
-        <PlayPortalPage forceDjMode />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect />,
   },
   {
     path: '/:slug/ranking',
-    element: (
-      <RouteLoader>
-        <EventRankingPage />
-      </RouteLoader>
-    ),
+    element: <LegacyGuestPlayRedirect tab="ranking" />,
   },
   {
     path: '/:slug/pantalla',

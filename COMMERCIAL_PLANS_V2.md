@@ -1,5 +1,7 @@
 # AUREVIA — Rediseño Comercial V2
 
+Este reporte conserva la oferta del 27 de noviembre de 2026. Los tres planes públicos y los precios de lanzamiento están en el [estado de lanzamiento](RELEASE_REPORT.md).
+
 **Fecha:** 27 de noviembre de 2026  
 **Sitio:** `https://aurevia-signature-preview.netlify.app/`
 

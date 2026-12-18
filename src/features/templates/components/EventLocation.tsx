@@ -12,10 +12,10 @@ export function EventLocation({ config }: { config: InvitationConfig }) {
         borderColor: 'color-mix(in srgb, var(--ev-accent) 40%, transparent)',
       }}
     >
-      <MapPin className="mx-auto mb-2 h-5 w-5" style={{ color: 'var(--ev-accent)' }} />
+      <MapPin className="mx-auto mb-2 h-5 w-5" style={{ color: 'var(--ev-accent-ink, var(--ev-accent))' }} />
       <p
         className="text-[10px] font-bold uppercase tracking-[0.25em]"
-        style={{ color: 'var(--ev-accent)' }}
+        style={{ color: 'var(--ev-accent-ink, var(--ev-accent))' }}
       >
         Lugar &amp; Recepción
       </p>
@@ -38,7 +38,7 @@ export function EventLocation({ config }: { config: InvitationConfig }) {
               style={{
                 backgroundColor: 'var(--ev-primary)',
                 borderColor: 'var(--ev-accent)',
-                color: config.templateId === 'golden_night' ? '#0C0E12' : '#FAF7F2',
+                color: 'var(--ev-bg)',
               }}
             >
               <MapPin className="h-3.5 w-3.5" />

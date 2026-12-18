@@ -1,9 +1,24 @@
 import { drawPresetFrameOverlay } from './defaultFrames';
-import { PHOTO_FORMATS, type PhotoFrameDefinition } from './types';
+import {
+  PHOTO_FORMATS,
+  type KitCaptionSpec,
+  type KitHoleRect,
+  type PhotoFrameDefinition,
+} from './types';
+
+export interface ComposeSlotSource {
+  source: Blob | HTMLImageElement | HTMLVideoElement;
+  mirrorSourceHorizontally?: boolean;
+  zoom?: number;
+  offsetX?: number;
+  offsetY?: number;
+}
 
 export interface ComposePhotoOptions {
-  /** Fuente de imagen: Blob, File, HTMLImageElement o HTMLVideoElement */
-  source: Blob | HTMLImageElement | HTMLVideoElement;
+  /** Fuente de imagen única (compatible con llamadas existentes) */
+  source?: Blob | HTMLImageElement | HTMLVideoElement;
+  /** Lista ordenada de fuentes para marcos de múltiples espacios (1..4) */
+  sources?: ComposeSlotSource[];
   frame: PhotoFrameDefinition;
   framePngUrl?: string;
   theme: { primaryColor: string; accentColor: string };
@@ -27,6 +42,8 @@ export interface ComposedPhotoResult {
   sha256: string;
 }
 
+const overlayImageCache = new Map<string, Promise<HTMLImageElement>>();
+
 async function computeSha256(blob: Blob): Promise<string> {
   const buf = await blob.arrayBuffer();
   const digest = await crypto.subtle.digest('SHA-256', buf);
@@ -43,6 +60,142 @@ async function loadImageElement(src: string): Promise<HTMLImageElement> {
     img.onerror = () => reject(new Error('No se pudo cargar el marco PNG.'));
     img.src = src;
   });
+}
+
+function loadCachedOverlayImage(src: string): Promise<HTMLImageElement> {
+  const cached = overlayImageCache.get(src);
+  if (cached) return cached;
+  const promise = loadImageElement(src).catch((err) => {
+    overlayImageCache.delete(src);
+    throw err;
+  });
+  overlayImageCache.set(src, promise);
+  return promise;
+}
+
+function resolveKitFontStack(font: KitCaptionSpec[4]): string {
+  if (font === 'mono') return '"DejaVu Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace';
+  if (font === 'sans') return '"Manrope", Arial, Helvetica, sans-serif';
+  return 'Georgia, "Cormorant Garamond", "Times New Roman", serif';
+}
+
+/**
+ * Dibuja el pie de foto del evento respetando las coordenadas exactas de `kit/marcos.json`
+ * y ajustando progresivamente el tamaño de fuente cuando el nombre del evento es largo.
+ */
+function drawKitCaption(
+  ctx: CanvasRenderingContext2D,
+  caption: KitCaptionSpec,
+  rawText: string,
+  scale: number,
+) {
+  const text = rawText.trim();
+  if (!text) return;
+
+  const [cx, cy, baseSize, color, fontKind, maxWidth] = caption;
+  const scaledCx = cx * scale;
+  const scaledCy = cy * scale;
+  const scaledMaxWidth = maxWidth * scale;
+  const fontStack = resolveKitFontStack(fontKind);
+
+  let fontSize = Math.max(12, Math.round(baseSize * scale));
+  const minFontSize = Math.max(12, Math.round(fontSize * 0.56));
+
+  ctx.save();
+  ctx.fillStyle = color;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  ctx.font = `${fontSize}px ${fontStack}`;
+  while (fontSize > minFontSize && ctx.measureText(text).width > scaledMaxWidth) {
+    fontSize -= 1;
+    ctx.font = `${fontSize}px ${fontStack}`;
+  }
+
+  ctx.fillText(text, scaledCx, scaledCy, scaledMaxWidth);
+  ctx.restore();
+}
+
+interface DecodedDrawable {
+  drawable: CanvasImageSource;
+  srcW: number;
+  srcH: number;
+  cleanup: () => void;
+}
+
+async function decodeDrawable(
+  source: Blob | HTMLImageElement | HTMLVideoElement,
+): Promise<DecodedDrawable> {
+  if (source instanceof Blob) {
+    if (typeof createImageBitmap === 'function') {
+      const bmp = await createImageBitmap(source, { imageOrientation: 'from-image' });
+      return {
+        drawable: bmp,
+        srcW: bmp.width,
+        srcH: bmp.height,
+        cleanup: () => bmp.close(),
+      };
+    }
+    const url = URL.createObjectURL(source);
+    try {
+      const img = await loadImageElement(url);
+      return {
+        drawable: img,
+        srcW: img.naturalWidth,
+        srcH: img.naturalHeight,
+        cleanup: () => URL.revokeObjectURL(url),
+      };
+    } catch (err) {
+      URL.revokeObjectURL(url);
+      throw err;
+    }
+  }
+  if (source instanceof HTMLVideoElement) {
+    return {
+      drawable: source,
+      srcW: source.videoWidth,
+      srcH: source.videoHeight,
+      cleanup: () => {},
+    };
+  }
+  return {
+    drawable: source,
+    srcW: source.naturalWidth || source.width,
+    srcH: source.naturalHeight || source.height,
+    cleanup: () => {},
+  };
+}
+
+function drawCroppedIntoRect(
+  ctx: CanvasRenderingContext2D,
+  decoded: DecodedDrawable,
+  rect: readonly [number, number, number, number],
+  zoom = 1,
+  offsetX = 0,
+  offsetY = 0,
+) {
+  const [x, y, w, h] = rect;
+  const safeZoom = Math.max(1, Math.min(2.5, zoom));
+  const coverScale = Math.max(w / decoded.srcW, h / decoded.srcH) * safeZoom;
+  const drawW = decoded.srcW * coverScale;
+  const drawH = decoded.srcH * coverScale;
+
+  // Limitar desplazamiento para evitar bordes vacíos dentro del recorte
+  const maxPanX = Math.max(0, (drawW - w) / 2);
+  const maxPanY = Math.max(0, (drawH - h) / 2);
+  const panX = Math.max(-maxPanX, Math.min(maxPanX, offsetX * w));
+  const panY = Math.max(-maxPanY, Math.min(maxPanY, offsetY * h));
+
+  const drawX = (w - drawW) / 2 + panX;
+  const drawY = (h - drawH) / 2 + panY;
+
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.beginPath();
+  ctx.rect(0, 0, w, h);
+  ctx.clip();
+  ctx.drawImage(decoded.drawable, drawX, drawY, drawW, drawH);
+  ctx.restore();
 }
 
 /**
@@ -90,49 +243,54 @@ export async function validateTransparentPngFrame(file: File): Promise<{
 }
 
 /**
- * Combina en Canvas API la fotografía + marco PNG transparente + texto autorizado.
+ * Combina en Canvas API una o varias fotografías + marco PNG transparente + texto del evento.
  * Elimina metadatos EXIF/GPS automáticamente y genera archivo final + miniatura WebP.
  */
 export async function composeFramedPhoto(
   opts: ComposePhotoOptions,
 ): Promise<ComposedPhotoResult> {
-  const format = PHOTO_FORMATS[opts.frame.format];
+  const isKitFrame = Boolean(opts.frame.kitFrameId);
+  const baseW = isKitFrame ? opts.frame.width : PHOTO_FORMATS[opts.frame.format].width;
+  const baseH = isKitFrame ? opts.frame.height : PHOTO_FORMATS[opts.frame.format].height;
   const maxDim = Math.min(2560, Math.max(1200, opts.maxResolutionPx ?? 1920));
 
-  const baseLongest = Math.max(format.width, format.height);
+  const baseLongest = Math.max(baseW, baseH);
   const scaleOut = baseLongest > maxDim ? maxDim / baseLongest : 1;
-  const outW = Math.round(format.width * scaleOut);
-  const outH = Math.round(format.height * scaleOut);
+  const outW = Math.round(baseW * scaleOut);
+  const outH = Math.round(baseH * scaleOut);
 
-  let drawable: CanvasImageSource;
-  let srcW = 0;
-  let srcH = 0;
-  let cleanupUrl: string | null = null;
+  const slotInputs: ComposeSlotSource[] =
+    opts.sources && opts.sources.length > 0
+      ? opts.sources
+      : opts.source
+        ? [
+            {
+              source: opts.source,
+              mirrorSourceHorizontally: opts.mirrorSourceHorizontally,
+              zoom: opts.zoom,
+              offsetX: opts.offsetX,
+              offsetY: opts.offsetY,
+            },
+          ]
+        : [];
 
-  if (opts.source instanceof Blob) {
-    if (typeof createImageBitmap === 'function') {
-      const bmp = await createImageBitmap(opts.source, { imageOrientation: 'from-image' });
-      drawable = bmp;
-      srcW = bmp.width;
-      srcH = bmp.height;
-    } else {
-      cleanupUrl = URL.createObjectURL(opts.source);
-      const img = await loadImageElement(cleanupUrl);
-      drawable = img;
-      srcW = img.naturalWidth;
-      srcH = img.naturalHeight;
-    }
-  } else if (opts.source instanceof HTMLVideoElement) {
-    drawable = opts.source;
-    srcW = opts.source.videoWidth;
-    srcH = opts.source.videoHeight;
-  } else {
-    drawable = opts.source;
-    srcW = opts.source.naturalWidth || opts.source.width;
-    srcH = opts.source.naturalHeight || opts.source.height;
+  const holes: readonly KitHoleRect[] =
+    opts.frame.kitHoles && opts.frame.kitHoles.length > 0
+      ? opts.frame.kitHoles
+      : [[0, 0, baseW, baseH]];
+
+  if (slotInputs.length < holes.length) {
+    throw new Error(
+      `Este marco requiere ${holes.length} fotografía(s). Completa todas las tomas antes de continuar.`,
+    );
   }
 
+  const decodedList: DecodedDrawable[] = [];
   try {
+    for (let i = 0; i < holes.length; i += 1) {
+      decodedList.push(await decodeDrawable(slotInputs[i].source));
+    }
+
     const canvas = document.createElement('canvas');
     canvas.width = outW;
     canvas.height = outH;
@@ -142,37 +300,40 @@ export async function composeFramedPhoto(
     ctx.fillStyle = '#0C0E12';
     ctx.fillRect(0, 0, outW, outH);
 
-    // Calcular encuadre cover manteniendo proporciones naturales sin deformación
-    const zoom = Math.max(1, Math.min(2.5, opts.zoom ?? 1));
-    const coverScale = Math.max(outW / srcW, outH / srcH) * zoom;
-    const drawW = srcW * coverScale;
-    const drawH = srcH * coverScale;
-    const panX = (opts.offsetX ?? 0) * outW;
-    const panY = (opts.offsetY ?? 0) * outH;
-    const drawX = (outW - drawW) / 2 + panX;
-    const drawY = (outH - drawH) / 2 + panY;
+    // 1. Recortar proporcionalmente cada foto dentro de su espacio exacto
+    holes.forEach(([hx, hy, hw, hh], i) => {
+      const slot = slotInputs[i];
+      drawCroppedIntoRect(
+        ctx,
+        decodedList[i],
+        [hx * scaleOut, hy * scaleOut, hw * scaleOut, hh * scaleOut],
+        slot.zoom ?? 1,
+        slot.offsetX ?? 0,
+        slot.offsetY ?? 0,
+      );
+    });
 
-    ctx.save();
-    if (opts.mirrorSourceHorizontally) {
-      // Para cámara frontal: el preview se ve espejado, pero la exportación sale natural (sin invertir)
-      // o si se desea mantener natural, no invertimos el canvas.
-    }
-    ctx.drawImage(drawable, drawX, drawY, drawW, drawH);
-    ctx.restore();
+    // 2. Superponer PNG transparente del marco (salvo opción "Sin marco")
+    if (!opts.frame.isFrameless) {
+      const resolvedOverlayUrl = opts.frame.kitOverlayUrl || opts.framePngUrl;
+      if (resolvedOverlayUrl) {
+        const overlayImg = await loadCachedOverlayImage(resolvedOverlayUrl);
+        ctx.drawImage(overlayImg, 0, 0, outW, outH);
+      } else {
+        drawPresetFrameOverlay(ctx, outW, outH, opts.frame, opts.theme);
+      }
 
-    // Superponer marco PNG transparente o marco editorial predefinido
-    if (opts.framePngUrl) {
-      const overlayImg = await loadImageElement(opts.framePngUrl);
-      ctx.drawImage(overlayImg, 0, 0, outW, outH);
-    } else {
-      drawPresetFrameOverlay(ctx, outW, outH, opts.frame, opts.theme);
+      // 3. Dibujar el nombre o texto configurado del evento al pie (solo en marcos del kit)
+      if (opts.frame.kitCaption && opts.frame.editableText) {
+        drawKitCaption(ctx, opts.frame.kitCaption, opts.frame.editableText, scaleOut);
+      }
     }
 
     const finalBlob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
         (b) => (b ? resolve(b) : reject(new Error('Error al generar la fotografía final.'))),
         'image/jpeg',
-        0.9,
+        0.92,
       );
     });
 
@@ -190,7 +351,7 @@ export async function composeFramedPhoto(
       thumbCanvas.toBlob(
         (b) => (b ? resolve(b) : reject(new Error('Error al generar miniatura.'))),
         'image/webp',
-        0.8,
+        0.82,
       );
     });
 
@@ -211,9 +372,6 @@ export async function composeFramedPhoto(
       sha256,
     };
   } finally {
-    if (cleanupUrl) URL.revokeObjectURL(cleanupUrl);
-    if (drawable instanceof ImageBitmap) {
-      drawable.close();
-    }
+    decodedList.forEach((d) => d.cleanup());
   }
 }

@@ -266,6 +266,167 @@ export function DemoIntroSequence({ def, onComplete }: DemoIntroSequenceProps) {
   }
 
   /* ───────────────────────────────────────────────────────────────────────────
+   * 2B. BABY SHOWER — SWEET BLOOM (Crema cálido, rosa empolvado, verde salvia)
+   * ─────────────────────────────────────────────────────────────────────────── */
+  if (def.slug === 'baby-shower-emma') {
+    return (
+      <div className="relative flex min-h-[82vh] flex-col items-center justify-center overflow-hidden bg-[#FDF8F4] px-5 py-12 text-[#3A2B2D]">
+        <SilkMotion tone="ivory" />
+        <AmbientGlow color="rgba(212, 165, 116, 0.24)" position="center" />
+        <GoldenBokeh count={5} tone="champagne" />
+
+        <div className="relative z-10 mx-auto max-w-xl text-center">
+          <div className="mb-4 flex items-center justify-center gap-4">
+            <span className="rounded-full border border-[#8C5259]/30 bg-white/85 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#8C5259]">
+              Baby Shower · Sweet Bloom
+            </span>
+            <button
+              type="button"
+              onClick={() => onComplete(false)}
+              className="text-xs text-[#585E58] underline-offset-4 hover:text-[#3A2B2D] hover:underline"
+            >
+              Saltar intro →
+            </button>
+          </div>
+
+          <div
+            className={`transition-all duration-1000 ${
+              sequenceStep >= 1 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+            }`}
+          >
+            <p className="font-serif text-xs uppercase tracking-[0.3em] text-[#7A9484]">
+              {def.config.categoryMeta?.parentsNames ?? 'Con todo nuestro amor'}
+            </p>
+            <h2 className="mt-2 font-serif text-4xl font-semibold text-[#3A2B2D] sm:text-5xl">
+              {def.headline}
+            </h2>
+          </div>
+
+          <div
+            className={`mx-auto mt-5 aspect-[4/5] w-full max-w-xs overflow-hidden rounded-[2.2rem] border border-[#D4A574]/45 bg-white shadow-xl transition-all duration-1000 ${
+              sequenceStep >= 2 ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+            }`}
+          >
+            <img src={def.coverPhotoUrl} alt={def.headline} className="h-full w-full object-cover" />
+          </div>
+
+          <div
+            className={`mt-6 transition-all duration-700 ${
+              sequenceStep >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
+            }`}
+          >
+            <p className="text-xs text-[#585E58]">
+              {def.dateLabel} · {def.cityLabel}
+            </p>
+
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => onComplete(true)}
+                className="inline-flex items-center gap-2 rounded-full bg-[#8C5259] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.16em] text-[#FDF8F4] shadow-lg transition hover:bg-[#744047]"
+              >
+                <Sparkles className="h-4 w-4" />
+                Entrar a la celebración
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onComplete(false)}
+                className="inline-flex items-center gap-2 rounded-full border border-[#8C5259]/35 bg-white/85 px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-[#3A2B2D] transition hover:bg-white"
+              >
+                <VolumeX className="h-4 w-4" />
+                Entrar sin sonido
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
+   * 2C. GRADUACIONES — GOLDEN ACHIEVEMENT & CORPORATIVO — EXECUTIVE BLACK
+   * ─────────────────────────────────────────────────────────────────────────── */
+  if (def.slug === 'graduacion-valentina' || def.slug === 'aurevia-business-summit-2027') {
+    const isCorporate = def.slug === 'aurevia-business-summit-2027';
+    return (
+      <div className="relative flex min-h-[82vh] flex-col items-center justify-center overflow-hidden bg-[#0D0E12] px-5 py-12 text-[#FAF8F3]">
+        <SilkMotion tone="dark" />
+        {isCorporate ? <CinematicLight intensity="medium" /> : <GoldenDust density={18} color="212, 175, 55" />}
+        <AmbientGlow color="rgba(212, 175, 55, 0.2)" position="center" />
+
+        <div className="relative z-10 mx-auto max-w-xl text-center">
+          <div className="mb-4 flex items-center justify-center gap-4">
+            <span className="rounded-full border border-[#D4AF37]/40 bg-white/5 px-3.5 py-1 text-[10px] font-semibold uppercase tracking-[0.24em] text-[#D4AF37]">
+              {def.categoryLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => onComplete(false)}
+              className="text-xs text-white/70 underline-offset-4 hover:text-white hover:underline"
+            >
+              Saltar intro →
+            </button>
+          </div>
+
+          <div
+            className={`transition-all duration-1000 ${
+              sequenceStep >= 1 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-4'
+            }`}
+          >
+            <p className="font-display text-xs uppercase tracking-[0.32em] text-[#D4AF37]">
+              {isCorporate
+                ? def.config.categoryMeta?.companyName ?? 'Encuentro Ejecutivo'
+                : def.config.categoryMeta?.institutionName ?? 'Promoción de Honor'}
+            </p>
+            <h2 className="mt-2 font-serif text-4xl font-semibold text-white sm:text-5xl">
+              {def.headline}
+            </h2>
+          </div>
+
+          <div
+            className={`mx-auto mt-5 aspect-[4/5] w-full max-w-xs overflow-hidden rounded-[2rem] border border-[#D4AF37]/45 bg-[#161922] shadow-2xl transition-all duration-1000 ${
+              sequenceStep >= 2 ? 'opacity-100 scale-100' : 'opacity-0 scale-95'
+            }`}
+          >
+            <img src={def.coverPhotoUrl} alt={def.headline} className="h-full w-full object-cover" />
+          </div>
+
+          <div
+            className={`mt-6 transition-all duration-700 ${
+              sequenceStep >= 3 ? 'opacity-100 translate-y-0' : 'opacity-0 translate-y-3'
+            }`}
+          >
+            <p className="text-xs text-[#EDE5D8]/80">
+              {def.dateLabel} · {def.cityLabel}
+            </p>
+
+            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+              <button
+                type="button"
+                onClick={() => onComplete(true)}
+                className="inline-flex items-center gap-2 rounded-full bg-[#D4AF37] px-7 py-3.5 text-xs font-bold uppercase tracking-[0.16em] text-[#0D0E12] shadow-lg transition hover:bg-[#FAF8F3]"
+              >
+                <Volume2 className="h-4 w-4" />
+                {isCorporate ? 'Entrar a la experiencia' : 'Entrar a la celebración'}
+                <ArrowRight className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => onComplete(false)}
+                className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-6 py-3.5 text-xs font-semibold uppercase tracking-[0.14em] text-white transition hover:bg-white/15"
+              >
+                <VolumeX className="h-4 w-4" />
+                Entrar sin sonido
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ───────────────────────────────────────────────────────────────────────────
    * 3. CUMPLEAÑOS — GOLDEN NIGHT (Negro grafito, oro metálico, bokeh nocturno)
    * ─────────────────────────────────────────────────────────────────────────── */
   return (

@@ -7,6 +7,7 @@ const RESERVED_PREFIXES = new Set([
   '',
   'admin',
   'demo',
+  'lite',
   'experiencias',
   'boda',
   'xv',
@@ -32,6 +33,11 @@ const STATIC_OG_META: Record<string, { title: string; description: string; image
     description:
       'Explora tres celebraciones completas: boda Romantic Cinema, XV años Royal Fantasy y fiesta Golden Night.',
     image: '/images/og/og-experiencias.jpg',
+  },
+  '/lite': {
+    title: 'Aurevia Lite · Invitaciones digitales y experiencias interactivas',
+    description: 'Conoce Aurevia, prueba la invitación insignia y explora Social, Play y Live en modo ligero.',
+    image: '/images/og/og-home.jpg',
   },
   '/demo': {
     title: 'Experiencias Digitales · AUREVIA',

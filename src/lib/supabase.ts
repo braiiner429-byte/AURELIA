@@ -1,8 +1,13 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/types/database.types';
 
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
+const playLocal = import.meta.env.DEV && import.meta.env.MODE === 'play-local';
+const hostedDev = import.meta.env.MODE === 'aurevia-dev';
+const supabaseUrl = hostedDev ? 'https://qyjiqluwzhkyiwvfwepe.supabase.co'
+  : playLocal ? `${window.location.origin}/__play_supabase` : import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const supabaseAnonKey = hostedDev ? import.meta.env.VITE_AUREVIA_DEV_PUBLIC_KEY as string | undefined
+  : playLocal ? import.meta.env.VITE_PLAY_LOCAL_ANON_KEY as string | undefined
+    : import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined;
 
 export const isSupabaseConfigured = Boolean(
   supabaseUrl &&
@@ -12,6 +17,7 @@ export const isSupabaseConfigured = Boolean(
 );
 
 let client: SupabaseClient<Database> | null = null;
+let playClient: SupabaseClient<Database> | null = null;
 
 if (supabaseUrl && supabaseAnonKey) {
   client = createClient<Database>(supabaseUrl, supabaseAnonKey, {
@@ -30,6 +36,22 @@ export function getSupabaseClient(): SupabaseClient<Database> {
     );
   }
   return client;
+}
+
+export function getPlaySupabaseClient(): SupabaseClient<Database> {
+  if (!supabaseUrl || !supabaseAnonKey || !isSupabaseConfigured) {
+    throw new Error('Supabase no está configurado para Aurevia Play.');
+  }
+  playClient ??= createClient<Database>(supabaseUrl, supabaseAnonKey, {
+    auth: {
+      storageKey: `aurevia-play-auth:${supabaseUrl}`,
+      persistSession: true,
+      autoRefreshToken: true,
+      flowType: 'pkce',
+      detectSessionInUrl: false,
+    },
+  });
+  return playClient;
 }
 
 export const PRIVATE_STORAGE_BUCKET = 'aurevia-private';

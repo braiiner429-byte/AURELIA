@@ -1,0 +1,21 @@
+/* ── AUREVIA SOCIAL · INVITACIÓN COMERCIAL EN PÁGINA PRINCIPAL (Scoped to section#social) ── */
+.aurevia-social-immersive {
+  position: relative;
+  background-color: #faf7f2;
+  color: #342d27;
+  isolation: isolate;
+}
+
+.aurevia-deriva-track {
+  height: 145svh;
+}
+
+@media (max-width: 767px) {
+  .aurevia-deriva-track {
+    height: 135svh;
+  }
+}
+
+.aurevia-social-act {
+  will-change: transform, opacity;
+}

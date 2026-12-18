@@ -1,10 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
+import { getEventDirectorReturnPath } from '@/features/events/pages/EventDirectorPage';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowLeft,
   Bell,
+  Check,
   Clock,
+  Copy,
   ExternalLink,
   Eye,
   Home,
@@ -16,13 +19,14 @@ import {
   RotateCcw,
   Send,
   ShieldAlert,
+  Sparkles,
   Square,
   Trash2,
   Tv,
   Volume2,
   VolumeX,
 } from 'lucide-react';
-import { getEventById } from '@/features/events/api/eventsApi';
+import { getEventById, updateEvent } from '@/features/events/api/eventsApi';
 import {
   authorizeDisplayPairing,
   controlLiveTimer,
@@ -40,6 +44,7 @@ import {
   resolveLiveCommand,
   revokeDisplayDevice,
   setLivePreview,
+  saveLiveAutomationConfig,
   toggleLiveBlackScreen,
   updateLiveFlags,
   updateTimelineConfig,
@@ -49,6 +54,9 @@ import { SceneRenderer } from '@/features/live/components/SceneRenderer';
 import { useLiveRealtime } from '@/features/live/hooks/useLiveRealtime';
 import { listAdminVoiceMessages } from '@/features/voice-memories/api/voiceMemoriesApi';
 import { SCENE_TYPE_META, type LiveScene, type SceneType } from '@/types/live.types';
+import { readInvitationPlayStatus } from '@/features/play-individual/playIndividualApi';
+import { DEFAULT_LIVE_AUTOMATION_CONFIG, formatDateTimeInZone, normalizeLiveAutomationConfig, parseDateTimeInZone, type LiveAutomationConfig } from '@/features/live/liveAutomation.mjs';
+import { usePlayParticipationUrl } from '@/features/play-individual/usePlayParticipationUrl';
 
 export function AdminLiveControlCenterPage() {
   const { eventId = '' } = useParams<{ eventId: string }>();
@@ -67,6 +75,8 @@ export function AdminLiveControlCenterPage() {
   const [tlTime, setTlTime] = useState('21:00');
   const [tlSceneId, setTlSceneId] = useState('');
   const [banner, setBanner] = useState<string | null>(null);
+  const [automationConfig, setAutomationConfig] = useState<LiveAutomationConfig>(DEFAULT_LIVE_AUTOMATION_CONFIG);
+  const [automationDirty, setAutomationDirty] = useState(false);
 
   const eventQuery = useQuery({
     queryKey: ['events', 'detail', eventId],
@@ -75,6 +85,8 @@ export function AdminLiveControlCenterPage() {
   });
 
   const slug = eventQuery.data?.slug ?? '';
+  const participationUrl = usePlayParticipationUrl(slug);
+  const eventTimeZone = eventQuery.data?.timezone || 'America/Bogota';
 
   useEffect(() => {
     if (eventId) {
@@ -95,6 +107,19 @@ export function AdminLiveControlCenterPage() {
     queryFn: () => getLiveProgramState(eventId),
     enabled: Boolean(eventId),
   });
+
+  const playStatusQuery = useQuery({
+    queryKey: ['admin', 'live', eventId, 'play-status'],
+    queryFn: () => readInvitationPlayStatus(eventId),
+    enabled: Boolean(eventId),
+    staleTime: 60_000,
+  });
+
+  useEffect(() => {
+    if (!automationDirty && programQuery.data) {
+      setAutomationConfig(normalizeLiveAutomationConfig(programQuery.data.automation_config));
+    }
+  }, [automationDirty, programQuery.data?.automation_config]);
 
   const screenPreviewDataQuery = useQuery({
     queryKey: ['admin', 'live', eventId, 'screen-data', slug],
@@ -215,6 +240,53 @@ export function AdminLiveControlCenterPage() {
   const welcomeScene = scenes.find((s) => s.scene_type === 'welcome');
   const pendingCommands = (commandsQuery.data ?? []).filter((c) => c.status === 'pending');
 
+  const automationSaveMutation = useMutation({
+    mutationFn: () => {
+      const next = normalizeLiveAutomationConfig(automationConfig);
+      if (next.startsAt && next.endsAt && Date.parse(next.endsAt) <= Date.parse(next.startsAt)) {
+        throw new Error('La hora de finalización debe ser posterior al inicio.');
+      }
+      return saveLiveAutomationConfig(eventId, next);
+    },
+    onSuccess: (saved) => {
+      setAutomationDirty(false);
+      setAutomationConfig(normalizeLiveAutomationConfig(saved.automation_config));
+      queryClient.setQueryData(['admin', 'live', eventId, 'program'], saved);
+      setBanner('La programación automática quedó guardada.');
+      refreshAll();
+    },
+    onError: (error) => setBanner(error instanceof Error ? error.message : 'No se pudo guardar Aurevia Live.'),
+  });
+
+  const liveToggleMutation = useMutation({
+    mutationFn: (enabled: boolean) => {
+      const modules = eventQuery.data?.enabled_modules;
+      if (!modules) throw new Error('No se cargó la configuración del evento.');
+      return updateEvent(eventId, { enabled_modules: { ...modules, big_screen: enabled } });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['events', 'detail', eventId] });
+      setBanner('Estado de Aurevia Live actualizado.');
+    },
+    onError: (error) => setBanner(error instanceof Error ? error.message : 'No se pudo actualizar Aurevia Live.'),
+  });
+
+  const setAutomationField = <K extends keyof LiveAutomationConfig>(key: K, value: LiveAutomationConfig[K]) => {
+    setAutomationConfig((current) => ({ ...current, [key]: value }));
+    setAutomationDirty(true);
+  };
+
+  const liveProjectionUrl = slug ? new URL(`/live/${encodeURIComponent(slug)}`, participationUrl).href : '';
+  const copyProjectionUrl = async () => {
+    if (!liveProjectionUrl) return;
+    try {
+      await navigator.clipboard.writeText(liveProjectionUrl);
+      setBanner('Enlace de solo proyección copiado. Conserva la privacidad del PIN si el evento es privado.');
+    } catch {
+      setBanner(liveProjectionUrl);
+    }
+  };
+
   // Automatización en sesión activa del director si timeline está en modo 'automatic'
   useEffect(() => {
     const tl = timelineQuery.data?.timeline;
@@ -242,8 +314,239 @@ export function AdminLiveControlCenterPage() {
     }
   }, [timelineQuery.data, eventId]);
 
+  const isLiveOn = Boolean(eventQuery.data?.enabled_modules.big_screen);
+
   return (
-    <div className="min-h-screen bg-[#0B0E11] text-[#F5F2EB]">
+    <div className="min-h-screen bg-[#FAF7F2] text-[#342D27]">
+      <main className="mx-auto max-w-6xl space-y-6 p-4 sm:p-8">
+        <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#E5D8C5] pb-5">
+          <div className="space-y-1.5">
+            <Link
+              to={eventId ? getEventDirectorReturnPath(eventId) : '/admin'}
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#876637] transition hover:text-[#342D27]"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
+              Volver al evento
+            </Link>
+            <div className="flex flex-wrap items-center gap-3">
+              <h1 className="font-serif text-3xl font-semibold tracking-tight text-[#342D27] sm:text-4xl">
+                Aurevia Live
+              </h1>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] ${
+                  isLiveOn
+                    ? 'border-[#B99A65] bg-[#EDE2D2] text-[#342D27]'
+                    : 'border-[#E5D8C5] bg-[#FFFDFA] text-[#716457]'
+                }`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${isLiveOn ? 'bg-[#B99A65]' : 'bg-[#D9C8B3]'}`} aria-hidden="true" />
+                {isLiveOn ? 'Activo' : 'Inactivo'}
+              </span>
+            </div>
+            <p className="text-sm text-[#716457]">{eventQuery.data?.title ?? 'Cargando celebración…'}</p>
+          </div>
+
+          <label className="inline-flex min-h-12 cursor-pointer items-center gap-3 rounded-2xl border border-[#E5D8C5] bg-[#FFFDFA] px-5 py-3 text-sm font-medium text-[#342D27] shadow-sm transition hover:border-[#B99A65]">
+            <input
+              type="checkbox"
+              checked={isLiveOn}
+              disabled={!eventQuery.data || liveToggleMutation.isPending}
+              onChange={(event) => liveToggleMutation.mutate(event.target.checked)}
+              className="h-5 w-5 accent-[#876637]"
+            />
+            <span>Activar Aurevia Live</span>
+          </label>
+        </div>
+
+        {banner && (
+          <p role="status" className="rounded-2xl border border-[#B99A65]/55 bg-[#EDE2D2]/75 px-4 py-3 text-sm font-medium text-[#342D27]">
+            {banner}
+          </p>
+        )}
+
+        <section className="grid gap-6 lg:grid-cols-[1.08fr_0.92fr]">
+          <form
+            onSubmit={(event) => { event.preventDefault(); automationSaveMutation.mutate(); }}
+            className="space-y-6 rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-6 shadow-luxury sm:p-7"
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#876637]">
+                  Experiencia autónoma
+                </p>
+                <h2 className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">
+                  Programación automática
+                </h2>
+                <p className="mt-1 text-xs text-[#716457]">
+                  La pantalla se adapta a tu invitación y rota los recuerdos sin operador.
+                </p>
+              </div>
+              <span className="inline-flex items-center gap-1 rounded-full border border-[#B99A65]/45 bg-[#EDE2D2]/75 px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[#876637]">
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                Automático
+              </span>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <label className="space-y-1.5 text-xs font-medium text-[#68574A]">
+                <span>Inicio opcional ({eventTimeZone})</span>
+                <input
+                  type="datetime-local"
+                  value={formatDateTimeInZone(automationConfig.startsAt, eventTimeZone)}
+                  onChange={(e) => setAutomationField('startsAt', parseDateTimeInZone(e.target.value, eventTimeZone))}
+                  className="block min-h-11 w-full rounded-xl border border-[#E5D8C5] bg-[#FAF7F2] px-3.5 text-sm text-[#342D27] focus:border-[#B99A65] focus:outline-none"
+                />
+              </label>
+              <label className="space-y-1.5 text-xs font-medium text-[#68574A]">
+                <span>Finalización opcional ({eventTimeZone})</span>
+                <input
+                  type="datetime-local"
+                  value={formatDateTimeInZone(automationConfig.endsAt, eventTimeZone)}
+                  onChange={(e) => setAutomationField('endsAt', parseDateTimeInZone(e.target.value, eventTimeZone))}
+                  className="block min-h-11 w-full rounded-xl border border-[#E5D8C5] bg-[#FAF7F2] px-3.5 text-sm text-[#342D27] focus:border-[#B99A65] focus:outline-none"
+                />
+              </label>
+            </div>
+
+            <div className="space-y-2.5">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-[#876637]">
+                Ritmo de presentación
+              </p>
+              <div className="grid gap-2.5 sm:grid-cols-3">
+                {([
+                  ['tranquilo', 'Tranquilo', '14 segundos por escena'],
+                  ['equilibrado', 'Equilibrado', '9 segundos por escena'],
+                  ['dinamico', 'Dinámico', '6 segundos por escena'],
+                ] as const).map(([paceId, title, desc]) => {
+                  const selected = automationConfig.pace === paceId;
+                  return (
+                    <button
+                      key={paceId}
+                      type="button"
+                      onClick={() => setAutomationField('pace', paceId)}
+                      className={`rounded-2xl border p-3.5 text-left transition ${
+                        selected
+                          ? 'border-[#B99A65] bg-[#EDE2D2] text-[#342D27] shadow-sm'
+                          : 'border-[#E5D8C5] bg-[#FAF7F2] text-[#68574A] hover:border-[#B99A65]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-semibold">{title}</span>
+                        {selected && <Check className="h-3.5 w-3.5 text-[#876637]" aria-hidden="true" />}
+                      </div>
+                      <p className="mt-1 text-[11px] opacity-80">{desc}</p>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <fieldset className="space-y-2.5">
+              <legend className="mb-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-[#876637]">
+                Contenidos habilitados
+              </legend>
+              {([
+                ['photos', 'Fotografías de Social y de la invitación', true],
+                ['dedications', 'Dedicatorias aprobadas de Social', Boolean(eventQuery.data?.enabled_modules.gallery && eventQuery.data?.enabled_modules.guestbook)],
+                ['qr', 'QR para participar y compartir', Boolean(eventQuery.data?.enabled_modules.gallery || playStatusQuery.data?.enabled)],
+                ['playResults', 'Clasificación y premiación de Play', Boolean(playStatusQuery.data?.enabled)],
+              ] as const).map(([key, label, available]) => (
+                <label
+                  key={key}
+                  className={`flex min-h-11 items-center gap-3 rounded-xl border px-3.5 text-sm transition ${
+                    available
+                      ? 'border-[#E5D8C5] bg-[#FAF7F2] text-[#342D27] hover:border-[#B99A65]'
+                      : 'border-transparent bg-[#F4EFE6] text-[#716457]/55'
+                  }`}
+                >
+                  <input
+                    type="checkbox"
+                    checked={automationConfig.content[key]}
+                    disabled={!available || !isLiveOn}
+                    onChange={(e) => setAutomationField('content', { ...automationConfig.content, [key]: e.target.checked })}
+                    className="h-4 w-4 accent-[#876637]"
+                  />
+                  <span>{label}</span>
+                </label>
+              ))}
+              <p className="pt-1 text-[11px] leading-relaxed text-[#716457]">
+                La bienvenida, la identidad visual y la despedida se conservan automáticamente.
+              </p>
+            </fieldset>
+
+            <button
+              type="submit"
+              disabled={!isLiveOn || !automationDirty || automationSaveMutation.isPending}
+              className="min-h-12 w-full rounded-full border border-[#B99A65] bg-gradient-to-r from-[#EDE2D2] via-[#E5D3B8] to-[#EDE2D2] px-5 text-xs font-bold uppercase tracking-[0.18em] text-[#342D27] shadow-sm transition hover:brightness-[1.03] disabled:cursor-not-allowed disabled:opacity-45"
+            >
+              {automationSaveMutation.isPending ? 'Guardando programación…' : 'Guardar programación'}
+            </button>
+          </form>
+
+          <div className="flex flex-col justify-between space-y-5 rounded-3xl border border-[#E5D8C5] bg-[#FFFDFA] p-6 shadow-luxury sm:p-7">
+            <div className="space-y-4">
+              <div>
+                <p className="text-[10px] font-semibold uppercase tracking-[0.24em] text-[#876637]">
+                  Proyección 16:9
+                </p>
+                <h2 className="mt-1 font-serif text-2xl font-semibold text-[#342D27]">Pantalla gigante</h2>
+                <p className="mt-1 text-xs text-[#716457]">
+                  Vista previa en vivo y enlace directo de proyección.
+                </p>
+              </div>
+
+              <div className="aspect-video overflow-hidden rounded-2xl border border-[#E5D8C5] bg-[#FAF7F2] shadow-md">
+                {screenPreviewDataQuery.data && previewScene ? (
+                  <SceneRenderer
+                    data={screenPreviewDataQuery.data}
+                    overrideScene={previewScene}
+                    overridePayload={previewScene.config_json}
+                    compact
+                    ignoreBlackScreen
+                  />
+                ) : (
+                  <div className="flex h-full flex-col items-center justify-center gap-2 px-6 text-center text-sm text-[#716457]">
+                    <Monitor className="h-7 w-7 text-[#B99A65]" aria-hidden="true" />
+                    <span>La vista previa estará disponible al activar Aurevia Live.</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3">
+              <div className="grid gap-3 sm:grid-cols-2">
+                <button
+                  type="button"
+                  disabled={!isLiveOn || !slug}
+                  onClick={() => window.open(liveProjectionUrl, '_blank', 'noopener,noreferrer')}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#B99A65] bg-gradient-to-r from-[#EDE2D2] via-[#E5D3B8] to-[#EDE2D2] px-5 text-xs font-bold uppercase tracking-[0.16em] text-[#342D27] shadow-sm transition hover:brightness-[1.03] disabled:opacity-45"
+                >
+                  <ExternalLink className="h-4 w-4 text-[#876637]" aria-hidden="true" />
+                  Abrir pantalla gigante
+                </button>
+                <button
+                  type="button"
+                  disabled={!isLiveOn || !slug}
+                  onClick={() => void copyProjectionUrl()}
+                  className="inline-flex min-h-12 items-center justify-center gap-2 rounded-full border border-[#E5D8C5] bg-[#FAF7F2] px-5 text-xs font-semibold uppercase tracking-[0.14em] text-[#68574A] transition hover:border-[#B99A65] disabled:opacity-45"
+                >
+                  <Copy className="h-4 w-4 text-[#B99A65]" aria-hidden="true" />
+                  Copiar enlace
+                </button>
+              </div>
+              {eventQuery.data?.require_guest_pin && (
+                <p className="text-[11px] leading-relaxed text-[#716457]">
+                  La proyección conserva el PIN del evento si está configurado y no concede acceso administrativo.
+                </p>
+              )}
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <details className="mx-auto mb-8 max-w-6xl rounded-2xl border border-[#E5D8C5] bg-[#FFFDFA] p-4 shadow-sm sm:p-6">
+        <summary className="cursor-pointer select-none text-sm font-bold uppercase tracking-[0.18em] text-[#876637]">Controles avanzados · escenas, programación manual, pantallas e historial</summary>
+        <div className="mt-5 rounded-2xl bg-[#12161C] p-3 text-[#F5F2EB]">
       {/* Barra superior oscura profesional */}
       <header className="border-b border-[#C5A059]/25 bg-[#12161C] px-4 py-3">
         <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3">
@@ -911,6 +1214,8 @@ export function AdminLiveControlCenterPage() {
           </div>
         )}
       </main>
+        </div>
+      </details>
     </div>
   );
 }

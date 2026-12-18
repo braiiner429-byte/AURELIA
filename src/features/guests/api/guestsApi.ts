@@ -420,6 +420,63 @@ export async function submitGuestRsvp(params: {
   return data as GuestInvitationContext;
 }
 
+export type SimpleGuestRsvp = {
+  deadline: string | null;
+  deadline_passed: boolean;
+  thank_you_message: string;
+  response: {
+    decision: 'confirmed' | 'declined';
+    name: string;
+    companions: string[];
+    submitted_at: string;
+  } | null;
+};
+
+export async function getSimpleGuestRsvp(slug: string): Promise<SimpleGuestRsvp> {
+  const { data, error } = await getSupabaseClient().rpc('get_simple_guest_rsvp', { p_slug: slug });
+  if (error) throw error;
+  if (data === null) throw new Error('La respuesta del servidor está vacía.');
+  const value = data as SimpleGuestRsvp;
+  if (typeof value.deadline_passed !== 'boolean' || typeof value.thank_you_message !== 'string' || (value.response && (!['confirmed', 'declined'].includes(value.response.decision) || !value.response.name || !Array.isArray(value.response.companions)))) {
+    throw new Error('La respuesta guardada tiene un formato inválido.');
+  }
+  return value;
+}
+
+export async function submitSimpleGuestRsvp(params: {
+  slug: string;
+  name: string;
+  decision: 'confirmed' | 'declined';
+  companions: string[];
+  dataConsent: boolean;
+}): Promise<SimpleGuestRsvp> {
+  const client = getSupabaseClient();
+  const { data: session, error: authError } = await client.auth.getSession();
+  if (authError) throw authError;
+  if (!session.session) throw Object.assign(new Error('Vuelve a abrir la invitación para recuperar tu acceso.'), { code: 'RSVP_SESSION' });
+  const { data, error } = await client.rpc('submit_simple_guest_rsvp', {
+    p_slug: params.slug,
+    p_name: params.name,
+    p_decision: params.decision,
+    p_companions: params.companions,
+    p_data_consent: params.dataConsent,
+  });
+  if (error) throw error;
+  const value = data as SimpleGuestRsvp;
+  if (!value?.response?.name || !value.response.submitted_at || !Array.isArray(value.response.companions) ||
+      !['confirmed', 'declined'].includes(value.response.decision)) {
+    throw new Error('No se recibió una confirmación válida del servidor.');
+  }
+  return value;
+}
+
+export async function correctSimpleGuestRsvp(eventId: string, groupId: string, decision: 'confirmed' | 'declined'): Promise<void> {
+  const { error } = await getSupabaseClient().rpc('admin_correct_simple_guest_rsvp', {
+    p_event_id: eventId, p_group_id: groupId, p_decision: decision,
+  });
+  if (error) throw error;
+}
+
 export async function submitGuestRsvpDetails(params: {
   slug: string;
   token: string;

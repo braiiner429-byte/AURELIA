@@ -5,12 +5,14 @@
 ---
 
 ## Documentación de Estado y Flujo de Trabajo
+- **Lanzamiento comercial y enlaces vigentes:** Ver [RELEASE_REPORT.md](./RELEASE_REPORT.md)
+- **Respaldos y punto de restauración:** Ver [BACKUP_AND_RECOVERY.md](./BACKUP_AND_RECOVERY.md)
 - **Auditoría general y hoja de ruta:** Ver [AUREVIA_MASTER_STATUS.md](./AUREVIA_MASTER_STATUS.md)
 - **Flujo de desarrollo local, GitHub y Netlify Personal:** Ver [DEVELOPMENT_WORKFLOW.md](./DEVELOPMENT_WORKFLOW.md)
 
 ## 1. Stack Tecnológico
 
-- **Frontend:** React 18 + TypeScript + Vite 5
+- **Frontend:** React 18 + TypeScript + Vite 6
 - **Estilos:** Tailwind CSS 3 + CSS Variables dinámicas (`Marfil #FAF7F2`, `Oro Champaña #C5A059`, `Verde Esmeralda Profundo #14261F`, `Grafito #1F2421`)
 - **Enrutamiento:** React Router v6
 - **Estado Remoto / Caché:** TanStack Query v5

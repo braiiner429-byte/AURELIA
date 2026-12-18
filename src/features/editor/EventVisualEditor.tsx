@@ -1,7 +1,6 @@
 import { useState, type ChangeEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import {
-  ArrowDown,
-  ArrowUp,
   FolderOpen,
   ImagePlus,
   Monitor,
@@ -9,7 +8,6 @@ import {
   Play,
   Plus,
   Smartphone,
-  Sparkles,
   Tablet,
   Trash2,
 } from 'lucide-react';
@@ -22,20 +20,23 @@ import {
   ReusableDesignsPanel,
   UniversalStylePanel,
 } from '@/features/editor/CreativeStudioPanels';
-import { LinkStudioPanel } from '@/features/editor/LinkStudioPanel';
 import { MediaLibraryModal } from '@/features/editor/MediaLibraryModal';
-import { PhotoFrameEditor } from '@/features/photo-live/components/PhotoFrameEditor';
 import { AssistantAndRsvpEditor } from '@/features/editor/AssistantAndRsvpEditor';
+import { ColombianDateTimePicker } from '@/features/editor/ColombianDateTimePicker';
+import { SortableSectionsList } from '@/features/editor/SortableSectionsList';
 import type { EnabledModules } from '@/types/event.types';
 import {
   deletePrivateAssetByPath,
   listEventAssetsWithSignedUrls,
   uploadPrivateEventAsset,
 } from '@/features/events/api/eventsApi';
+import { SignaturePaletteControls, SignaturePhotoFocus } from './SignatureSceneControls';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
+import { getPlaySettings } from '@/features/play-individual/PlayOperations';
+import { shouldShowPlay } from '@/features/play-individual/playVisibility.mjs';
+import { useQuery } from '@tanstack/react-query';
 import { slugify } from '@/lib/utils';
 import {
-  SECTION_LABELS,
   TEMPLATE_PRESETS,
   type AnimationStyle,
   type InvitationConfig,
@@ -54,21 +55,27 @@ interface EventVisualEditorProps {
   onSignedUrlAdded: (path: string, url: string) => void;
   onSignedUrlRemoved: (path: string) => void;
   enabledModules?: EnabledModules;
+  focusPlayRequestTick?: number;
+  isDirty?: boolean;
+  onSaveDraft?: (nextConfig?: InvitationConfig, summary?: string) => void;
 }
 
 type EditorSubTab =
   | 'identity'
   | 'template'
   | 'motion'
-  | 'audio'
-  | 'photo_live'
-  | 'assistant_rsvp'
-  | 'links'
-  | 'location'
-  | 'schedule'
   | 'media'
-  | 'sections'
-  | 'designs';
+  | 'location'
+  | 'sections';
+
+const VALID_EDITOR_SUBTABS: readonly EditorSubTab[] = [
+  'identity',
+  'template',
+  'motion',
+  'media',
+  'location',
+  'sections',
+];
 
 const FONT_HEADING_OPTIONS = [
   'Cormorant Garamond',
@@ -89,18 +96,30 @@ export function EventVisualEditor({
   signedUrls,
   onSignedUrlAdded,
   onSignedUrlRemoved,
-  enabledModules = {
-    rsvp: true,
-    tables: true,
-    gallery: true,
-    guestbook: true,
-    big_screen: true,
-    games: true,
-  },
 }: EventVisualEditorProps) {
-  const [subTab, setSubTab] = useState<EditorSubTab>('identity');
+  const playSettingsQuery = useQuery({
+    queryKey: ['play-individual-settings', slug],
+    queryFn: () => getPlaySettings(slug),
+    enabled: Boolean(slug),
+  });
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawEditor = searchParams.get('editor') as EditorSubTab | null;
+  const subTab: EditorSubTab =
+    rawEditor && VALID_EDITOR_SUBTABS.includes(rawEditor) ? rawEditor : 'identity';
+  const setSubTab = (nextTab: EditorSubTab) => {
+    if (nextTab === subTab) return;
+    const next = new URLSearchParams(searchParams);
+    next.set('group', 'design');
+    next.set('editor', nextTab);
+    setSearchParams(next);
+  };
   const [viewportMode, setViewportMode] = useState<'mobile' | 'tablet' | 'desktop'>('mobile');
   const [forceShowIntro, setForceShowIntro] = useState(false);
+  const [openingReplay, setOpeningReplay] = useState(0);
+  const replayOpening = () => {
+    setOpeningReplay((count) => count + 1);
+    setForceShowIntro(true);
+  };
   const [mediaLibOpen, setMediaLibOpen] = useState(false);
   const [mediaAssets, setMediaAssets] = useState<Awaited<ReturnType<typeof listEventAssetsWithSignedUrls>>>([]);
   const [uploadingSlot, setUploadingSlot] = useState<string | null>(null);
@@ -143,11 +162,7 @@ export function EventVisualEditor({
       }
 
       if (slot === 'hero_cover') {
-        if (config.heroPhotoPath) {
-          await deletePrivateAssetByPath(eventId, config.heroPhotoPath).catch(() => undefined);
-          onSignedUrlRemoved(config.heroPhotoPath);
-        }
-        onChange({ ...config, heroPhotoPath: uploaded.storage_path });
+        onChange({ ...config, heroPhotoPath: uploaded.storage_path, heroPhotoFocalPoint: undefined });
       } else if (slot === 'brand_logo') {
         if (config.logoPath) {
           await deletePrivateAssetByPath(eventId, config.logoPath).catch(() => undefined);
@@ -198,13 +213,8 @@ export function EventVisualEditor({
     });
   }
 
-  function moveSection(index: number, direction: -1 | 1) {
-    const target = index + direction;
-    if (target < 0 || target >= config.sections.length) return;
-    const copy = [...config.sections];
-    const [removed] = copy.splice(index, 1);
-    copy.splice(target, 0, removed);
-    onChange({ ...config, sections: copy });
+  function reorderSections(nextSections: InvitationConfig['sections']) {
+    onChange({ ...config, sections: nextSections });
   }
 
   function toggleSection(id: SectionId) {
@@ -226,42 +236,65 @@ export function EventVisualEditor({
     });
   }
 
+  const STUDIO_SUBSECTIONS = [
+    { id: 'identity', num: '01', label: 'Identidad' },
+    { id: 'template', num: '02', label: 'Colecciones y colores' },
+    { id: 'motion', num: '03', label: 'Ambientación visual' },
+    { id: 'media', num: '04', label: 'Fotografías' },
+    { id: 'location', num: '05', label: 'Lugar y cronograma' },
+    { id: 'sections', num: '06', label: 'Secciones y RSVP' },
+  ] as const;
+
   return (
-    <div className="grid gap-6 lg:grid-cols-12">
-      {/* PANEL DE CONFIGURACIÓN (IZQUIERDA) */}
-      <div className="space-y-4 lg:col-span-7">
-        <Card className="p-4 sm:p-6">
-          <div className="mb-5 flex gap-1.5 overflow-x-auto border-b border-champagne/25 pb-3">
-            {(
-              [
-                { id: 'identity', label: 'Identidad & Textos' },
-                { id: 'template', label: 'Estilo & Colores' },
-                { id: 'motion', label: 'Apertura & Movimiento' },
-                { id: 'audio', label: 'Música & Sonido' },
-                { id: 'photo_live', label: 'Marcos fotográficos' },
-                { id: 'assistant_rsvp', label: 'Asistente & RSVP' },
-                { id: 'links', label: 'Enlaces & QR' },
-                { id: 'media', label: 'Fotos & Recursos' },
-                { id: 'location', label: 'Lugar & Regalos' },
-                { id: 'schedule', label: 'Cronograma' },
-                { id: 'sections', label: 'Secciones' },
-                { id: 'designs', label: 'Plantillas' },
-              ] as const
-            ).map((t) => (
-              <button
-                key={t.id}
-                type="button"
-                onClick={() => setSubTab(t.id)}
-                className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider transition ${
-                  subTab === t.id
-                    ? 'bg-emeraldDeep text-ivory'
-                    : 'bg-ivory-soft text-graphite-muted hover:text-emeraldDeep'
-                }`}
-              >
-                {t.label}
-              </button>
-            ))}
-          </div>
+    <div className="space-y-4">
+      {/* NAVEGACIÓN HORIZONTAL MINIMALISTA (INDEPENDIENTE DEL FORMULARIO Y LA VISTA PREVIA) */}
+      <nav
+        aria-label="Subsecciones de personalización"
+        className="w-full overflow-x-auto border-b border-[#E3E5E9] bg-white/95 px-2 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <ol className="flex min-w-max items-center justify-between gap-1 sm:gap-2">
+          {STUDIO_SUBSECTIONS.map((t) => {
+            const active = subTab === t.id;
+            return (
+              <li key={t.id} className="shrink-0">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  onClick={() => setSubTab(t.id)}
+                  className={`group relative flex items-center gap-2 whitespace-nowrap px-3 py-3 text-xs font-semibold transition-colors duration-200 ${
+                    active
+                      ? 'text-[#202227]'
+                      : 'text-[#5C616B] hover:text-[#202227]'
+                  }`}
+                >
+                  <span
+                    className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold transition-colors duration-200 ${
+                      active
+                        ? 'bg-[#202227] text-[#FAF7F2]'
+                        : 'bg-[#F1F3F6] text-[#5C616B] group-hover:bg-[#E7E9EE] group-hover:text-[#202227]'
+                    }`}
+                  >
+                    {t.num}
+                  </span>
+                  <span>{t.label}</span>
+                  <span
+                    aria-hidden="true"
+                    className={`absolute bottom-0 left-2 right-2 h-[2.5px] rounded-full bg-[#C5A572] transition-all duration-200 ${
+                      active ? 'scale-x-100 opacity-100' : 'scale-x-0 opacity-0'
+                    }`}
+                  />
+                </button>
+              </li>
+            );
+          })}
+        </ol>
+      </nav>
+
+      <div className="grid gap-6 lg:grid-cols-12">
+      {/* PANEL DE DISEÑO Y CONTENIDO DE LA INVITACIÓN */}
+      <div className="min-w-0 space-y-4 lg:col-span-7">
+        <Card className="min-w-0 overflow-hidden p-4 transition-opacity duration-200 sm:p-6">
 
           {/* SUBTAB 1: IDENTIDAD */}
           {subTab === 'identity' && (
@@ -298,33 +331,176 @@ export function EventVisualEditor({
                 />
                 <div className="space-y-1.5">
                   <label className="block text-[11px] font-semibold uppercase tracking-wider text-emeraldDeep">
-                    Tipo de Evento
+                    Categoría / Tipo de Evento
                   </label>
                   <select
-                    value={config.eventType}
-                    onChange={(e) =>
+                    value={config.templateCategory ?? config.eventType}
+                    onChange={(e) => {
+                      const val = e.target.value as NonNullable<InvitationConfig['templateCategory']>;
+                      const dbType =
+                        val === 'baby_shower' || val === 'graduation' ? 'other' : val;
                       onChange({
                         ...config,
-                        eventType: e.target.value as InvitationConfig['eventType'],
-                      })
-                    }
+                        templateCategory: val,
+                        eventType: dbType,
+                      });
+                    }}
                     className="w-full rounded-xl border border-champagne/40 bg-ivory-soft px-3 py-2.5 text-sm"
                   >
                     <option value="wedding">Boda</option>
                     <option value="quinceanera">XV Años</option>
                     <option value="birthday_vip">Cumpleaños VIP</option>
+                    <option value="baby_shower">Baby Shower</option>
+                    <option value="graduation">Graduación</option>
                     <option value="corporate">Corporativo</option>
-                    <option value="other">Otro</option>
                   </select>
                 </div>
-                <Input
+                {(config.templateCategory === 'baby_shower' ||
+                  config.templateCategory === 'graduation' ||
+                  config.templateCategory === 'corporate') && (
+                  <div className="space-y-3 rounded-2xl border border-champagne/35 bg-ivory-soft p-4 sm:col-span-2">
+                    <p className="text-[11px] font-bold uppercase tracking-wider text-emeraldDeep">
+                      Detalles Editables de Categoría
+                    </p>
+                    {config.templateCategory === 'baby_shower' && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Input
+                          label="Nombre del Bebé"
+                          value={config.categoryMeta?.babyName ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: { ...config.categoryMeta, babyName: e.target.value },
+                            })
+                          }
+                        />
+                        <Input
+                          label="Padres o Anfitriones"
+                          value={config.categoryMeta?.parentsNames ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: { ...config.categoryMeta, parentsNames: e.target.value },
+                            })
+                          }
+                        />
+                        <div className="sm:col-span-2">
+                          <Input
+                            label="Actividades del Baby Shower"
+                            value={config.categoryMeta?.activitiesNote ?? ''}
+                            onChange={(e) =>
+                              onChange({
+                                ...config,
+                                categoryMeta: { ...config.categoryMeta, activitiesNote: e.target.value },
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {config.templateCategory === 'graduation' && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Input
+                          label="Carrera o Logro"
+                          value={config.categoryMeta?.degreeOrAchievement ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: {
+                                ...config.categoryMeta,
+                                degreeOrAchievement: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                        <Input
+                          label="Institución"
+                          value={config.categoryMeta?.institutionName ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: {
+                                ...config.categoryMeta,
+                                institutionName: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                        <div className="sm:col-span-2">
+                          <Input
+                            label="Dedicatoria Familiar"
+                            value={config.categoryMeta?.familyDedication ?? ''}
+                            onChange={(e) =>
+                              onChange({
+                                ...config,
+                                categoryMeta: {
+                                  ...config.categoryMeta,
+                                  familyDedication: e.target.value,
+                                },
+                              })
+                            }
+                          />
+                        </div>
+                      </div>
+                    )}
+                    {config.templateCategory === 'corporate' && (
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <Input
+                          label="Empresa Organizadora"
+                          value={config.categoryMeta?.companyName ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: { ...config.categoryMeta, companyName: e.target.value },
+                            })
+                          }
+                        />
+                        <Input
+                          label="Texto del Botón Principal (CTA)"
+                          value={config.categoryMeta?.ctaLabel ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: { ...config.categoryMeta, ctaLabel: e.target.value },
+                            })
+                          }
+                        />
+                        <Input
+                          label="Correo de Contacto"
+                          value={config.categoryMeta?.contactEmail ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: { ...config.categoryMeta, contactEmail: e.target.value },
+                            })
+                          }
+                        />
+                        <Input
+                          label="Sitio Web Oficial"
+                          value={config.categoryMeta?.officialWebsite ?? ''}
+                          onChange={(e) =>
+                            onChange({
+                              ...config,
+                              categoryMeta: {
+                                ...config.categoryMeta,
+                                officialWebsite: e.target.value,
+                              },
+                            })
+                          }
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+                <ColombianDateTimePicker
                   label="Fecha y Hora"
-                  type="datetime-local"
-                  value={config.eventDate ? config.eventDate.slice(0, 16) : ''}
-                  onChange={(e) =>
+                  value={config.eventDate}
+                  timezone={config.timezone || 'America/Bogota'}
+                  onChange={(iso) =>
                     onChange({
                       ...config,
-                      eventDate: e.target.value ? new Date(e.target.value).toISOString() : null,
+                      eventDate: iso,
+                      timezone: config.timezone || 'America/Bogota',
                     })
                   }
                 />
@@ -332,6 +508,7 @@ export function EventVisualEditor({
                   label="Zona Horaria"
                   value={config.timezone}
                   onChange={(e) => onChange({ ...config, timezone: e.target.value })}
+                  placeholder="America/Bogota"
                 />
               </div>
 
@@ -379,6 +556,7 @@ export function EventVisualEditor({
           {/* SUBTAB 2: PLANTILLA & DISEÑO */}
           {subTab === 'template' && (
             <div className="space-y-6">
+              <SignaturePaletteControls config={config} onChange={onChange} />
               <UniversalStylePanel config={config} onChange={onChange} />
               <div className="border-t border-champagne/25 pt-4">
                 <p className="mb-1 text-xs font-bold uppercase tracking-wider text-emeraldDeep">
@@ -529,6 +707,10 @@ export function EventVisualEditor({
                   </select>
                 </div>
               </div>
+
+              <div className="border-t border-champagne/25 pt-4">
+                <ReusableDesignsPanel config={config} onChange={onChange} />
+              </div>
             </div>
           )}
 
@@ -649,78 +831,76 @@ export function EventVisualEditor({
                   />
                 </div>
               </div>
-            </div>
-          )}
 
-          {/* SUBTAB 4: CRONOGRAMA */}
-          {subTab === 'schedule' && (
-            <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <p className="text-xs font-semibold text-graphite-muted">
-                  Define el itinerario oficial de tu evento:
-                </p>
-                <Button variant="outline" size="sm" onClick={addScheduleItem}>
-                  <Plus className="h-3.5 w-3.5" />
-                  Agregar Hito
-                </Button>
-              </div>
-
-              {config.schedule.map((item, idx) => (
-                <div
-                  key={item.id}
-                  className="grid gap-2.5 rounded-xl border border-champagne/35 bg-ivory-soft p-3 sm:grid-cols-12"
-                >
-                  <div className="sm:col-span-3">
-                    <Input
-                      label="Hora"
-                      value={item.time}
-                      onChange={(e) => {
-                        const next = [...config.schedule];
-                        next[idx] = { ...item, time: e.target.value };
-                        onChange({ ...config, schedule: next });
-                      }}
-                    />
-                  </div>
-                  <div className="sm:col-span-4">
-                    <Input
-                      label="Actividad"
-                      value={item.title}
-                      onChange={(e) => {
-                        const next = [...config.schedule];
-                        next[idx] = { ...item, title: e.target.value };
-                        onChange({ ...config, schedule: next });
-                      }}
-                    />
-                  </div>
-                  <div className="sm:col-span-4">
-                    <Input
-                      label="Detalle"
-                      value={item.description}
-                      onChange={(e) => {
-                        const next = [...config.schedule];
-                        next[idx] = { ...item, description: e.target.value };
-                        onChange({ ...config, schedule: next });
-                      }}
-                    />
-                  </div>
-                  <div className="flex items-end justify-end sm:col-span-1">
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() =>
-                        onChange({
-                          ...config,
-                          schedule: config.schedule.filter((s) => s.id !== item.id),
-                        })
-                      }
-                      className="text-red-700 hover:bg-red-50"
-                      title="Eliminar"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </div>
+              {/* Cronograma integrado en Lugar y cronograma */}
+              <div className="space-y-4 border-t border-champagne/25 pt-4">
+                <div className="flex items-center justify-between">
+                  <p className="text-xs font-semibold text-graphite-muted">
+                    Itinerario oficial de la celebración:
+                  </p>
+                  <Button variant="outline" size="sm" onClick={addScheduleItem}>
+                    <Plus className="h-3.5 w-3.5" />
+                    Agregar Hito
+                  </Button>
                 </div>
-              ))}
+
+                {config.schedule.map((item, idx) => (
+                  <div
+                    key={item.id}
+                    className="grid gap-2.5 rounded-xl border border-champagne/35 bg-ivory-soft p-3 sm:grid-cols-12"
+                  >
+                    <div className="sm:col-span-3">
+                      <Input
+                        label="Hora"
+                        value={item.time}
+                        onChange={(e) => {
+                          const next = [...config.schedule];
+                          next[idx] = { ...item, time: e.target.value };
+                          onChange({ ...config, schedule: next });
+                        }}
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <Input
+                        label="Actividad"
+                        value={item.title}
+                        onChange={(e) => {
+                          const next = [...config.schedule];
+                          next[idx] = { ...item, title: e.target.value };
+                          onChange({ ...config, schedule: next });
+                        }}
+                      />
+                    </div>
+                    <div className="sm:col-span-4">
+                      <Input
+                        label="Detalle"
+                        value={item.description}
+                        onChange={(e) => {
+                          const next = [...config.schedule];
+                          next[idx] = { ...item, description: e.target.value };
+                          onChange({ ...config, schedule: next });
+                        }}
+                      />
+                    </div>
+                    <div className="flex items-end justify-end sm:col-span-1">
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() =>
+                          onChange({
+                            ...config,
+                            schedule: config.schedule.filter((s) => s.id !== item.id),
+                          })
+                        }
+                        className="text-red-700 hover:bg-red-50"
+                        title="Eliminar"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
 
@@ -900,113 +1080,47 @@ export function EventVisualEditor({
             </div>
           )}
 
-          {/* SUBTAB: MOTION STUDIO */}
+          {/* SUBTAB: APERTURA Y MÚSICA */}
           {subTab === 'motion' && (
-            <MotionStudioPanel
-              config={config}
-              onChange={onChange}
-              onReplayIntro={() => setForceShowIntro(true)}
-            />
+            <div className="space-y-6">
+              <MotionStudioPanel
+                config={config}
+                onChange={onChange}
+                onReplayIntro={replayOpening}
+              />
+              <div className="border-t border-[#E3E5E9] pt-5">
+                <AudioStudioPanel
+                  eventId={eventId}
+                  config={config}
+                  signedUrls={signedUrls}
+                  onSignedUrlAdded={onSignedUrlAdded}
+                  onSignedUrlRemoved={onSignedUrlRemoved}
+                  onChange={onChange}
+                />
+              </div>
+            </div>
           )}
 
-          {/* SUBTAB: AUDIO STUDIO */}
-          {subTab === 'audio' && (
-            <AudioStudioPanel
-              eventId={eventId}
-              config={config}
-              signedUrls={signedUrls}
-              onSignedUrlAdded={onSignedUrlAdded}
-              onChange={onChange}
-            />
-          )}
+          {subTab === 'media' && <SignaturePhotoFocus config={config} onChange={onChange} />}
 
-          {/* SUBTAB: PHOTO LIVE & MARCOS */}
-          {subTab === 'photo_live' && (
-            <PhotoFrameEditor
-              eventId={eventId}
-              config={config}
-              onChange={onChange}
-              onSignedUrlAdded={onSignedUrlAdded}
-            />
-          )}
-
-          {/* SUBTAB: ASISTENTE, NAVEGACIÓN Y RSVP */}
-          {subTab === 'assistant_rsvp' && (
-            <AssistantAndRsvpEditor config={config} onChange={onChange} />
-          )}
-
-          {/* SUBTAB: LINK STUDIO */}
-          {subTab === 'links' && (
-            <LinkStudioPanel
-              eventId={eventId}
-              userId={userId}
-              slug={slug}
-              onSlugChange={onSlugChange}
-              config={config}
-              onChange={onChange}
-              enabledModules={enabledModules}
-              signedUrls={signedUrls}
-              onSignedUrlAdded={onSignedUrlAdded}
-            />
-          )}
-
-          {/* SUBTAB: PLANTILLAS REUTILIZABLES */}
-          {subTab === 'designs' && (
-            <ReusableDesignsPanel config={config} onChange={onChange} />
-          )}
-
-          {/* SUBTAB 6: SECCIONES Y ORDEN */}
+          {/* SUBTAB 6: SECCIONES, ASISTENTE Y RSVP */}
           {subTab === 'sections' && (
-            <div className="space-y-2.5">
-              <p className="mb-3 flex items-center gap-1.5 text-xs text-graphite-muted">
-                <Sparkles className="h-3.5 w-3.5 text-champagne-dark" />
-                Activa, desactiva y ordena las secciones visibles en tu invitación:
-              </p>
-              {config.sections.map((sec, idx) => (
-                <div
-                  key={sec.id}
-                  className="flex items-center justify-between rounded-xl border border-champagne/35 bg-ivory-soft px-3.5 py-2.5"
-                >
-                  <label className="flex cursor-pointer items-center gap-3">
-                    <input
-                      type="checkbox"
-                      checked={sec.enabled}
-                      onChange={() => toggleSection(sec.id)}
-                      className="h-4 w-4 accent-emeraldDeep"
-                    />
-                    <span className="text-xs font-bold text-emeraldDeep">
-                      {SECTION_LABELS[sec.id]}
-                    </span>
-                  </label>
+            <div className="space-y-6">
+              <SortableSectionsList
+                sections={config.sections}
+                onReorder={reorderSections}
+                onToggle={toggleSection}
+              />
 
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={idx === 0}
-                      onClick={() => moveSection(idx, -1)}
-                      className="rounded-lg border border-champagne/30 bg-white p-1.5 text-emeraldDeep disabled:opacity-35"
-                      title="Subir"
-                    >
-                      <ArrowUp className="h-3.5 w-3.5" />
-                    </button>
-                    <button
-                      type="button"
-                      disabled={idx === config.sections.length - 1}
-                      onClick={() => moveSection(idx, 1)}
-                      className="rounded-lg border border-champagne/30 bg-white p-1.5 text-emeraldDeep disabled:opacity-35"
-                      title="Bajar"
-                    >
-                      <ArrowDown className="h-3.5 w-3.5" />
-                    </button>
-                  </div>
-                </div>
-              ))}
+              <div className="border-t border-[#E3E5E9] pt-5">
+                <AssistantAndRsvpEditor config={config} onChange={onChange} />
+              </div>
             </div>
           )}
         </Card>
       </div>
 
-          {/* VISTA PREVIA EN TIEMPO REAL (DERECHA) */}
+      {/* VISTA PREVIA EN TIEMPO REAL DE INVITACIÓN */}
       <div className="lg:col-span-5">
         <div className="sticky top-20 rounded-3xl border border-champagne/40 bg-white p-4 shadow-luxury">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-champagne/25 pb-2.5">
@@ -1015,10 +1129,10 @@ export function EventVisualEditor({
             </span>
 
             <div className="flex items-center gap-2">
-              {config.motion?.introType && config.motion.introType !== 'none' && (
+              {(config.motion?.signatureScene || (config.motion?.introType && config.motion.introType !== 'none')) && (
                 <button
                   type="button"
-                  onClick={() => setForceShowIntro(true)}
+                  onClick={replayOpening}
                   className="inline-flex items-center gap-1 rounded-full border border-champagne/50 bg-ivory-soft px-2.5 py-1 text-[10px] font-bold text-emeraldDeep hover:bg-ivory-muted"
                 >
                   <Play className="h-3 w-3 text-champagne-dark" />
@@ -1068,6 +1182,7 @@ export function EventVisualEditor({
           </div>
 
           <div
+            data-invitation-preview-scroll
             className={`mx-auto max-h-[75vh] overflow-y-auto rounded-[28px] border-4 border-graphite shadow-inner transition-all ${
               viewportMode === 'mobile'
                 ? 'max-w-[375px]'
@@ -1081,7 +1196,10 @@ export function EventVisualEditor({
               signedUrls={signedUrls}
               viewportMode={viewportMode === 'mobile' ? 'mobile' : 'desktop'}
               isDraftPreview
+              playVisibilitySource="draft"
+              playEnabledOverride={shouldShowPlay({ surface: 'draft', enabled: playSettingsQuery.data?.enabled })}
               forceShowIntro={forceShowIntro}
+              openingReplay={openingReplay}
               onIntroDismissed={() => setForceShowIntro(false)}
             />
           </div>
@@ -1097,8 +1215,9 @@ export function EventVisualEditor({
           config.logoPath ?? '',
           ...config.galleryPhotos.map((g) => g.storagePath),
         ].filter(Boolean)}
-        onSelectPrivateAsset={(path) => onChange({ ...config, heroPhotoPath: path })}
+        onSelectPrivateAsset={(path) => onChange({ ...config, heroPhotoPath: path, heroPhotoFocalPoint: undefined })}
       />
+      </div>
     </div>
   );
 }

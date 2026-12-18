@@ -10,6 +10,7 @@ import type {
   MemoriesPortalContext,
 } from '@/types/memories.types';
 import type { ProcessedMemoryImage } from '@/features/memories/utils/mediaProcessor';
+import { filterLiveDisplayableMedia } from '@/features/memories/liveMediaPolicy.mjs';
 
 const MEMORIES_BUCKET = 'aurevia-memories';
 
@@ -52,8 +53,9 @@ export async function uploadProcessedMemoryPhoto(params: {
   unframedFile?: File | null;
   onProgress?: (pct: number) => void;
   signal?: AbortSignal;
+  client?: ReturnType<typeof getSupabaseClient>;
 }): Promise<{ media_id: string; moderation_status: string }> {
-  const supabase = await ensureSession();
+  const supabase = params.client ?? await ensureSession();
   params.onProgress?.(10);
 
   if (params.signal?.aborted) {
@@ -162,12 +164,13 @@ export async function uploadProcessedMemoryPhoto(params: {
 export async function signMemoriesPaths(
   paths: string[],
   expiresInSeconds = 1800,
+  client?: ReturnType<typeof getSupabaseClient>,
 ): Promise<Map<string, string>> {
   const clean = Array.from(new Set(paths.filter(Boolean)));
   const map = new Map<string, string>();
   if (clean.length === 0) return map;
 
-  const supabase = getSupabaseClient();
+  const supabase = client ?? getSupabaseClient();
   const { data, error } = await supabase.storage
     .from(MEMORIES_BUCKET)
     .createSignedUrls(clean, expiresInSeconds);
@@ -183,12 +186,14 @@ export async function signMemoriesPaths(
 
 export async function listApprovedGalleryMedia(params: {
   slug: string;
+  client?: ReturnType<typeof getSupabaseClient>;
   tableId?: string | null;
   featuredOnly?: boolean;
+  forBigScreen?: boolean;
   limit?: number;
   offset?: number;
 }): Promise<{ items: GalleryMediaItem[]; total: number; expired?: boolean }> {
-  const supabase = await ensureSession();
+  const supabase = params.client ?? await ensureSession();
   const { data, error } = await supabase.rpc('list_approved_gallery_media', {
     p_slug: params.slug,
     p_table_id: params.tableId ?? null,
@@ -204,18 +209,43 @@ export async function listApprovedGalleryMedia(params: {
     expired?: boolean;
   };
 
-  const thumbPaths = payload.items.map((i) => i.thumb_path);
-  const signedMap = await signMemoriesPaths(thumbPaths, 1800);
+  const items = params.forBigScreen
+    ? filterLiveDisplayableMedia(payload.items)
+    : payload.items;
+  const thumbPaths = items.map((i) => i.thumb_path);
+  const signedMap = await signMemoriesPaths(thumbPaths, 1800, supabase);
 
   return {
     total: payload.total,
     expired: payload.expired,
-    items: payload.items.map((i) => ({
+    items: items.map((i) => ({
       ...i,
       thumbUrl: signedMap.get(i.thumb_path) ?? null,
       originalUrl: null, // Se firma bajo demanda al abrir lightbox/descargar para ahorrar tráfico
     })),
   };
+}
+
+/** Lee el archivo autorizado completo para Live, paginando el mismo RPC y sin firmar fotos excluidas. */
+export async function listAllApprovedBigScreenMedia(params: {
+  slug: string;
+  client?: ReturnType<typeof getSupabaseClient>;
+}): Promise<{ items: GalleryMediaItem[]; total: number; expired?: boolean }> {
+  const items: GalleryMediaItem[] = [];
+  const pageSize = 60;
+  let offset = 0;
+  let total = 0;
+  let expired = false;
+  do {
+    const page = await listApprovedGalleryMedia({
+      slug: params.slug, client: params.client, forBigScreen: true, limit: pageSize, offset,
+    });
+    items.push(...page.items);
+    total = page.total;
+    expired = Boolean(page.expired);
+    offset += pageSize;
+  } while (!expired && offset < total);
+  return { items, total, expired };
 }
 
 export async function getSignedOriginalUrl(originalPath: string): Promise<string> {
@@ -229,8 +259,8 @@ export async function getSignedOriginalUrl(originalPath: string): Promise<string
   return data.signedUrl;
 }
 
-export async function listApprovedGuestMessages(eventId: string): Promise<GuestMessageRecord[]> {
-  const supabase = await ensureSession();
+export async function listApprovedGuestMessages(eventId: string, client?: ReturnType<typeof getSupabaseClient>): Promise<GuestMessageRecord[]> {
+  const supabase = client ?? await ensureSession();
   const { data, error } = await supabase
     .from('messages')
     .select('*')

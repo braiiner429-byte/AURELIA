@@ -9,7 +9,6 @@ import {
   Images,
   MapPin,
   MessageCircleHeart,
-  Music,
   Navigation,
   Shirt,
   Sparkles,
@@ -30,6 +29,8 @@ export type AssistantModuleTarget =
 
 interface EventAssistantWidgetProps {
   config: InvitationConfig;
+  playEnabled?: boolean;
+  socialEnabled?: boolean;
   hasBottomNav?: boolean;
   onNavigateModule?: (target: AssistantModuleTarget) => void;
 }
@@ -47,9 +48,17 @@ interface QuickReplyItem {
 
 export function EventAssistantWidget({
   config,
+  playEnabled,
+  socialEnabled,
   hasBottomNav = false,
   onNavigateModule,
 }: EventAssistantWidgetProps) {
+  const isPlayActive =
+    playEnabled !== undefined
+      ? playEnabled
+      : Boolean(config.playV2?.enabled && !config.playV2?.standaloneMode);
+  const isSocialActive =
+    socialEnabled !== undefined ? socialEnabled : Boolean(config.social?.enabled);
   const assistantCfg = config.assistant;
   if (assistantCfg?.enabled === false) return null;
 
@@ -143,42 +152,44 @@ export function EventAssistantWidget({
         actionLabel: onNavigateModule ? 'Ver Mi Mesa' : undefined,
         moduleTarget: 'table',
       },
-      {
-        id: 'photos',
-        label: 'Fotografías',
-        question: '¿Dónde veo y subo fotos del evento?',
-        answer: 'En la Galería en Vivo puedes ver los recuerdos aprobados y capturar fotos con marcos en la Cabina.',
-        icon: Images,
-        actionLabel: onNavigateModule ? 'Ir a Fotografías' : undefined,
-        moduleTarget: 'photos',
-      },
-      {
-        id: 'camera',
-        label: 'Cámara',
-        question: '¿Cómo uso la cabina fotográfica?',
-        answer: 'Abre la Cámara con Marcos desde tu celular sin instalar aplicaciones.',
-        icon: Camera,
-        actionLabel: onNavigateModule ? 'Abrir Cámara' : undefined,
-        moduleTarget: 'camera',
-      },
-      {
-        id: 'games',
-        label: 'Juegos',
-        question: '¿Qué juegos están disponibles?',
-        answer: 'Participa en Trivia, Bingo Fotográfico, Ruleta VIP y Batalla de Mesas desde la sección Juegos.',
-        icon: Gamepad2,
-        actionLabel: onNavigateModule ? 'Ir a Juegos' : undefined,
-        moduleTarget: 'games',
-      },
-      {
-        id: 'music',
-        label: 'Música / DJ',
-        question: '¿Cómo pido o voto por una canción?',
-        answer: 'Ingresa a Cabina DJ para sugerir canciones y votar por las favoritas de tu mesa.',
-        icon: Music,
-        actionLabel: onNavigateModule ? 'Ir a Cabina DJ' : undefined,
-        moduleTarget: 'dj',
-      },
+      ...(isSocialActive
+        ? [
+            {
+              id: 'photos',
+              label: 'Aurevia Social',
+              question: '¿Dónde comparto y veo las fotografías del evento?',
+              answer:
+                'En Aurevia Social encuentras el muro privado, la gran galería del evento, reacciones, comentarios y dedicatorias.',
+              icon: Images,
+              actionLabel: onNavigateModule ? 'Ir a Aurevia Social' : undefined,
+              moduleTarget: 'photos' as AssistantModuleTarget,
+            },
+            {
+              id: 'camera',
+              label: 'Cámara',
+              question: '¿Cómo uso la cámara con marcos?',
+              answer:
+                'Abre la Cámara integrada de Aurevia Social desde tu teléfono sin instalar aplicaciones.',
+              icon: Camera,
+              actionLabel: onNavigateModule ? 'Abrir Cámara' : undefined,
+              moduleTarget: 'camera' as AssistantModuleTarget,
+            },
+          ]
+        : []),
+      ...(isPlayActive
+        ? [
+            {
+              id: 'games',
+              label: 'Aurevia Play',
+              question: '¿Qué desafíos interactivos están disponibles?',
+              answer:
+                'Participa en los cuatro desafíos de Aurevia Play (¿Cuánto me conoces?, El gran dilema, Cuatro momentos y El mensaje secreto) desde la sección Aurevia Play.',
+              icon: Gamepad2,
+              actionLabel: onNavigateModule ? 'Entrar a los juegos' : undefined,
+              moduleTarget: 'games' as AssistantModuleTarget,
+            },
+          ]
+        : []),
       {
         id: 'help',
         label: 'Ayuda',

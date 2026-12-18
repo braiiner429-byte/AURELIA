@@ -1,5 +1,7 @@
 # AUREVIA — Modelo Comercial & Operación (Colombia)
 
+Los precios públicos de lanzamiento son Invita $50.000, Recuerda $80.000 y Celebra $130.000 COP. El [estado de lanzamiento](RELEASE_REPORT.md) registra la sincronización del cotizador. Las tarifas incluidas más abajo corresponden al historial del modelo comercial.
+
 ## 1. Catálogo de Productos
 1. **Aurevia Invite:** Invitaciones digitales editoriales (Luxury Classic, Royal Emerald, Golden Night).
 2. **Aurevia Guest:** Enlaces privados con token revocable, RSVP con cupos, mesas y check-in QR.

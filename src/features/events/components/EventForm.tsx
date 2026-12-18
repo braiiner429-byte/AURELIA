@@ -9,11 +9,13 @@ import {
 import { slugify } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { ColombianDateTimePicker } from '@/features/editor/ColombianDateTimePicker';
 
-interface EventFormProps {
+export interface EventFormProps {
   initialValues?: Partial<EventFormValues>;
   initialTheme?: ThemeConfig;
   initialModules?: EnabledModules;
+  hideModulesSection?: boolean;
   submitLabel: string;
   isSubmitting: boolean;
   onSubmit: (
@@ -26,25 +28,34 @@ interface EventFormProps {
 const DEFAULT_MODULES: EnabledModules = {
   rsvp: true,
   tables: true,
-  gallery: true,
-  guestbook: true,
+  gallery: false,
+  guestbook: false,
   big_screen: false,
   games: false,
 };
 
 const MODULE_LABELS: Array<{ key: keyof EnabledModules; label: string; desc: string }> = [
-  { key: 'rsvp', label: 'Confirmación RSVP', desc: 'Asistencia y cupos (Fase 3)' },
-  { key: 'tables', label: 'Gestión de Mesas', desc: 'Asignación y control de aforo (Fase 3)' },
-  { key: 'gallery', label: 'Galería Colaborativa', desc: 'Fotos privadas con moderación (Fase 4)' },
-  { key: 'guestbook', label: 'Libro de Dedicatorias', desc: 'Mensajes en tiempo real (Fase 4)' },
-  { key: 'big_screen', label: 'Pantalla Gigante', desc: 'Modo proyector Realtime (Fase 5)' },
-  { key: 'games', label: 'Motor de Juegos', desc: 'Trivia y retos interactivos (Fase 5)' },
+  { key: 'rsvp', label: 'Confirmación RSVP', desc: 'Asistencia y cupos personalizados' },
+  { key: 'tables', label: 'Gestión de Mesas', desc: 'Asignación y consulta de mesa' },
+  {
+    key: 'gallery',
+    label: 'Aurevia Social (Opcional)',
+    desc: 'Red social privada, gran galería, cámara y reacciones (desactivado por defecto)',
+  },
+  { key: 'guestbook', label: 'Dedicatorias en Social', desc: 'Libro editorial de mensajes' },
+  { key: 'big_screen', label: 'Aurevia Live (16:9)', desc: 'Proyección audiovisual en tiempo real' },
+  {
+    key: 'games',
+    label: 'Aurevia Play (Opcional)',
+    desc: 'Cuatro desafíos interactivos en vivo (desactivado por defecto)',
+  },
 ];
 
 export function EventForm({
   initialValues,
   initialTheme = THEME_PRESETS.aurevia_emerald,
   initialModules = DEFAULT_MODULES,
+  hideModulesSection = false,
   submitLabel,
   isSubmitting,
   onSubmit,
@@ -59,16 +70,12 @@ export function EventForm({
   const [status, setStatus] = useState<EventFormValues['status']>(
     initialValues?.status ?? 'draft',
   );
-  const [eventDate, setEventDate] = useState(() => {
-    if (!initialValues?.event_date) return '';
-    return initialValues.event_date.slice(0, 16);
-  });
+  const [eventDate, setEventDate] = useState(() => initialValues?.event_date ?? '');
   const [timezone, setTimezone] = useState(initialValues?.timezone ?? 'America/Bogota');
   const [venueName, setVenueName] = useState(initialValues?.venue_name ?? '');
   const [venueAddress, setVenueAddress] = useState(initialValues?.venue_address ?? '');
   const [mapsUrl, setMapsUrl] = useState(initialValues?.maps_url ?? '');
   const [dressCode, setDressCode] = useState(initialValues?.dress_code ?? '');
-  const [isTestData, setIsTestData] = useState(initialValues?.is_test_data ?? false);
 
   const [theme, setTheme] = useState<ThemeConfig>(initialTheme);
   const [modules, setModules] = useState<EnabledModules>(initialModules);
@@ -99,7 +106,7 @@ export function EventForm({
       venue_address: venueAddress,
       maps_url: mapsUrl,
       dress_code: dressCode,
-      is_test_data: isTestData,
+      is_test_data: false,
     });
 
     if (!parsed.success) {
@@ -187,11 +194,11 @@ export function EventForm({
 
       {/* Fecha y lugar */}
       <div className="grid gap-4 border-t border-champagne/25 pt-5 sm:grid-cols-2">
-        <Input
+        <ColombianDateTimePicker
           label="Fecha y Hora"
-          type="datetime-local"
-          value={eventDate}
-          onChange={(e) => setEventDate(e.target.value)}
+          value={eventDate || null}
+          timezone={timezone || 'America/Bogota'}
+          onChange={(iso) => setEventDate(iso ?? '')}
         />
         <Input
           label="Zona Horaria"
@@ -272,44 +279,35 @@ export function EventForm({
         </div>
       </div>
 
-      {/* Módulos habilitados */}
-      <div className="space-y-3 border-t border-champagne/25 pt-5">
-        <p className="text-[11px] font-semibold uppercase tracking-wider text-emeraldDeep">
-          Módulos Habilitados para este Evento
-        </p>
-        <div className="grid gap-2.5 sm:grid-cols-2">
-          {MODULE_LABELS.map((mod) => (
-            <label
-              key={mod.key}
-              className="flex cursor-pointer items-start gap-3 rounded-xl border border-champagne/30 bg-ivory-soft p-3 transition hover:border-champagne"
-            >
-              <input
-                type="checkbox"
-                checked={modules[mod.key]}
-                onChange={(e) =>
-                  setModules((prev) => ({ ...prev, [mod.key]: e.target.checked }))
-                }
-                className="mt-0.5 h-4 w-4 accent-emeraldDeep"
-              />
-              <div>
-                <span className="block text-xs font-bold text-emeraldDeep">{mod.label}</span>
-                <span className="block text-[11px] text-graphite-muted">{mod.desc}</span>
-              </div>
-            </label>
-          ))}
+      {/* Módulos habilitados (oculto cuando ya se seleccionó Plan y Servicios en el paso superior) */}
+      {!hideModulesSection && (
+        <div className="space-y-3 border-t border-champagne/25 pt-5">
+          <p className="text-[11px] font-semibold uppercase tracking-wider text-emeraldDeep">
+            Módulos Habilitados para este Evento
+          </p>
+          <div className="grid gap-2.5 sm:grid-cols-2">
+            {MODULE_LABELS.map((mod) => (
+              <label
+                key={mod.key}
+                className="flex cursor-pointer items-start gap-3 rounded-xl border border-champagne/30 bg-ivory-soft p-3 transition hover:border-champagne"
+              >
+                <input
+                  type="checkbox"
+                  checked={modules[mod.key]}
+                  onChange={(e) =>
+                    setModules((prev) => ({ ...prev, [mod.key]: e.target.checked }))
+                  }
+                  className="mt-0.5 h-4 w-4 accent-emeraldDeep"
+                />
+                <div>
+                  <span className="block text-xs font-bold text-emeraldDeep">{mod.label}</span>
+                  <span className="block text-[11px] text-graphite-muted">{mod.desc}</span>
+                </div>
+              </label>
+            ))}
+          </div>
         </div>
-      </div>
-
-      {/* Etiqueta datos de prueba */}
-      <label className="flex items-center gap-2.5 rounded-xl border border-amber-300/70 bg-amber-50/70 px-3.5 py-2.5 text-xs text-amber-900">
-        <input
-          type="checkbox"
-          checked={isTestData}
-          onChange={(e) => setIsTestData(e.target.checked)}
-          className="h-4 w-4 accent-amber-700"
-        />
-        <span>Marcar explícitamente como evento de prueba (`is_test_data = true`)</span>
-      </label>
+      )}
 
       {formError && (
         <div className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-medium text-red-700">

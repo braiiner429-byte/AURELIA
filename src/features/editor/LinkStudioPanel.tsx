@@ -1,4 +1,5 @@
 import { useMemo, useState, type ChangeEvent } from 'react';
+import { formatSafeEventDate, normalizeEventDate } from '@/lib/eventDate.mjs';
 import {
   AlertCircle,
   Check,
@@ -29,6 +30,7 @@ import type { EnabledModules } from '@/types/event.types';
 import type { InvitationConfig } from '@/types/template.types';
 
 interface LinkStudioPanelProps {
+  hideLegacyPlay?: boolean;
   eventId: string;
   userId: string;
   slug: string;
@@ -41,6 +43,7 @@ interface LinkStudioPanelProps {
 }
 
 export function LinkStudioPanel({
+  hideLegacyPlay,
   eventId,
   userId,
   slug,
@@ -130,8 +133,21 @@ export function LinkStudioPanel({
         enabledModules,
         config.honorees || config.title,
         config.eventType,
+        {
+          playV2Enabled: !hideLegacyPlay && Boolean(config.playV2?.enabled),
+          socialEnabled: Boolean(config.social?.enabled),
+        },
       ),
-    [slug, enabledModules, config.honorees, config.title, config.eventType],
+    [
+      slug,
+      enabledModules,
+      config.honorees,
+      config.title,
+      config.eventType,
+      config.playV2?.enabled,
+      hideLegacyPlay,
+      config.social?.enabled,
+    ],
   );
 
   const handleCopy = async (id: string, url: string) => {
@@ -239,11 +255,9 @@ export function LinkStudioPanel({
       ctx.fillText(sub, centerX, 340, textMaxW);
 
       // Fecha si está autorizada
-      if (linkSettings.ogShowDate && !linkSettings.ogIsPrivateGeneric && config.eventDate) {
-        const dateStr = new Date(config.eventDate).toLocaleDateString('es-CO', {
-          day: 'numeric',
-          month: 'long',
-          year: 'numeric',
+      if (linkSettings.ogShowDate && !linkSettings.ogIsPrivateGeneric && normalizeEventDate(config.eventDate)) {
+        const dateStr = formatSafeEventDate(config.eventDate, {
+          day: 'numeric', month: 'long', year: 'numeric',
         });
         ctx.fillStyle = accent;
         ctx.font = 'bold 24px sans-serif';

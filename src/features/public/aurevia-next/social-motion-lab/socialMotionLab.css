@@ -1,0 +1,146 @@
+.social-motion-lab {
+  min-height: 100svh;
+  background: #080808;
+  color: #faf7f2;
+}
+
+.social-motion-lab__intro, .social-motion-lab__ending {
+  max-width: 90rem;
+  margin-inline: auto;
+  padding: clamp(2.5rem, 8vw, 8rem) clamp(1.2rem, 6vw, 6rem);
+}
+
+.social-motion-lab__intro p, .social-motion-lab__stage nav, .social-motion-lab__deck figcaption span {
+  font-size: .72rem;
+  letter-spacing: .2em;
+  text-transform: uppercase;
+}
+
+.social-motion-lab__intro h1 {
+  max-width: 11ch;
+  margin: .5em 0 .35em;
+  font-family: Georgia, serif;
+  font-size: clamp(3.1rem, 10vw, 10rem);
+  line-height: .85;
+  letter-spacing: -.068em;
+}
+
+.social-motion-lab button {
+  min-height: 44px;
+  padding-inline: .45rem;
+  border-bottom: 1px solid #d7bd91;
+}
+
+.social-motion-lab button:focus-visible {
+  outline: 2px solid #d7bd91;
+  outline-offset: 3px;
+}
+
+.social-motion-lab__track:has([data-animated]) { min-height: 370svh; }
+
+.social-motion-lab__stage {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  padding: 1rem clamp(1rem, 6vw, 6rem) 2rem;
+}
+
+.social-motion-lab__stage[data-animated] {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.social-motion-lab__stage nav {
+  display: flex;
+  gap: .75rem;
+  justify-content: center;
+  align-self: start;
+}
+
+.social-motion-lab__stage nav button {
+  min-width: 44px;
+  border-color: #faf7f240;
+}
+
+.social-motion-lab__stage nav button[aria-current] {
+  color: #d7bd91;
+  border-color: currentColor;
+}
+
+.social-motion-lab__deck {
+  position: relative;
+  display: grid;
+  gap: 1rem;
+  width: min(100%, 72rem);
+  margin-inline: auto;
+}
+
+.social-motion-lab__stage[data-animated] .social-motion-lab__deck {
+  width: min(100%, 67rem, 136svh);
+  height: min(100%, 74svh);
+  align-self: center;
+  perspective: 950px;
+}
+
+.social-motion-lab__deck figure {
+  margin: 0;
+  position: relative;
+  display: grid;
+  align-items: end;
+  min-height: 22rem;
+  overflow: hidden;
+  isolation: isolate;
+  background: #141210;
+}
+
+.social-motion-lab__stage[data-animated] figure {
+  position: absolute;
+  min-height: 0;
+  inset: 0;
+  transform-origin: center 12%;
+  transform: translateY(calc(var(--travel, 0%) - var(--lift, 0px))) rotateX(var(--tilt, 0deg)) scale(var(--scale, 1));
+}
+
+.social-motion-lab__deck figure::after {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  content: '';
+  background: linear-gradient(transparent 59%, #080808e8);
+}
+
+.social-motion-lab__deck img {
+  position: absolute;
+  inset: 0;
+  z-index: -2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(var(--light, 1));
+}
+
+.social-motion-lab__deck figcaption {
+  display: grid;
+  gap: .4rem;
+  padding: clamp(1rem, 4vw, 3rem);
+  font-family: Georgia, serif;
+  font-size: clamp(2rem, 5vw, 5rem);
+  line-height: .96;
+}
+
+.social-motion-lab__stage output {
+  position: absolute;
+  inset: auto 1rem 1rem auto;
+  padding: .35rem .6rem;
+  background: #080808dd;
+  font: .75rem monospace;
+}
+
+@media (max-width: 599px) {
+  .social-motion-lab__track:has([data-animated]) { min-height: 345svh; }
+  .social-motion-lab__stage[data-animated] .social-motion-lab__deck { height: min(66svh, 32rem); }
+}
+

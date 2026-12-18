@@ -10,10 +10,10 @@ export function Card({ children, variant = 'default', className, ...props }: Car
   return (
     <div
       className={cn(
-        'rounded-2xl border transition-all duration-200',
+        'aurevia-ui-card rounded-2xl border transition-all duration-200',
         variant === 'emerald'
-          ? 'bg-gradient-to-br from-emeraldDeep to-emeraldDeep-dark text-ivory border-champagne/60 shadow-luxury'
-          : 'bg-white text-graphite border-champagne/35 shadow-luxury',
+          ? 'bg-gradient-to-br from-[#FAF7F2] to-[#EDE2D2]/85 text-[#342D27] border-[#B99A65]/55 shadow-luxury'
+          : 'bg-[#FFFDFA] text-[#342D27] border-[#E5D8C5] shadow-luxury',
         className,
       )}
       {...props}

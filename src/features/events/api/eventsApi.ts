@@ -13,6 +13,11 @@ import {
   type InvitationConfig,
   type TemplateId,
 } from '@/types/template.types';
+import { UNIVERSAL_STYLE_PRESETS, type StylePresetId } from '@/lib/stylePresets';
+import { getShowcaseByPreset } from '@/features/templates/data/newCategoryTemplates';
+import { createDefaultPlayV2Config } from '@/features/play-v2/types';
+import { createDefaultSocialConfig } from '@/features/social/types';
+import { toIsoEventDate } from '@/lib/eventDate.mjs';
 
 export interface EventAssetWithUrl extends EventAssetRecord {
   signedUrl: string | null;
@@ -69,16 +74,55 @@ export async function createEvent(
   themeConfig: ThemeConfig,
   enabledModules: EnabledModules,
   templateId: TemplateId = 'luxury_classic',
+  stylePresetId?: StylePresetId,
 ): Promise<EventRecord> {
   const supabase = getSupabaseClient();
-  const isoDate = values.event_date ? new Date(values.event_date).toISOString() : null;
-  const initialDraft = createDefaultInvitationConfig(templateId, {
+  const isoDate = toIsoEventDate(values.event_date);
+  const preset = stylePresetId ? UNIVERSAL_STYLE_PRESETS[stylePresetId] : undefined;
+  const showcase = stylePresetId ? getShowcaseByPreset(stylePresetId) : undefined;
+  const effectiveTemplateId = preset?.baseTemplateId ?? templateId;
+  const initialDraft = createDefaultInvitationConfig(effectiveTemplateId, {
     title: values.title,
     subtitle: values.subtitle,
     honorees: values.title,
     eventType: values.event_type,
     eventDate: isoDate,
     timezone: values.timezone,
+    stylePresetId: preset?.id,
+    templateCategory: preset?.templateCategory,
+    categoryMeta: showcase?.config.categoryMeta,
+    theme: preset ? { ...preset.theme } : undefined,
+    identity: preset ? { ...preset.identity } : undefined,
+    motion: preset
+      ? {
+          introType: preset.recommendedMotion.introType,
+          introFirstVisitOnly: true,
+          introDurationMs: 2600,
+          introHeadline: values.title,
+          titleReveal: 'fade',
+          photoMotion: 'soft_zoom',
+          particlesEnabled:
+            (preset.recommendedMotion.ambientPrimaryEffect &&
+              preset.recommendedMotion.ambientPrimaryEffect !== 'none') ||
+            preset.recommendedMotion.particlesType !== 'none',
+          particlesType: preset.recommendedMotion.particlesType,
+          particlesDensity: 'medium',
+          lightingEffect: preset.recommendedMotion.lightingEffect,
+          lightingColor: preset.recommendedMotion.lightingColor,
+          lightingIntensity: 'soft',
+          ambientPrimaryEffect: preset.recommendedMotion.ambientPrimaryEffect ?? 'golden_dust',
+          ambientSecondaryEffect: preset.recommendedMotion.ambientSecondaryEffect ?? 'none',
+          ambientSpeed: 'balanced',
+          ambientOpacity: 0.65,
+          ambientParticleSize: 'md',
+          ambientDirection: 'up',
+          ambientDepth: 'layered',
+          sectionTransition: 'fade',
+          buttonAnimation: 'lift',
+          confettiEnabled: true,
+          parallaxEnabled: false,
+        }
+      : undefined,
     location: {
       venueName: values.venue_name,
       address: values.venue_address,
@@ -90,7 +134,19 @@ export async function createEvent(
       description: '',
       paletteNotes: '',
     },
+    playV2: createDefaultPlayV2Config(values.title, values.subtitle || 'Nuestra Celebración', {
+      enabled: Boolean(enabledModules.games),
+    }),
+    social: createDefaultSocialConfig({
+      enabled: Boolean(enabledModules.gallery),
+    }),
   });
+  if (initialDraft.photoLive) {
+    initialDraft.photoLive = {
+      ...initialDraft.photoLive,
+      enabled: Boolean(enabledModules.gallery),
+    };
+  }
 
   const { data, error } = await supabase
     .from('events')
@@ -157,7 +213,7 @@ export async function saveEventDraft(
     subtitle: draftConfig.subtitle,
     slug: metadata.slug,
     event_type: draftConfig.eventType,
-    event_date: draftConfig.eventDate ? new Date(draftConfig.eventDate).toISOString() : '',
+    event_date: toIsoEventDate(draftConfig.eventDate) ?? '',
     timezone: draftConfig.timezone,
     venue_name: draftConfig.location.venueName,
     venue_address: draftConfig.location.address,
@@ -281,7 +337,19 @@ export async function seedTestEvents(ownerId: string): Promise<number> {
 }
 
 const ALLOWED_ASSET_MIMES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
-const ALLOWED_AUDIO_MIMES = ['audio/mpeg', 'audio/mp3', 'audio/ogg', 'audio/wav', 'audio/x-wav'];
+const ALLOWED_AUDIO_MIMES = [
+  'audio/mpeg',
+  'audio/mp3',
+  'audio/ogg',
+  'audio/wav',
+  'audio/x-wav',
+  'audio/wave',
+];
+const AUDIO_EXT_TO_MIME: Record<string, string> = {
+  mp3: 'audio/mpeg',
+  ogg: 'audio/ogg',
+  wav: 'audio/wav',
+};
 const MAX_ASSET_BYTES = 10 * 1024 * 1024;
 const MAX_AUDIO_BYTES = 8 * 1024 * 1024;
 
@@ -359,6 +427,7 @@ export async function uploadPrivatePhotoFrame(
 export async function uploadPrivateAudioAsset(
   eventId: string,
   file: File,
+  options?: { onProgress?: (percent: number) => void },
 ): Promise<{
   storagePath: string;
   signedUrl: string | null;
@@ -366,37 +435,82 @@ export async function uploadPrivateAudioAsset(
   fileSize: number;
   mimeType: string;
 }> {
-  if (!ALLOWED_AUDIO_MIMES.includes(file.type)) {
-    throw new Error('Formato de audio no permitido. Usa MP3, OGG o WAV.');
+  const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || '';
+  const rawType = file.type.trim().toLowerCase();
+  const resolvedMime =
+    rawType && ALLOWED_AUDIO_MIMES.includes(rawType)
+      ? rawType
+      : !rawType && ext in AUDIO_EXT_TO_MIME
+        ? AUDIO_EXT_TO_MIME[ext]
+        : '';
+
+  if (!resolvedMime) {
+    throw new Error(
+      `Formato de audio no permitido (${file.type || ext || 'desconocido'}). Usa MP3 (audio/mpeg), OGG (audio/ogg) o WAV (audio/wav).`,
+    );
   }
   if (file.size <= 0 || file.size > MAX_AUDIO_BYTES) {
     throw new Error('El archivo de audio debe pesar máximo 8 MB.');
   }
 
   const supabase = getSupabaseClient();
-  const ext = file.name.split('.').pop()?.toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp3';
-  const storagePath = `${eventId}/audio/${crypto.randomUUID()}.${ext}`;
+  const safeExt = ext in AUDIO_EXT_TO_MIME ? ext : resolvedMime === 'audio/ogg' ? 'ogg' : resolvedMime.includes('wav') ? 'wav' : 'mp3';
+  const storagePath = `${eventId}/audio/${crypto.randomUUID()}.${safeExt}`;
 
-  const { error: uploadError } = await supabase.storage
+  options?.onProgress?.(18);
+  let progressTick: number | null = null;
+  let currentPct = 18;
+  if (typeof window !== 'undefined' && options?.onProgress) {
+    progressTick = window.setInterval(() => {
+      currentPct = Math.min(86, currentPct + 12);
+      options.onProgress?.(currentPct);
+    }, 180);
+  }
+
+  try {
+    const { error: uploadError } = await supabase.storage
+      .from(PRIVATE_STORAGE_BUCKET)
+      .upload(storagePath, file, {
+        contentType: resolvedMime,
+        upsert: false,
+      });
+
+    if (uploadError) {
+      if (/mime type .* is not supported/i.test(uploadError.message)) {
+        throw new Error(
+          `El bucket "${PRIVATE_STORAGE_BUCKET}" de Supabase aún no tiene habilitado el formato ${resolvedMime}. Aplica la migración 20261203000037_allow_ambient_audio_in_private_bucket.sql en Supabase SQL Editor.`,
+        );
+      }
+      throw uploadError;
+    }
+
+    options?.onProgress?.(92);
+    const { data: signedData } = await supabase.storage
+      .from(PRIVATE_STORAGE_BUCKET)
+      .createSignedUrl(storagePath, 3600);
+
+    options?.onProgress?.(100);
+    return {
+      storagePath,
+      signedUrl: signedData?.signedUrl ?? null,
+      fileName: file.name,
+      fileSize: file.size,
+      mimeType: resolvedMime,
+    };
+  } finally {
+    if (progressTick !== null) {
+      window.clearInterval(progressTick);
+    }
+  }
+}
+
+export async function deletePrivateAudioAsset(storagePath: string): Promise<void> {
+  if (!storagePath) return;
+  const supabase = getSupabaseClient();
+  const { error } = await supabase.storage
     .from(PRIVATE_STORAGE_BUCKET)
-    .upload(storagePath, file, {
-      contentType: file.type,
-      upsert: false,
-    });
-
-  if (uploadError) throw uploadError;
-
-  const { data: signedData } = await supabase.storage
-    .from(PRIVATE_STORAGE_BUCKET)
-    .createSignedUrl(storagePath, 3600);
-
-  return {
-    storagePath,
-    signedUrl: signedData?.signedUrl ?? null,
-    fileName: file.name,
-    fileSize: file.size,
-    mimeType: file.type,
-  };
+    .remove([storagePath]);
+  if (error) throw error;
 }
 
 export async function uploadPrivateEventAsset(
@@ -462,11 +576,12 @@ export async function uploadPrivateEventAsset(
 
 export async function resolveSignedUrlsForPaths(
   paths: Array<string | null | undefined>,
+  client?: ReturnType<typeof getSupabaseClient>,
 ): Promise<Record<string, string>> {
   const uniquePaths = Array.from(new Set(paths.filter((p): p is string => Boolean(p))));
   if (uniquePaths.length === 0) return {};
 
-  const supabase = getSupabaseClient();
+  const supabase = client ?? getSupabaseClient();
   const { data, error } = await supabase.storage
     .from(PRIVATE_STORAGE_BUCKET)
     .createSignedUrls(uniquePaths, 3600);
@@ -524,9 +639,8 @@ export async function deletePrivateAssetByPath(eventId: string, storagePath: str
 export async function validateGuestEventAccess(
   slug: string,
   pin?: string,
+  supabase = getSupabaseClient(),
 ): Promise<GuestEventPayload | null> {
-  const supabase = getSupabaseClient();
-
   const { data: sessionData } = await supabase.auth.getSession();
   if (!sessionData.session) {
     const { error: anonError } = await supabase.auth.signInAnonymously();

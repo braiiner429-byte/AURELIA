@@ -24,7 +24,8 @@ import {
 import { CollaborativeGallerySection } from '@/features/memories/components/CollaborativeGallerySection';
 import { GuestbookSection } from '@/features/memories/components/GuestbookSection';
 import { PhotoBoothExperience } from '@/features/photo-live/components/PhotoBoothExperience';
-import type { PhotoFrameDefinition } from '@/features/photo-live/types';
+import type { PhotoLiveSettings } from '@/features/photo-live/types';
+import { isPhotoLiveAvailable } from '@/features/photo-live/availability';
 
 export type MemoriesPortalTab = 'camera' | 'upload' | 'gallery' | 'messages';
 
@@ -280,6 +281,11 @@ export function MemoriesPortalPage({ initialTab = 'upload' }: MemoriesPortalPage
   }
 
   const { event, settings } = ctx;
+  const publicCamera = (event.published_config ?? {}) as {
+    eventDate?: string;
+    timezone?: string;
+    photoLive?: PhotoLiveSettings;
+  };
   const remainingQuota = Math.max(
     0,
     settings.max_photos_per_participant - (ctx.participant_photos_count ?? 0),
@@ -388,7 +394,8 @@ export function MemoriesPortalPage({ initialTab = 'upload' }: MemoriesPortalPage
       <main className="mx-auto max-w-3xl px-4 py-6">
         {activeTab === 'camera' && (
           <div className="rounded-3xl border border-graphite/10 bg-white p-5 shadow-sm sm:p-6">
-            {!settings.gallery_enabled || !ctx.is_open || ctx.is_album_expired ? (
+            {!settings.gallery_enabled || !ctx.is_open || ctx.is_album_expired ||
+              !isPhotoLiveAvailable(publicCamera.photoLive, publicCamera.eventDate || event.event_date, publicCamera.timezone) ? (
               <div className="rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center text-sm text-amber-900">
                 La cabina fotográfica no se encuentra abierta en este momento.
               </div>
@@ -397,10 +404,7 @@ export function MemoriesPortalPage({ initialTab = 'upload' }: MemoriesPortalPage
                 const pub = (event.published_config ?? {}) as {
                   honorees?: string;
                   eventType?: string;
-                  photoLive?: {
-                    frames?: PhotoFrameDefinition[];
-                    allowDownloads?: boolean;
-                  };
+                  photoLive?: PhotoLiveSettings;
                 };
                 return (
                   <PhotoBoothExperience
@@ -413,7 +417,8 @@ export function MemoriesPortalPage({ initialTab = 'upload' }: MemoriesPortalPage
                     }}
                     customFrames={pub.photoLive?.frames}
                     signedFrameUrls={signedFrameUrls}
-                    allowDownloads={pub.photoLive?.allowDownloads ?? settings.allow_guest_downloads}
+                    allowDownloads={settings.allow_guest_downloads && pub.photoLive?.allowDownloads !== false}
+                    allowFileFallback={pub.photoLive?.allowFileFallback !== false}
                     moderationRequired={settings.moderation_required}
                     onUploadReadyPhoto={async (composed, caption) => {
                       await uploadProcessedMemoryPhoto({

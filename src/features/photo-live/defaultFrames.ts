@@ -5,24 +5,39 @@ export const FRAME_FAMILY_META: Record<
   { label: string; description: string; badge: string }
 > = {
   signature: {
-    label: 'Signature',
-    description: 'Borde fino, nombre y monograma discreto.',
+    label: 'Signature Luxury',
+    description: 'Minimalismo editorial con borde fino, nombre y monograma discreto.',
     badge: 'Minimalista',
   },
-  botanical: {
-    label: 'Botanical',
-    description: 'Ornamentos vegetales delicados en las esquinas.',
-    badge: 'Orgánico',
-  },
-  editorial: {
-    label: 'Editorial',
-    description: 'Estilo fotografía impresa de lujo, fondo claro y tipografía elegante.',
-    badge: 'Impreso',
+  royal_celebration: {
+    label: 'Royal Celebration',
+    description: 'Doble marco ceremonial con sello superior de monograma y líneas finas.',
+    badge: 'Ceremonial',
   },
   golden_night: {
     label: 'Golden Night',
-    description: 'Negro y dorado con reflejos metálicos discretos.',
-    badge: 'Gala',
+    description: 'Estética cinematográfica con acentos metálicos y viñeta nocturna.',
+    badge: 'Cinematográfico',
+  },
+  editorial: {
+    label: 'Editorial Cover',
+    description: 'Portada de revista de lujo con margen marfil y tipografía editorial.',
+    badge: 'Revista',
+  },
+  botanical: {
+    label: 'Botanical Romance',
+    description: 'Ornamentación botánica delicada en las esquinas sin cubrir rostros.',
+    badge: 'Botánico',
+  },
+  photo_stories: {
+    label: 'Photo Stories',
+    description: 'Secuencia fotográfica limpia ideal para historias y capturas espontáneas.',
+    badge: 'Historias',
+  },
+  memories_collection: {
+    label: 'Memories Collection',
+    description: 'Paspartú de álbum de colección con espacio editorial para fecha y nombres.',
+    badge: 'Álbum',
   },
 };
 
@@ -64,7 +79,7 @@ export function getDefaultFramesForEvent(
         ? 'Edición Especial'
         : 'Celebración');
 
-  const primaryColor = options?.primaryColor || '#193B32';
+  const primaryColor = options?.primaryColor || '#68574A';
   const accentColor = options?.accentColor || '#B99A61';
 
   return [
@@ -205,7 +220,7 @@ export function drawPresetFrameOverlay(
   theme: { primaryColor: string; accentColor: string },
 ) {
   const family = resolveFamily(frame);
-  const primary = frame.primaryColor || theme.primaryColor || '#193B32';
+  const primary = frame.primaryColor || theme.primaryColor || '#68574A';
   const accent = frame.accentColor || theme.accentColor || '#B99A61';
   const titleText = (frame.editableText || 'Nuestra Celebración').trim();
   const dateText = (frame.subtitleDate || '').trim();
@@ -359,6 +374,127 @@ export function drawPresetFrameOverlay(
       ctx.fillStyle = accent;
       ctx.font = `600 ${subFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
       ctx.fillText(meta.toUpperCase(), width / 2, baseY + titleFontSize * 0.85);
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  if (family === 'royal_celebration') {
+    const scrimH = Math.round(height * 0.16);
+    const scrimGrad = isTop
+      ? ctx.createLinearGradient(0, 0, 0, scrimH)
+      : ctx.createLinearGradient(0, height - scrimH, 0, height);
+    scrimGrad.addColorStop(0, isTop ? 'rgba(15, 22, 19, 0.72)' : 'rgba(15, 22, 19, 0)');
+    scrimGrad.addColorStop(1, isTop ? 'rgba(15, 22, 19, 0)' : 'rgba(15, 22, 19, 0.78)');
+    ctx.fillStyle = scrimGrad;
+    ctx.fillRect(0, isTop ? 0 : height - scrimH, width, scrimH);
+
+    // Doble filete ceremonial con rombo superior de monograma
+    ctx.strokeStyle = accent;
+    ctx.lineWidth = Math.max(2, minDim * 0.0028);
+    ctx.strokeRect(padX, padY, width - padX * 2, height - padY * 2);
+    ctx.globalAlpha = 0.55;
+    ctx.lineWidth = Math.max(1, minDim * 0.0014);
+    ctx.strokeRect(padX + 10, padY + 10, width - (padX + 10) * 2, height - (padY + 10) * 2);
+    ctx.globalAlpha = 1;
+
+    if (monogramText) {
+      const crestY = isTop ? height - padY - subFontSize * 1.6 : padY + subFontSize * 1.8;
+      ctx.fillStyle = primary;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = Math.max(1.5, minDim * 0.002);
+      const pillW = Math.max(minDim * 0.14, monogramText.length * subFontSize * 1.15);
+      const pillH = subFontSize * 2.1;
+      ctx.beginPath();
+      ctx.roundRect(width / 2 - pillW / 2, crestY - pillH / 2, pillW, pillH, pillH / 2);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.fillStyle = '#FAF8F3';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.font = `600 ${subFontSize}px "Cormorant Garamond", Georgia, serif`;
+      ctx.fillText(monogramText.toUpperCase(), width / 2, crestY);
+    }
+
+    const baseY = isTop ? padY + titleFontSize * 1.45 : height - padY - titleFontSize * 1.15;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FAF8F3';
+    ctx.font = `600 ${titleFontSize}px "Cormorant Garamond", Georgia, serif`;
+    ctx.fillText(titleText, width / 2, baseY);
+
+    if (dateText) {
+      ctx.fillStyle = accent;
+      ctx.font = `600 ${subFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+      ctx.fillText(dateText.toUpperCase(), width / 2, baseY + titleFontSize * 0.85);
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  if (family === 'photo_stories') {
+    // Secuencia limpia sin bordes gruesos, ideal para historias
+    const scrimH = Math.round(height * 0.14);
+    const scrimGrad = isTop
+      ? ctx.createLinearGradient(0, 0, 0, scrimH)
+      : ctx.createLinearGradient(0, height - scrimH, 0, height);
+    scrimGrad.addColorStop(0, isTop ? 'rgba(12, 14, 16, 0.58)' : 'rgba(12, 14, 16, 0)');
+    scrimGrad.addColorStop(1, isTop ? 'rgba(12, 14, 16, 0)' : 'rgba(12, 14, 16, 0.65)');
+    ctx.fillStyle = scrimGrad;
+    ctx.fillRect(0, isTop ? 0 : height - scrimH, width, scrimH);
+
+    const baseY = isTop ? padY + titleFontSize * 1.1 : height - padY - titleFontSize * 0.9;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#FAF8F3';
+    ctx.font = `600 ${Math.round(titleFontSize * 0.86)}px "Cormorant Garamond", Georgia, serif`;
+    ctx.fillText(titleText, padX, baseY);
+
+    if (dateText || monogramText) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = accent;
+      ctx.font = `600 ${subFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+      ctx.fillText([monogramText, dateText].filter(Boolean).join(' · ').toUpperCase(), width - padX, baseY);
+    }
+
+    ctx.restore();
+    return;
+  }
+
+  if (family === 'memories_collection') {
+    // Paspartú cálido inferior tipo álbum de colección
+    const sideBorder = Math.round(width * 0.032);
+    const topBorder = Math.round(height * 0.032);
+    const bottomMat = Math.round(height * 0.145);
+
+    ctx.fillStyle = '#F5EFE4';
+    ctx.fillRect(0, 0, width, topBorder);
+    ctx.fillRect(0, 0, sideBorder, height);
+    ctx.fillRect(width - sideBorder, 0, sideBorder, height);
+    ctx.fillRect(0, height - bottomMat, width, bottomMat);
+
+    ctx.strokeStyle = primary;
+    ctx.globalAlpha = 0.25;
+    ctx.lineWidth = Math.max(1.2, minDim * 0.0018);
+    ctx.strokeRect(sideBorder, topBorder, width - sideBorder * 2, height - topBorder - bottomMat);
+    ctx.globalAlpha = 1;
+
+    const textY = height - Math.round(bottomMat * 0.56);
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = primary;
+    ctx.font = `600 ${Math.round(titleFontSize * 0.92)}px "Cormorant Garamond", Georgia, serif`;
+    ctx.fillText(titleText, sideBorder + 12, textY);
+
+    const rightMeta = [monogramText, dateText].filter(Boolean).join(' · ');
+    if (rightMeta) {
+      ctx.textAlign = 'right';
+      ctx.fillStyle = accent;
+      ctx.font = `600 ${subFontSize}px "Plus Jakarta Sans", system-ui, sans-serif`;
+      ctx.fillText(rightMeta.toUpperCase(), width - sideBorder - 12, textY);
     }
 
     ctx.restore();

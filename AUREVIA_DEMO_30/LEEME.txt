@@ -1,0 +1,35 @@
+AUREVIA DEMO 30 · Valeria & Alejandro
+
+Destino exclusivo: proyecto Supabase aurevia-dev, referencia qyjiqluwzhkyiwvfwepe.
+No ejecutar estos scripts en aurevia-platform ni en otro proyecto.
+
+Orden de aplicacion:
+1. Confirme qyjiqluwzhkyiwvfwepe en el encabezado del Dashboard de Supabase.
+2. Ejecute 00_VERIFICAR_MIGRACIONES.sql; es de solo lectura e independiente del historial.
+3. Ejecute 00_VALIDAR_MIGRACIONES.sql; prueba 030-032 y termina con ROLLBACK.
+4. Si aprueba, ejecute 00_INSTALAR_MIGRACIONES.sql; instala 030, 031 y 032 en una sola transaccion.
+5. Ejecute 00_VALIDAR.sql para comprobar prerequisitos del evento.
+6. Para el evento TEST ya existente, ejecute 03_CORREGIR_FECHA_TEST.sql una sola vez; actualiza solamente las fechas JSON a partir de events.event_date.
+7. No vuelva a ejecutar 01_CREAR_DEMO.sql para el evento existente. Ese script queda disponible para crear un demo nuevo si se requiere.
+8. Ejecute 03_CORREGIR_FECHA_TEST.sql para el evento existente si su fecha JSON es inválida.
+9. Ejecute 02_COMPROBAR.sql para consultar integridad.
+
+La función oficial de progreso, puntuación y cierre permanece en RPC de Play. El seed NO crea participantes, respuestas, puntuaciones, tokens de acceso, check-ins, fotografías aprobadas ni dedicatorias. Eso debe generarse mediante Studio, los flujos públicos y los mecanismos existentes. Las estadísticas se calculan sobre registros reales.
+
+El CSV original se conserva en supabase/fixtures/valeria_alejandro_30_invitados.csv y se incluye una copia en esta carpeta. El SQL incorpora las mismas 30 filas porque SQL Editor no puede leer archivos locales; puede cargar el CSV desde Studio para contrastar el importador oficial.
+
+Fotografía incluida: demo-wedding-cover.jpg es un recurso editorial preexistente del repositorio Aurevia y se usa únicamente como portada. NO se registra como fotografía Social autorizada. Para probar Social, cargarla con el flujo normal, aceptar consentimiento y moderarla desde el evento TEST.
+
+Accesos una vez creado el evento:
+Invitación: http://localhost:5175/e/valeria-alejandro-demo-30 (después de publicar desde Studio)
+Mi celebración: http://localhost:5175/mi-celebracion/valeria-alejandro-demo-30
+Aurevia Social: http://localhost:5175/social/valeria-alejandro-demo-30
+Aurevia Play: http://localhost:5175/play/valeria-alejandro-demo-30/individual
+Aurevia Live: http://localhost:5175/live/valeria-alejandro-demo-30
+Studio (requiere autenticación): /admin/events/{event_id}
+Check-in Guest (requiere autenticación): /admin/events/{event_id}/checkin
+UUID reservado del evento nuevo: d30a0000-2026-4a30-8e30-000000000030
+Studio: http://localhost:5175/admin/events/d30a0000-2026-4a30-8e30-000000000030
+Guest / check-in: http://localhost:5175/admin/events/d30a0000-2026-4a30-8e30-000000000030/checkin
+
+El evento se crea como borrador para conservar el versionado: publique desde Studio con su función oficial antes de usar la invitación pública. Las rutas requieren que el SQL se ejecute, las migraciones estén instaladas y el servidor de aurevia-dev corra en 5175. No se han verificado como funcionales todavía.

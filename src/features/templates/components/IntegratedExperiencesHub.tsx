@@ -1,292 +1,230 @@
-import { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  BookHeart,
-  Camera,
-  Disc3,
-  ExternalLink,
-  Gamepad2,
-  Images,
-  Mic,
-  Monitor,
-  Trophy,
-} from 'lucide-react';
-import {
-  fetchMemoriesPortalContext,
-  uploadProcessedMemoryPhoto,
-} from '@/features/memories/api/memoriesApi';
-import { resolveSignedUrlsForPaths } from '@/features/events/api/eventsApi';
-import { CollaborativeGallerySection } from '@/features/memories/components/CollaborativeGallerySection';
-import { GuestbookSection } from '@/features/memories/components/GuestbookSection';
-import { PhotoBoothExperience } from '@/features/photo-live/components/PhotoBoothExperience';
-import { VoiceMemoriesSection } from '@/features/voice-memories/components/VoiceMemoriesSection';
+/**
+ * IntegratedExperiencesHub — Adelanto Cinematográfico de Aurevia Social dentro de la Invitación.
+ * - Solo se renderiza cuando Aurevia Social está habilitado en la configuración del evento.
+ * - No expone publicaciones privadas ni fotografías reales de invitados antes de la activación por QR.
+ * - Hereda automáticamente colores, tipografías, monograma y destellos de la plantilla.
+ * - Compacto, sin espacios vacíos por ScrollTrigger ni imágenes aleatorias.
+ */
+import { Link, useSearchParams } from 'react-router-dom';
+import { ArrowRight, Camera, Heart, Lock, QrCode, Sparkles } from 'lucide-react';
+import { appendReturnTo, sanitizeReturnTo } from '@/lib/demoReturnNavigation';
+import { SignatureAmbientField } from '@/features/play-v2/components/SignaturePrimitives';
+import { resolvePlayV2Theme } from '@/features/play-v2/themeAdapter';
 import type { IntegratedNavSection } from '@/features/templates/components/InvitationBottomNav';
-import type { InvitationConfig } from '@/types/template.types';
+import { TemplateOrnament } from '@/features/templates/components/TemplateOrnament';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
+import type { InvitationConfig } from '@/types/template.types';
 
 interface IntegratedExperiencesHubProps {
-  slug: string;
+  slug?: string;
   config: InvitationConfig;
+  playEnabled?: boolean;
+  socialEnabled?: boolean;
+  isLocalEvent?: boolean;
+  isDraftPreview?: boolean;
+  isDemoMode?: boolean;
+  heroImageUrl?: string;
   guestContext?: GuestInvitationContext | null;
-  activeSection: IntegratedNavSection;
-  onSelectSection: (section: IntegratedNavSection) => void;
+  activeSection?: IntegratedNavSection;
+  onSelectSection?: (section: IntegratedNavSection) => void;
+  onOpenSocial?: () => void;
 }
 
 export function IntegratedExperiencesHub({
   slug,
   config,
+  socialEnabled,
+  isDemoMode = false,
   guestContext,
-  activeSection,
-  onSelectSection,
+  onOpenSocial,
 }: IntegratedExperiencesHubProps) {
-  const queryClient = useQueryClient();
-  const [signedFrameUrls, setSignedFrameUrls] = useState<Record<string, string>>({});
+  const [searchParams] = useSearchParams();
+  const isSocialActive =
+    socialEnabled !== undefined ? socialEnabled : Boolean(config.social?.enabled);
 
-  const contextQuery = useQuery({
-    queryKey: ['memories-portal-integrated', slug],
-    queryFn: () => fetchMemoriesPortalContext(slug),
-    enabled: Boolean(slug),
-  });
+  if (!isSocialActive) return null;
 
-  const framePaths = (config.photoLive?.frames ?? [])
-    .map((f) => f.storagePath)
-    .filter((p): p is string => Boolean(p));
+  const theme = resolvePlayV2Theme(config);
 
-  useEffect(() => {
-    if (framePaths.length === 0) return;
-    void resolveSignedUrlsForPaths(framePaths).then(setSignedFrameUrls);
-  }, [framePaths.join(',')]);
+  const guestName = guestContext?.members?.[0]?.full_name?.trim() || '';
+  const tableNum = guestContext?.members?.[0]?.table_number;
+  const queryParts: string[] = [];
+  if (guestName) queryParts.push(`guest=${encodeURIComponent(guestName)}`);
+  if (tableNum) queryParts.push(`table=${encodeURIComponent(`Mesa ${tableNum}`)}`);
 
-  const portal = contextQuery.data;
-  const eventId = portal?.event?.id;
-  const settings = portal?.settings;
-  const guestName = guestContext?.members?.[0]?.full_name || '';
-  const tableNumber = guestContext?.members?.[0]?.table_number ?? null;
-
-  const mods = config.navigation?.modules ?? {
-    photos: true,
-    camera: true,
-    games: true,
-    messages: true,
-    voice: true,
-    table: true,
-    dj: true,
-  };
-
-  const tabs: Array<{ id: IntegratedNavSection; label: string; icon: typeof Images; enabled: boolean }> = (
-    [
-      { id: 'photos' as const, label: 'Galería en Vivo', icon: Images, enabled: mods.photos },
-      { id: 'camera' as const, label: 'Cabina Foto', icon: Camera, enabled: mods.camera },
-      { id: 'voice' as const, label: 'Mensajes de Voz', icon: Mic, enabled: mods.voice },
-      { id: 'messages' as const, label: 'Dedicatorias', icon: BookHeart, enabled: mods.messages },
-      { id: 'games' as const, label: 'Juegos & DJ', icon: Gamepad2, enabled: mods.games || mods.dj },
-    ] satisfies Array<{ id: IntegratedNavSection; label: string; icon: typeof Images; enabled: boolean }>
-  ).filter((t) => t.enabled);
-
-  const currentTab = tabs.some((t) => t.id === activeSection) ? activeSection : tabs[0]?.id ?? 'photos';
+  const targetSocialSlug = slug || 'boda-valeria-alejandro';
+  const rawDemoSocialHref = `/social/${targetSocialSlug}${
+    queryParts.length > 0 ? `?${queryParts.join('&')}` : ''
+  }`;
+  const currentReturnTo = sanitizeReturnTo(searchParams.get('returnTo')) ?? '/#social';
+  const demoSocialHref = appendReturnTo(rawDemoSocialHref, currentReturnTo);
 
   return (
     <section
       id="aurevia-integrated-experiences"
-      className="mx-4 my-6 rounded-3xl border p-5 shadow-md"
-      style={{
-        backgroundColor: 'var(--ev-surface)',
-        borderColor: 'color-mix(in srgb, var(--ev-accent) 40%, transparent)',
-      }}
+      aria-labelledby="aurevia-social-invitation-title"
+      className="mx-4 my-6 scroll-mt-24 sm:my-8"
     >
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <p
-            className="text-[10px] font-bold uppercase tracking-[0.22em]"
-            style={{ color: 'var(--ev-accent)' }}
-          >
-            Experiencias Interactivas en Vivo
-          </p>
-          <h2
-            className="text-2xl font-bold"
-            style={{ color: 'var(--ev-primary)', fontFamily: 'var(--ev-font-heading)' }}
-          >
-            Participa, Captura y Celebra
-          </h2>
-        </div>
+      <div
+        className="relative isolate overflow-hidden rounded-[28px] border p-5 shadow-lg transition-all duration-500 sm:p-7"
+        style={{
+          backgroundColor: 'var(--ev-surface)',
+          backgroundImage: `radial-gradient(ellipse at top right, color-mix(in srgb, var(--ev-accent) 16%, transparent), transparent 62%)`,
+          borderColor: 'color-mix(in srgb, var(--ev-accent) 42%, transparent)',
+          color: 'var(--ev-text)',
+          fontFamily: theme.fontBody,
+        }}
+      >
+        <SignatureAmbientField accentColor={theme.accentColor} />
 
-        <Link
-          to={`/e/${slug}/screen`}
-          className="inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-bold transition hover:opacity-80"
-          style={{ borderColor: 'var(--ev-accent)', color: 'var(--ev-primary)' }}
-        >
-          <Monitor className="h-3.5 w-3.5" />
-          <span>Pantalla Gigante</span>
-        </Link>
-      </div>
-
-      {/* Selector de módulos integrados */}
-      <div className="mb-5 flex gap-1.5 overflow-x-auto pb-1">
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          const active = currentTab === t.id;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => onSelectSection(t.id)}
-              className="inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-2 text-xs font-semibold transition"
+        <div className="relative z-10 mx-auto max-w-2xl">
+          {/* Cabecera editorial */}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.24em]"
               style={{
-                backgroundColor: active ? 'var(--ev-primary)' : 'var(--ev-bg)',
-                borderColor: 'var(--ev-accent)',
-                color: active ? '#FAF7F2' : 'var(--ev-text)',
+                backgroundColor: 'color-mix(in srgb, var(--ev-accent) 14%, transparent)',
+                border: '1px solid color-mix(in srgb, var(--ev-accent) 36%, transparent)',
+                color: 'var(--ev-accent)',
               }}
             >
-              <Icon className="h-3.5 w-3.5" />
-              <span>{t.label}</span>
-            </button>
-          );
-        })}
-      </div>
+              <Sparkles className="h-3 w-3" aria-hidden="true" />
+              Aurevia Social
+            </span>
 
-      {/* Contenido de cada experiencia dentro de la misma invitación */}
-      {currentTab === 'photos' && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-[#C5A059]/30 bg-white/70 px-4 py-3">
-            <p className="text-xs text-graphite/80">
-              Las fotografías aprobadas se actualizan automáticamente en vivo.
-            </p>
-            {mods.camera && (
-              <button
-                type="button"
-                onClick={() => onSelectSection('camera')}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#14261F] px-3.5 py-1.5 text-xs font-bold text-[#F3DFA2]"
-              >
-                <Camera className="h-3.5 w-3.5" />
-                <span>Abrir Cabina Fotográfica</span>
-              </button>
-            )}
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-medium opacity-75">
+              <Lock className="h-3 w-3" style={{ color: 'var(--ev-accent)' }} aria-hidden="true" />
+              Espacio privado del evento
+            </span>
           </div>
-          {eventId && (
-            <CollaborativeGallerySection
-              eventId={eventId}
-              slug={slug}
-              allowGuestDownloads={settings?.allow_guest_downloads ?? true}
-              allowTableFilter={settings?.allow_table_filter ?? true}
-              tables={[]}
-            />
-          )}
-        </div>
-      )}
 
-      {currentTab === 'camera' && (
-        <PhotoBoothExperience
-          slug={slug}
-          eventType={config.eventType}
-          honorees={config.honorees}
-          theme={{
-            primaryColor: config.theme.primaryColor,
-            accentColor: config.theme.accentColor,
-          }}
-          customFrames={config.photoLive?.frames}
-          signedFrameUrls={signedFrameUrls}
-          allowDownloads={config.photoLive?.allowDownloads ?? settings?.allow_guest_downloads ?? true}
-          moderationRequired={settings?.moderation_required ?? true}
-          onUploadReadyPhoto={async (composed, caption) => {
-            await uploadProcessedMemoryPhoto({
-              slug,
-              processed: {
-                originalFile: composed.finalFile,
-                thumbFile: composed.thumbFile,
-                previewUrl: composed.previewUrl,
-                width: composed.width,
-                height: composed.height,
-                thumbWidth: composed.thumbWidth,
-                thumbHeight: composed.thumbHeight,
-                sha256: composed.sha256,
-                wasHeicConverted: false,
-              },
-              participantName: guestName || 'Invitado',
-              caption,
-              isMinorProtected: false,
-              consentAccepted: true,
-            });
-            await queryClient.invalidateQueries({ queryKey: ['memories-gallery', slug] });
-          }}
-        />
-      )}
+          <div className="mt-4 flex flex-col items-center gap-4 text-center">
+            {/* Narrativa de expectativa compacta */}
+            <div className="mx-auto max-w-md">
+              <p
+                className="text-[10.5px] font-semibold uppercase tracking-[0.22em]"
+                style={{ color: 'var(--ev-accent)' }}
+              >
+                {config.honorees?.trim() || config.title?.trim() || theme.occasionTag}
+              </p>
+              <h2
+                id="aurevia-social-invitation-title"
+                className="mt-1.5 text-[1.6rem] font-semibold leading-[1.12] sm:text-[2rem]"
+                style={{
+                  color: 'var(--ev-primary)',
+                  fontFamily: 'var(--ev-font-heading)',
+                }}
+              >
+                Esta historia también la escribirás tú.
+              </h2>
 
-      {currentTab === 'voice' && (
-        <VoiceMemoriesSection
-          slug={slug}
-          eventId={eventId}
-          honorees={config.honorees}
-          tableNumber={tableNumber}
-          maxDurationSeconds={config.voiceMemories?.maxDurationSeconds ?? 60}
-          defaultAuthorName={guestName}
-        />
-      )}
+              {config.identity?.ornamentStyle !== 'minimal' && (
+                <div className="my-2 flex justify-center">
+                  <TemplateOrnament templateId={config.templateId} />
+                </div>
+              )}
 
-      {currentTab === 'messages' && eventId && (
-        <GuestbookSection
-          eventId={eventId}
-          slug={slug}
-          defaultAuthorName={guestName}
-          privacyNotice={settings?.privacy_notice ?? 'Tus dedicatorias serán revisadas por los anfitriones.'}
-          moderationRequired={settings?.moderation_required ?? true}
-          isClosed={false}
-        />
-      )}
-
-      {(currentTab === 'games' || currentTab === 'dj') && (
-        <div className="grid gap-3 sm:grid-cols-3">
-          {mods.games && (
-            <Link
-              to={`/e/${slug}/play`}
-              className="flex flex-col justify-between rounded-2xl border border-[#C5A059]/35 bg-white p-4 shadow-sm transition hover:border-[#C5A059]"
-            >
-              <div>
-                <Gamepad2 className="h-6 w-6 text-[#14261F]" />
-                <h3 className="mt-2 font-serif text-lg font-bold text-[#14261F]">Juegos en Vivo</h3>
-                <p className="mt-1 text-xs text-graphite/75">
-                  Trivia, Bingo Fotográfico, Ruleta VIP y Búsqueda QR.
-                </p>
-              </div>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#14261F]">
-                Participar <ExternalLink className="h-3.5 w-3.5" />
-              </span>
-            </Link>
-          )}
-          {mods.dj && (
-            <Link
-              to={`/e/${slug}/dj`}
-              className="flex flex-col justify-between rounded-2xl border border-[#C5A059]/35 bg-white p-4 shadow-sm transition hover:border-[#C5A059]"
-            >
-              <div>
-                <Disc3 className="h-6 w-6 text-[#14261F]" />
-                <h3 className="mt-2 font-serif text-lg font-bold text-[#14261F]">Cabina DJ</h3>
-                <p className="mt-1 text-xs text-graphite/75">
-                  Sugiere canciones y vota por la música de la fiesta.
-                </p>
-              </div>
-              <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#14261F]">
-                Ir a Cabina DJ <ExternalLink className="h-3.5 w-3.5" />
-              </span>
-            </Link>
-          )}
-          <Link
-            to={`/e/${slug}/ranking`}
-            className="flex flex-col justify-between rounded-2xl border border-[#C5A059]/35 bg-white p-4 shadow-sm transition hover:border-[#C5A059]"
-          >
-            <div>
-              <Trophy className="h-6 w-6 text-[#14261F]" />
-              <h3 className="mt-2 font-serif text-lg font-bold text-[#14261F]">Tabla de Puntos</h3>
-              <p className="mt-1 text-xs text-graphite/75">
-                Consulta el ranking en vivo de invitados y mesas.
+              <p className="mx-auto mt-1.5 max-w-sm text-sm leading-relaxed opacity-90">
+                Una red social privada creada exclusivamente para nuestra celebración.{' '}
+                <span
+                  className="font-medium italic"
+                  style={{ color: 'var(--ev-accent)', fontFamily: 'var(--ev-font-heading)' }}
+                >
+                  La descubrirás el día del evento.
+                </span>
               </p>
             </div>
-            <span className="mt-3 inline-flex items-center gap-1 text-xs font-bold text-[#14261F]">
-              Ver Ranking <ExternalLink className="h-3.5 w-3.5" />
-            </span>
-          </Link>
+
+            {/* Tres pilares visuales compactos sin reserva vacía ni imágenes aleatorias */}
+            <div className="grid w-full max-w-md grid-cols-3 gap-2">
+              {[
+                { icon: Camera, label: 'Fotos y marcos' },
+                { icon: Sparkles, label: 'Historias en vivo' },
+                { icon: Heart, label: 'Dedicatorias' },
+              ].map(({ icon: Icon, label }) => (
+                <div
+                  key={label}
+                  className="flex flex-col items-center gap-1.5 rounded-2xl border px-2 py-2.5 text-center transition-transform duration-300 hover:-translate-y-0.5"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--ev-bg) 50%, var(--ev-surface))',
+                    borderColor: 'color-mix(in srgb, var(--ev-accent) 26%, transparent)',
+                  }}
+                >
+                  <Icon className="h-4 w-4" style={{ color: 'var(--ev-accent)' }} aria-hidden="true" />
+                  <span className="text-[11px] font-medium leading-tight opacity-90">{label}</span>
+                </div>
+              ))}
+            </div>
+
+            {/* Acceso operativo exclusivamente mediante QR el día del evento */}
+            <div className="w-full max-w-md space-y-3">
+              <div
+                className="inline-flex w-full items-center gap-3 rounded-2xl border px-4 py-3 text-left"
+                style={{
+                  backgroundColor: 'color-mix(in srgb, var(--ev-bg) 55%, var(--ev-surface))',
+                  borderColor: 'color-mix(in srgb, var(--ev-accent) 32%, transparent)',
+                }}
+              >
+                <span
+                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
+                  style={{
+                    backgroundColor: 'color-mix(in srgb, var(--ev-accent) 16%, transparent)',
+                    color: 'var(--ev-accent)',
+                  }}
+                >
+                  <QrCode className="h-4 w-4" aria-hidden="true" />
+                </span>
+                <div className="text-xs leading-snug">
+                  <p className="font-semibold">Disponible mediante código QR en el salón</p>
+                  <p className="opacity-75">
+                    Escanea el código en tu mesa para compartir fotos, historias y dedicatorias.
+                  </p>
+                </div>
+              </div>
+
+              {/* Opción comercial independiente exclusiva de invitaciones DEMO */}
+              {isDemoMode && (
+                <div
+                  className="border-t pt-3 text-center"
+                  style={{ borderColor: 'color-mix(in srgb, var(--ev-accent) 24%, transparent)' }}
+                >
+                  <p className="mb-2 text-[10px] font-semibold uppercase tracking-[0.2em] opacity-70">
+                    Modo demostración comercial
+                  </p>
+                  {onOpenSocial ? (
+                    <button
+                      type="button"
+                      onClick={onOpenSocial}
+                      className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full border px-5 text-xs font-semibold uppercase tracking-[0.16em] transition hover:-translate-y-0.5"
+                      style={{
+                        backgroundColor: 'var(--ev-primary)',
+                        color: theme.primaryButtonTextColor,
+                        borderColor: 'var(--ev-accent)',
+                      }}
+                    >
+                      <span>Probar Aurevia Social</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  ) : (
+                    <Link
+                      to={demoSocialHref}
+                      className="inline-flex min-h-[42px] items-center justify-center gap-2 rounded-full border px-5 text-xs font-semibold uppercase tracking-[0.16em] transition hover:-translate-y-0.5"
+                      style={{
+                        backgroundColor: 'var(--ev-primary)',
+                        color: theme.primaryButtonTextColor,
+                        borderColor: 'var(--ev-accent)',
+                      }}
+                    >
+                      <span>Probar Aurevia Social</span>
+                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-      )}
+      </div>
     </section>
   );
 }

@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, Monitor, Smartphone, Sparkles, Camera } from 'lucide-react';
+import { createDefaultSocialConfig } from '@/features/social/types';
+import { DemoRsvpHost } from '@/features/demo/components/DemoRsvpHost';
 import { UniversalInvitationRenderer } from '@/features/templates/components/UniversalInvitationRenderer';
 import {
   createDefaultInvitationConfig,
@@ -18,6 +20,7 @@ export function DemoInvitationViewPage() {
       : 'luxury_classic';
 
   const preset = TEMPLATE_PRESETS[validTemplateId];
+  const rsvpScope = `preview:${validTemplateId}`;
 
   // Configuración de demostración enriquecida
   const config = createDefaultInvitationConfig(validTemplateId, {
@@ -52,36 +55,38 @@ export function DemoInvitationViewPage() {
     },
   });
 
-  // Habilitar RSVP y todas las secciones para la demostración
+  // Habilitar RSVP, Aurevia Social y todas las secciones para la demostración
   config.sections = config.sections.map((s) => ({ ...s, enabled: true }));
+  config.social = createDefaultSocialConfig({ enabled: true });
 
   return (
     <div className="min-h-screen" style={{ backgroundColor: config.theme.backgroundColor }}>
-      {/* Barra superior de controles del demostrador */}
-      <header className="sticky top-0 z-50 border-b border-champagne/40 bg-emeraldDeep/95 backdrop-blur-md px-4 py-2.5 text-ivory">
+      {/* Barra superior Luxury Light del demostrador */}
+      <header className="sticky top-0 z-50 border-b border-[#E5D8C5] bg-[#FFFDFA]/94 px-4 py-2.5 text-[#342D27] backdrop-blur-xl">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <Link
-              to="/demo"
-              className="inline-flex items-center gap-1.5 text-xs font-semibold text-champagne-light hover:text-white"
+              to="/experiencias"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[#E5D8C5] bg-[#FFFDFA] px-3 py-1 text-xs font-semibold text-[#68574A] transition hover:border-[#B99A65]"
             >
-              <ArrowLeft className="h-3.5 w-3.5" />
-              <span>Centro de Pruebas</span>
+              <ArrowLeft className="h-3.5 w-3.5 text-[#B99A65]" />
+              <span>Experiencias</span>
             </Link>
-            <span className="hidden sm:inline-block text-xs text-white/40">|</span>
-            <span className="inline-flex items-center gap-1.5 rounded-full border border-champagne/40 bg-champagne/10 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-champagne">
-              <Sparkles className="h-3 w-3" />
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[#B99A65]/45 bg-[#EDE2D2]/80 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#68574A]">
+              <Sparkles className="h-3 w-3 text-[#B99A65]" />
               {preset.name} ({preset.occasion})
             </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <div className="hidden sm:flex items-center rounded-lg border border-champagne/30 bg-black/20 p-0.5">
+            <div className="hidden items-center rounded-full border border-[#E5D8C5] bg-[#FAF7F2] p-0.5 sm:flex">
               <button
                 type="button"
                 onClick={() => setViewport('desktop')}
-                className={`flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                  viewport === 'desktop' ? 'bg-champagne text-emeraldDeep font-bold' : 'text-ivory/70 hover:text-white'
+                className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                  viewport === 'desktop'
+                    ? 'border border-[#B99A65] bg-[#EDE2D2] font-bold text-[#342D27]'
+                    : 'text-[#716457] hover:text-[#342D27]'
                 }`}
               >
                 <Monitor className="h-3.5 w-3.5" />
@@ -90,8 +95,10 @@ export function DemoInvitationViewPage() {
               <button
                 type="button"
                 onClick={() => setViewport('mobile')}
-                className={`flex items-center gap-1 rounded px-2.5 py-1 text-xs font-medium transition-colors ${
-                  viewport === 'mobile' ? 'bg-champagne text-emeraldDeep font-bold' : 'text-ivory/70 hover:text-white'
+                className={`flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium transition-colors ${
+                  viewport === 'mobile'
+                    ? 'border border-[#B99A65] bg-[#EDE2D2] font-bold text-[#342D27]'
+                    : 'text-[#716457] hover:text-[#342D27]'
                 }`}
               >
                 <Smartphone className="h-3.5 w-3.5" />
@@ -100,11 +107,11 @@ export function DemoInvitationViewPage() {
             </div>
 
             <Link
-              to="/e/test-boda-valeria-alejandro/memories?mesa=1"
-              className="inline-flex items-center gap-1 rounded-md bg-champagne px-3 py-1 text-xs font-bold text-emeraldDeep hover:bg-champagne-light transition-colors"
+              to="/social/boda-valeria-alejandro"
+              className="inline-flex items-center gap-1 rounded-full border border-[#B99A65] bg-[#EDE2D2] px-3.5 py-1 text-xs font-bold text-[#342D27] transition hover:brightness-95"
             >
-              <Camera className="h-3.5 w-3.5" />
-              <span className="hidden sm:inline">Probar</span> Memories
+              <Camera className="h-3.5 w-3.5 text-[#876637]" />
+              <span className="hidden sm:inline">Explorar</span> Aurevia Social
             </Link>
           </div>
         </div>
@@ -112,12 +119,16 @@ export function DemoInvitationViewPage() {
 
       {/* Renderizado responsive */}
       <main className="mx-auto transition-all duration-300">
+        <DemoRsvpHost scope={rsvpScope} />
         <UniversalInvitationRenderer
           config={config}
           signedUrls={{}}
           viewportMode={viewport}
           isDraftPreview={false}
-          slug="test-boda-valeria-alejandro"
+          slug="boda-valeria-alejandro"
+          playVisibilitySource="demo"
+          demoRsvpScope={rsvpScope}
+          playEnabledOverride={Boolean(config.playV2?.enabled && !config.playV2.standaloneMode)}
         />
       </main>
     </div>

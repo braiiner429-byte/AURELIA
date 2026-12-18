@@ -13,15 +13,15 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variantClasses: Record<ButtonVariant, string> = {
   primary:
-    'bg-emeraldDeep text-ivory border border-champagne/60 hover:bg-emeraldDeep-soft shadow-luxury',
+    'bg-gradient-to-r from-[#EDE2D2] via-[#E5D3B8] to-[#EDE2D2] text-[#342D27] border border-[#B99A65] shadow-[0_10px_24px_-12px_rgba(185,154,101,0.48)] hover:brightness-[1.03]',
   champagne:
-    'bg-gradient-to-r from-[#d8b775] via-champagne to-champagne-dark text-emeraldDeep-dark font-semibold shadow-goldGlow hover:brightness-105',
+    'bg-[#B99A65] text-[#FFFDFA] border border-[#876637]/30 font-semibold shadow-goldGlow hover:bg-[#876637]',
   outline:
-    'bg-white text-emeraldDeep border border-champagne/70 hover:bg-ivory-muted',
+    'bg-[#FFFDFA] text-[#68574A] border border-[#E5D8C5] hover:border-[#B99A65] hover:bg-[#FAF7F2]',
   ghost:
-    'bg-transparent text-graphite hover:bg-ivory-muted border border-transparent',
+    'bg-transparent text-[#68574A] hover:bg-[#EDE2D2]/60 border border-transparent',
   danger:
-    'bg-red-700 text-white border border-red-800 hover:bg-red-800',
+    'bg-rose-50 text-rose-800 border border-rose-300 hover:bg-rose-100',
 };
 
 const sizeClasses: Record<ButtonSize, string> = {
@@ -41,9 +41,10 @@ export function Button({
 }: ButtonProps) {
   return (
     <button
+      data-variant={variant}
       disabled={disabled || isLoading}
       className={cn(
-        'inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed',
+        'aurevia-ui-btn inline-flex items-center justify-center gap-2 rounded-full font-semibold transition-all duration-200 active:scale-[0.98] disabled:opacity-50 disabled:cursor-not-allowed',
         variantClasses[variant],
         sizeClasses[size],
         className,

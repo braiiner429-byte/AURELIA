@@ -41,15 +41,33 @@ export function GoldenDust({
     };
     resize();
 
-    const particles = Array.from({ length: density }, () => ({
-      x: Math.random() * parent.clientWidth,
-      y: Math.random() * parent.clientHeight,
-      r: 0.8 + Math.random() * 1.9,
-      vx: (Math.random() - 0.5) * 0.22,
-      vy: -0.15 - Math.random() * 0.35,
-      alpha: 0.2 + Math.random() * 0.55,
-      phase: Math.random() * Math.PI * 2,
-    }));
+    const particles = Array.from({ length: density }, (_, idx) => {
+      const layer = idx % 5 === 0 ? 'orb' : idx % 4 === 0 ? 'glint' : 'dust';
+      return {
+        layer,
+        x: Math.random() * parent.clientWidth,
+        y: Math.random() * parent.clientHeight,
+        r:
+          layer === 'orb'
+            ? 5 + Math.random() * 6
+            : layer === 'glint'
+              ? 2.2 + Math.random() * 2.2
+              : 1.0 + Math.random() * 2.0,
+        vx: (Math.random() - 0.5) * (layer === 'orb' ? 0.14 : 0.24),
+        vy:
+          layer === 'orb'
+            ? -0.08 - Math.random() * 0.16
+            : -0.14 - Math.random() * 0.3,
+        alpha:
+          layer === 'orb'
+            ? 0.14 + Math.random() * 0.2
+            : layer === 'glint'
+              ? 0.45 + Math.random() * 0.45
+              : 0.3 + Math.random() * 0.5,
+        phase: Math.random() * Math.PI * 2,
+        phaseSpeed: 0.014 + Math.random() * 0.022,
+      };
+    });
 
     const render = () => {
       const w = parent.clientWidth;
@@ -57,22 +75,62 @@ export function GoldenDust({
       ctx.clearRect(0, 0, w, h);
 
       for (const p of particles) {
-        p.x += p.vx;
+        p.phase += p.phaseSpeed;
+        p.x += p.vx + Math.sin(p.phase * 0.65) * 0.14;
         p.y += p.vy;
-        p.phase += 0.02;
 
-        if (p.y < -10) {
-          p.y = h + 10;
+        if (p.y < -16) {
+          p.y = h + 16;
           p.x = Math.random() * w;
         }
-        if (p.x < -10) p.x = w + 10;
-        if (p.x > w + 10) p.x = -10;
+        if (p.x < -16) p.x = w + 16;
+        if (p.x > w + 16) p.x = -16;
 
-        const twinkle = p.alpha * (0.65 + 0.35 * Math.sin(p.phase));
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${color}, ${twinkle.toFixed(3)})`;
-        ctx.fill();
+        const wave = 0.5 + 0.5 * Math.sin(p.phase);
+
+        if (p.layer === 'orb') {
+          const a = p.alpha * (0.55 + 0.45 * wave);
+          const grad = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 2.2);
+          grad.addColorStop(0, `rgba(${color}, ${a.toFixed(3)})`);
+          grad.addColorStop(0.5, `rgba(${color}, ${(a * 0.45).toFixed(3)})`);
+          grad.addColorStop(1, `rgba(${color}, 0)`);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r * 2.2, 0, Math.PI * 2);
+          ctx.fillStyle = grad;
+          ctx.fill();
+        } else if (p.layer === 'glint') {
+          const pulse = Math.max(0, Math.sin(p.phase));
+          if (pulse > 0.18) {
+            const a = p.alpha * pulse;
+            const arm = p.r * (1.2 + pulse * 1.1);
+            ctx.save();
+            ctx.translate(p.x, p.y);
+            ctx.strokeStyle = `rgba(${color}, ${a.toFixed(3)})`;
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.moveTo(-arm, 0);
+            ctx.lineTo(arm, 0);
+            ctx.moveTo(0, -arm);
+            ctx.lineTo(0, arm);
+            ctx.stroke();
+
+            const core = ctx.createRadialGradient(0, 0, 0, 0, 0, arm * 0.9);
+            core.addColorStop(0, `rgba(255, 250, 235, ${(a * 0.95).toFixed(3)})`);
+            core.addColorStop(0.45, `rgba(${color}, ${(a * 0.55).toFixed(3)})`);
+            core.addColorStop(1, `rgba(${color}, 0)`);
+            ctx.fillStyle = core;
+            ctx.beginPath();
+            ctx.arc(0, 0, arm * 0.9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          }
+        } else {
+          const twinkle = p.alpha * (0.55 + 0.45 * wave);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(${color}, ${twinkle.toFixed(3)})`;
+          ctx.fill();
+        }
       }
 
       rafId = window.requestAnimationFrame(render);

@@ -70,7 +70,7 @@ export const liveSceneSchema = z.object({
   title: z.string().trim().min(2).max(120),
   transition: z.enum(['fade', 'slide', 'zoom', 'none']).default('fade'),
   duration_seconds: z.number().int().min(3).max(7200).nullable().optional(),
-  config_json: z.record(z.unknown()).default({}),
+  config_json: z.record(z.string(), z.unknown()).default({}),
 });
 
 export interface LiveScene {
@@ -94,6 +94,7 @@ export interface LiveProgramState {
   preview_payload: Record<string, unknown>;
   program_scene_id: string | null;
   program_payload: Record<string, unknown>;
+  automation_config?: import('@/features/live/liveAutomation.mjs').LiveAutomationConfig;
   is_rehearsal_mode: boolean;
   is_black_screen: boolean;
   active_timer_ends_at: string | null;

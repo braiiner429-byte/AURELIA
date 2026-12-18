@@ -1,0 +1,10 @@
+<!doctype html><html lang=es><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Aurevia · Composición adaptable</title>
+<style>body{background:#112f29;color:ivory;text-align:center;margin:12px;font:14px system-ui}nav,footer{display:flex;gap:14px;flex-wrap:wrap;justify-content:center}a{color:#efd5aa}main{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;max-width:1600px;margin:0 auto}iframe{display:block;border:0;border-radius:14px;width:100%;height:70vh;margin:10px auto}h1{font:28px Georgia}body.mobile main{max-width:792px}button{color:inherit;border:1px solid #ab9869;border-radius:20px;background:none;padding:6px 14px;cursor:pointer}footer{align-items:center;margin:16px 0}a[aria-current=true]{color:white;font-weight:700}</style>
+<h1>Aurevia · Movimiento</h1><nav></nav><footer><button onclick="document.body.classList.add('mobile')">Móvil</button><button onclick="document.body.classList.remove('mobile')">Escritorio</button><a id="studio">Abrir en Studio ↗</a><a id="invitation">Invitación ↗</a></footer>
+<main><section>Antes<iframe title="Antes"></iframe></section><section>Ahora<iframe title="Ahora"></iframe></section></main>
+<script>
+const i=Number(new URLSearchParams(location.search).get('id')||0);
+const labels=['Baby Emma','XV años','Marble Signature','Bodas','Cumpleaños','Graduaciones','Corporativos','Acuarela'];
+labels.forEach((label,n)=>{const link=document.createElement('a');link.href='?id='+n;link.textContent=label;link.setAttribute('aria-current',String(n===i));document.querySelector('nav').append(link)});
+studio.href='/sample.html?id='+i;invitation.href=studio.href+'&final';
+document.querySelectorAll('iframe').forEach((frame,j)=>frame.src='http://127.0.0.1:'+ (5180+j)+'/sample.html?id='+i+'&final')</script></html>

@@ -2,18 +2,20 @@ import type { EnabledModules } from '@/types/event.types';
 
 /**
  * Configuración centralizada del dominio público de AUREVIA.
- * Para cambiar a un dominio comercial propio en el futuro, basta con definir
- * VITE_PUBLIC_DOMAIN en Netlify (ej. https://aurevia.co) sin editar componentes.
+ * Lee VITE_PUBLIC_DOMAIN o VITE_PUBLIC_SITE_URL desde Netlify/entorno sin editar componentes.
  */
 export function getPublicOrigin(): string {
-  const configured = (import.meta.env.VITE_PUBLIC_DOMAIN as string | undefined)?.trim();
+  const configured = (
+    (import.meta.env.VITE_PUBLIC_DOMAIN as string | undefined)?.trim() ||
+    (import.meta.env.VITE_PUBLIC_SITE_URL as string | undefined)?.trim()
+  );
   if (configured && (configured.startsWith('https://') || configured.startsWith('http://'))) {
     return configured.replace(/\/+$/, '');
   }
   if (typeof window !== 'undefined' && window.location?.origin) {
     return window.location.origin;
   }
-  return 'https://aurevia-signature-preview.netlify.app';
+  return 'https://aureviaeventos.netlify.app';
 }
 
 export const RESERVED_SLUGS = new Set([
@@ -21,6 +23,7 @@ export const RESERVED_SLUGS = new Set([
   'demo',
   'demos',
   'experiencias',
+  'lite',
   'boda',
   'xv',
   'cumpleanos',
@@ -44,6 +47,9 @@ export const RESERVED_SLUGS = new Set([
   'dashboard',
   'eventos',
   'invitacion',
+  'social',
+  'play',
+  'mi-celebracion',
   'cotizar',
   'precios',
   'contacto',
@@ -88,6 +94,82 @@ export function validatePublicSlug(rawSlug: string): {
   return { valid: true, normalized };
 }
 
+export interface EventPlayAccessLinks {
+  hasValidSlug: boolean;
+  cleanSlug: string;
+  publicInvitationUrl: string | null;
+  publicSocialUrl: string | null;
+  publicPlayUrl: string | null;
+  publicRankingUrl: string | null;
+  privateClientUrl: string;
+  djControlUrl: string | null;
+  tvBroadcastUrl: string | null;
+  generalLiveScreenUrl: string;
+}
+
+/**
+ * Servicio centralizado oficial de generación de enlaces de evento, Aurevia Social y Aurevia Play V2.
+ * Garantiza que cada invitación, red social, portal cliente, consola DJ, TV 16:9 y QR apunten siempre al
+ * identificador/slug real del evento actual y nunca a eventos de demostración.
+ */
+export function buildEventPlayAccessLinks(params: {
+  slug: string;
+  origin?: string;
+  isLocalEvent?: boolean;
+  standaloneMode?: boolean;
+  playEnabled: boolean;
+  socialEnabled?: boolean;
+  tokens?: {
+    clientToken?: string;
+    djToken?: string;
+    tvToken?: string;
+  };
+}): EventPlayAccessLinks {
+  const baseOrigin = (params.origin?.trim() || getPublicOrigin()).replace(/\/+$/, '');
+  const cleanSlug = params.slug.trim().replace(/^\/+|\/+$/g, '');
+  const hasValidSlug = cleanSlug.length >= 2 && !/[^a-zA-Z0-9_-]/.test(cleanSlug);
+
+  const publicInvitationUrl = params.standaloneMode
+    ? null
+    : params.isLocalEvent
+      ? `${baseOrigin}/local/invitacion/${cleanSlug}`
+      : `${baseOrigin}/e/${cleanSlug}`;
+
+  const publicSocialUrl = params.socialEnabled ? `${baseOrigin}/social/${cleanSlug}` : null;
+  const publicPlayUrl = params.playEnabled ? `${baseOrigin}/play/${cleanSlug}` : null;
+  const publicRankingUrl = params.playEnabled
+    ? `${baseOrigin}/play/${cleanSlug}?tab=ranking`
+    : null;
+
+  const clientQuery =
+    params.isLocalEvent && params.tokens?.clientToken
+      ? `?k=${encodeURIComponent(params.tokens.clientToken)}`
+      : '';
+  const djQuery = params.tokens?.djToken
+    ? `?dj=${encodeURIComponent(params.tokens.djToken)}`
+    : '';
+  const tvQuery = params.tokens?.tvToken
+    ? `?tv=${encodeURIComponent(params.tokens.tvToken)}`
+    : '';
+
+  return {
+    hasValidSlug,
+    cleanSlug,
+    publicInvitationUrl,
+    publicSocialUrl,
+    publicPlayUrl,
+    publicRankingUrl,
+    privateClientUrl: `${baseOrigin}/mi-celebracion/${cleanSlug}${clientQuery}`,
+    djControlUrl: params.playEnabled
+      ? `${baseOrigin}/play/${cleanSlug}/control${djQuery}`
+      : null,
+    tvBroadcastUrl: params.playEnabled
+      ? `${baseOrigin}/play/${cleanSlug}/tv${tvQuery}`
+      : null,
+    generalLiveScreenUrl: `${baseOrigin}/screen/${cleanSlug}`,
+  };
+}
+
 export interface DistributionLinkItem {
   id: string;
   label: string;
@@ -104,10 +186,17 @@ export function buildEventDistributionLinks(
   enabledModules: EnabledModules,
   honorees: string,
   eventType: string,
+  options?: { playV2Enabled?: boolean; socialEnabled?: boolean },
 ): DistributionLinkItem[] {
   const origin = getPublicOrigin();
   const cleanSlug = slug.trim();
   const base = `${origin}/${cleanSlug}`;
+  const playActive =
+    options?.playV2Enabled !== undefined ? options.playV2Enabled : false;
+  const socialActive =
+    options?.socialEnabled !== undefined
+      ? options.socialEnabled
+      : Boolean(enabledModules.gallery);
 
   const occasionNoun =
     eventType === 'wedding'
@@ -145,67 +234,59 @@ export function buildEventDistributionLinks(
       enabled: Boolean(enabledModules.tables),
     },
     {
-      id: 'camera',
-      label: 'Cabina Fotográfica (Photo Live)',
-      ctaLabel: 'Tomar fotografías con marco',
-      description: 'Cámara en vivo con marcos personalizados del evento para compartir al instante.',
-      path: `/${cleanSlug}/camara`,
-      defaultWhatsappMessage: `CAPTURA. COMPARTE. CELEBRA.\nEscanea o abre este enlace para tomarte fotos con los marcos de ${honorees}:\n${base}/camara`,
-      enabled: Boolean(enabledModules.gallery),
+      id: 'social',
+      label: 'Aurevia Social · Red Privada y Galería',
+      ctaLabel: 'Entrar a Aurevia Social',
+      description:
+        'Una celebración. Cientos de historias. Muro privado, gran galería, cámara con marcos y dedicatorias.',
+      path: `/social/${cleanSlug}`,
+      defaultWhatsappMessage: `¡Comparte tus fotografías y revive los mejores momentos de ${honorees} en nuestro espacio privado Aurevia Social!\n${origin}/social/${cleanSlug}`,
+      enabled: socialActive,
     },
     {
-      id: 'photos',
-      label: 'Fotografías Colaborativas',
-      ctaLabel: 'Comparte tus fotografías',
-      description: 'Sube las fotos tomadas durante la celebración sin instalar aplicaciones.',
-      path: `/${cleanSlug}/fotos`,
-      defaultWhatsappMessage: `¡Comparte las fotos que tomes hoy en ${occasionNoun} (${honorees})! Súbelas aquí:\n${base}/fotos`,
-      enabled: Boolean(enabledModules.gallery),
+      id: 'camera',
+      label: 'Cámara con Marcos (Aurevia Social)',
+      ctaLabel: 'Capturar momento',
+      description: 'Acceso directo a la cámara con marcos personalizados del evento.',
+      path: `/social/${cleanSlug}?tab=camara`,
+      defaultWhatsappMessage: `Escanea o abre este enlace para tomarte fotografías con los marcos de ${honorees}:\n${origin}/social/${cleanSlug}?tab=camara`,
+      enabled: socialActive,
     },
     {
       id: 'messages',
-      label: 'Libro de Dedicatorias',
-      ctaLabel: 'Deja tus buenos deseos',
-      description: 'Espacio para escribir mensajes de cariño y firmar en pantalla.',
-      path: `/${cleanSlug}/recuerdos`,
-      defaultWhatsappMessage: `Déjanos una dedicatoria especial para ${honorees} en nuestro libro digital:\n${base}/recuerdos`,
-      enabled: Boolean(enabledModules.guestbook),
+      label: 'Libro de Dedicatorias (Aurevia Social)',
+      ctaLabel: 'Escribir dedicatoria',
+      description: 'Espacio editorial para escribir felicitaciones y dedicatorias.',
+      path: `/social/${cleanSlug}?tab=mensajes`,
+      defaultWhatsappMessage: `Déjanos una dedicatoria especial para ${honorees}:\n${origin}/social/${cleanSlug}?tab=mensajes`,
+      enabled: socialActive,
     },
     {
       id: 'play',
-      label: 'Juegos Interactivos',
-      ctaLabel: 'Participa en los juegos',
-      description: 'Preguntas, bingo fotográfico, ruleta y competencia por mesas.',
-      path: `/${cleanSlug}/juegos`,
-      defaultWhatsappMessage: `¡Únete a los juegos en vivo de ${honorees} y suma puntos para tu mesa!\n${base}/juegos`,
-      enabled: Boolean(enabledModules.games),
-    },
-    {
-      id: 'dj',
-      label: 'Cabina Musical (DJ)',
-      ctaLabel: 'Elige tu canción favorita',
-      description: 'Propón canciones y vota por las próximas en sonar en la fiesta.',
-      path: `/${cleanSlug}/musica`,
-      defaultWhatsappMessage: `Pide tu canción favorita y vota en la cabina musical de ${honorees}:\n${base}/musica`,
-      enabled: Boolean(enabledModules.games),
+      label: 'Aurevia Play',
+      ctaLabel: 'Entrar a los juegos',
+      description: 'Cuatro desafíos. Una celebración. Un campeón.',
+      path: `/play/${cleanSlug}`,
+      defaultWhatsappMessage: `¡Únete a Aurevia Play en ${honorees}! Cuatro desafíos, una celebración, un campeón:\n${origin}/play/${cleanSlug}`,
+      enabled: playActive,
     },
     {
       id: 'ranking',
-      label: 'Tabla de Puntos por Mesas',
-      ctaLabel: 'Ver tabla de puntos',
-      description: 'Clasificación en vivo de las mesas participantes.',
-      path: `/${cleanSlug}/ranking`,
-      defaultWhatsappMessage: `Mira qué mesa va ganando en ${honorees}:\n${base}/ranking`,
-      enabled: Boolean(enabledModules.games),
+      label: 'Clasificación y Podio Aurevia Play',
+      ctaLabel: 'Ver clasificación',
+      description: 'Tabla oficial de posiciones y cuadro de honor de Aurevia Play.',
+      path: `/play/${cleanSlug}?tab=ranking`,
+      defaultWhatsappMessage: `Consulta la clasificación oficial de Aurevia Play en ${honorees}:\n${origin}/play/${cleanSlug}?tab=ranking`,
+      enabled: playActive,
     },
     {
       id: 'album',
-      label: 'Álbum Final de Recuerdos',
-      ctaLabel: 'Revive nuestros mejores momentos',
-      description: 'Galería completa con todas las fotografías aprobadas del evento.',
-      path: `/${cleanSlug}/galeria`,
-      defaultWhatsappMessage: `Revive los mejores momentos de ${honorees}. Mira el álbum completo de recuerdos aquí:\n${base}/galeria`,
-      enabled: Boolean(enabledModules.gallery),
+      label: 'Gran Galería de Recuerdos',
+      ctaLabel: 'Explorar gran galería',
+      description: 'Todas las fotografías aprobadas de la celebración en alta calidad.',
+      path: `/social/${cleanSlug}?tab=galeria`,
+      defaultWhatsappMessage: `Revive los mejores momentos de ${honorees} en nuestra galería privada:\n${origin}/social/${cleanSlug}?tab=galeria`,
+      enabled: socialActive,
     },
     {
       id: 'screen',

@@ -1,7 +1,17 @@
 import { z } from 'zod';
 import type { EventRecord, EventType } from './event.types';
+import { playV2ConfigSchema } from '@/features/play-v2/types';
+import { socialConfigSchema } from '@/features/social/types';
+import { normalizeEventDate } from '@/lib/eventDate.mjs';
 
 export type TemplateId = 'luxury_classic' | 'royal_emerald' | 'golden_night' | 'xv_glam';
+export type TemplateCategory =
+  | 'wedding'
+  | 'quinceanera'
+  | 'birthday_vip'
+  | 'baby_shower'
+  | 'graduation'
+  | 'corporate';
 export type AnimationStyle = 'none' | 'subtle_fade' | 'editorial_reveal' | 'gold_shimmer';
 export type SectionId =
   | 'cover'
@@ -86,9 +96,41 @@ export const introTypeSchema = z.enum([
   'number_reveal',
   'photo_fade',
   'minimalist',
+  'floral_reveal',
+  'particle_reveal',
+  'signature_gommage',
+  'liquid_luxury',
+  'kinetic_editorial',
+  'crystal_refraction',
+  'silk_motion',
+  'cinematic_aperture',
+  'spatial_memories',
+  'light_sculpture',
+  'focus_reveal',
+  'aurora_veil',
 ]);
 
 export type IntroType = z.infer<typeof introTypeSchema>;
+
+export const ambientEffectSchema = z.enum([
+  'none',
+  'golden_dust',
+  'champagne_lights',
+  'silk_motion',
+  'floating_petals',
+  'botanical_motion',
+  'crystal_glow',
+  'celestial_dreams',
+  'floating_clouds',
+  'editorial_lines',
+  'aurora_light',
+  'pearl_reflections',
+  'celebration_sparkle',
+  'watercolor_motion',
+  'luxury_spotlight',
+]);
+
+export type AmbientEffectId = z.infer<typeof ambientEffectSchema>;
 
 export const identityConfigSchema = z.object({
   buttonStyle: z.enum(['pill', 'editorial', 'outline_gold']).default('pill'),
@@ -97,6 +139,19 @@ export const identityConfigSchema = z.object({
   ornamentStyle: z.enum(['classic', 'botanical', 'geometric', 'minimal']).default('classic'),
   backgroundPattern: z.enum(['solid', 'radial_glow', 'soft_gradient']).default('solid'),
 });
+
+export const signatureSceneSchema = z.object({
+  intensity: z.enum(['sutil', 'elegante', 'deslumbrante']).default('elegante'),
+  effects: z.object({
+    particles: z.boolean().default(true), light: z.boolean().default(true),
+    reflections: z.boolean().default(true), parallax: z.boolean().default(true),
+    interaction: z.boolean().default(true), reveals: z.boolean().default(true),
+  }).prefault({}),
+  scenes: z.record(z.string(), z.enum(['automatica', 'tranquila', 'protagonista', 'estatica'])).default({}),
+  composition: z.enum(['arco', 'editorial', 'panoramica']).default('arco'),
+  speed: z.enum(['slow', 'balanced', 'lively']).default('balanced'),
+});
+export type SignatureScene = z.infer<typeof signatureSceneSchema>;
 
 export const motionConfigSchema = z.object({
   introType: introTypeSchema.default('none'),
@@ -117,6 +172,29 @@ export const motionConfigSchema = z.object({
   buttonAnimation: z.enum(['subtle', 'shine', 'lift']).default('lift'),
   confettiEnabled: z.boolean().default(true),
   parallaxEnabled: z.boolean().default(false),
+  // Motor ampliado de Ambientación Visual (compatibilidad total con eventos previos)
+  ambientPrimaryEffect: ambientEffectSchema.optional(),
+  ambientSecondaryEffect: ambientEffectSchema.optional(),
+  ambientSpeed: z.enum(['slow', 'balanced', 'lively']).optional(),
+  ambientAutoColor: z.boolean().optional(),
+  ambientOpacity: z.number().min(0.1).max(1).optional(),
+  ambientParticleSize: z.enum(['sm', 'md', 'lg']).optional(),
+  ambientDirection: z.enum(['up', 'down', 'diagonal', 'radial']).optional(),
+  ambientDepth: z.enum(['flat', 'layered', 'cinematic']).optional(),
+  signatureMotionProfile: z
+    .enum([
+      'classic_romance',
+      'royal_gold',
+      'soft_celebration',
+      'modern_party',
+      'editorial_luxury',
+      'corporate_elegance',
+    ])
+    .optional(),
+  goldSweepEnabled: z.boolean().optional(),
+  signatureScene: signatureSceneSchema.optional(),
+  gommageElement: z.enum(['monogram', 'name', 'logo']).optional(),
+  gommageIntensity: z.enum(['sutil', 'elegante', 'deslumbrante']).optional(),
 });
 
 export const audioConfigSchema = z.object({
@@ -145,7 +223,7 @@ export const linkSettingsSchema = z.object({
   ogImagePath: z.string().nullable().default(null),
   ogShowDate: z.boolean().default(true),
   ogIsPrivateGeneric: z.boolean().default(false),
-  whatsappMessages: z.record(z.string().max(600)).default({}),
+  whatsappMessages: z.record(z.string(), z.string().max(600)).default({}),
 });
 
 export type LinkSettingsConfig = z.infer<typeof linkSettingsSchema>;
@@ -157,7 +235,17 @@ export const photoFrameSchema = z.object({
   width: z.number(),
   height: z.number(),
   storagePath: z.string().nullable().default(null),
-  family: z.enum(['signature', 'botanical', 'editorial', 'golden_night']).optional(),
+  family: z
+    .enum([
+      'signature',
+      'royal_celebration',
+      'golden_night',
+      'editorial',
+      'botanical',
+      'photo_stories',
+      'memories_collection',
+    ])
+    .optional(),
   presetStyle: z.enum(['wedding_ivory', 'xv_emerald', 'birthday_gold', 'minimal_gold']).optional(),
   order: z.number().default(1),
   active: z.boolean().default(true),
@@ -194,6 +282,15 @@ export const rsvpFieldsConfigSchema = z.object({
   specialMenu: z.boolean().default(true),
   accessibilityNeeds: z.boolean().default(true),
   observations: z.boolean().default(true),
+});
+
+export const guestRsvpConfigSchema = z.object({
+  mode: z.enum(['simple', 'advanced']),
+  allowCompanions: z.boolean().default(true),
+  requireCompanionNames: z.boolean().default(true),
+  maxPeoplePerRsvp: z.number().int().min(1).max(9).nullable().default(null),
+  plannedCapacity: z.number().int().min(1).max(10000).nullable().default(null),
+  thankYouMessage: z.string().trim().max(240).default('Gracias por responder. Nos alegra saber de ti.'),
 });
 
 export const assistantFaqItemSchema = z.object({
@@ -283,6 +380,35 @@ export const closingSectionSchema = z.object({
   photoPath: z.string().nullable().default(null),
 });
 
+export const categoryMetaSchema = z.object({
+  babyName: z.string().max(100).optional(),
+  parentsNames: z.string().max(140).optional(),
+  activitiesNote: z.string().max(260).optional(),
+  graduateName: z.string().max(120).optional(),
+  degreeOrAchievement: z.string().max(140).optional(),
+  institutionName: z.string().max(140).optional(),
+  familyDedication: z.string().max(300).optional(),
+  companyName: z.string().max(140).optional(),
+  ctaLabel: z.string().max(60).optional(),
+  ctaUrl: z.string().max(240).optional(),
+  officialWebsite: z.string().max(240).optional(),
+  contactEmail: z.string().max(120).optional(),
+  materialsNote: z.string().max(240).optional(),
+  sponsors: z.array(z.string().max(80)).max(12).optional(),
+  speakers: z
+    .array(
+      z.object({
+        name: z.string().max(80),
+        role: z.string().max(100),
+        topic: z.string().max(140).optional(),
+      }),
+    )
+    .max(12)
+    .optional(),
+});
+
+export type CategoryMetaConfig = z.infer<typeof categoryMetaSchema>;
+
 export const invitationConfigSchema = z.object({
   templateId: z.enum(['luxury_classic', 'royal_emerald', 'golden_night', 'xv_glam']),
   honorees: z.string().trim().min(2, 'Ingresa el nombre de los homenajeados').max(120),
@@ -293,6 +419,7 @@ export const invitationConfigSchema = z.object({
   eventDate: z.string().nullable().default(null),
   timezone: z.string().min(2).default('America/Bogota'),
   monogram: z.string().trim().max(12).default(''),
+  heroPhotoFocalPoint: z.object({ x: z.number().min(0).max(100), y: z.number().min(0).max(100) }).optional(),
   heroPhotoPath: z.string().nullable().default(null),
   logoPath: z.string().nullable().default(null),
   theme: invitationThemeSchema,
@@ -324,6 +451,7 @@ export const invitationConfigSchema = z.object({
   sections: z.array(sectionConfigItemSchema),
   stylePresetId: z
     .enum([
+      'marble_signature',
       'romantic_ivory',
       'royal_emerald',
       'golden_night',
@@ -332,15 +460,50 @@ export const invitationConfigSchema = z.object({
       'modern_pearl',
       'burgundy_prestige',
       'botanical_essence',
+      'sweet_bloom',
+      'little_dream',
+      'modern_baby',
+      'golden_achievement',
+      'future_motion',
+      'academic_prestige',
+      'executive_black',
+      'business_pulse',
+      'modern_summit',
+      'something_blue',
+      'tuscan_romance',
+      'crystal_blue',
+      'royal_champagne',
+      'rose_diamond',
+      'emerald_pearl',
+      'vanilla_celebration',
+      'coral_sunset',
+      'lilac_party',
+      'blue_celebration',
+      'milestone_editorial',
+      'butter_baby',
+      'little_safari',
+      'moon_stars',
+      'silver_diploma',
+      'legacy_burgundy',
+      'new_horizons',
+      'innovation_blue',
+      'architectural_silver',
+      'corporate_aqua',
+      'luxury_brand',
     ])
     .optional(),
+  templateCategory: z
+    .enum(['wedding', 'quinceanera', 'birthday_vip', 'baby_shower', 'graduation', 'corporate'])
+    .optional(),
+  categoryMeta: categoryMetaSchema.optional(),
   identity: identityConfigSchema.optional(),
   motion: motionConfigSchema.optional(),
   audio: audioConfigSchema.optional(),
-  sectionOverrides: z.record(sectionOverrideSchema).optional(),
+  sectionOverrides: z.record(z.string(), sectionOverrideSchema).optional(),
   linkSettings: linkSettingsSchema.optional(),
   photoLive: photoLiveSettingsSchema.optional(),
   rsvpFields: rsvpFieldsConfigSchema.optional(),
+  guestRsvp: guestRsvpConfigSchema.optional(),
   assistant: assistantConfigSchema.optional(),
   navigation: navigationConfigSchema.optional(),
   voiceMemories: voiceMemoriesConfigSchema.optional(),
@@ -348,6 +511,8 @@ export const invitationConfigSchema = z.object({
   ceremonyLocation: ceremonyLocationSchema.optional(),
   bankTransfer: bankTransferSchema.optional(),
   closingSection: closingSectionSchema.optional(),
+  playV2: playV2ConfigSchema.optional(),
+  social: socialConfigSchema.optional(),
 });
 
 export type InvitationConfig = z.infer<typeof invitationConfigSchema>;
@@ -361,7 +526,7 @@ export const DEFAULT_SECTIONS_ORDER: Array<{ id: SectionId; enabled: boolean }> 
   { id: 'dress_code', enabled: true },
   { id: 'gift_info', enabled: true },
   { id: 'gallery', enabled: true },
-  { id: 'rsvp', enabled: false },
+  { id: 'rsvp', enabled: true },
   { id: 'footer', enabled: true },
 ];
 
@@ -579,15 +744,27 @@ export function createDefaultInvitationConfig(
         : templateId === 'golden_night'
           ? 'golden_night'
           : 'romantic_ivory'),
+    templateCategory: overrides?.templateCategory,
+    categoryMeta: overrides?.categoryMeta,
     identity: overrides?.identity ?? identityConfigSchema.parse({}),
     motion: overrides?.motion ?? motionConfigSchema.parse({}),
     audio: overrides?.audio ?? audioConfigSchema.parse({}),
+    guestRsvp: overrides?.guestRsvp ?? {
+      mode: 'simple',
+      allowCompanions: true,
+      requireCompanionNames: true,
+      maxPeoplePerRsvp: null,
+      plannedCapacity: null,
+      thankYouMessage: 'Gracias por responder. Nos alegra saber de ti.',
+    },
     sectionOverrides: overrides?.sectionOverrides ?? {},
     linkSettings: overrides?.linkSettings ?? linkSettingsSchema.parse({}),
     familySection: overrides?.familySection,
     ceremonyLocation: overrides?.ceremonyLocation,
     bankTransfer: overrides?.bankTransfer,
     closingSection: overrides?.closingSection,
+    playV2: overrides?.playV2,
+    social: overrides?.social,
   };
 }
 
@@ -616,7 +793,7 @@ export function resolveInvitationConfig(
     subtitle: event.subtitle,
     honorees: event.title.replace(/^\[TEST\]\s*/i, ''),
     eventType: event.event_type,
-    eventDate: event.event_date,
+    eventDate: normalizeEventDate(event.event_date),
     timezone: event.timezone,
     location: {
       venueName: event.venue_name,
@@ -641,12 +818,16 @@ export function resolveInvitationConfig(
   });
 
   if (!rawConfig || Object.keys(rawConfig).length === 0) {
-    return base;
+    return { ...base, guestRsvp: { ...base.guestRsvp!, mode: 'advanced' } };
   }
 
   const parsed = invitationConfigSchema.safeParse({
     ...base,
     ...rawConfig,
+    guestRsvp: rawConfig.guestRsvp ?? { ...base.guestRsvp, mode: 'advanced' },
+    eventDate: Object.prototype.hasOwnProperty.call(rawConfig, 'eventDate')
+      ? normalizeEventDate(rawConfig.eventDate)
+      : base.eventDate,
     theme: { ...base.theme, ...(rawConfig.theme as object | undefined) },
     location: { ...base.location, ...(rawConfig.location as object | undefined) },
     dressCode: { ...base.dressCode, ...(rawConfig.dressCode as object | undefined) },

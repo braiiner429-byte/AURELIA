@@ -223,7 +223,7 @@ export function AdminStorageManagerPage() {
         )}
 
         {busyMsg && (
-          <div className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs font-semibold text-emerald-900">
+          <div className="rounded-xl border border-[#B99A65]/55 bg-[#EDE2D2]/70 px-4 py-2.5 text-xs font-semibold text-[#342D27]">
             {busyMsg}
           </div>
         )}

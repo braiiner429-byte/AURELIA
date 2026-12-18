@@ -88,6 +88,13 @@ class AureviaAudioManager {
     const loop = options.loop ?? true;
     const fadeIn = options.fadeIn ?? true;
 
+    // Si la misma pista ya está sonando, evitar duplicados y solo sincronizar volumen/bucle
+    if (this.audio && this.state.src === src && this.state.isPlaying && !this.audio.paused) {
+      this.audio.loop = loop;
+      this.setVolume(targetVol);
+      return true;
+    }
+
     // Detener cualquier pista anterior para garantizar reproducción única
     if (this.audio && this.state.src !== src) {
       this.stopImmediate();
