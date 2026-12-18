@@ -24,10 +24,12 @@ import {
   assignPhotoFrameIds,
   saveReusablePhotoFrame,
 } from '@/features/photo-live/photoFramesApi';
+import { FRAME_FAMILY_META } from '@/features/photo-live/defaultFrames';
 import {
-  FRAME_FAMILY_META,
-  getDefaultFramesForEvent,
-} from '@/features/photo-live/defaultFrames';
+  buildSocialKitFrames,
+  getRequiredSlotCount,
+  type SocialKitPhotoFormat,
+} from '@/features/photo-live/socialFrameKit';
 import { isSupabaseConfigured } from '@/lib/supabase';
 import { validateTransparentPngFrame } from '@/features/photo-live/photoComposer';
 import { FrameOverlay } from '@/features/photo-live/components/FrameOverlay';
@@ -75,19 +77,38 @@ export function PhotoFrameEditor({
     frames: [],
   };
 
-  const defaultList = getDefaultFramesForEvent(config.eventType, config.honorees, {
-    monogram: config.monogram,
+  const [kitFormat, setKitFormat] = useState<SocialKitPhotoFormat>('vertical_9_16');
+
+  const officialKitFrames = buildSocialKitFrames(kitFormat, config.honorees || config.title, {
     primaryColor: config.theme.primaryColor,
     accentColor: config.theme.accentColor,
+    includeNoFrame: false,
   });
 
-  const frames: PhotoFrameDefinition[] =
-    settings.frames.length > 0
-      ? (settings.frames as PhotoFrameDefinition[])
-      : defaultList;
+  const savedFrames = (settings.frames ?? []) as PhotoFrameDefinition[];
+  const savedById = new Map(savedFrames.map((f) => [f.id, f]));
+
+  // Siempre incluir los 14 marcos oficiales del kit (aplicando overrides guardados por ID estable)
+  // más cualquier marco personalizado o histórico del evento.
+  const mergedKitFrames: PhotoFrameDefinition[] = officialKitFrames.map((kit) => {
+    const saved = savedById.get(kit.id);
+    if (!saved) return kit;
+    return {
+      ...kit,
+      active: saved.active,
+      isDefault: saved.isDefault,
+      editableText: saved.editableText || kit.editableText,
+    };
+  });
+
+  const kitIdSet = new Set(officialKitFrames.map((f) => f.id));
+  const extraEventFrames = savedFrames.filter((f) => !kitIdSet.has(f.id));
+  const frames: PhotoFrameDefinition[] = [...mergedKitFrames, ...extraEventFrames];
 
   const [activeTab, setActiveTab] = useState<EditorTabId>('design');
-  const [selectedFrameId, setSelectedFrameId] = useState<string>(frames[0]?.id ?? '');
+  const [selectedFrameId, setSelectedFrameId] = useState<string>(
+    frames.find((f) => f.isDefault)?.id ?? frames[0]?.id ?? '',
+  );
   const [testPhotoUrl, setTestPhotoUrl] = useState<string | null>(null);
   const [uploadFormat, setUploadFormat] = useState<PhotoFormatId>('portrait_3_4');
   const [uploadName, setUploadName] = useState('');
@@ -307,10 +328,36 @@ export function PhotoFrameEditor({
 
       {/* Carrusel visual rápido de marcos */}
       <div className="space-y-2">
-        <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emeraldDeep">
-            Marcos del evento ({frames.length})
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-emeraldDeep">
+              Marcos del evento ({frames.length})
+            </p>
+            <div className="inline-flex rounded-full border border-champagne/40 bg-ivory-soft p-0.5 text-[10px]">
+              <button
+                type="button"
+                onClick={() => setKitFormat('vertical_9_16')}
+                className={`rounded-full px-2.5 py-0.5 font-semibold transition ${
+                  kitFormat === 'vertical_9_16'
+                    ? 'bg-emeraldDeep text-ivory'
+                    : 'text-graphite-muted hover:text-emeraldDeep'
+                }`}
+              >
+                Historia 9:16
+              </button>
+              <button
+                type="button"
+                onClick={() => setKitFormat('portrait_3_4')}
+                className={`rounded-full px-2.5 py-0.5 font-semibold transition ${
+                  kitFormat === 'portrait_3_4'
+                    ? 'bg-emeraldDeep text-ivory'
+                    : 'text-graphite-muted hover:text-emeraldDeep'
+                }`}
+              >
+                Retrato 3:4
+              </button>
+            </div>
+          </div>
           <button
             type="button"
             onClick={() => createNewFrame('signature')}
@@ -324,35 +371,49 @@ export function PhotoFrameEditor({
         <div className="play-no-scrollbar flex items-stretch gap-2.5 overflow-x-auto pb-1">
           {frames.map((f) => {
             const selected = f.id === selectedFrame.id;
+            const slotCount = getRequiredSlotCount(f);
             return (
               <button
                 key={f.id}
                 type="button"
                 onClick={() => setSelectedFrameId(f.id)}
-                className={`flex min-w-[148px] shrink-0 flex-col justify-between rounded-2xl border p-3 text-left transition ${
+                className={`flex min-w-[164px] shrink-0 items-center gap-2.5 rounded-2xl border p-2.5 text-left transition ${
                   selected
                     ? 'border-emeraldDeep bg-emeraldDeep text-ivory shadow-md'
                     : 'border-champagne/35 bg-white text-emeraldDeep hover:border-champagne'
                 }`}
               >
-                <div className="flex items-center justify-between gap-2">
-                  <span
-                    className={`h-2 w-2 rounded-full ${
-                      f.active ? 'bg-emerald-400' : 'bg-slate-300'
-                    }`}
-                    title={f.active ? 'Activo' : 'Oculto'}
+                {f.kitThumbUrl && (
+                  <img
+                    src={f.kitThumbUrl}
+                    alt={f.name}
+                    loading="lazy"
+                    decoding="async"
+                    className="h-14 w-10 shrink-0 rounded-lg bg-[#1A1816] object-contain"
                   />
-                  {f.isDefault && (
-                    <Star
-                      className={`h-3 w-3 ${selected ? 'fill-[#E5C98B] text-[#E5C98B]' : 'fill-champagne text-champagne-dark'}`}
-                      aria-label="Predeterminado"
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center justify-between gap-1.5">
+                    <span
+                      className={`h-2 w-2 rounded-full ${
+                        f.active ? 'bg-emerald-400' : 'bg-slate-300'
+                      }`}
+                      title={f.active ? 'Activo' : 'Oculto'}
                     />
-                  )}
+                    {f.isDefault && (
+                      <Star
+                        className={`h-3 w-3 ${selected ? 'fill-[#E5C98B] text-[#E5C98B]' : 'fill-champagne text-champagne-dark'}`}
+                        aria-label="Predeterminado"
+                      />
+                    )}
+                  </div>
+                  <p className="mt-1.5 truncate text-xs font-bold">{f.name}</p>
+                  <p className={`text-[10px] ${selected ? 'text-ivory/75' : 'text-graphite-muted'}`}>
+                    {f.kitFrameId
+                      ? `${slotCount > 1 ? `${slotCount} fotos` : '1 foto'} · ${f.format === 'portrait_3_4' ? '3:4' : '9:16'}`
+                      : PHOTO_FORMATS[f.format].label}
+                  </p>
                 </div>
-                <p className="mt-2 truncate text-xs font-bold">{f.name}</p>
-                <p className={`text-[10px] ${selected ? 'text-ivory/75' : 'text-graphite-muted'}`}>
-                  {PHOTO_FORMATS[f.format].label}
-                </p>
               </button>
             );
           })}

@@ -70,22 +70,37 @@ export function PhotoBoothExperience({
 }: PhotoBoothExperienceProps) {
   const [activeFormat, setActiveFormat] = useState<SocialKitPhotoFormat>('vertical_9_16');
 
-  // Colección oficial de 14 marcos PNG + "Sin marco", preservando marcos personalizados del evento
+  // Colección oficial de 14 marcos PNG + "Sin marco", respetando overrides guardados por ID estable
+  // y preservando marcos personalizados/históricos del evento.
   const frames = useMemo(() => {
     const kitFrames = buildSocialKitFrames(activeFormat, honorees, {
       primaryColor: theme.primaryColor,
       accentColor: theme.accentColor,
       includeNoFrame: true,
     });
-    const activeCustom = (customFrames ?? []).filter((f) => f.active);
-    if (activeCustom.length === 0) return kitFrames;
+    const customList = customFrames ?? [];
+    if (customList.length === 0) return kitFrames;
 
-    // Preservar marcos personalizados del evento sin duplicar IDs del kit
+    const customById = new Map(customList.map((f) => [f.id, f]));
+    const mergedKit = kitFrames
+      .map((kit) => {
+        if (kit.isFrameless) return kit;
+        const saved = customById.get(kit.id);
+        if (!saved) return kit;
+        return {
+          ...kit,
+          active: saved.active,
+          isDefault: saved.isDefault,
+          editableText: saved.editableText || kit.editableText,
+        };
+      })
+      .filter((f) => f.active);
+
     const kitIds = new Set(kitFrames.map((f) => f.id));
-    const uniqueCustom = activeCustom
-      .filter((f) => !kitIds.has(f.id))
-      .map((f, idx) => ({ ...f, order: kitFrames.length + idx + 1 }));
-    return [...kitFrames, ...uniqueCustom];
+    const uniqueCustom = customList
+      .filter((f) => f.active && !kitIds.has(f.id))
+      .map((f, idx) => ({ ...f, order: mergedKit.length + idx + 1 }));
+    return [...mergedKit, ...uniqueCustom];
   }, [activeFormat, customFrames, honorees, theme.primaryColor, theme.accentColor]);
 
   const [selectedFrameId, setSelectedFrameId] = useState<string>(() => {
