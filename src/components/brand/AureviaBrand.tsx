@@ -37,6 +37,8 @@ export interface AureviaBrandProps {
   caption?: string;
   /** Fuerza estado estático final sin movimiento */
   reducedMotion?: boolean;
+  /** Activa transición a dorado #D9B66F y barrido metálico en hover (solo variante compact) */
+  interactiveGoldHover?: boolean;
   /** Callback al completar los 4,00 s de la animación principal */
   onAnimationComplete?: () => void;
   className?: string;
@@ -94,6 +96,7 @@ export const AureviaBrand = memo(function AureviaBrand({
   showOrnament = true,
   caption,
   reducedMotion = false,
+  interactiveGoldHover = false,
   onAnimationComplete,
   className = '',
   ariaLabel = 'AUREVIA',
@@ -468,6 +471,22 @@ export const AureviaBrand = memo(function AureviaBrand({
   // ------------------------------------------------------------------
   if (variant === 'compact') {
     const heightPx = Math.round((targetWidth * 72) / 608);
+    const letterPaths = (
+      <>
+        <path d={AUREVIA_OFFICIAL_PATHS.estructuraInicial} />
+        <path d={AUREVIA_OFFICIAL_PATHS.trazoIzquierdoInicial} />
+        <path d={AUREVIA_OFFICIAL_PATHS.trazoDerechoInicial} />
+        <path d={AUREVIA_OFFICIAL_PATHS.letraU} />
+        <path d={AUREVIA_OFFICIAL_PATHS.letraR} />
+        <path d={AUREVIA_OFFICIAL_PATHS.letraE} />
+        <path d={AUREVIA_OFFICIAL_PATHS.letraV} />
+        <path d={AUREVIA_OFFICIAL_PATHS.letraI} />
+        <path d={AUREVIA_OFFICIAL_PATHS.estructuraFinal} />
+        <path d={AUREVIA_OFFICIAL_PATHS.trazoIzquierdoFinal} />
+        <path d={AUREVIA_OFFICIAL_PATHS.trazoDerechoFinal} />
+      </>
+    );
+
     return (
       <svg
         xmlns="http://www.w3.org/2000/svg"
@@ -476,22 +495,46 @@ export const AureviaBrand = memo(function AureviaBrand({
         height={heightPx}
         role="img"
         aria-label={ariaLabel}
-        className={`inline-block shrink-0 select-none ${className}`}
+        className={`inline-block shrink-0 select-none ${interactiveGoldHover ? 'aurevia-nav-logo-svg' : ''} ${className}`}
       >
-        <g fill={colors.ink} fillRule="evenodd">
-          <path d={AUREVIA_OFFICIAL_PATHS.estructuraInicial} />
-          <path d={AUREVIA_OFFICIAL_PATHS.trazoIzquierdoInicial} />
-          <path d={AUREVIA_OFFICIAL_PATHS.trazoDerechoInicial} />
-          <path d={AUREVIA_OFFICIAL_PATHS.letraU} />
-          <path d={AUREVIA_OFFICIAL_PATHS.letraR} />
-          <path d={AUREVIA_OFFICIAL_PATHS.letraE} />
-          <path d={AUREVIA_OFFICIAL_PATHS.letraV} />
-          <path d={AUREVIA_OFFICIAL_PATHS.letraI} />
-          <path d={AUREVIA_OFFICIAL_PATHS.estructuraFinal} />
-          <path d={AUREVIA_OFFICIAL_PATHS.trazoIzquierdoFinal} />
-          <path d={AUREVIA_OFFICIAL_PATHS.trazoDerechoFinal} />
+        {interactiveGoldHover && (
+          <defs>
+            <clipPath id={`${uid}-compact-letters`} clipPathUnits="userSpaceOnUse">
+              {letterPaths}
+            </clipPath>
+            <linearGradient id={`${uid}-compact-sheen`} x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="#FFF7E2" stopOpacity="0" />
+              <stop offset="28%" stopColor="#E6C987" stopOpacity="0.28" />
+              <stop offset="50%" stopColor="#FFFBF0" stopOpacity="0.92" />
+              <stop offset="72%" stopColor="#D9B66F" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#FFF7E2" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+        )}
+        <g
+          fill={colors.ink}
+          fillRule="evenodd"
+          className={interactiveGoldHover ? 'aurevia-nav-logo-letters' : undefined}
+        >
+          {letterPaths}
         </g>
-        <g fill={colors.gold} fillRule="evenodd">
+        {interactiveGoldHover && (
+          <g clipPath={`url(#${uid}-compact-letters)`} aria-hidden="true" className="pointer-events-none">
+            <rect
+              className="aurevia-nav-logo-sheen"
+              x="-240"
+              y="10"
+              width="210"
+              height="96"
+              fill={`url(#${uid}-compact-sheen)`}
+            />
+          </g>
+        )}
+        <g
+          fill={colors.gold}
+          fillRule="evenodd"
+          className={interactiveGoldHover ? 'aurevia-nav-logo-diamonds' : undefined}
+        >
           <path d={AUREVIA_OFFICIAL_PATHS.romboInicial} />
           <path d={AUREVIA_OFFICIAL_PATHS.romboFinal} />
         </g>
