@@ -11,29 +11,28 @@
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color:#F3EFE7;padding:32px 14px;">
     <tr>
       <td align="center">
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#FAF8F3;border:1px solid #DFD5C3;border-radius:16px;overflow:hidden;">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width:560px;background-color:#FAF8F3;border:1px solid #DFD5C3;border-radius:18px;overflow:hidden;">
           <tr>
-            <td style="background-color:#193B32;padding:32px 28px 28px;text-align:center;border-bottom:2px solid #B99A61;">
-              <p style="margin:0 0 8px;font-size:12px;line-height:1;color:#B99A61;letter-spacing:0.2em;">&#9670;</p>
-              <p style="margin:0;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:26px;font-weight:500;letter-spacing:0.32em;color:#FAF8F3;">AUREVIA</p>
-              <p style="margin:8px 0 0;font-size:10px;letter-spacing:0.24em;text-transform:uppercase;color:#D9B66F;">Acceso Seguro</p>
+            <td align="center" style="background-color:#193B32;padding:34px 28px 28px;text-align:center;border-bottom:2px solid #B99A61;">
+              <img src="https://aurevia.com.co/images/brand/aurevia-logo-email.png" alt="AUREVIA" width="210" style="display:block;margin:0 auto;width:210px;max-width:100%;height:auto;border:0;outline:none;text-decoration:none;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:24px;letter-spacing:0.28em;color:#FAF8F3;" />
+              <p style="margin:14px 0 0;font-size:10px;letter-spacing:0.24em;text-transform:uppercase;color:#D9B66F;">Acceso Seguro</p>
             </td>
           </tr>
           <tr>
-            <td style="padding:36px 32px 28px;background-color:#FAF8F3;">
-              <p style="margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:0.22em;text-transform:uppercase;color:#9A7D48;">Confirmaci&oacute;n de acceso</p>
-              <h1 style="margin:0 0 18px;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:28px;line-height:1.22;font-weight:600;color:#193B32;">Ingresa a tu cuenta de Aurevia</h1>
-              <p style="margin:0 0 14px;font-size:15px;line-height:1.68;color:#342D27;">Recibimos una solicitud de acceso seguro para <strong>{{ .Email }}</strong>. Pulsa el siguiente bot&oacute;n para ingresar a tu espacio en <strong>Aurevia</strong>:</p>
-              <table role="presentation" cellspacing="0" cellpadding="0" border="0" style="margin:28px 0 24px;">
+            <td align="center" style="padding:38px 32px 30px;background-color:#FAF8F3;text-align:center;">
+              <p style="margin:0 0 10px;font-size:11px;font-weight:700;letter-spacing:0.22em;text-transform:uppercase;color:#9A7D48;text-align:center;">Confirmaci&oacute;n de acceso</p>
+              <h1 style="margin:0 0 18px;font-family:'Cormorant Garamond',Georgia,'Times New Roman',serif;font-size:28px;line-height:1.25;font-weight:600;color:#193B32;text-align:center;">Ingresa a tu cuenta de Aurevia</h1>
+              <p style="max-width:440px;margin:0 auto 14px;font-size:15px;line-height:1.72;color:#342D27;text-align:center;">Recibimos una solicitud de acceso seguro para <strong>{{ .Email }}</strong>. Pulsa el siguiente bot&oacute;n para ingresar a tu espacio en <strong>Aurevia</strong>:</p>
+              <table role="presentation" align="center" cellspacing="0" cellpadding="0" border="0" style="margin:28px auto 26px;">
                 <tr>
                   <td align="center" bgcolor="#193B32" style="border-radius:999px;background-color:#193B32;border:1px solid #B99A61;">
-                    <a href="{{ .ConfirmationURL }}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 30px;font-size:12px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#FAF8F3;text-decoration:none;">Iniciar sesi&oacute;n</a>
+                    <a href="{{ .ConfirmationURL }}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:15px 32px;font-size:12px;font-weight:700;letter-spacing:0.16em;text-transform:uppercase;color:#FAF8F3;text-decoration:none;">Iniciar sesi&oacute;n</a>
                   </td>
                 </tr>
               </table>
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="border-top:1px solid #E6DEC9;padding-top:18px;margin-top:6px;">
                 <tr>
-                  <td style="font-size:12px;line-height:1.6;color:#666057;">
+                  <td align="center" style="font-size:12px;line-height:1.65;color:#666057;text-align:center;">
                     Si el bot&oacute;n no funciona, copia y pega este enlace seguro en tu navegador:<br />
                     <a href="{{ .ConfirmationURL }}" target="_blank" rel="noopener noreferrer" style="color:#193B32;word-break:break-all;text-decoration:underline;">{{ .ConfirmationURL }}</a>
                   </td>
@@ -42,10 +41,10 @@
             </td>
           </tr>
           <tr>
-            <td style="background-color:#F2ECE0;border-top:1px solid #E2D8C5;padding:20px 32px;text-align:center;">
-              <p style="margin:0 0 10px;font-size:12px;line-height:1.55;color:#5C564D;">Aviso de seguridad: Este enlace es de un solo uso y expira autom&aacute;ticamente. Si no solicitaste iniciar sesi&oacute;n, puedes ignorar este correo.</p>
-              <p style="margin:0;font-size:10px;letter-spacing:0.18em;text-transform:uppercase;color:#9A7D48;">Aurevia &middot; no-reply@aurevia.com.co</p>
-              <p style="margin:4px 0 0;font-size:11px;color:#7A7368;">aurevia.com.co &middot; Tu celebraci&oacute;n comienza con una invitaci&oacute;n y termina con recuerdos inolvidables.</p>
+            <td align="center" style="background-color:#F2ECE0;border-top:1px solid #E2D8C5;padding:22px 32px;text-align:center;">
+              <p style="margin:0 0 10px;font-size:12px;line-height:1.6;color:#5C564D;text-align:center;">Aviso de seguridad: Este enlace es de un solo uso y expira autom&aacute;ticamente. Si no solicitaste iniciar sesi&oacute;n, puedes ignorar este correo.</p>
+              <p style="margin:0;font-size:10px;letter-spacing:0.18em;text-transform:uppercase;color:#9A7D48;text-align:center;">Aurevia &middot; no-reply@aurevia.com.co</p>
+              <p style="margin:5px 0 0;font-size:11px;color:#7A7368;text-align:center;">aurevia.com.co &middot; Tu celebraci&oacute;n comienza con una invitaci&oacute;n y termina con recuerdos inolvidables.</p>
             </td>
           </tr>
         </table>
