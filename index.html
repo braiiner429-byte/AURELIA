@@ -3,21 +3,27 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>AUREVIA — Tu celebración comienza con una invitación y termina con recuerdos inolvidables</title>
+    <title>AUREVIA — Invitaciones Digitales de Lujo y Experiencias Interactivas para Bodas y Eventos</title>
     <meta
       name="description"
-      content="Invitaciones digitales personalizadas, fotografías compartidas por tus invitados, juegos, música y experiencias únicas."
+      content="Invitaciones digitales personalizadas para bodas, XV años, cumpleaños y eventos en Colombia. Incluye RSVP, álbum colaborativo con QR (Aurevia Social), juegos interactivos y pantalla gigante en vivo."
     />
+    <meta
+      name="keywords"
+      content="invitaciones digitales Colombia, invitaciones digitales bodas, invitaciones digitales XV años, experiencias interactivas para fiestas, álbum de fotos QR bodas, juegos interactivos para eventos, pantalla gigante bodas, Aurevia"
+    />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="AUREVIA" />
     <meta property="og:locale" content="es_CO" />
     <meta property="og:url" content="https://aurevia.com.co/" />
     <link rel="canonical" href="https://aurevia.com.co/" />
-    <meta property="og:title" content="AUREVIA — Tu celebración comienza con una invitación y termina con recuerdos inolvidables" />
+    <meta property="og:title" content="AUREVIA — Invitaciones Digitales de Lujo y Experiencias Interactivas para Eventos" />
     <meta
       property="og:description"
-      content="Invitaciones digitales personalizadas, fotografías compartidas por tus invitados, juegos, música y pantalla gigante."
+      content="Tu celebración comienza con una invitación y termina con recuerdos inolvidables. Invitaciones digitales con RSVP, fotos con QR, juegos interactivos y pantalla gigante."
     />
-    <meta property="og:image" content="/images/og/og-home.jpg" />
+    <meta property="og:image" content="https://aurevia.com.co/images/og/og-home.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta name="twitter:card" content="summary_large_image" />
@@ -43,11 +49,103 @@
     <script type="application/ld+json">
       {
         "@context": "https://schema.org",
-        "@type": "SoftwareApplication",
-        "name": "AUREVIA",
-        "applicationCategory": "EventTechnology",
-        "operatingSystem": "Web",
-        "description": "Plataforma digital de invitaciones, RSVP, álbum colaborativo, juegos interactivos y pantalla gigante para eventos en Colombia."
+        "@graph": [
+          {
+            "@type": "Organization",
+            "@id": "https://aurevia.com.co/#organization",
+            "name": "AUREVIA",
+            "url": "https://aurevia.com.co",
+            "logo": "https://aurevia.com.co/images/brand/aurevia-logo-email.png",
+            "description": "Plataforma de invitaciones digitales de lujo y experiencias interactivas para bodas, XV años, cumpleaños y eventos en Colombia.",
+            "areaServed": {
+              "@type": "Country",
+              "name": "Colombia"
+            }
+          },
+          {
+            "@type": "WebSite",
+            "@id": "https://aurevia.com.co/#website",
+            "url": "https://aurevia.com.co",
+            "name": "AUREVIA",
+            "inLanguage": "es-CO",
+            "publisher": { "@id": "https://aurevia.com.co/#organization" }
+          },
+          {
+            "@type": "Service",
+            "@id": "https://aurevia.com.co/#service",
+            "name": "Invitaciones Digitales y Experiencias Interactivas para Eventos",
+            "provider": { "@id": "https://aurevia.com.co/#organization" },
+            "areaServed": "Colombia",
+            "serviceType": "Invitaciones digitales, RSVP, álbum colaborativo QR, juegos interactivos y pantalla gigante para eventos",
+            "hasOfferCatalog": {
+              "@type": "OfferCatalog",
+              "name": "Planes AUREVIA",
+              "itemListElement": [
+                {
+                  "@type": "Offer",
+                  "name": "Plan Invita",
+                  "description": "Invitación digital personalizada con apertura cinematográfica, música, mapa Google Maps/Waze, itinerario, cuenta regresiva y confirmación RSVP.",
+                  "price": "60000",
+                  "priceCurrency": "COP",
+                  "url": "https://aurevia.com.co/experiencias"
+                },
+                {
+                  "@type": "Offer",
+                  "name": "Plan Recuerda",
+                  "description": "Todo lo de Invita más Aurevia Social con códigos QR en mesas, cámara con marcos personalizados, dedicatorias y entrega de fotografías postevento.",
+                  "price": "120000",
+                  "priceCurrency": "COP",
+                  "url": "https://aurevia.com.co/experiencias"
+                },
+                {
+                  "@type": "Offer",
+                  "name": "Plan Celebra",
+                  "description": "Experiencia completa con Invitación, Aurevia Social, Aurevia Play con juegos interactivos, Aurevia Live en pantalla gigante y video recordatorio Aurevia Film.",
+                  "price": "180000",
+                  "priceCurrency": "COP",
+                  "url": "https://aurevia.com.co/experiencias"
+                }
+              ]
+            }
+          },
+          {
+            "@type": "FAQPage",
+            "mainEntity": [
+              {
+                "@type": "Question",
+                "name": "¿Qué incluyen las invitaciones digitales de AUREVIA?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Desde el Plan Invita ($60.000 COP pago único) incluyen apertura personalizada, música, fotografías, cuenta regresiva, itinerario, código de vestuario, mapa con Google Maps y Waze, y confirmación de asistencia RSVP sin instalar aplicaciones."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Cómo funciona el álbum de fotos con QR para bodas y fiestas?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "En los planes Recuerda y Celebra los invitados escanean códigos QR en las mesas desde su celular para tomar fotos con marcos personalizados, subir momentos y dejar dedicatorias en Aurevia Social, sin descargar apps."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Qué experiencias interactivas ofrece AUREVIA durante la fiesta?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "Con el Plan Celebra ($180.000 COP) se activan Aurevia Play (juegos interactivos desde el celular), Aurevia Live (proyección en tiempo real en pantalla gigante) y el video recordatorio Aurevia Film."
+                }
+              },
+              {
+                "@type": "Question",
+                "name": "¿Para qué tipos de eventos funciona AUREVIA?",
+                "acceptedAnswer": {
+                  "@type": "Answer",
+                  "text": "AUREVIA diseña invitaciones digitales y experiencias interactivas para bodas, XV años, cumpleaños, baby showers, graduaciones y eventos corporativos en toda Colombia."
+                }
+              }
+            ]
+          }
+        ]
       }
     </script>
   </head>

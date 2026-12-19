@@ -1,7 +1,7 @@
 import type { Context } from 'https://edge.netlify.com';
 
 const BOT_UA_PATTERN =
-  /WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|Pinterest|Applebot/i;
+  /Googlebot|Bingbot|bingpreview|DuckDuckBot|YandexBot|Slurp|Applebot|WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|Slackbot|LinkedInBot|Discordbot|Pinterest|OAI-SearchBot|PerplexityBot/i;
 
 const RESERVED_PREFIXES = new Set([
   '',
@@ -23,26 +23,26 @@ const RESERVED_PREFIXES = new Set([
 
 const STATIC_OG_META: Record<string, { title: string; description: string; image: string }> = {
   '/': {
-    title: 'AUREVIA — Tu celebración comienza con una invitación y termina con recuerdos inolvidables',
+    title: 'AUREVIA — Invitaciones Digitales de Lujo y Experiencias Interactivas para Bodas y Eventos en Colombia',
     description:
-      'Invitaciones digitales personalizadas, fotografías compartidas por tus invitados, juegos, música y experiencias únicas.',
+      'Invitaciones digitales personalizadas con RSVP, álbum colaborativo QR (Aurevia Social), juegos interactivos (Aurevia Play) y pantalla gigante en vivo para bodas, XV años, cumpleaños y eventos.',
     image: '/images/og/og-home.jpg',
   },
   '/experiencias': {
-    title: 'Experiencias Digitales · AUREVIA',
+    title: 'Experiencias Interactivas para Bodas, XV Años y Fiestas · AUREVIA',
     description:
-      'Explora tres celebraciones completas: boda Romantic Cinema, XV años Royal Fantasy y fiesta Golden Night.',
+      'Explora experiencias digitales para celebraciones en Colombia: invitaciones interactivas, fotos con QR en mesas, juegos por mesa y pantalla gigante en vivo.',
     image: '/images/og/og-experiencias.jpg',
   },
   '/lite': {
-    title: 'Aurevia Lite · Invitaciones digitales y experiencias interactivas',
-    description: 'Conoce Aurevia, prueba la invitación insignia y explora Social, Play y Live en modo ligero.',
+    title: 'Aurevia Lite · Invitaciones Digitales y Experiencias para Eventos',
+    description: 'Conoce Aurevia, prueba la invitación digital insignia y explora Aurevia Social, Play y Live en modo ligero.',
     image: '/images/og/og-home.jpg',
   },
   '/demo': {
-    title: 'Experiencias Digitales · AUREVIA',
+    title: 'Demos de Invitaciones Digitales para Bodas, XV Años y Fiestas · AUREVIA',
     description:
-      'Explora tres celebraciones completas: boda Romantic Cinema, XV años Royal Fantasy y fiesta Golden Night.',
+      'Prueba en vivo nuestras invitaciones digitales y experiencias interactivas para bodas, XV años, cumpleaños, baby shower, graduaciones y eventos corporativos.',
     image: '/images/og/og-experiencias.jpg',
   },
   '/boda': {
@@ -232,6 +232,7 @@ export default async function handler(request: Request, context: Context) {
     <title>${safeTitle}</title>
     <meta name="robots" content="${metaRobots}" />
     <meta name="description" content="${safeDesc}" />
+    <link rel="canonical" href="${safeUrl}" />
     <meta property="og:type" content="website" />
     <meta property="og:url" content="${safeUrl}" />
     <meta property="og:title" content="${safeTitle}" />
@@ -243,8 +244,10 @@ export default async function handler(request: Request, context: Context) {
     <meta name="twitter:card" content="summary_large_image" />
   `;
 
-  // Reemplazar título y etiquetas OG existentes antes de </head>
+  // Reemplazar título, canonical y etiquetas OG existentes antes de </head>
   html = html.replace(/<title>[\s\S]*?<\/title>/i, '');
+  html = html.replace(/<link[^>]+rel="canonical"[^>]*>/gi, '');
+  html = html.replace(/<meta[^>]+name="robots"[^>]*>/gi, '');
   html = html.replace(/<meta[^>]+property="og:[^"]+"[^>]*>/gi, '');
   html = html.replace(/<meta[^>]+name="description"[^>]*>/gi, '');
   html = html.replace('</head>', `${ogBlock}\n  </head>`);
