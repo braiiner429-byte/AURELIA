@@ -1,0 +1,1404 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * AUREVIA SOCIAL — CINEMATIC SCROLL EXPERIENCE
+ * Inspired by NYPhil "Welcome Gustavo" editorial storytelling + official
+ * Aurevia Social emerald, champagne-gold, and warm-ivory artboards.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+.as-cinematic {
+  --as-ivory: #faf6ee;
+  --as-ivory-deep: #f3ecdf;
+  --as-emerald: #0b2e1e;
+  --as-emerald-mid: #143f2c;
+  --as-emerald-dark: #071d13;
+  --as-gold: #c5a059;
+  --as-gold-soft: #e4c684;
+  --as-ink: #13251d;
+  --as-muted: #4b5a52;
+
+  position: relative;
+  width: 100%;
+  background-color: var(--as-ivory);
+  color: var(--as-ink);
+  overflow-x: clip;
+  font-family: 'Manrope', system-ui, -apple-system, sans-serif;
+}
+
+/* ── Top floating utility bar (discreet, never competes with hero) ── */
+.as-utility-bar {
+  position: sticky;
+  top: 0;
+  z-index: 40;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.65rem 1.25rem;
+  background: rgba(250, 246, 238, 0.84);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid rgba(197, 160, 89, 0.24);
+}
+
+.as-utility-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: #7c5e2d;
+}
+
+.as-utility-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.as-utility-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.38rem 0.78rem;
+  border-radius: 999px;
+  border: 1px solid rgba(197, 160, 89, 0.42);
+  background: rgba(255, 255, 255, 0.9);
+  color: var(--as-emerald);
+  font-size: 0.72rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease, transform 0.2s ease;
+}
+
+.as-utility-btn:hover {
+  border-color: var(--as-gold);
+  background: #fff;
+}
+
+.as-utility-btn--primary {
+  background: var(--as-emerald);
+  border-color: var(--as-emerald);
+  color: var(--as-ivory);
+}
+
+.as-utility-btn--primary:hover {
+  background: var(--as-emerald-mid);
+  border-color: var(--as-emerald-mid);
+}
+
+/* ── Botanical Silk SVG Overlays ── */
+.as-silk-layer {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.as-silk-ribbon {
+  position: absolute;
+  will-change: transform;
+}
+
+.as-silk-ribbon--tr {
+  top: -2%;
+  right: -2%;
+  width: min(48vw, 560px);
+  height: auto;
+}
+
+.as-silk-ribbon--bl {
+  bottom: -4%;
+  left: -4%;
+  width: min(68vw, 820px);
+  height: auto;
+}
+
+.as-silk-ribbon--tl {
+  top: -2%;
+  left: -2%;
+  width: min(36vw, 420px);
+  height: auto;
+}
+
+.as-silk-ribbon--bottom {
+  bottom: -2px;
+  left: 0;
+  width: 100%;
+  height: clamp(88px, 14vh, 170px);
+}
+
+.as-silk-ribbon--closing {
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  height: 220px;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * ESCENA 01 — EL UMBRAL (Warm Ivory + Monumental Emerald "SOCIAL" + Halo)
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.as-threshold {
+  position: relative;
+  min-height: 92svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  padding: clamp(2rem, 5vh, 3.75rem) 1.25rem clamp(2.5rem, 6vh, 4rem);
+  background:
+    radial-gradient(ellipse 80% 60% at 50% 48%, rgba(255, 255, 255, 0.72) 0%, transparent 72%),
+    var(--as-ivory);
+  overflow: hidden;
+}
+
+.as-brand-lockup {
+  position: relative;
+  z-index: 12;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.as-brand-word {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(1.35rem, 2.8vw, 2.35rem);
+  font-weight: 500;
+  letter-spacing: 0.34em;
+  padding-left: 0.34em;
+  color: var(--as-emerald);
+  line-height: 1;
+}
+
+.as-brand-divider {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.65rem;
+  margin-top: 0.5rem;
+  width: min(210px, 52vw);
+}
+
+.as-brand-divider-line {
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--as-gold), transparent);
+}
+
+.as-brand-diamond {
+  width: 7px;
+  height: 7px;
+  background: var(--as-gold);
+  transform: rotate(45deg);
+  flex-shrink: 0;
+}
+
+.as-brand-sub {
+  margin-top: 0.38rem;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: clamp(0.76rem, 1.3vw, 1.05rem);
+  letter-spacing: 0.42em;
+  padding-left: 0.42em;
+  color: var(--as-emerald);
+}
+
+/* Monumental SOCIAL center composition */
+.as-threshold-stage {
+  position: relative;
+  z-index: 10;
+  width: 100%;
+  max-width: 1380px;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  padding: clamp(1rem, 3vh, 2.5rem) 0;
+}
+
+.as-monumental-social {
+  grid-area: 1 / 1;
+  width: min(98vw, 1340px);
+  height: auto;
+  display: block;
+  will-change: transform, opacity;
+  filter: drop-shadow(0 18px 34px rgba(11, 46, 30, 0.14));
+}
+
+.as-threshold-halo {
+  grid-area: 1 / 1;
+  width: min(82vw, 560px);
+  height: min(52vw, 320px);
+  border-radius: 50%;
+  background: radial-gradient(
+    ellipse at center,
+    rgba(9, 36, 24, 0.88) 0%,
+    rgba(11, 46, 30, 0.7) 44%,
+    rgba(11, 46, 30, 0) 76%
+  );
+  filter: blur(18px);
+  pointer-events: none;
+  z-index: 12;
+}
+
+.as-threshold-copy {
+  grid-area: 1 / 1;
+  position: relative;
+  z-index: 14;
+  text-align: center;
+  max-width: 36rem;
+  padding: 1rem 1.25rem;
+  will-change: transform, opacity;
+}
+
+.as-threshold-title {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(2.15rem, 5.2vw, 4.35rem);
+  font-weight: 500;
+  line-height: 0.98;
+  letter-spacing: -0.01em;
+  color: #faf6ee;
+  text-shadow: 0 8px 32px rgba(5, 22, 14, 0.62);
+}
+
+.as-threshold-rule {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55rem;
+  width: 150px;
+  margin: 1rem auto 0.9rem;
+}
+
+.as-threshold-subtitle {
+  margin: 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: clamp(1.12rem, 2vw, 1.52rem);
+  line-height: 1.32;
+  color: rgba(250, 246, 238, 0.96);
+  text-shadow: 0 4px 20px rgba(5, 22, 14, 0.65);
+}
+
+.as-scroll-cue {
+  position: relative;
+  z-index: 14;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  color: var(--as-gold);
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.as-scroll-mouse {
+  width: 22px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1.6px solid var(--as-gold);
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+  background: rgba(11, 46, 30, 0.24);
+  backdrop-filter: blur(4px);
+}
+
+.as-scroll-dot {
+  width: 3px;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--as-gold-soft);
+  animation: asScrollBounce 1.8s ease-in-out infinite;
+}
+
+@keyframes asScrollBounce {
+  0%, 100% { transform: translateY(0); opacity: 1; }
+  55% { transform: translateY(10px); opacity: 0.35; }
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * ESCENAS 02–06 — DESKTOP STICKY CINEMATIC STORYTELLING STAGE
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.as-story-runway {
+  position: relative;
+  width: 100%;
+  height: 520vh;
+  background: var(--as-ivory);
+}
+
+.as-story-sticky {
+  position: sticky;
+  top: 44px;
+  height: calc(100svh - 44px);
+  width: 100%;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(1.25rem, 3vh, 2.25rem) clamp(1.5rem, 4vw, 4rem) clamp(1.5rem, 3.5vh, 2.5rem);
+  background:
+    radial-gradient(circle 540px at 72% 48%, rgba(197, 160, 89, 0.14) 0%, transparent 70%),
+    radial-gradient(circle 480px at 24% 40%, rgba(255, 255, 255, 0.85) 0%, transparent 70%),
+    var(--as-ivory);
+}
+
+.as-story-grid {
+  position: relative;
+  z-index: 12;
+  flex: 1;
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  align-items: center;
+  gap: clamp(1.5rem, 4vw, 4rem);
+}
+
+/* Left Editorial Narrative Column */
+.as-narrative-slot {
+  position: relative;
+  min-height: 360px;
+  display: flex;
+  align-items: center;
+}
+
+.as-chapter-copy {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  opacity: 0;
+  transform: translateY(28px);
+  pointer-events: none;
+  transition: opacity 0.45s cubic-bezier(0.22, 1, 0.36, 1), transform 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.as-chapter-copy.is-active {
+  opacity: 1;
+  transform: translateY(0);
+  pointer-events: auto;
+}
+
+.as-chapter-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: var(--as-emerald);
+}
+
+.as-chapter-title {
+  margin: 0.35rem 0 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: clamp(3.2rem, 6.2vw, 5.4rem);
+  font-weight: 600;
+  line-height: 0.94;
+  color: var(--as-emerald);
+}
+
+.as-chapter-headline {
+  margin: 0.9rem 0 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: clamp(1.55rem, 2.6vw, 2.25rem);
+  font-weight: 500;
+  line-height: 1.18;
+  color: var(--as-emerald);
+  max-width: 24rem;
+}
+
+.as-chapter-rule {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  width: 200px;
+  margin: 1.25rem 0;
+}
+
+.as-chapter-detail {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.95rem;
+  max-width: 26rem;
+}
+
+.as-chapter-icon-box {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  border: 1.6px solid var(--as-gold);
+  background: rgba(255, 255, 255, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--as-emerald);
+  flex-shrink: 0;
+  box-shadow: 0 8px 20px -10px rgba(11, 46, 30, 0.22);
+}
+
+.as-chapter-desc {
+  margin: 0;
+  font-size: 0.96rem;
+  line-height: 1.55;
+  color: var(--as-ink);
+}
+
+/* Right 3D Smartphone Stage + Revive Expanding Memory Aura */
+.as-phone-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  perspective: 1400px;
+  min-height: 460px;
+}
+
+.as-phone-rig {
+  position: relative;
+  z-index: 10;
+  transform-style: preserve-3d;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+  will-change: transform;
+}
+
+/* Subtle perspective shifts per narrative chapter (no gimmicky spinning!) */
+.as-phone-rig[data-scene="discover"] {
+  transform: rotateY(-12deg) rotateX(4deg) rotateZ(2deg) translateY(0);
+}
+.as-phone-rig[data-scene="capture"] {
+  transform: rotateY(-7deg) rotateX(2deg) rotateZ(-1.5deg) scale(1.03);
+}
+.as-phone-rig[data-scene="share"] {
+  transform: rotateY(-14deg) rotateX(5deg) rotateZ(3deg) translateY(-4px);
+}
+.as-phone-rig[data-scene="dedicate"] {
+  transform: rotateY(-10deg) rotateX(3deg) rotateZ(1.5deg) translateY(0);
+}
+.as-phone-rig[data-scene="revive"] {
+  transform: rotateY(-4deg) rotateX(1deg) rotateZ(0deg) scale(1.04);
+}
+
+/* Expanding floating memory cards behind phone during Escena 06 (Revive) */
+.as-revive-aura {
+  position: absolute;
+  inset: -12% -10%;
+  pointer-events: none;
+  z-index: 4;
+  opacity: 0;
+  transform: scale(0.86);
+  transition: opacity 0.65s ease, transform 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.as-revive-aura.is-visible {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.as-revive-card {
+  position: absolute;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid rgba(197, 160, 89, 0.7);
+  box-shadow: 0 22px 44px -14px rgba(11, 46, 30, 0.35);
+  background: #fff;
+}
+
+.as-revive-card img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.as-revive-card--1 {
+  width: 132px;
+  height: 168px;
+  top: 8%;
+  left: -4%;
+  transform: rotate(-8deg);
+}
+
+.as-revive-card--2 {
+  width: 138px;
+  height: 174px;
+  bottom: 12%;
+  right: -5%;
+  transform: rotate(7deg);
+}
+
+/* ── Bottom 5-dot Progress Navigation ── */
+.as-dots-nav {
+  position: relative;
+  z-index: 16;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+.as-dot-btn {
+  width: 12px;
+  height: 12px;
+  border-radius: 999px;
+  border: 1.6px solid var(--as-gold);
+  background: rgba(250, 246, 238, 0.25);
+  cursor: pointer;
+  padding: 0;
+  transition: transform 0.25s ease, background-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.as-dot-btn.is-active {
+  background: var(--as-gold);
+  transform: scale(1.25);
+  box-shadow: 0 0 14px rgba(228, 198, 132, 0.85);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * 3D BRUSHED-GOLD SMARTPHONE CHASSIS & LIVE APP SCREENS
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.as-phone-wrap {
+  position: relative;
+  width: min(295px, 78vw);
+  aspect-ratio: 9 / 18.6;
+}
+
+.as-phone-wrap--compact {
+  width: min(268px, 76vw);
+  margin: 0 auto;
+}
+
+.as-phone-chassis {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 42px;
+  padding: 9px;
+  background: linear-gradient(
+    135deg,
+    #f6e5b8 0%,
+    #c5a059 24%,
+    #8d6c32 52%,
+    #e5c887 78%,
+    #9f7b3b 100%
+  );
+  box-shadow:
+    16px 28px 54px -14px rgba(11, 46, 30, 0.36),
+    -4px -2px 18px rgba(255, 255, 255, 0.7),
+    inset 0 1px 2px rgba(255, 255, 255, 0.9);
+}
+
+.as-phone-specular {
+  position: absolute;
+  inset: 0;
+  border-radius: 42px;
+  background: linear-gradient(
+    118deg,
+    rgba(255, 255, 255, 0.42) 0%,
+    rgba(255, 255, 255, 0) 34%,
+    rgba(255, 255, 255, 0) 68%,
+    rgba(255, 255, 255, 0.16) 100%
+  );
+  pointer-events: none;
+  z-index: 20;
+}
+
+.as-phone-side-btn--power {
+  position: absolute;
+  right: -3px;
+  top: 24%;
+  width: 3px;
+  height: 54px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(180deg, #f3dfa9, #a48040);
+}
+
+.as-phone-screen {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  border-radius: 34px;
+  overflow: hidden;
+  background: #0a2419;
+  border: 2px solid #091b13;
+}
+
+.as-phone-notch {
+  position: absolute;
+  top: 7px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 82px;
+  height: 18px;
+  border-radius: 999px;
+  background: #07140e;
+  z-index: 30;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.as-phone-notch-speaker {
+  width: 28px;
+  height: 3px;
+  border-radius: 999px;
+  background: #1d2d25;
+}
+
+.as-phone-notch-cam {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: #1a3529;
+  box-shadow: inset 0 0 2px rgba(229, 200, 135, 0.6);
+}
+
+/* Floating gold accent badges */
+.as-phone-badge {
+  position: absolute;
+  z-index: 24;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 2px solid var(--as-gold);
+  background: linear-gradient(145deg, #fffdf8, #f3e8d2);
+  box-shadow: 0 14px 28px -8px rgba(11, 46, 30, 0.32);
+}
+
+.as-phone-badge--share {
+  width: 52px;
+  height: 52px;
+  right: -20px;
+  bottom: 24%;
+}
+
+.as-phone-badge--envelope {
+  width: 56px;
+  height: 40px;
+  border-radius: 10px;
+  right: -20px;
+  bottom: 28%;
+  transform: rotate(8deg);
+}
+
+.as-phone-badge--film {
+  width: 52px;
+  height: 52px;
+  right: -20px;
+  bottom: 22%;
+}
+
+/* Screen pane transitions */
+.as-screen-pane {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: #faf7f2;
+  opacity: 0;
+  transform: scale(0.97);
+  pointer-events: none;
+  transition: opacity 0.42s ease, transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.as-screen-pane.is-active {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+  z-index: 5;
+}
+
+.as-screen-pane--dark {
+  background: #081710;
+  color: #faf7f2;
+}
+
+/* App chrome inside smartphone */
+.as-app-header {
+  background: linear-gradient(180deg, #092217 0%, #0e3223 100%);
+  color: #faf7f2;
+  padding: 32px 12px 12px;
+  text-align: center;
+}
+
+.as-app-header--compact {
+  padding: 30px 10px 10px;
+}
+
+.as-app-brand {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 10px;
+  letter-spacing: 0.28em;
+  padding-left: 0.28em;
+}
+
+.as-app-brand-rule {
+  display: block;
+  width: 48px;
+  height: 1px;
+  margin: 3px auto;
+  background: linear-gradient(90deg, transparent, var(--as-gold), transparent);
+}
+
+.as-app-subbrand {
+  margin: 0;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 7.5px;
+  letter-spacing: 0.34em;
+  padding-left: 0.34em;
+  color: #e4c684;
+}
+
+.as-app-couple {
+  margin: 6px 0 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1.1;
+}
+
+.as-app-event {
+  margin: 1px 0 0;
+  font-size: 9px;
+  color: rgba(250, 247, 242, 0.72);
+}
+
+.as-app-memories-title {
+  margin: 5px 0 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-size: 14px;
+  color: #faf6ee;
+}
+
+.as-app-tabs {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 3px;
+  margin-top: 9px;
+}
+
+.as-app-tab {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 4px 2px;
+  border-radius: 8px;
+  font-size: 7px;
+  color: rgba(250, 247, 242, 0.75);
+}
+
+.as-app-tab.is-on {
+  background: #faf6ee;
+  color: #0b2e1e;
+  font-weight: 700;
+}
+
+.as-app-pills {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  margin-top: 8px;
+  flex-wrap: wrap;
+}
+
+.as-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 7px;
+  border-radius: 999px;
+  font-size: 8px;
+  color: rgba(250, 247, 242, 0.8);
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.as-pill.is-on {
+  background: #faf6ee;
+  color: #0b2e1e;
+  font-weight: 700;
+}
+
+.as-app-body {
+  flex: 1;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.as-feed-hero {
+  width: 100%;
+  aspect-ratio: 4 / 3.1;
+  border-radius: 14px;
+  overflow: hidden;
+}
+
+.as-feed-hero img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.as-feed-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 2px;
+}
+
+.as-feed-strip {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+
+.as-feed-thumb {
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.as-feed-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* Camera Screen */
+.as-cam-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 32px 16px 10px;
+}
+
+.as-cam-ratio {
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 247, 242, 0.35);
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.as-cam-viewfinder {
+  position: relative;
+  flex: 1;
+  margin: 0 8px;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.as-cam-viewfinder img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.as-cam-reticle {
+  position: absolute;
+  inset: 14%;
+  pointer-events: none;
+}
+
+.as-corner {
+  position: absolute;
+  width: 18px;
+  height: 18px;
+  border-color: rgba(250, 246, 238, 0.9);
+  border-style: solid;
+}
+
+.as-corner--tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
+.as-corner--tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
+.as-corner--bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
+.as-corner--br { bottom: 0; right: 0; border-width: 0 2px 2px 0; }
+
+.as-cam-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffffff;
+  opacity: 0.9;
+  pointer-events: none;
+}
+
+.as-cam-toast {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(11, 46, 30, 0.92);
+  border: 1px solid var(--as-gold);
+  color: #faf6ee;
+  font-size: 9px;
+  font-weight: 600;
+}
+
+.as-cam-controls {
+  padding: 10px 14px 16px;
+}
+
+.as-cam-modes {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: rgba(250, 247, 242, 0.65);
+  margin-bottom: 10px;
+}
+
+.as-cam-modes .is-selected {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--as-gold);
+  color: #091d14;
+}
+
+.as-cam-shutter-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.as-cam-mini-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+}
+
+.as-cam-mini-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.as-cam-shutter-btn {
+  width: 48px;
+  height: 48px;
+  border-radius: 999px;
+  border: 2.5px solid #faf6ee;
+  background: transparent;
+  padding: 4px;
+  cursor: pointer;
+  transition: transform 0.15s ease;
+}
+
+.as-cam-shutter-btn:active {
+  transform: scale(0.92);
+}
+
+.as-cam-shutter-inner {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 999px;
+  background: #faf6ee;
+}
+
+.as-cam-flip-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+/* Gallery & Revive Screens */
+.as-gal-featured {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 10.5;
+  border-radius: 12px;
+  overflow: hidden;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  transition: transform 0.35s ease;
+}
+
+.as-gal-featured.is-zoomed {
+  transform: scale(1.04);
+}
+
+.as-gal-featured img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.as-gal-play {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  background: rgba(11, 46, 30, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.as-gal-time {
+  position: absolute;
+  right: 7px;
+  bottom: 6px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #fff;
+  font-size: 8px;
+  font-weight: 600;
+}
+
+.as-gal-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px;
+  flex: 1;
+  min-height: 0;
+}
+
+.as-gal-grid--two {
+  flex: 0 0 auto;
+  height: 92px;
+}
+
+.as-gal-cell {
+  position: relative;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1.5px solid transparent;
+  padding: 0;
+  cursor: pointer;
+  transition: border-color 0.2s ease, transform 0.25s ease;
+}
+
+.as-gal-cell.is-highlighted {
+  border-color: var(--as-gold);
+  transform: scale(1.03);
+}
+
+.as-gal-cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.as-gal-heart {
+  position: absolute;
+  right: 5px;
+  bottom: 5px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: rgba(11, 46, 30, 0.62);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.as-memories-footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 9px;
+  border-radius: 10px;
+  background: #fff;
+  border: 1px solid rgba(197, 160, 89, 0.35);
+}
+
+/* Messages / Dedications Screen */
+.as-app-body--messages {
+  background: #0e3223;
+  padding: 8px;
+  justify-content: space-between;
+}
+
+.as-msg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.as-msg-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  padding: 7px 8px;
+  border-radius: 11px;
+  background: #faf6ee;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+.as-msg-avatar {
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #164833, #0b2e1e);
+  color: #e4c684;
+  font-size: 8.5px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.as-msg-input-bar {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 4px 4px 9px;
+  border-radius: 999px;
+  background: #faf6ee;
+}
+
+.as-msg-input {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  background: transparent;
+  font-size: 9px;
+  color: #0b2e1e;
+  outline: none;
+}
+
+.as-msg-send {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: #0b2e1e;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * ESCENA 07 — CIERRE DE MARCA (Deep Emerald Editorial Finale)
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.as-closing {
+  position: relative;
+  min-height: 76svh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: clamp(4rem, 9vh, 6.5rem) 1.5rem;
+  background: radial-gradient(ellipse 85% 75% at 50% 42%, #153c2c 0%, #0b251a 56%, #06160f 100%);
+  color: #faf6ee;
+  overflow: hidden;
+}
+
+.as-closing-inner {
+  position: relative;
+  z-index: 10;
+  max-width: 40rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.as-closing-logo {
+  width: min(76vw, 410px);
+  height: auto;
+  display: block;
+  filter: drop-shadow(0 16px 36px rgba(0, 0, 0, 0.45));
+}
+
+.as-closing-quote {
+  margin: 1.75rem 0 0;
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: clamp(1.5rem, 3.2vw, 2.35rem);
+  line-height: 1.28;
+  color: #faf6ee;
+}
+
+.as-closing-ctas {
+  margin-top: 2.25rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.as-cta-primary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.9rem 1.8rem;
+  border-radius: 999px;
+  border: 1px solid var(--as-gold-soft);
+  background: linear-gradient(135deg, #d7b670 0%, #b58d42 100%);
+  color: #091d14;
+  font-size: 0.88rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-decoration: none;
+  cursor: pointer;
+  box-shadow: 0 14px 30px -10px rgba(197, 160, 89, 0.48);
+  transition: transform 0.2s ease, filter 0.2s ease;
+}
+
+.as-cta-primary:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
+}
+
+.as-cta-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.88rem 1.5rem;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 246, 238, 0.34);
+  background: rgba(255, 255, 255, 0.06);
+  color: #faf6ee;
+  font-size: 0.84rem;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: border-color 0.2s ease, background-color 0.2s ease;
+}
+
+.as-cta-secondary:hover {
+  border-color: var(--as-gold);
+  background: rgba(255, 255, 255, 0.12);
+}
+
+/* ═══════════════════════════════════════════════════════════════════════════
+ * FASE 5 — EXPERIENCIA MÓVIL ESPECIAL (<= 900px)
+ * Fluid touch-first narrative chapters — zero trapped sticky pinning!
+ * ═══════════════════════════════════════════════════════════════════════════ */
+.as-mobile-chapters {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  .as-story-runway {
+    display: none;
+  }
+
+  .as-mobile-chapters {
+    display: flex;
+    flex-direction: column;
+    background: var(--as-ivory);
+  }
+
+  .as-threshold {
+    min-height: 82svh;
+    padding: 1.75rem 1rem 2.25rem;
+  }
+
+  .as-monumental-social {
+    width: 104vw;
+  }
+
+  .as-mobile-chapter {
+    position: relative;
+    padding: 3.25rem 1.15rem 3.5rem;
+    border-top: 1px solid rgba(197, 160, 89, 0.22);
+    overflow: hidden;
+    background:
+      radial-gradient(circle 340px at 50% 62%, rgba(197, 160, 89, 0.12) 0%, transparent 72%),
+      var(--as-ivory);
+  }
+
+  .as-mobile-chapter-inner {
+    position: relative;
+    z-index: 10;
+    max-width: 28rem;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 1.35rem;
+  }
+
+  .as-mobile-chapter .as-chapter-title {
+    font-size: clamp(2.65rem, 12vw, 3.6rem);
+  }
+
+  .as-mobile-chapter .as-chapter-headline {
+    font-size: clamp(1.3rem, 5.4vw, 1.65rem);
+    margin: 0.45rem auto 0;
+  }
+
+  .as-mobile-chapter .as-chapter-rule {
+    margin: 0.75rem auto;
+    width: 140px;
+  }
+
+  .as-mobile-chapter .as-chapter-detail {
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+    gap: 0.65rem;
+  }
+
+  .as-mobile-chapter .as-chapter-desc {
+    font-size: 0.9rem;
+  }
+
+  .as-phone-badge--share,
+  .as-phone-badge--envelope,
+  .as-phone-badge--film {
+    right: -10px;
+    transform: scale(0.86);
+  }
+
+  .as-closing {
+    min-height: 68svh;
+    padding: 3.5rem 1.25rem;
+  }
+}
+
+/* ── Accessibility: Reduced Motion Fallback ── */
+@media (prefers-reduced-motion: reduce) {
+  .as-scroll-dot {
+    animation: none;
+  }
+
+  .as-silk-ribbon,
+  .as-monumental-social,
+  .as-threshold-copy,
+  .as-phone-rig,
+  .as-chapter-copy,
+  .as-screen-pane {
+    transition: none !important;
+    will-change: auto;
+  }
+}

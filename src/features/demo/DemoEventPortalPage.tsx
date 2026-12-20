@@ -12,6 +12,7 @@ import QRCode from 'qrcode';
 import { CheckCircle2, X } from 'lucide-react';
 import { useDemoRsvp } from './demoRsvp';
 import { DemoRsvpHost } from './components/DemoRsvpHost';
+import { DescubreAureviaSocialDemo } from './components/DescubreAureviaSocialDemo';
 import { PUBLIC_PLAN_CODES, RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
 import { DEMO_EVENTS, type DemoSlug } from '@/features/demo/demoEventsData';
 import { DemoTopBar } from '@/features/demo/components/DemoTopBar';
@@ -160,7 +161,12 @@ export function DemoEventPortalPage({
   const answer = useDemoRsvp(rsvpScope);
   const [qrPassModalOpen, setQrPassModalOpen] = useState(false);
   const [dismissedIntros, setDismissedIntros] = useState<Record<string, boolean>>({});
+  const [socialDemoMode, setSocialDemoMode] = useState<'guided' | 'full'>('guided');
   const [marblePaletteId, setMarblePaletteId] = useState<MarblePaletteId>('marble_champagne');
+
+  useEffect(() => {
+    setSocialDemoMode('guided');
+  }, [resolvedSlug]);
   const isMarbleDemo = resolvedSlug === 'marble-signature';
   const activeMarblePalette = useMemo(
     () => MARBLE_PALETTES.find((p) => p.id === marblePaletteId) ?? MARBLE_PALETTES[0],
@@ -556,9 +562,57 @@ export function DemoEventPortalPage({
         <div className="relative pb-20"><DemoRsvpHost scope={rsvpScope} /></div>
       )}
 
-      {/* 2. VISTA OFICIAL DE AUREVIA SOCIAL */}
+      {/* 2. VISTA OFICIAL DE AUREVIA SOCIAL (Experiencia guiada "Descubre Aurevia Social" en todos los demos + modo completo) */}
       {activeView === 'social' && perms.liveGallery && (
-        <AureviaSocialPage slugOverride={resolvedSlug} embeddedInDemo />
+        socialDemoMode === 'guided' ? (
+          <DescubreAureviaSocialDemo
+            key={resolvedSlug}
+            coupleTitle={effectiveConfig.title || def.coupleOrHonoree}
+            monogram={effectiveConfig.monogram || 'A'}
+            eventCategoryLabel={def.categoryLabel}
+            photos={[
+              ...(effectiveConfig.heroPhotoPath
+                ? [
+                    {
+                      src:
+                        liveDemoOverride?.signedUrls?.[effectiveConfig.heroPhotoPath] ||
+                        effectiveConfig.heroPhotoPath,
+                      label: effectiveConfig.title || def.coupleOrHonoree,
+                    },
+                  ]
+                : []),
+              ...(effectiveConfig.galleryPhotos ?? []).map((p, i) => ({
+                src: liveDemoOverride?.signedUrls?.[p.storagePath] || p.storagePath,
+                label: p.caption || `Recuerdo ${i + 1}`,
+              })),
+            ]}
+            theme={{
+              backgroundColor: effectiveConfig.theme.backgroundColor,
+              primaryColor: effectiveConfig.theme.primaryColor,
+              accentColor: effectiveConfig.theme.accentColor,
+              textColor: effectiveConfig.theme.textColor,
+            }}
+            discoverHref={resolvedReturn.href}
+            onSkipToFullSocial={() => setSocialDemoMode('full')}
+            onExitToInvitation={() => {
+              setSocialDemoMode('guided');
+              selectExperienceView('invitation');
+            }}
+          />
+        ) : (
+          <div>
+            <div className="border-b border-[#E5D8C5] bg-[#FAF7F2] px-4 py-2 text-center">
+              <button
+                type="button"
+                onClick={() => setSocialDemoMode('guided')}
+                className="inline-flex items-center gap-1.5 rounded-full border border-[#C5A059] bg-white px-3.5 py-1 text-xs font-semibold text-[#6B4E23] shadow-sm transition hover:bg-[#14261F] hover:text-[#FAF7F2]"
+              >
+                Volver al recorrido guiado · Descubre Aurevia Social
+              </button>
+            </div>
+            <AureviaSocialPage slugOverride={resolvedSlug} embeddedInDemo />
+          </div>
+        )
       )}
 
       {/* 3. VISTA OFICIAL DE AUREVIA PLAY V2 */}
