@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type TouchEvent } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type TouchEvent } from 'react';
 import {
   Camera,
   Check,
@@ -27,6 +27,10 @@ interface CameraCaptureProps {
   /** Formato activo del kit ('vertical_9_16' o 'portrait_3_4') */
   activeFormat?: SocialKitPhotoFormat;
   onChangeFormat?: (format: SocialKitPhotoFormat) => void;
+  /** Oculta el selector de formato interno cuando la barra superior ya lo muestra en móvil */
+  hideFormatToggleOnMobile?: boolean;
+  /** Ajusta el visor para ocupar exactamente el alto disponible dentro de 100dvh */
+  fullHeight?: boolean;
   /** Tomas ya capturadas para marcos multi-espacio */
   capturedSlots?: Array<LiveSlotPreview | null>;
   activeSlotIndex?: number;
@@ -48,6 +52,8 @@ export function CameraCapture({
   dark = true,
   activeFormat,
   onChangeFormat,
+  hideFormatToggleOnMobile = false,
+  fullHeight = false,
   capturedSlots = [],
   activeSlotIndex = 0,
   onSelectSlot,
@@ -58,6 +64,7 @@ export function CameraCapture({
   onFilesPicked,
 }: CameraCaptureProps) {
   const videoRef = useRef<HTMLVideoElement | null>(null);
+  const stageRef = useRef<HTMLDivElement | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const requestRef = useRef(0);
@@ -70,6 +77,7 @@ export function CameraCapture({
   const [timerSec, setTimerSec] = useState<0 | 3 | 5 | 10>(0);
   const [countdown, setCountdown] = useState<number | null>(null);
   const [camError, setCamError] = useState<string | null>(null);
+  const [stageBounds, setStageBounds] = useState<{ w: number; h: number }>({ w: 320, h: 480 });
 
   const requiredSlots = getRequiredSlotCount(frame);
   const filledCount = capturedSlots.slice(0, requiredSlots).filter(Boolean).length;
@@ -260,14 +268,70 @@ export function CameraCapture({
     }
   };
 
+  useLayoutEffect(() => {
+    const el = stageRef.current;
+    if (!el) return;
+    const measure = () => {
+      const rect = el.getBoundingClientRect();
+      const w = Math.floor(rect.width);
+      const h = Math.floor(rect.height);
+      if (w > 0 && h > 0) {
+        setStageBounds((prev) => (prev.w === w && prev.h === h ? prev : { w, h }));
+      }
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
   const formatW = frame.kitFrameId ? frame.width : PHOTO_FORMATS[frame.format].width;
   const formatH = frame.kitFrameId ? frame.height : PHOTO_FORMATS[frame.format].height;
+  const aspectRatio = formatW / formatH;
+
+  // Calcula el rectángulo exacto que cabe en el visor sin distorsionar jamás el 3:4 o 9:16
+  const maxStageW = Math.min(stageBounds.w, 380);
+  const maxStageH = stageBounds.h;
+  let frameBoxW = maxStageW;
+  let frameBoxH = frameBoxW / aspectRatio;
+  if (frameBoxH > maxStageH) {
+    frameBoxH = maxStageH;
+    frameBoxW = frameBoxH * aspectRatio;
+  }
+  frameBoxW = Math.max(140, Math.floor(frameBoxW));
+  frameBoxH = Math.max(180, Math.floor(frameBoxH));
+
+  // Alinea el lente en vivo exactamente al hueco activo del marco para que lo visto coincida 1:1 con el recorte final
+  const activeHole =
+    !frame.isFrameless && frame.kitHoles && frame.kitHoles.length > 0
+      ? frame.kitHoles[Math.min(activeSlotIndex, frame.kitHoles.length - 1)]
+      : null;
+
+  const videoSlotStyle = activeHole
+    ? {
+        left: `${(activeHole[0] / formatW) * 100}%`,
+        top: `${(activeHole[1] / formatH) * 100}%`,
+        width: `${(activeHole[2] / formatW) * 100}%`,
+        height: `${(activeHole[3] / formatH) * 100}%`,
+      }
+    : {
+        left: '0%',
+        top: '0%',
+        width: '100%',
+        height: '100%',
+      };
 
   return (
-    <div className="flex flex-col items-center gap-3.5">
+    <div
+      className={`flex w-full flex-col items-center ${
+        fullHeight
+          ? 'min-h-0 flex-1 justify-between gap-2 md:gap-3.5'
+          : 'gap-3.5'
+      }`}
+    >
       {isWhatsAppBrowser && (
-        <div className="w-full max-w-md rounded-2xl border border-amber-400/50 bg-amber-950/70 px-3.5 py-2.5 text-center text-[11px] text-amber-100">
-          Si la cámara no abre desde este enlace, ábrelo en <strong>Chrome o Safari</strong> o elige fotografías de tu galería.
+        <div className="w-full max-w-md shrink-0 rounded-xl border border-amber-400/50 bg-amber-950/70 px-3 py-1.5 text-center text-[11px] leading-snug text-amber-100">
+          Si la cámara no abre aquí, ábrelo en <strong>Chrome o Safari</strong> o usa tu galería.
         </div>
       )}
 
@@ -276,7 +340,9 @@ export function CameraCapture({
         <div
           role="group"
           aria-label="Formato de fotografía"
-          className="inline-flex items-center gap-1 rounded-full border border-white/15 bg-white/5 p-1 text-[11px]"
+          className={`shrink-0 items-center gap-1 rounded-full border border-white/15 bg-white/5 p-1 text-[11px] ${
+            hideFormatToggleOnMobile ? 'hidden md:inline-flex' : 'inline-flex'
+          }`}
         >
           <button
             type="button"
@@ -305,19 +371,19 @@ export function CameraCapture({
         </div>
       )}
 
-      {/* Indicador de progreso y gestión por toma cuando el marco tiene múltiples espacios */}
+      {/* Indicador compacto de progreso y gestión por toma cuando el marco tiene múltiples espacios */}
       {requiredSlots > 1 && (
-        <div className="w-full max-w-[360px] space-y-2 rounded-2xl border border-white/15 bg-white/5 px-3 py-2.5">
-          <div className="flex items-center justify-between gap-2 text-[11px]">
+        <div className="w-full max-w-[380px] shrink-0 rounded-2xl border border-white/15 bg-white/5 px-2.5 py-1.5 sm:px-3 sm:py-2">
+          <div className="mb-1 flex items-center justify-between gap-2 text-[10px] sm:text-[11px]">
             <span className="font-semibold text-[#FAF8F3]">
               Toma {activeSlotIndex + 1} de {requiredSlots}
             </span>
             <span className="text-[#D9B66F]">
-              {filledCount} de {requiredSlots} listas
+              {filledCount}/{requiredSlots} listas
             </span>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             {Array.from({ length: requiredSlots }).map((_, idx) => {
               const slot = capturedSlots[idx];
               const isSelected = idx === activeSlotIndex;
@@ -331,7 +397,7 @@ export function CameraCapture({
                         ? `Repetir o reemplazar foto ${idx + 1}`
                         : `Seleccionar espacio ${idx + 1}`
                     }
-                    className={`flex h-11 w-full items-center justify-center overflow-hidden rounded-xl border text-[11px] font-semibold transition ${
+                    className={`flex h-9 w-full items-center justify-center overflow-hidden rounded-lg border text-[11px] font-semibold transition sm:h-10 sm:rounded-xl ${
                       isSelected
                         ? 'border-[#D9B66F] bg-[#D9B66F]/20 text-[#FAF8F3]'
                         : slot
@@ -355,7 +421,7 @@ export function CameraCapture({
                       onClick={() => onClearSlot(idx)}
                       aria-label={`Borrar foto ${idx + 1}`}
                       title={`Repetir foto ${idx + 1}`}
-                      className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full bg-black/80 text-white ring-1 ring-white/30 hover:bg-rose-600"
+                      className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-black/85 text-white ring-1 ring-white/35 hover:bg-rose-600 sm:h-5 sm:w-5"
                     >
                       <RotateCcw className="h-2.5 w-2.5" />
                     </button>
@@ -371,7 +437,7 @@ export function CameraCapture({
                   stopStream();
                   onReviewReady();
                 }}
-                className="inline-flex h-11 shrink-0 items-center gap-1 rounded-xl bg-[#D9B66F] px-3 text-[11px] font-bold text-[#141210] shadow-md transition hover:bg-[#FAF8F3]"
+                className="inline-flex h-9 shrink-0 items-center gap-1 rounded-lg bg-[#D9B66F] px-2.5 text-[11px] font-bold text-[#141210] shadow-md transition hover:bg-[#FAF8F3] sm:h-10 sm:rounded-xl sm:px-3"
               >
                 <Check className="h-3.5 w-3.5" />
                 <span>Ver</span>
@@ -381,211 +447,228 @@ export function CameraCapture({
         </div>
       )}
 
-      {/* Visor central con cambio de marco por deslizamiento */}
+      {/* Escenario flexible del visor: garantiza proporción exacta 9:16 o 3:4 sin deformar marcos */}
       <div
-        onTouchStart={handleTouchStart}
-        onTouchEnd={handleTouchEnd}
-        className="relative w-full max-w-[360px] touch-pan-y overflow-hidden rounded-[2rem] border border-[#E5D8C5]/60 bg-[#181614] shadow-2xl"
-        style={{ aspectRatio: `${formatW} / ${formatH}`, maxHeight: '56vh' }}
+        ref={stageRef}
+        className={`flex w-full items-center justify-center ${
+          fullHeight
+            ? 'min-h-[180px] flex-1 md:min-h-[420px] md:h-[54vh] md:flex-none'
+            : 'h-[52vh] min-h-[300px] max-h-[540px]'
+        }`}
       >
-        <video
-          ref={videoRef}
-          playsInline
-          muted
-          autoPlay
-          className={`h-full w-full object-cover transition-opacity duration-300 ${
-            facingMode === 'user' ? 'scale-x-[-1]' : ''
-          } ${cameraActive ? 'opacity-100' : 'opacity-0'}`}
-        />
+        <div
+          onTouchStart={handleTouchStart}
+          onTouchEnd={handleTouchEnd}
+          style={{ width: `${frameBoxW}px`, height: `${frameBoxH}px` }}
+          className="relative shrink-0 touch-pan-y overflow-hidden rounded-[1.5rem] border border-[#E5D8C5]/50 bg-[#141210] shadow-2xl sm:rounded-[1.75rem]"
+        >
+          <div style={videoSlotStyle} className="absolute overflow-hidden">
+            <video
+              ref={videoRef}
+              playsInline
+              muted
+              autoPlay
+              className={`h-full w-full object-cover transition-opacity duration-300 ${
+                facingMode === 'user' ? 'scale-x-[-1]' : ''
+              } ${cameraActive ? 'opacity-100' : 'opacity-0'}`}
+            />
+          </div>
 
-        <FrameOverlay
-          frame={frame}
-          framePngUrl={framePngUrl}
-          theme={theme}
-          capturedSlots={capturedSlots}
-          activeSlotIndex={activeSlotIndex}
-        />
+          <FrameOverlay
+            frame={frame}
+            framePngUrl={framePngUrl}
+            theme={theme}
+            capturedSlots={capturedSlots}
+            activeSlotIndex={activeSlotIndex}
+          />
 
-        {activeFrames.length > 1 && cameraActive && (
-          <>
-            <button
-              type="button"
-              onClick={() => stepFrame(-1)}
-              aria-label="Marco anterior"
-              className="absolute left-2 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/35 p-1.5 text-white/80 backdrop-blur-sm transition hover:bg-black/55"
-            >
-              <ChevronLeft className="h-4 w-4" />
-            </button>
-            <button
-              type="button"
-              onClick={() => stepFrame(1)}
-              aria-label="Siguiente marco"
-              className="absolute right-2 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/35 p-1.5 text-white/80 backdrop-blur-sm transition hover:bg-black/55"
-            >
-              <ChevronRight className="h-4 w-4" />
-            </button>
-          </>
-        )}
+          {activeFrames.length > 1 && cameraActive && (
+            <>
+              <button
+                type="button"
+                onClick={() => stepFrame(-1)}
+                aria-label="Marco anterior"
+                className="absolute left-1.5 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/40 p-1.5 text-white/85 backdrop-blur-sm transition hover:bg-black/60"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => stepFrame(1)}
+                aria-label="Siguiente marco"
+                className="absolute right-1.5 top-1/2 z-20 -translate-y-1/2 rounded-full bg-black/40 p-1.5 text-white/85 backdrop-blur-sm transition hover:bg-black/60"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </>
+          )}
 
-        {!cameraActive && (
-          <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#141210]/70 p-6 text-center text-[#FAF8F3] backdrop-blur-[2px]">
-            <button
-              type="button"
-              onClick={() => void startCamera(facingMode)}
-              className="inline-flex h-16 w-16 items-center justify-center rounded-full border border-[#D9B66F] bg-[#1D1915]/90 text-[#D9B66F] transition hover:scale-105"
-              aria-label="Activar cámara"
-            >
-              <Camera className="h-7 w-7" />
-            </button>
-            <p className="mt-3.5 font-serif text-xl font-medium tracking-wide">
-              Toca para activar tu cámara
-            </p>
-            <p className="mt-1 max-w-[240px] text-[11px] text-[#EDE2D2]/85">
-              {requiredSlots > 1
-                ? `Este marco reúne ${requiredSlots} fotos. Puedes tomarlas seguidas o elegirlas de tu galería.`
-                : 'Desliza para cambiar de marco o elige una foto desde tu galería.'}
-            </p>
-            <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          {!cameraActive && (
+            <div className="absolute inset-0 z-10 flex flex-col items-center justify-center bg-[#141210]/72 p-4 text-center text-[#FAF8F3] backdrop-blur-[2px]">
               <button
                 type="button"
                 onClick={() => void startCamera(facingMode)}
-                className="rounded-full bg-[#D9B66F] px-5 py-2.5 text-xs font-bold text-[#141210] shadow-lg transition hover:bg-[#FAF8F3]"
+                className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-[#D9B66F] bg-[#1D1915]/90 text-[#D9B66F] transition active:scale-95 hover:scale-105 sm:h-16 sm:w-16"
+                aria-label="Activar cámara"
               >
-                Activar cámara
+                <Camera className="h-6 w-6 sm:h-7 sm:w-7" />
               </button>
-              {allowFileFallback && (
+              <p className="mt-2.5 font-serif text-lg font-medium leading-tight tracking-wide sm:text-xl">
+                Toca para activar tu cámara
+              </p>
+              <p className="mt-1 max-w-[220px] text-[11px] leading-snug text-[#EDE2D2]/85">
+                {requiredSlots > 1
+                  ? `Este marco reúne ${requiredSlots} fotos seguidas o de tu galería.`
+                  : 'Desliza para cambiar de marco o elige una foto.'}
+              </p>
+              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
                 <button
                   type="button"
-                  onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-white/30 bg-black/45 px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-black/65"
+                  onClick={() => void startCamera(facingMode)}
+                  className="min-h-[40px] rounded-full bg-[#D9B66F] px-4 py-2 text-xs font-bold text-[#141210] shadow-lg transition hover:bg-[#FAF8F3]"
                 >
-                  <ImagePlus className="h-3.5 w-3.5 text-[#D9B66F]" />
-                  <span>{requiredSlots > 1 ? `Elegir ${requiredSlots} fotos` : 'Galería'}</span>
+                  Activar cámara
                 </button>
-              )}
+                {allowFileFallback && (
+                  <button
+                    type="button"
+                    onClick={() => fileInputRef.current?.click()}
+                    className="inline-flex min-h-[40px] items-center gap-1.5 rounded-full border border-white/30 bg-black/50 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-black/70"
+                  >
+                    <ImagePlus className="h-3.5 w-3.5 text-[#D9B66F]" />
+                    <span>{requiredSlots > 1 ? `Elegir ${requiredSlots}` : 'Galería'}</span>
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
+          )}
 
-        {countdown !== null && (
-          <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/45">
-            <span className="font-serif text-7xl font-bold text-[#FAF8F3] drop-shadow-lg">
-              {countdown}
-            </span>
-          </div>
-        )}
+          {countdown !== null && (
+            <div className="absolute inset-0 z-20 flex items-center justify-center bg-black/45">
+              <span className="font-serif text-7xl font-bold text-[#FAF8F3] drop-shadow-lg">
+                {countdown}
+              </span>
+            </div>
+          )}
+        </div>
       </div>
 
       {camError && (
         <div
           role="alert"
-          className="max-w-md rounded-2xl border border-amber-300/35 bg-amber-950/60 px-4 py-2.5 text-center text-xs leading-relaxed text-amber-100"
+          className="w-full max-w-md shrink-0 rounded-xl border border-amber-300/35 bg-amber-950/60 px-3 py-2 text-center text-[11px] leading-snug text-amber-100"
         >
           {camError}
         </div>
       )}
 
-      {/* Selector horizontal táctil de marcos con miniaturas ligeras */}
-      <div className="w-full max-w-lg space-y-1">
-        <p className="text-center text-[10px] font-medium uppercase tracking-[0.2em] opacity-70">
-          Desliza o elige un marco · {frame.name}
-        </p>
-        <FrameSelector
-          frames={frames}
-          selectedId={frame.id}
-          onSelect={onSelectFrame}
-          signedFrameUrls={signedFrameUrls}
-          theme={theme}
-          dark={dark}
-        />
-      </div>
+      {/* Dock inferior fijo en zona del pulgar: selector de marcos + controles de disparo */}
+      <div className="w-full max-w-lg shrink-0 space-y-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] md:pb-0">
+        <div className="space-y-1">
+          <p className="truncate text-center text-[10px] font-medium uppercase tracking-[0.18em] text-white/70">
+            {frame.name}
+            {requiredSlots > 1 ? ` · ${requiredSlots} tomas` : ''}
+          </p>
+          <FrameSelector
+            frames={frames}
+            selectedId={frame.id}
+            onSelect={onSelectFrame}
+            signedFrameUrls={signedFrameUrls}
+            theme={theme}
+            dark={dark}
+          />
+        </div>
 
-      {/* Barra inferior de controles táctiles grandes */}
-      <div className="flex w-full max-w-md items-center justify-between gap-3 px-2 pt-1">
-        {allowFileFallback ? (
+        {/* Barra inferior ergonómica apta desde 320px */}
+        <div className="mx-auto grid w-full max-w-[380px] grid-cols-[1fr_auto_1fr] items-center gap-2 pt-0.5">
+          <div className="flex items-center justify-start gap-2">
+            {allowFileFallback ? (
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full border transition active:scale-95 sm:h-12 sm:w-12 ${
+                  dark
+                    ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                    : 'border-[#68574A]/20 bg-white text-[#68574A]'
+                }`}
+                aria-label={
+                  requiredSlots > 1
+                    ? `Seleccionar hasta ${requiredSlots} fotografías de la galería`
+                    : 'Seleccionar fotografía existente'
+                }
+                title="Elegir de la galería"
+              >
+                <ImagePlus className="h-5 w-5" />
+              </button>
+            ) : (
+              <span className="h-11 w-11 shrink-0" />
+            )}
+
+            <button
+              type="button"
+              onClick={cycleTimer}
+              className={`flex h-11 min-w-[44px] shrink-0 items-center justify-center gap-1 rounded-full border px-2.5 text-[11px] font-semibold transition active:scale-95 sm:h-12 sm:px-3 sm:text-xs ${
+                timerSec > 0
+                  ? 'border-[#D4AF37] bg-[#D4AF37]/20 text-[#F7E9C4]'
+                  : dark
+                    ? 'border-white/20 bg-white/10 text-white/85 hover:bg-white/20'
+                    : 'border-[#68574A]/20 bg-white text-[#68574A]'
+              }`}
+              aria-label="Temporizador"
+              title="Temporizador"
+            >
+              <Timer className="h-4 w-4" />
+              <span>{timerSec === 0 ? 'Off' : `${timerSec}s`}</span>
+            </button>
+          </div>
+
+          {/* Botón principal de captura */}
           <button
             type="button"
-            onClick={() => fileInputRef.current?.click()}
-            className={`flex h-12 w-12 flex-col items-center justify-center rounded-full border transition ${
-              dark
-                ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
-                : 'border-[#68574A]/20 bg-white text-[#68574A]'
-            }`}
+            onClick={handleShutter}
+            disabled={countdown !== null}
             aria-label={
-              requiredSlots > 1
-                ? `Seleccionar hasta ${requiredSlots} fotografías de la galería`
-                : 'Seleccionar fotografía existente'
+              cameraActive
+                ? requiredSlots > 1
+                  ? `Tomar fotografía ${activeSlotIndex + 1} de ${requiredSlots}`
+                  : 'Tomar fotografía'
+                : 'Activar cámara'
             }
-            title="Elegir de la galería"
+            className="mx-auto flex h-[68px] w-[68px] shrink-0 items-center justify-center rounded-full border-[3px] border-[#FAF8F3] bg-white/15 p-1.5 shadow-2xl transition active:scale-90 disabled:opacity-50 sm:h-20 sm:w-20"
           >
-            <ImagePlus className="h-5 w-5" />
+            <span className="h-full w-full rounded-full bg-[#FAF8F3] transition hover:bg-[#F5E6C4]" />
           </button>
-        ) : (
-          <span className="h-12 w-12" />
-        )}
 
-        <button
-          type="button"
-          onClick={cycleTimer}
-          className={`flex h-12 min-w-[3rem] items-center justify-center gap-1 rounded-full border px-3 text-xs font-semibold transition ${
-            timerSec > 0
-              ? 'border-[#D4AF37] bg-[#D4AF37]/20 text-[#F7E9C4]'
-              : dark
-                ? 'border-white/20 bg-white/10 text-white/85 hover:bg-white/20'
-                : 'border-[#68574A]/20 bg-white text-[#68574A]'
-          }`}
-          aria-label="Temporizador"
-          title="Temporizador"
-        >
-          <Timer className="h-4 w-4" />
-          <span>{timerSec === 0 ? 'Off' : `${timerSec}s`}</span>
-        </button>
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              onClick={toggleFacing}
+              className={`flex h-11 items-center justify-center gap-1.5 rounded-full border px-3 text-[11px] font-semibold transition active:scale-95 sm:h-12 ${
+                dark
+                  ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
+                  : 'border-[#68574A]/20 bg-white text-[#68574A]'
+              }`}
+              aria-label="Cambiar cámara frontal o trasera"
+              title="Cambiar cámara"
+            >
+              <RefreshCw className="h-4 w-4 shrink-0" />
+              <span className="hidden min-[380px]:inline">
+                {facingMode === 'user' ? 'Frontal' : 'Trasera'}
+              </span>
+            </button>
+          </div>
 
-        {/* Botón principal de captura */}
-        <button
-          type="button"
-          onClick={handleShutter}
-          disabled={countdown !== null}
-          aria-label={
-            cameraActive
-              ? requiredSlots > 1
-                ? `Tomar fotografía ${activeSlotIndex + 1} de ${requiredSlots}`
-                : 'Tomar fotografía'
-              : 'Activar cámara'
-          }
-          className="flex h-20 w-20 items-center justify-center rounded-full border-[3px] border-[#FAF8F3] bg-white/15 p-1.5 shadow-2xl transition active:scale-95 disabled:opacity-50"
-        >
-          <span className="h-full w-full rounded-full bg-[#FAF8F3] transition hover:bg-[#F5E6C4]" />
-        </button>
-
-        <button
-          type="button"
-          onClick={toggleFacing}
-          className={`flex h-12 w-12 items-center justify-center rounded-full border transition ${
-            dark
-              ? 'border-white/20 bg-white/10 text-white hover:bg-white/20'
-              : 'border-[#68574A]/20 bg-white text-[#68574A]'
-          }`}
-          aria-label="Cambiar cámara frontal o trasera"
-          title="Cambiar cámara"
-        >
-          <RefreshCw className="h-5 w-5" />
-        </button>
-
-        <span className="w-12 text-center text-[10px] font-medium uppercase tracking-wider opacity-65">
-          {facingMode === 'user' ? 'Frontal' : 'Trasera'}
-        </span>
-
-        {allowFileFallback && (
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept="image/*"
-            multiple={requiredSlots > 1}
-            onChange={handleFilePick}
-            className="hidden"
-          />
-        )}
+          {allowFileFallback && (
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              multiple={requiredSlots > 1}
+              onChange={handleFilePick}
+              className="hidden"
+            />
+          )}
+        </div>
       </div>
     </div>
   );

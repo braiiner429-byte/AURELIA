@@ -97,7 +97,10 @@ const DriftWall = ({
   const pointerDampedRef = useRef({ x: 0, y: 0 });
   const lastTsRef = useRef<number | null>(null);
 
-  const [containerHeight, setContainerHeight] = useState(720);
+  const [containerSize, setContainerSize] = useState<{ width: number; height: number }>(() => ({
+    width: typeof window !== 'undefined' ? window.innerWidth : 1440,
+    height: typeof window !== 'undefined' ? window.innerHeight : 720,
+  }));
   const [activeId, setActiveId] = useState<string | null>(null);
   const activeIdRef = useRef<string | null>(null);
   const [systemReduced, setSystemReduced] = useState(false);
@@ -112,25 +115,50 @@ const DriftWall = ({
 
   const reduced = reducedMotion || systemReduced;
 
+  const planeScale = 1.26;
+  const effectiveColumns = useMemo(() => {
+    const colStride = Math.max(80, tileWidth + gap);
+    const needed = Math.ceil((containerSize.width * 2.15) / (colStride * planeScale)) + 2;
+    return Math.max(columns, needed);
+  }, [columns, containerSize.width, tileWidth, gap]);
+
   const columnItems = useMemo<DriftWallItem[][]>(() => {
-    const cols: DriftWallItem[][] = Array.from({ length: columns }, () => []);
-    items.forEach((item, i) => cols[i % columns].push(item));
-    return cols.map((col) => (col.length ? col : items.slice(0, 1)));
-  }, [items, columns]);
+    if (items.length === 0) return [];
+    const n = items.length;
+    const step = n > 3 && n % 3 !== 0 ? 3 : n > 5 && n % 5 !== 0 ? 5 : 1;
+    const perCol = Math.min(n, Math.max(4, Math.ceil(n / 2)));
+    return Array.from({ length: effectiveColumns }, (_, c) => {
+      const col: DriftWallItem[] = [];
+      const offset = (c * 2) % n;
+      for (let k = 0; k < perCol; k += 1) {
+        col.push(items[(offset + k * step) % n]);
+      }
+      return col;
+    });
+  }, [items, effectiveColumns]);
 
   const columnMeta = useMemo<ColumnMeta[]>(() => {
     const unit = tileHeight + gap;
     return columnItems.map((col) => {
       const copyHeight = Math.max(unit, col.length * unit);
-      const copies = Math.max(2, Math.ceil((containerHeight * 1.75) / copyHeight) + 1);
+      const copies = Math.max(3, Math.ceil((containerSize.height * 2.45) / copyHeight) + 1);
       return { copyHeight, copies };
     });
-  }, [columnItems, tileHeight, gap, containerHeight]);
+  }, [columnItems, tileHeight, gap, containerSize.height]);
 
   useLayoutEffect(() => {
     if (!containerRef.current) return;
+    const updateSize = (w: number, h: number) => {
+      setContainerSize((prev) =>
+        prev.width === w && prev.height === h ? prev : { width: w || 1440, height: h || 720 },
+      );
+    };
+    updateSize(containerRef.current.clientWidth, containerRef.current.clientHeight);
     const ro = new ResizeObserver(([entry]) => {
-      setContainerHeight(entry.contentRect.height || 720);
+      updateSize(
+        Math.round(entry.contentRect.width) || 1440,
+        Math.round(entry.contentRect.height) || 720,
+      );
     });
     ro.observe(containerRef.current);
     return () => ro.disconnect();
@@ -154,11 +182,11 @@ const DriftWall = ({
       const plane = planeRef.current;
       if (!plane) return;
       plane.style.transform =
-        `translate(-50%, -50%) scale(1.22) ` +
+        `translate(-50%, -50%) scale(${planeScale}) ` +
         `rotateX(${tilt + py}deg) rotateY(${turn + px}deg) rotateZ(${roll}deg) ` +
         `translateZ(${-depth}px)`;
     },
-    [tilt, turn, roll, depth],
+    [tilt, turn, roll, depth, planeScale],
   );
 
   useEffect(() => {
@@ -257,8 +285,9 @@ const DriftWall = ({
   }, [release]);
 
   const maskStyle =
-    'radial-gradient(ellipse 84% 86% at 50% 48%, #000 var(--dw-edge), transparent 100%), ' +
-    'linear-gradient(to top, #000 var(--dw-edge), transparent 100%)';
+    fade > 0
+      ? 'linear-gradient(to bottom, transparent 0%, #000 var(--dw-edge-v), #000 calc(100% - var(--dw-edge-v)), transparent 100%)'
+      : undefined;
 
   const cssVars = useMemo<CSSProperties>(
     () =>
@@ -271,13 +300,15 @@ const DriftWall = ({
         '--dw-dim': dim,
         '--dw-gray': grayscale ? 1 : 0,
         '--dw-overlay': overlayColor,
-        '--dw-edge': `${Math.max(0, (1 - fade) * 100)}%`,
+        '--dw-edge-v': `${Math.min(20, Math.round(fade * 24))}%`,
         perspective: `${perspective}px`,
         perspectiveOrigin: '50% 50%',
-        WebkitMaskImage: maskStyle,
-        maskImage: maskStyle,
-        WebkitMaskComposite: 'source-in',
-        maskComposite: 'intersect',
+        ...(maskStyle
+          ? {
+              WebkitMaskImage: maskStyle,
+              maskImage: maskStyle,
+            }
+          : {}),
         touchAction: 'pan-y',
         ...style,
       }) as CSSProperties,
@@ -334,14 +365,14 @@ const DriftWall = ({
     >
       <div
         ref={planeRef}
-        className="absolute left-1/2 top-1/2 flex flex-row [transform-style:preserve-3d] [transform-origin:50%_50%] will-change-transform"
+        className="absolute left-1/2 top-1/2 flex w-max flex-row [transform-style:preserve-3d] [transform-origin:50%_50%] will-change-transform"
       >
         {columnItems.map((col, c) => {
           const meta = columnMeta[c];
           const copies = Array.from({ length: meta.copies });
           return (
             <div
-              className="relative w-[calc(var(--dw-tile-w)+var(--dw-gap))] [transform-style:preserve-3d]"
+              className="relative shrink-0 w-[calc(var(--dw-tile-w)+var(--dw-gap))] [transform-style:preserve-3d]"
               key={`col-${c}`}
             >
               <div

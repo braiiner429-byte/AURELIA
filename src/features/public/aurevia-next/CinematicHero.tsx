@@ -35,50 +35,50 @@ function useHeroWallMetrics() {
   return useMemo(() => {
     if (width < 640) {
       return {
-        columns: 3,
-        tileWidth: Math.round(Math.max(122, width * 0.36)),
-        tileHeight: Math.round(Math.max(162, width * 0.48)),
+        columns: 5,
+        tileWidth: Math.round(Math.max(120, width * 0.34)),
+        tileHeight: Math.round(Math.max(158, width * 0.46)),
         gap: 12,
-        tilt: 12,
-        turn: -10,
-        depth: 80,
-        perspective: 1050,
+        tilt: 11,
+        turn: -9,
+        depth: 70,
+        perspective: 1100,
         speed: 32,
         parallax: 0.2,
         lift: 32,
-        fade: 0.42,
+        fade: 0.34,
       };
     }
     if (width < 1024) {
       return {
-        columns: 4,
+        columns: 7,
         tileWidth: 190,
         tileHeight: 155,
         gap: 15,
-        tilt: 14,
-        turn: -12,
-        depth: 105,
-        perspective: 1150,
+        tilt: 13,
+        turn: -11,
+        depth: 95,
+        perspective: 1180,
         speed: 38,
         parallax: 0.45,
         lift: 48,
-        fade: 0.5,
+        fade: 0.38,
       };
     }
-    const desktopScale = width >= 1680 ? 1.2 : 1;
+    const desktopScale = width >= 1680 ? 1.18 : 1;
     return {
-      columns: 5,
-      tileWidth: Math.round(240 * desktopScale),
+      columns: 9,
+      tileWidth: Math.round(236 * desktopScale),
       tileHeight: Math.round(162 * desktopScale),
       gap: 18,
-      tilt: 16,
-      turn: -14,
-      depth: 120,
-      perspective: 1200,
+      tilt: 14,
+      turn: -12,
+      depth: 110,
+      perspective: 1250,
       speed: 42,
-      parallax: 0.6,
+      parallax: 0.55,
       lift: 64,
-      fade: 0.56,
+      fade: 0.42,
     };
   }, [width]);
 }

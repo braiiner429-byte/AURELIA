@@ -1786,7 +1786,43 @@ export function AureviaSocialPage({
               allowDownloads={canDownload}
               moderationRequired={socialCfg.moderationRequired}
               allowFileFallback={inv.photoLive?.allowFileFallback !== false}
+              mobileFullscreen
+              onClose={() => selectTab('inicio')}
               onOpenGallery={() => selectTab('galeria')}
+              headerExtra={
+                enabledMoments.length > 0 ? (
+                  <div className="play-no-scrollbar flex items-center gap-1.5 overflow-x-auto pb-0.5 md:hidden">
+                    <button
+                      type="button"
+                      onClick={() => setSelectedMomentId(null)}
+                      className={`min-h-[28px] shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                        selectedMomentId === null
+                          ? 'border-[#D9B66F] bg-[#D9B66F] text-[#141210]'
+                          : 'border-white/20 bg-white/5 text-white/80'
+                      }`}
+                    >
+                      Libre
+                    </button>
+                    {enabledMoments.map((m) => {
+                      const active = selectedMomentId === m.id;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setSelectedMomentId(active ? null : m.id)}
+                          className={`min-h-[28px] shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold transition ${
+                            active
+                              ? 'border-[#D9B66F] bg-[#D9B66F] text-[#141210]'
+                              : 'border-white/20 bg-white/5 text-white/80'
+                          }`}
+                        >
+                          {m.title}
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : undefined
+              }
               onUploadReadyPhoto={async (composed, caption, frame, onProgress) => {
                 if (uploadingPhotoRef.current) return;
                 uploadingPhotoRef.current = true;

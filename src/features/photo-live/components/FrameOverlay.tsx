@@ -54,7 +54,10 @@ export function FrameOverlay({
     const baseH = frame.height || 1920;
 
     return (
-      <div className="pointer-events-none absolute inset-0">
+      <div
+        className="pointer-events-none absolute inset-0"
+        style={{ containerType: 'inline-size' }}
+      >
         {/* Tomas ya capturadas en marcos multi-espacio */}
         {holes.length > 1 &&
           holes.map(([x, y, w, h], idx) => {
@@ -104,7 +107,7 @@ export function FrameOverlay({
           className="absolute inset-0 h-full w-full object-fill"
         />
 
-        {/* Texto del evento en vivo en las coordenadas exactas del marco */}
+        {/* Texto del evento en vivo escalado proporcionalmente al contenedor del marco */}
         {caption && frame.editableText && (
           <div
             style={{
@@ -114,13 +117,13 @@ export function FrameOverlay({
               color: caption[3],
               fontFamily:
                 caption[4] === 'mono'
-                  ? 'ui-monospace, SFMono-Regular, Menlo, monospace'
+                  ? '"DejaVu Sans Mono", ui-monospace, SFMono-Regular, Menlo, monospace'
                   : caption[4] === 'sans'
-                    ? '"Manrope", Arial, sans-serif'
-                    : 'Georgia, "Cormorant Garamond", serif',
-              fontSize: `clamp(9px, ${(caption[2] / baseW) * 100 * 0.34}vw, ${Math.round(caption[2] * 0.34)}px)`,
+                    ? '"Manrope", Arial, Helvetica, sans-serif'
+                    : 'Georgia, "Cormorant Garamond", "Times New Roman", serif',
+              fontSize: `clamp(8px, ${(caption[2] / baseW) * 100}cqw, ${Math.round(caption[2] * 0.55)}px)`,
             }}
-            className="absolute -translate-x-1/2 -translate-y-1/2 truncate text-center leading-none"
+            className="absolute -translate-x-1/2 -translate-y-1/2 truncate whitespace-nowrap text-center leading-none"
           >
             {frame.editableText}
           </div>
@@ -167,8 +170,8 @@ function FrameMiniPreview({
 
   if (frame.isFrameless) {
     return (
-      <div className="flex h-14 w-10 shrink-0 items-center justify-center rounded-lg border border-dashed border-white/30 bg-white/5 text-white/75">
-        <Ban className="h-4 w-4" aria-hidden="true" />
+      <div className="flex h-10 w-8 shrink-0 items-center justify-center rounded-lg border border-dashed border-white/30 bg-white/5 text-white/75 sm:h-12 sm:w-9">
+        <Ban className="h-3.5 w-3.5 sm:h-4 sm:w-4" aria-hidden="true" />
       </div>
     );
   }
@@ -180,7 +183,7 @@ function FrameMiniPreview({
         alt={frame.name}
         loading="lazy"
         decoding="async"
-        className="h-14 w-10 shrink-0 rounded-lg bg-[#23201D] object-contain"
+        className="h-10 w-8 shrink-0 rounded-lg bg-[#23201D] object-contain sm:h-12 sm:w-9"
       />
     );
   }
@@ -189,7 +192,7 @@ function FrameMiniPreview({
     <canvas
       ref={canvasRef}
       aria-hidden="true"
-      className="h-14 w-auto max-w-[50px] shrink-0 rounded-lg object-contain"
+      className="h-10 w-auto max-w-[42px] shrink-0 rounded-lg object-contain sm:h-12 sm:max-w-[48px]"
     />
   );
 }
@@ -210,12 +213,20 @@ export function FrameSelector({
   dark?: boolean;
 }) {
   const activeFrames = frames.filter((f) => f.active).sort((a, b) => a.order - b.order);
+  const itemRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  useEffect(() => {
+    const el = itemRefs.current[selectedId];
+    if (el) {
+      el.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+    }
+  }, [selectedId]);
 
   return (
     <div
       role="listbox"
       aria-label="Seleccionar marco de cámara"
-      className="play-no-scrollbar flex snap-x snap-mandatory gap-2 overflow-x-auto pb-1.5"
+      className="play-no-scrollbar flex snap-x snap-mandatory gap-1.5 overflow-x-auto pb-0.5 sm:gap-2 sm:pb-1"
     >
       {activeFrames.map((f) => {
         const active = f.id === selectedId;
@@ -224,11 +235,14 @@ export function FrameSelector({
         return (
           <button
             key={f.id}
+            ref={(el) => {
+              itemRefs.current[f.id] = el;
+            }}
             type="button"
             role="option"
             aria-selected={active}
             onClick={() => onSelect(f)}
-            className={`flex shrink-0 snap-start items-center gap-2.5 rounded-2xl border p-1.5 pr-3 text-left transition ${
+            className={`flex min-h-[48px] shrink-0 snap-center items-center gap-2 rounded-xl border p-1 pr-2.5 text-left transition sm:rounded-2xl sm:p-1.5 sm:pr-3 ${
               active
                 ? dark
                   ? 'border-[#D9B66F] bg-white/15 text-white shadow-md'
@@ -240,8 +254,10 @@ export function FrameSelector({
           >
             <FrameMiniPreview frame={f} framePngUrl={pngUrl} theme={theme} />
             <div className="min-w-0">
-              <p className="whitespace-nowrap text-xs font-semibold">{f.name}</p>
-              <p className="text-[10px] opacity-75">
+              <p className="whitespace-nowrap text-[11px] font-semibold leading-tight sm:text-xs">
+                {f.name}
+              </p>
+              <p className="text-[10px] leading-tight opacity-75">
                 {f.isFrameless
                   ? 'Foto limpia'
                   : slotCount > 1
