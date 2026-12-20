@@ -49,6 +49,7 @@ interface XvGlamInvitationViewProps {
   isDemoMode?: boolean;
   demoRsvpScope?: string;
   forceShowIntro?: boolean;
+  skipIntro?: boolean;
   openingReplay?: number;
   onIntroDismissed?: () => void;
 }
@@ -80,10 +81,11 @@ export function XvGlamInvitationView({
   isDemoMode = false,
   demoRsvpScope,
   forceShowIntro = false,
+  skipIntro = false,
   openingReplay = 0,
   onIntroDismissed,
 }: XvGlamInvitationViewProps) {
-  const isIntroDisabled = config.motion?.introType === 'none';
+  const isIntroDisabled = config.motion?.introType === 'none' || (skipIntro && !forceShowIntro);
   const [doorsOpen, setDoorsOpen] = useState(isIntroDisabled || (isDraftPreview && !forceShowIntro));
   const [overlayHidden, setOverlayHidden] = useState(isIntroDisabled || (isDraftPreview && !forceShowIntro));
   const [audioPlaying, setAudioPlaying] = useState(false);

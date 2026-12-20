@@ -65,16 +65,28 @@ export function OpeningShell({
 }: OpeningShellProps) {
   const { reducedMotion } = useMotionPreferences();
   const [phase, setPhase] = useState<'idle' | 'animating'>('idle');
+  const [lockedDurationMs, setLockedDurationMs] = useState<number | null>(null);
   const animatingRef = useRef(false);
   const finishedRef = useRef(false);
   const soundChoiceRef = useRef(false);
   const safetyTimerRef = useRef<number>(0);
+  const onEnterRef = useRef(onEnter);
+  const onOpeningStartRef = useRef(onOpeningStart);
+
+  useEffect(() => {
+    onEnterRef.current = onEnter;
+  }, [onEnter]);
+
+  useEffect(() => {
+    onOpeningStartRef.current = onOpeningStart;
+  }, [onOpeningStart]);
 
   const motion = config.motion;
-  const durationMs = Math.max(
+  const computedDurationMs = Math.max(
     1400,
     Math.min(5000, motion?.introDurationMs || defaultDurationMs),
   );
+  const durationMs = lockedDurationMs ?? computedDurationMs;
   const intensity = motion?.gommageIntensity ?? 'elegante';
   const bg = config.theme.backgroundColor || '#FAF7F2';
   const accent = config.theme.accentColor || '#B99A65';
@@ -105,8 +117,8 @@ export function OpeningShell({
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' as ScrollBehavior });
     document.documentElement.scrollTop = 0;
     document.body.scrollTop = 0;
-    onEnter(soundChoiceRef.current);
-  }, [onEnter]);
+    onEnterRef.current(soundChoiceRef.current);
+  }, []);
 
   useEffect(() => {
     const prevHtmlOverflow = document.documentElement.style.overflow;
@@ -127,15 +139,16 @@ export function OpeningShell({
     if (animatingRef.current || phase === 'animating') return;
     animatingRef.current = true;
     soundChoiceRef.current = withSound;
+    setLockedDurationMs(computedDurationMs);
     // Iniciar música sincrónicamente dentro del gesto de clic/toque (política de autoplay móvil)
-    onOpeningStart?.(withSound);
+    onOpeningStartRef.current?.(withSound);
     if (reducedMotion) {
       finish();
       return;
     }
     setPhase('animating');
     // Tiempo máximo de seguridad obligatorio para evitar bloqueos
-    safetyTimerRef.current = window.setTimeout(finish, durationMs + 1100);
+    safetyTimerRef.current = window.setTimeout(finish, computedDurationMs + 1100);
   };
 
   const skipImmediately = () => {

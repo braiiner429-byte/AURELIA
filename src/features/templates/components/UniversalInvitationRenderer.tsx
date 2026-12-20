@@ -58,6 +58,7 @@ interface UniversalInvitationRendererProps {
   onRsvpUpdated?: (next: GuestInvitationContext) => void;
   /** Permite forzar la reproducción de la apertura desde Preview Studio */
   forceShowIntro?: boolean;
+  skipIntro?: boolean;
   openingReplay?: number;
   onIntroDismissed?: () => void;
   isLocalEvent?: boolean;
@@ -82,6 +83,7 @@ export function UniversalInvitationRenderer({
   tokenError,
   onRsvpUpdated,
   forceShowIntro = false,
+  skipIntro = false,
   openingReplay = 0,
   onIntroDismissed,
   isLocalEvent = false,
@@ -99,6 +101,7 @@ export function UniversalInvitationRenderer({
   const [introVisible, setIntroVisible] = useState<boolean>(() => {
     if (introType === 'none') return false;
     if (forceShowIntro) return true;
+    if (skipIntro) return false;
     if (isDraftPreview) return false;
     if (motion?.introFirstVisitOnly && slug && typeof window !== 'undefined') {
       try {
@@ -109,6 +112,7 @@ export function UniversalInvitationRenderer({
     }
     return true;
   });
+  const [lockedIntroType, setLockedIntroType] = useState(introType);
 
   const [audioPlaying, setAudioPlaying] = useState(false);
   const [activeIntegratedSection, setActiveIntegratedSection] = useState<IntegratedNavSection>('home');
@@ -152,12 +156,23 @@ export function UniversalInvitationRenderer({
     if (isXvGlam) return;
     if (introType === 'none') {
       setIntroVisible(false);
+      setLockedIntroType('none');
       return;
     }
     if (forceShowIntro || openingReplay > 0) {
+      setLockedIntroType(introType);
       setIntroVisible(true);
+      return;
     }
-  }, [isXvGlam, forceShowIntro, introType, openingReplay]);
+    if (skipIntro) {
+      setIntroVisible(false);
+      setLockedIntroType(introType);
+      return;
+    }
+    if (!introVisible) {
+      setLockedIntroType(introType);
+    }
+  }, [isXvGlam, forceShowIntro, skipIntro, introType, openingReplay, introVisible]);
 
   // Suscribirse al AudioManager centralizado y limpiar al salir del evento
   useEffect(() => {
@@ -187,6 +202,7 @@ export function UniversalInvitationRenderer({
         isDemoMode={playVisibilitySource === 'demo'}
         demoRsvpScope={demoRsvpScope}
         forceShowIntro={forceShowIntro}
+        skipIntro={skipIntro}
         openingReplay={openingReplay}
         onIntroDismissed={onIntroDismissed}
       />
@@ -387,8 +403,12 @@ export function UniversalInvitationRenderer({
     >
       {introVisible && (
         <EventIntroOverlay
-          key={`${introType}-${openingReplay}`}
-          config={config}
+          key={openingReplay}
+          config={
+            lockedIntroType !== introType && config.motion
+              ? { ...config, motion: { ...config.motion, introType: lockedIntroType } }
+              : config
+          }
           signedUrls={signedUrls}
           onOpeningStart={handleOpeningStart}
           onEnter={handleEnterInvitation}

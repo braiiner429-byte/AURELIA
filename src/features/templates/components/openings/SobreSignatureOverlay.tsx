@@ -184,7 +184,14 @@ export function SobreSignatureScene({
       {/* Objeto físico 3D: Sobre Signature */}
       <div
         ref={envelopeGroupRef}
-        onClick={ctx.phase === 'idle' ? onEnvelopeClick : undefined}
+        onClick={
+          ctx.phase === 'idle'
+            ? (e) => {
+                e.stopPropagation();
+                onEnvelopeClick?.();
+              }
+            : undefined
+        }
         role={ctx.phase === 'idle' ? 'button' : undefined}
         tabIndex={ctx.phase === 'idle' ? 0 : -1}
         aria-label={`Abrir sobre de ${ctx.honorees}`}

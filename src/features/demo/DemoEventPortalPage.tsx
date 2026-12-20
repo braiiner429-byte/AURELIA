@@ -159,6 +159,7 @@ export function DemoEventPortalPage({
   const rsvpScope = `${presentation ? 'codex' : 'commercial'}:${resolvedSlug}:${effectivePlanCode}`;
   const answer = useDemoRsvp(rsvpScope);
   const [qrPassModalOpen, setQrPassModalOpen] = useState(false);
+  const [dismissedIntros, setDismissedIntros] = useState<Record<string, boolean>>({});
   const [marblePaletteId, setMarblePaletteId] = useState<MarblePaletteId>('marble_champagne');
   const isMarbleDemo = resolvedSlug === 'marble-signature';
   const activeMarblePalette = useMemo(
@@ -540,7 +541,13 @@ export function DemoEventPortalPage({
               perms.liveGallery ? () => selectExperienceView('social') : undefined
             }
             demoRsvpScope={rsvpScope}
-            onIntroDismissed={shouldFocusRsvp ? focusRsvp : undefined}
+            skipIntro={Boolean(dismissedIntros[resolvedSlug])}
+            onIntroDismissed={() => {
+              setDismissedIntros((prev) =>
+                prev[resolvedSlug] ? prev : { ...prev, [resolvedSlug]: true },
+              );
+              if (shouldFocusRsvp) focusRsvp();
+            }}
           />
         </div>
       )}
