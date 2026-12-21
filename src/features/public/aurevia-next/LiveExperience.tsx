@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { ArrowUpRight, Heart, ShieldCheck, Sparkles, Trophy } from 'lucide-react';
+import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
 import { EditorialPicture } from './EditorialPicture';
 import { MOTION_EASING, useSceneViewportActive } from './motionDesignSystem';
 import { getMediaById } from './media/celebrationMediaLibrary';
@@ -98,8 +99,11 @@ export const LiveExperience = memo(function LiveExperience({
       const tl = gsap.timeline({
         scrollTrigger: {
           trigger: stageRef.current ?? sectionRef.current,
-          start: 'top 78%',
-          once: true,
+          start: 'top bottom',
+          end: 'bottom top',
+          toggleActions: 'restart reset restart reset',
+          once: false,
+          invalidateOnRefresh: true,
         },
       });
 
@@ -188,6 +192,7 @@ export const LiveExperience = memo(function LiveExperience({
       className="scroll-mt-16 relative overflow-x-clip bg-gradient-to-b from-[#080808] via-[#13100D] to-[#080808] px-4 py-16 text-[#FAF7F2] sm:px-8 sm:py-24 lg:px-10"
     >
       {/* Iluminación ambiental cálida de salón */}
+      <AureviaAmbient3D section="live" reducedMotion={reducedMotion} />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0"
@@ -205,13 +210,15 @@ export const LiveExperience = memo(function LiveExperience({
             <span>UNA EXPERIENCIA ADICIONAL · AUREVIA LIVE</span>
           </p>
 
-          <h2
+          <AureviaTextReveal
+            as="h2"
             id="aurevia-live-heading"
+            reducedMotion={reducedMotion}
             className="mt-3 font-serif text-[clamp(2.15rem,5.4vw,4.35rem)] font-light leading-[1.02] tracking-[-0.025em] text-[#FAF7F2]"
           >
             De tu celular{' '}
             <span className="italic text-[#DFC69C]">a la gran pantalla.</span>
-          </h2>
+          </AureviaTextReveal>
 
           <p className="mt-3 font-serif text-lg italic text-[#EDE2D2]/90 sm:text-2xl">
             Momentos que todos pueden vivir juntos.

@@ -2,6 +2,7 @@ import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { AureviaAmbient3D } from '@/animations';
 import { AureviaBrand } from '@/components/brand';
 import DriftWall, { type DriftWallItem } from './DriftWall';
 import { getHeroDriftMedia } from './media/celebrationMediaLibrary';
@@ -160,6 +161,7 @@ export const CinematicHero = memo(function CinematicHero({ reducedMotion }: Cine
       </div>
 
       {/* Velos cinematográficos para legibilidad impecable del logotipo AUREVIA */}
+      <AureviaAmbient3D section="portada" reducedMotion={reducedMotion} className="z-[12]" />
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 top-0 z-10 h-32 bg-gradient-to-b from-[#080808]/90 via-[#080808]/35 to-transparent"

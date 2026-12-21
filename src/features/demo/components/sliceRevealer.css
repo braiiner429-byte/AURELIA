@@ -1,0 +1,67 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * CODROPS SLICE REVEALER (Uncover) — Faithful Aurevia Social Adaptation
+ * Ref: https://tympanus.net/Development/SliceRevealer/
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+.asx-uncover {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+.asx-uncover__img {
+  width: 100%;
+  height: 100%;
+  will-change: transform;
+}
+
+.asx-uncover__img > img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.asx-uncover__slices {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  display: flex;
+  pointer-events: none;
+}
+
+.asx-uncover__slices--vertical {
+  flex-direction: row;
+}
+
+.asx-uncover__slices--horizontal {
+  flex-direction: column;
+}
+
+.asx-uncover__slice {
+  flex: 1 1 0%;
+  will-change: transform;
+}
+
+/* 1px overlap eliminates subpixel hairline seams between adjacent slices */
+.asx-uncover__slices--vertical .asx-uncover__slice {
+  height: 100%;
+  margin-right: -1px;
+}
+
+.asx-uncover__slices--horizontal .asx-uncover__slice {
+  width: 100%;
+  margin-bottom: -1px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .asx-uncover__slices {
+    display: none !important;
+  }
+
+  .asx-uncover__img {
+    transform: none !important;
+    will-change: auto;
+  }
+}

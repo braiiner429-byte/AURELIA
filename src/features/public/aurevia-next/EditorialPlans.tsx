@@ -6,6 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
 import { AureviaAnimatedTitle } from '@/components/brand';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -207,19 +208,22 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
       aria-labelledby="editorial-plans-heading"
       className="scroll-mt-16 relative overflow-x-clip border-t border-[#D9C8B3]/70 bg-[#FAF7F2] px-4 py-14 text-[#342D27] sm:px-8 sm:py-20 lg:px-10"
     >
-      <div className="mx-auto max-w-[1360px]">
+      <AureviaAmbient3D section="planes" reducedMotion={reducedMotion} />
+      <div className="relative z-10 mx-auto max-w-[1360px]">
         {/* Cabecera editorial sobria + selector de categoría */}
         <header className="mx-auto max-w-3xl text-center">
           <p className="text-[10.5px] font-semibold uppercase tracking-[0.28em] text-[#6B4E23]">
             Planes y precios · {activeCategoryLabel}
           </p>
-          <h2
+          <AureviaTextReveal
+            as="h2"
             id="editorial-plans-heading"
+            reducedMotion={reducedMotion}
             className="mt-2.5 font-serif text-[clamp(2.25rem,4.6vw,4.1rem)] font-light leading-[1.06] tracking-[-0.02em] text-[#211C18]"
           >
             Tres formas de celebrar,{' '}
             <span className="italic text-[#735428]">un solo pago por evento.</span>
-          </h2>
+          </AureviaTextReveal>
 
           <div
             role="group"
@@ -317,9 +321,13 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
                       <p className="text-[11px] font-semibold uppercase tracking-[0.26em] text-[#876637]">
                         {plan.indexLabel} — {plan.navLabel} · {activeCategoryLabel}
                       </p>
-                      <h3 className="mt-1.5 font-serif text-[clamp(1.7rem,3.4vw,2.6rem)] font-light leading-[1.06] tracking-[-0.02em] text-[#211C18]">
+                      <AureviaTextReveal
+                        as="h3"
+                        reducedMotion={reducedMotion}
+                        className="mt-1.5 font-serif text-[clamp(1.7rem,3.4vw,2.6rem)] font-light leading-[1.06] tracking-[-0.02em] text-[#211C18]"
+                      >
                         {PLAN_EDITORIAL_HEADLINE[plan.code]}
-                      </h3>
+                      </AureviaTextReveal>
                       <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#57483D] sm:text-base">
                         {plan.shortDescription}
                       </p>

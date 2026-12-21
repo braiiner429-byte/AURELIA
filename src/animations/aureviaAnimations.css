@@ -1,0 +1,152 @@
+/* ═══════════════════════════════════════════════════════════════════════════
+ * AUREVIA GLOBAL ANIMATIONS — TextReveal Line Masks + AureviaAmbient3D
+ * GPU-composited, zero extra WebGL canvases, descender-safe, offscreen-paused.
+ * ═══════════════════════════════════════════════════════════════════════════ */
+
+/* Descender & accent safe line mask for SplitText reveals */
+.aurevia-reveal-line-mask,
+.aurevia-reveal-line {
+  overflow: hidden;
+  padding-top: 0.08em;
+  margin-top: -0.08em;
+  padding-bottom: 0.16em;
+  margin-bottom: -0.16em;
+  vertical-align: top;
+}
+
+.aurevia-reveal-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.aurevia-reveal-char {
+  display: inline-block;
+  will-change: transform;
+}
+
+/* ── AureviaAmbient3D Shared Layer System ── */
+.aa3d-root {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  overflow: hidden;
+  perspective: 960px;
+  transform-style: preserve-3d;
+  --aa3d-px: 0px;
+  --aa3d-py: 0px;
+}
+
+.aa3d-stage {
+  position: absolute;
+  inset: -4%;
+  transform-style: preserve-3d;
+  transform: translate3d(var(--aa3d-px), var(--aa3d-py), 0);
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.aa3d-root.is-paused *,
+.aa3d-root.is-paused {
+  animation-play-state: paused !important;
+}
+
+/* Layer 3: Soft volumetric champagne beam */
+.aa3d-beam {
+  position: absolute;
+  inset: -24%;
+  will-change: transform, opacity;
+  animation: aa3dBeamDrift 14s ease-in-out infinite alternate;
+}
+
+@keyframes aa3dBeamDrift {
+  0% {
+    transform: translate3d(-10%, -3%, -140px) rotate(-3deg);
+    opacity: 0.24;
+  }
+  50% {
+    transform: translate3d(4%, 2%, 35px) rotate(1deg);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(12%, -2%, -90px) rotate(3.5deg);
+    opacity: 0.28;
+  }
+}
+
+/* Layer 4: Lateral out-of-focus bokeh orbs */
+.aa3d-bokeh {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(26px);
+  will-change: transform, opacity;
+  animation: aa3dBokehPulse 11s ease-in-out infinite;
+}
+
+@keyframes aa3dBokehPulse {
+  0%, 100% {
+    transform: translate3d(-50%, -50%, -150px) scale(0.72);
+    opacity: 0.08;
+  }
+  48% {
+    transform: translate3d(calc(-50% + 12px), calc(-50% - 14px), 70px) scale(1.2);
+    opacity: 0.42;
+  }
+  78% {
+    transform: translate3d(calc(-50% - 8px), calc(-50% + 8px), -30px) scale(0.92);
+    opacity: 0.18;
+  }
+}
+
+/* Layer 2: Multi-depth floating golden dust particles */
+.aa3d-particle {
+  position: absolute;
+  border-radius: 999px;
+  will-change: transform, opacity;
+  animation: aa3dParticleFloat 9.5s ease-in-out infinite;
+}
+
+@keyframes aa3dParticleFloat {
+  0%, 100% {
+    transform: translate3d(0, 16px, -160px) scale(0.5);
+    opacity: 0;
+  }
+  28% {
+    transform: translate3d(10px, -10px, 65px) scale(1.1);
+    opacity: 0.78;
+  }
+  72% {
+    transform: translate3d(-8px, -28px, 20px) scale(0.85);
+    opacity: 0.48;
+  }
+}
+
+/* Layer 5: Slow 3D rotating brand diamonds & stars */
+.aa3d-brand-star {
+  position: absolute;
+  will-change: transform, opacity;
+  animation: aa3dStarFloat 8.2s ease-in-out infinite;
+}
+
+@keyframes aa3dStarFloat {
+  0%, 100% {
+    transform: translate3d(-50%, -50%, -180px) rotateY(0deg) rotateZ(0deg) scale(0.28);
+    opacity: 0;
+  }
+  34% {
+    transform: translate3d(calc(-50% + 6px), calc(-50% - 10px), 85px) rotateY(42deg) rotateZ(24deg) scale(1.08);
+    opacity: 0.85;
+  }
+  68% {
+    transform: translate3d(calc(-50% - 5px), calc(-50% - 20px), 15px) rotateY(96deg) rotateZ(54deg) scale(0.68);
+    opacity: 0.34;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aa3d-beam,
+  .aa3d-bokeh,
+  .aa3d-particle,
+  .aa3d-brand-star {
+    animation: none !important;
+  }
+}

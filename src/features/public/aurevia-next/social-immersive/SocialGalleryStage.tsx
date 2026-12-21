@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { SplitText } from 'gsap/SplitText';
 import { ArrowUpRight, Heart, QrCode, Sparkles } from 'lucide-react';
+import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
 import { appendReturnTo } from '@/lib/demoReturnNavigation';
 import type { CategorySocialBundle, SocialPhotoItem } from './socialGalleryContent';
 import { createDerivaSocialEngine } from './socialGalleryRenderer';
 
-gsap.registerPlugin(ScrollTrigger, SplitText);
+gsap.registerPlugin(ScrollTrigger);
 
 interface SocialGalleryStageProps {
   bundle: CategorySocialBundle;
@@ -61,7 +61,6 @@ export function SocialGalleryStage({
 }: SocialGalleryStageProps) {
   const trackRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const titleRef = useRef<HTMLHeadingElement>(null);
 
   const actPhoneRef = useRef<HTMLDivElement>(null);
   const actStoriesRef = useRef<HTMLDivElement>(null);
@@ -204,38 +203,6 @@ export function SocialGalleryStage({
     };
   }, [reducedMotion, applyMotion]);
 
-  useLayoutEffect(() => {
-    const el = titleRef.current;
-    if (!el || reducedMotion) return;
-
-    let split: SplitText | null = null;
-    const tweenCtx = gsap.context(() => {
-      split = SplitText.create(el, { type: 'words', mask: 'words' });
-      gsap.from(split.words, {
-        yPercent: 95,
-        opacity: 0,
-        duration: 0.65,
-        stagger: 0.04,
-        ease: 'power3.out',
-        scrollTrigger: {
-          trigger: trackRef.current,
-          start: 'top 76%',
-          once: true,
-        },
-        onComplete: () => {
-          split?.revert();
-          split = null;
-        },
-      });
-    }, el);
-
-    return () => {
-      tweenCtx.revert();
-      split?.revert();
-      split = null;
-    };
-  }, [reducedMotion]);
-
   if (reducedMotion) {
     return (
       <div className="bg-[#FAF7F2] px-5 py-20 text-[#342D27] sm:px-10 sm:py-24">
@@ -298,6 +265,7 @@ export function SocialGalleryStage({
           aria-hidden="true"
           className="absolute inset-0 h-full w-full touch-pan-y"
         />
+        <AureviaAmbient3D section="social" reducedMotion={reducedMotion} className="z-10" />
 
         <div className="relative z-20 mx-auto flex h-full max-w-[1320px] flex-col justify-between px-5 pt-[84px] pb-8 sm:px-10 sm:pt-24 lg:grid lg:grid-cols-12 lg:items-center lg:gap-10 lg:pb-10">
           {/* ZONA DE LECTURA Y CONVERSIÓN LIMPIA */}
@@ -307,13 +275,14 @@ export function SocialGalleryStage({
               <span>Aurevia Social</span>
             </p>
 
-            <h2
-              ref={titleRef}
+            <AureviaTextReveal
+              as="h2"
+              reducedMotion={reducedMotion}
               className="mt-2.5 font-serif text-[clamp(2.25rem,4.8vw,4.35rem)] font-light leading-[1.03] tracking-[-0.02em] text-[#342D27]"
             >
               Tu celebración.{' '}
               <span className="italic text-[#876637]">Tu propia red social.</span>
-            </h2>
+            </AureviaTextReveal>
 
             <p className="mx-auto mt-3.5 max-w-md text-base leading-relaxed text-[#57483D] sm:text-lg lg:mx-0">
               Imagina a todos tus invitados compartiendo historias, fotografías y momentos en vivo.

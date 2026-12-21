@@ -13,6 +13,7 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
+import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
 import { navigateToCinematicScene } from './motionDesignSystem';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -123,8 +124,11 @@ export const RSVPExperience = memo(function RSVPExperience({
           ease: 'power3.out',
           scrollTrigger: {
             trigger: sectionRef.current,
-            start: 'top 78%',
-            once: true,
+            start: 'top bottom',
+            end: 'bottom top',
+            toggleActions: 'restart reset restart reset',
+            once: false,
+            invalidateOnRefresh: true,
           },
         },
       );
@@ -233,7 +237,8 @@ export const RSVPExperience = memo(function RSVPExperience({
       id="experiencias-recorrido"
       className="scroll-mt-16 relative overflow-x-clip bg-[#FAF7F2] px-5 py-20 text-[#342D27] sm:px-9 sm:py-28"
     >
-      <div id="antes" className="mx-auto max-w-[1320px]">
+      <AureviaAmbient3D section="antes" reducedMotion={reducedMotion} />
+      <div id="antes" className="relative z-10 mx-auto max-w-[1320px]">
         {/* Cabecera editorial del arco narrativo */}
         <div
           data-rsvp-reveal=""
@@ -262,12 +267,16 @@ export const RSVPExperience = memo(function RSVPExperience({
               </button>
             </div>
 
-            <h2 className="mt-3 font-serif text-[clamp(2.25rem,4.8vw,4.2rem)] font-light leading-[1.02] tracking-[-0.02em] text-[#342D27]">
+            <AureviaTextReveal
+              as="h2"
+              reducedMotion={reducedMotion}
+              className="mt-3 font-serif text-[clamp(2.25rem,4.8vw,4.2rem)] font-light leading-[1.02] tracking-[-0.02em] text-[#342D27]"
+            >
               Tú invitas.{' '}
               <span className="italic text-[#876637]">
                 Nosotros organizamos las respuestas.
               </span>
-            </h2>
+            </AureviaTextReveal>
           </div>
 
           <p className="max-w-md text-base leading-relaxed text-[#342D27]/82 sm:text-lg">

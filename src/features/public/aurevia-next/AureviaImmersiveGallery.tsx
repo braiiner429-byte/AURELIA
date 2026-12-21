@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { ArrowUpRight } from 'lucide-react';
+import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
 import type { CelebrationCategoryId } from '@/features/demo/experiencesCatalog';
 import { EditorialPicture } from './EditorialPicture';
 import {
@@ -514,6 +515,7 @@ export function AureviaImmersiveGallery({
       }`}
     >
       {/* Escenario tridimensional fijado por compositor nativo sticky (CLS = 0) */}
+      <AureviaAmbient3D section="celebraciones" reducedMotion={shouldReduceMotion} />
       <div
         ref={stageRef}
         style={{
@@ -578,7 +580,9 @@ export function AureviaImmersiveGallery({
             }}
             className="pointer-events-none absolute inset-0 z-30 flex flex-col items-center justify-center px-2 text-center sm:px-4"
           >
-            <h2
+            <AureviaTextReveal
+              as="h2"
+              reducedMotion={shouldReduceMotion}
               style={{
                 fontFamily: "'Cormorant Garamond', Georgia, serif",
                 fontSize: 'clamp(3.35rem, 12.2vw, 11.2rem)',
@@ -607,7 +611,7 @@ export function AureviaImmersiveGallery({
               <span data-ig-line="2" className="mt-[0.02em] block whitespace-nowrap">
                 {config.titleLineTwo}
               </span>
-            </h2>
+            </AureviaTextReveal>
           </div>
         </div>
 

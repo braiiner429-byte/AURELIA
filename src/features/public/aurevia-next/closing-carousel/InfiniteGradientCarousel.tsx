@@ -15,6 +15,7 @@ import {
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
+import { AureviaTextReveal } from '@/animations';
 import {
   extractImagePaletteCached,
   fallbackFromIndex,
@@ -601,9 +602,13 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
         <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-[#D7BD91]">
           Momentos que merecen ser recordados
         </p>
-        <h3 className="mt-2 font-serif text-[clamp(1.75rem,3.6vw,2.75rem)] font-light leading-[1.08] tracking-[-0.02em] text-[#FAF7F2]">
+        <AureviaTextReveal
+          as="h3"
+          reducedMotion={reducedMotion}
+          className="mt-2 font-serif text-[clamp(1.75rem,3.6vw,2.75rem)] font-light leading-[1.08] tracking-[-0.02em] text-[#FAF7F2]"
+        >
           Cada detalle cuenta una historia.
-        </h3>
+        </AureviaTextReveal>
         <p className="mt-1.5 text-sm text-[#EDE2D2]/78 sm:text-base">
           Descubre una pequeña parte de tu próxima celebración.
         </p>

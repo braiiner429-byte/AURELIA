@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
+import { AureviaMotionProvider } from '@/animations';
 import { SIGNATURE_DEMO } from '@/features/demo/signatureDemo';
 import { AureviaImmersiveGallery } from '@/features/public/aurevia-next/AureviaImmersiveGallery';
 import { CinematicFooter } from '@/features/public/aurevia-next/CinematicFooter';
@@ -126,7 +127,8 @@ export function HomePage() {
         whatsappUrl={SIGNATURE_DEMO.contact}
       />
 
-      <main id="contenido-comercial" tabIndex={-1}>
+      <AureviaMotionProvider reducedMotion={reducedMotion}>
+        <main id="contenido-comercial" tabIndex={-1}>
         {/* ESCENA 01 — APERTURA AUREVIA */}
         <CinematicHero reducedMotion={reducedMotion} />
 
@@ -181,6 +183,7 @@ export function HomePage() {
           reducedMotion={reducedMotion}
         />
       </main>
+      </AureviaMotionProvider>
     </div>
   );
 }

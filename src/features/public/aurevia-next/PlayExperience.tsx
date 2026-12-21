@@ -1,5 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Play } from 'lucide-react';
+import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
 import { EditorialPicture } from './EditorialPicture';
 import { getMediaById } from './media/celebrationMediaLibrary';
 import type { ClothSlideMedia } from './PlayClothStage';
@@ -160,6 +161,7 @@ export function PlayExperience({ reducedMotion }: { reducedMotion: boolean }) {
       {!started ? (
         /* ESCENA ÚNICA INTEGRADA: 3D CLOTH SLIDESHOW + AUREVIA / PLAY ESCALONADO + BOTÓN MINIMALISTA */
         <div className="relative flex min-h-[76svh] w-full items-center justify-center px-4 py-14 sm:min-h-[86svh] sm:px-8 sm:py-16">
+          <AureviaAmbient3D section="play" reducedMotion={reducedMotion} className="z-[15]" />
           {/* Escenario WebGL 3D Cloth en diagonal (o equivalente CSS 3D cuando no hay WebGL/reducedMotion) */}
           <div className="pointer-events-auto absolute inset-0 overflow-hidden">
             {useStaticFallback ? (
@@ -250,8 +252,10 @@ export function PlayExperience({ reducedMotion }: { reducedMotion: boolean }) {
 
           {/* TIPOGRAFÍA PROTAGONISTA ESCALONADA («AUREVIA» / «PLAY») + ÚNICO BOTÓN MINIMALISTA */}
           <div className="pointer-events-none relative z-20 mx-auto flex w-full max-w-[1160px] flex-col items-center">
-            <h2
+            <AureviaTextReveal
+              as="h2"
               id="play-section-heading"
+              reducedMotion={reducedMotion}
               className="w-full select-none font-serif font-light uppercase leading-[0.86] tracking-[-0.03em] text-[#FAF7F2] drop-shadow-[0_10px_36px_rgba(0,0,0,0.72)]"
             >
               <span className="block text-left text-[clamp(3.3rem,14vw,9.4rem)] sm:pl-[6%] md:pl-[10%]">
@@ -260,13 +264,18 @@ export function PlayExperience({ reducedMotion }: { reducedMotion: boolean }) {
               <span className="mt-1 block text-right text-[clamp(3.3rem,14vw,9.4rem)] italic text-[#DFC69C] sm:pr-[8%] md:pr-[12%]">
                 PLAY
               </span>
-            </h2>
+            </AureviaTextReveal>
 
             {/* Bloque comercial minimalista estable sobre la escena */}
             <div className="pointer-events-auto mt-7 flex flex-col items-center text-center sm:mt-9">
-              <p className="font-serif text-xl font-light tracking-wide text-[#FAF7F2] drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)] sm:text-2xl">
+              <AureviaTextReveal
+                as="p"
+                reducedMotion={reducedMotion}
+                delay={0.12}
+                className="font-serif text-xl font-light tracking-wide text-[#FAF7F2] drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)] sm:text-2xl"
+              >
                 No solo asisten. También juegan.
-              </p>
+              </AureviaTextReveal>
 
               <button
                 type="button"

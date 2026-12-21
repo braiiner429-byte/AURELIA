@@ -4,6 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { ArrowUpRight, ChevronDown, Lock, Mail, MessageCircle } from 'lucide-react';
+import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
 import { AUREVIA_CONTACT } from '@/lib/brandConfig';
 import { AureviaBrand } from '@/components/brand';
 import { InfiniteGradientCarousel } from './closing-carousel/InfiniteGradientCarousel';
@@ -69,7 +70,11 @@ export const CinematicFooter = memo(function CinematicFooter({
             ease: 'power3.out',
             scrollTrigger: {
               trigger: closingCrestRef.current,
-              start: 'top 90%',
+              start: 'top bottom',
+              end: 'bottom top',
+              toggleActions: 'restart reset restart reset',
+              once: false,
+              invalidateOnRefresh: true,
             },
           },
         );
@@ -84,7 +89,8 @@ export const CinematicFooter = memo(function CinematicFooter({
       id="contratar"
       className="scroll-mt-16 relative overflow-hidden border-t border-[#EDE2D2]/12 bg-[#080808] px-5 pt-24 pb-14 text-[#FAF7F2] sm:px-9 sm:pt-32"
     >
-      <div id="cierre" className="mx-auto max-w-[1380px]">
+      <AureviaAmbient3D section="cierre" reducedMotion={reducedMotion} />
+      <div id="cierre" className="relative z-10 mx-auto max-w-[1380px]">
         {/* Infinite Gradient 3D Carousel con las 6 celebraciones */}
         <InfiniteGradientCarousel reducedMotion={reducedMotion} />
 
@@ -94,10 +100,14 @@ export const CinematicFooter = memo(function CinematicFooter({
             Aurevia · Atención Personalizada en Colombia
           </p>
 
-          <h2 className="mx-auto mt-4 max-w-4xl font-serif text-[clamp(2.6rem,7.8vw,6.4rem)] font-light uppercase leading-[0.94] tracking-[-0.02em] text-[#FAF7F2]">
+          <AureviaTextReveal
+            as="h2"
+            reducedMotion={reducedMotion}
+            className="mx-auto mt-4 max-w-4xl font-serif text-[clamp(2.6rem,7.8vw,6.4rem)] font-light uppercase leading-[0.94] tracking-[-0.02em] text-[#FAF7F2]"
+          >
             Celebra de{' '}
             <span className="italic normal-case text-[#D7BD91]">otra manera.</span>
-          </h2>
+          </AureviaTextReveal>
 
           <div className="mt-9 flex flex-col items-center justify-center gap-4 sm:flex-row">
             <a
@@ -127,9 +137,13 @@ export const CinematicFooter = memo(function CinematicFooter({
             <p className="text-[10px] font-semibold uppercase tracking-[0.3em] text-[#D7BD91]">
               Preguntas Frecuentes
             </p>
-            <h3 className="mt-3 font-serif text-3xl font-light leading-tight text-[#FAF7F2] sm:text-4xl">
+            <AureviaTextReveal
+              as="h3"
+              reducedMotion={reducedMotion}
+              className="mt-3 font-serif text-3xl font-light leading-tight text-[#FAF7F2] sm:text-4xl"
+            >
               Claridad total antes de tu celebración.
-            </h3>
+            </AureviaTextReveal>
             <p className="mt-3 text-sm leading-relaxed text-[#EDE2D2]/72">
               Acompañamos cada etapa desde la personalización de tu invitación hasta la entrega de
               tus recuerdos.
