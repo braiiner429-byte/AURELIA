@@ -142,11 +142,95 @@
   }
 }
 
+/* Indicador cinematográfico «Desliza hacia abajo» para portada principal */
+.aurevia-hero-scroll-cue {
+  position: absolute;
+  bottom: clamp(1.25rem, 3.8vh, 2.6rem);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 24;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.45rem;
+  color: #e4c684;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  padding: 0.5rem 1rem;
+  opacity: 0.94;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.aurevia-hero-scroll-cue:hover {
+  transform: translate(-50%, 3px);
+  opacity: 1;
+}
+
+.aurevia-hero-scroll-label {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: rgba(246, 227, 180, 0.92);
+  text-shadow: 0 2px 14px rgba(4, 8, 6, 0.78);
+}
+
+.aurevia-hero-scroll-mouse {
+  width: 22px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(228, 198, 132, 0.74);
+  display: flex;
+  justify-content: center;
+  padding-top: 6px;
+  box-shadow: 0 0 18px rgba(228, 198, 132, 0.18);
+  background: rgba(8, 8, 8, 0.28);
+}
+
+.aurevia-hero-scroll-dot {
+  width: 4px;
+  height: 7px;
+  border-radius: 999px;
+  background: #e4c684;
+  animation: aureviaHeroScrollWheel 1.8s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+@keyframes aureviaHeroScrollWheel {
+  0% { transform: translateY(0); opacity: 1; }
+  70% { transform: translateY(12px); opacity: 0.2; }
+  100% { transform: translateY(0); opacity: 0; }
+}
+
+.aurevia-hero-scroll-chevrons {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: -0.15rem;
+}
+
+.aurevia-hero-scroll-chev {
+  animation: aureviaHeroChevronPulse 1.8s ease-in-out infinite;
+}
+
+.aurevia-hero-scroll-chev--2 {
+  margin-top: -9px;
+  animation-delay: 0.22s;
+}
+
+@keyframes aureviaHeroChevronPulse {
+  0%, 100% { opacity: 0.28; transform: translateY(0); }
+  50% { opacity: 1; transform: translateY(3px); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .aa3d-beam,
   .aa3d-bokeh,
   .aa3d-particle,
-  .aa3d-brand-star {
+  .aa3d-brand-star,
+  .aurevia-hero-scroll-dot,
+  .aurevia-hero-scroll-chev {
     animation: none !important;
   }
 }

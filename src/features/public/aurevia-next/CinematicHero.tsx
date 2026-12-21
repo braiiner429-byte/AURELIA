@@ -1,7 +1,8 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
+import { ChevronDown } from 'lucide-react';
 import { AureviaAmbient3D } from '@/animations';
 import { AureviaBrand } from '@/components/brand';
 import DriftWall, { type DriftWallItem } from './DriftWall';
@@ -93,14 +94,42 @@ function useHeroWallMetrics() {
 export const CinematicHero = memo(function CinematicHero({ reducedMotion }: CinematicHeroProps) {
   const sectionRef = useRef<HTMLElement>(null);
   const copyRef = useRef<HTMLDivElement>(null);
+  const scrollCueRef = useRef<HTMLButtonElement>(null);
   const isViewportActive = useSceneViewportActive(sectionRef, '120px 0px');
   const wallMetrics = useHeroWallMetrics();
+
+  const handleScrollDown = useCallback(() => {
+    const nextSection = sectionRef.current?.nextElementSibling as HTMLElement | null;
+    if (nextSection) {
+      nextSection.scrollIntoView({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
+      return;
+    }
+    window.scrollBy({
+      top: Math.round(window.innerHeight * 0.92),
+      behavior: reducedMotion ? 'auto' : 'smooth',
+    });
+  }, [reducedMotion]);
 
   useGSAP(
     () => {
       const section = sectionRef.current;
       const copy = copyRef.current;
+      const scrollCue = scrollCueRef.current;
       if (reducedMotion || !section || !copy) return;
+
+      if (scrollCue) {
+        gsap.to(scrollCue, {
+          opacity: 0,
+          y: 12,
+          ease: 'none',
+          scrollTrigger: {
+            trigger: section,
+            start: 'top top',
+            end: '22% top',
+            scrub: 0.4,
+          },
+        });
+      }
 
       const mm = gsap.matchMedia();
       mm.add('(min-width: 1024px)', () => {
@@ -196,6 +225,24 @@ export const CinematicHero = memo(function CinematicHero({ reducedMotion }: Cine
           />
         </div>
       </div>
+
+      {/* Indicador cinematográfico «Desliza hacia abajo» */}
+      <button
+        ref={scrollCueRef}
+        type="button"
+        onClick={handleScrollDown}
+        className="aurevia-hero-scroll-cue"
+        aria-label="Desliza hacia abajo para explorar Aurevia"
+      >
+        <span className="aurevia-hero-scroll-label">Desliza hacia abajo</span>
+        <span className="aurevia-hero-scroll-mouse" aria-hidden="true">
+          <span className="aurevia-hero-scroll-dot" />
+        </span>
+        <span className="aurevia-hero-scroll-chevrons" aria-hidden="true">
+          <ChevronDown className="h-4 w-4 aurevia-hero-scroll-chev aurevia-hero-scroll-chev--1" />
+          <ChevronDown className="h-4 w-4 aurevia-hero-scroll-chev aurevia-hero-scroll-chev--2" />
+        </span>
+      </button>
     </section>
   );
 });
