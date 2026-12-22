@@ -13,6 +13,8 @@ import { CheckCircle2, X } from 'lucide-react';
 import { useDemoRsvp } from './demoRsvp';
 import { DemoRsvpHost } from './components/DemoRsvpHost';
 import { DescubreAureviaSocialDemo } from './components/DescubreAureviaSocialDemo';
+import { AureviaSocialOnboardingPopups } from './components/AureviaSocialOnboardingPopups';
+import { BODA_VALERIA_INVITATION_GALLERY, BODA_VALERIA_PHOTOS } from './bodaValeriaMedia';
 import { PUBLIC_PLAN_CODES, RESTRUCTURED_PLANS, type PlanCode } from '@/features/commercial/commercialCatalog';
 import { DEMO_EVENTS, type DemoSlug } from '@/features/demo/demoEventsData';
 import { DemoTopBar } from '@/features/demo/components/DemoTopBar';
@@ -162,6 +164,7 @@ export function DemoEventPortalPage({
   const [qrPassModalOpen, setQrPassModalOpen] = useState(false);
   const [dismissedIntros, setDismissedIntros] = useState<Record<string, boolean>>({});
   const [socialDemoMode, setSocialDemoMode] = useState<'guided' | 'full'>('guided');
+  const [socialInitialTab, setSocialInitialTab] = useState<'inicio' | 'galeria' | 'camara' | 'mensajes' | undefined>(undefined);
   const [marblePaletteId, setMarblePaletteId] = useState<MarblePaletteId>('marble_champagne');
 
   useEffect(() => {
@@ -246,8 +249,9 @@ export function DemoEventPortalPage({
 
   // Configuración sincronizada estrictamente con los permisos reales del plan e identidad Luxury Light
   const effectiveConfig: InvitationConfig = useMemo(() => {
+    const isBodaValeria = resolvedSlug === 'boda-valeria-alejandro';
     const isLiveSyncedDemo = Boolean(
-      resolvedSlug === 'boda-valeria-alejandro' && liveDemoOverride?.config,
+      isBodaValeria && liveDemoOverride?.config,
     );
     const base = isLiveSyncedDemo ? liveDemoOverride!.config : def.config;
     const socialEnabled = perms.liveGallery;
@@ -268,19 +272,30 @@ export function DemoEventPortalPage({
 
     const config: InvitationConfig = {
       ...base,
+      ...(isBodaValeria && {
+        monogram: 'V & A',
+        heroPhotoPath: BODA_VALERIA_PHOTOS['01'].src,
+        galleryPhotos: BODA_VALERIA_INVITATION_GALLERY,
+      }),
       sections: base.sections.map((section) =>
         section.id === 'rsvp' ? { ...section, enabled: perms.rsvp } : section,
       ),
-      heroPhotoPath:
-        isLiveSyncedDemo || isMarbleDemo
+      heroPhotoPath: isBodaValeria
+        ? BODA_VALERIA_PHOTOS['01'].src
+        : isLiveSyncedDemo || isMarbleDemo
           ? base.heroPhotoPath
           : (planCover ?? base.heroPhotoPath),
-      ...(!isLiveSyncedDemo &&
+      ...(!isBodaValeria &&
+        !isLiveSyncedDemo &&
         isSignatureDemo && {
           galleryPhotos: [
             { id: 'signature-ceremonia', storagePath: '/images/editorial/wedding-moment-1.webp', caption: 'La ceremonia' },
             { id: 'signature-baile', storagePath: '/images/editorial/wedding-moment-2.webp', caption: 'El primer baile' },
           ],
+          audio: base.audio && { ...base.audio, enabled: true, customTrackPath: SIGNATURE_DEMO.audio, volume: 0.3 },
+        }),
+      ...(isBodaValeria &&
+        isSignatureDemo && {
           audio: base.audio && { ...base.audio, enabled: true, customTrackPath: SIGNATURE_DEMO.audio, volume: 0.3 },
         }),
       theme: isLiveSyncedDemo
@@ -564,56 +579,132 @@ export function DemoEventPortalPage({
 
       {/* 2. VISTA OFICIAL DE AUREVIA SOCIAL (Experiencia guiada "Descubre Aurevia Social" en todos los demos + modo completo) */}
       {activeView === 'social' && perms.liveGallery && (
-        socialDemoMode === 'guided' ? (
-          <DescubreAureviaSocialDemo
-            key={resolvedSlug}
-            coupleTitle={effectiveConfig.title || def.coupleOrHonoree}
-            monogram={effectiveConfig.monogram || 'A'}
-            eventCategoryLabel={def.categoryLabel}
-            photos={[
-              ...(effectiveConfig.heroPhotoPath
-                ? [
-                    {
-                      src:
-                        liveDemoOverride?.signedUrls?.[effectiveConfig.heroPhotoPath] ||
-                        effectiveConfig.heroPhotoPath,
-                      label: effectiveConfig.title || def.coupleOrHonoree,
-                    },
-                  ]
-                : []),
-              ...(effectiveConfig.galleryPhotos ?? []).map((p, i) => ({
-                src: liveDemoOverride?.signedUrls?.[p.storagePath] || p.storagePath,
-                label: p.caption || `Recuerdo ${i + 1}`,
-              })),
-            ]}
-            theme={{
-              backgroundColor: effectiveConfig.theme.backgroundColor,
-              primaryColor: effectiveConfig.theme.primaryColor,
-              accentColor: effectiveConfig.theme.accentColor,
-              textColor: effectiveConfig.theme.textColor,
-            }}
-            discoverHref={resolvedReturn.href}
-            onSkipToFullSocial={() => setSocialDemoMode('full')}
-            onExitToInvitation={() => {
-              setSocialDemoMode('guided');
-              selectExperienceView('invitation');
+        <div>
+          {resolvedSlug === 'boda-valeria-alejandro' && (
+            <div className="border-b border-[#C5A568]/35 bg-[#F7F1E5] px-3 py-2.5">
+              <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-[11px] font-semibold text-[#193B32]">
+                  <span className="h-2 w-2 rounded-full bg-[#C5A568]" aria-hidden="true" />
+                  <span>Red social privada · Invitados de {def.coupleOrHonoree}</span>
+                </div>
+
+                <div
+                  role="tablist"
+                  aria-label="Modo de demostración Aurevia Social"
+                  className="inline-flex items-center gap-1 rounded-full border border-[#C5A568]/45 bg-[#FFFFFF] p-0.5"
+                >
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={socialDemoMode === 'guided'}
+                    onClick={() => setSocialDemoMode('guided')}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                      socialDemoMode === 'guided'
+                        ? 'bg-[#193B32] text-[#FFFFFF] shadow-sm'
+                        : 'text-[#193B32]/80 hover:bg-[#E6EEE8]'
+                    }`}
+                  >
+                    Recorrido guiado
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={socialDemoMode === 'full'}
+                    onClick={() => setSocialDemoMode('full')}
+                    className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                      socialDemoMode === 'full'
+                        ? 'bg-[#193B32] text-[#FFFFFF] shadow-sm'
+                        : 'text-[#193B32]/80 hover:bg-[#E6EEE8]'
+                    }`}
+                  >
+                    Probar red social en vivo
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {socialDemoMode === 'guided' ? (
+            <DescubreAureviaSocialDemo
+              key={resolvedSlug}
+              weddingEdition={resolvedSlug === 'boda-valeria-alejandro'}
+              coupleTitle={effectiveConfig.title || def.coupleOrHonoree}
+              monogram={effectiveConfig.monogram || 'A'}
+              eventCategoryLabel={def.categoryLabel}
+              photos={[
+                ...(effectiveConfig.heroPhotoPath
+                  ? [
+                      {
+                        src:
+                          liveDemoOverride?.signedUrls?.[effectiveConfig.heroPhotoPath] ||
+                          effectiveConfig.heroPhotoPath,
+                        label: effectiveConfig.title || def.coupleOrHonoree,
+                      },
+                    ]
+                  : []),
+                ...(effectiveConfig.galleryPhotos ?? []).map((p, i) => ({
+                  src: liveDemoOverride?.signedUrls?.[p.storagePath] || p.storagePath,
+                  label: p.caption || `Recuerdo ${i + 1}`,
+                })),
+              ]}
+              theme={{
+                backgroundColor: effectiveConfig.theme.backgroundColor,
+                primaryColor: effectiveConfig.theme.primaryColor,
+                accentColor: effectiveConfig.theme.accentColor,
+                textColor: effectiveConfig.theme.textColor,
+              }}
+              discoverHref={resolvedReturn.href}
+              onSkipToFullSocial={() => setSocialDemoMode('full')}
+              onExitToInvitation={() => {
+                setSocialDemoMode('guided');
+                selectExperienceView('invitation');
+              }}
+            />
+          ) : (
+            <div>
+              {resolvedSlug !== 'boda-valeria-alejandro' && (
+                <div className="border-b border-[#E5D8C5] bg-[#FAF7F2] px-4 py-2 text-center">
+                  <button
+                    type="button"
+                    onClick={() => setSocialDemoMode('guided')}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-[#C5A059] bg-white px-3.5 py-1 text-xs font-semibold text-[#6B4E23] shadow-sm transition hover:bg-[#14261F] hover:text-[#FAF7F2]"
+                  >
+                    Volver al recorrido guiado · Descubre Aurevia Social
+                  </button>
+                </div>
+              )}
+              <AureviaSocialPage
+                slugOverride={resolvedSlug}
+                initialTab={socialInitialTab}
+                embeddedInDemo
+                demoPaletteOverride={resolvedSlug === 'boda-valeria-alejandro'}
+              />
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Ventanas emergentes explicativas de Aurevia Social exclusivamente en la demo Valeria & Alejandro */}
+      {resolvedSlug === 'boda-valeria-alejandro' &&
+        perms.liveGallery &&
+        !presentation &&
+        ((activeView === 'invitation' && (Boolean(dismissedIntros[resolvedSlug]) || requestedOpening === 'none')) ||
+          activeView === 'social') && (
+          <AureviaSocialOnboardingPopups
+            context={activeView === 'invitation' ? 'invitation' : 'social'}
+            onExploreSocial={(targetTab) => {
+              if (targetTab) {
+                setSocialInitialTab(targetTab);
+                setSocialDemoMode('full');
+              } else {
+                setSocialDemoMode('guided');
+              }
+              if (activeView !== 'social') {
+                selectExperienceView('social');
+              }
             }}
           />
-        ) : (
-          <div>
-            <div className="border-b border-[#E5D8C5] bg-[#FAF7F2] px-4 py-2 text-center">
-              <button
-                type="button"
-                onClick={() => setSocialDemoMode('guided')}
-                className="inline-flex items-center gap-1.5 rounded-full border border-[#C5A059] bg-white px-3.5 py-1 text-xs font-semibold text-[#6B4E23] shadow-sm transition hover:bg-[#14261F] hover:text-[#FAF7F2]"
-              >
-                Volver al recorrido guiado · Descubre Aurevia Social
-              </button>
-            </div>
-            <AureviaSocialPage slugOverride={resolvedSlug} embeddedInDemo />
-          </div>
-        )
-      )}
+        )}
 
       {/* 3. VISTA OFICIAL DE AUREVIA PLAY V2 */}
       {activeView === 'play' && perms.games && (

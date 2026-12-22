@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight, Heart, QrCode, Sparkles } from 'lucide-react';
-import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
+import { AureviaAmbient3D, AureviaScrollFade, AureviaTextReveal } from '@/animations';
 import { appendReturnTo } from '@/lib/demoReturnNavigation';
 import type { CategorySocialBundle, SocialPhotoItem } from './socialGalleryContent';
 import { createDerivaSocialEngine } from './socialGalleryRenderer';
@@ -284,9 +284,12 @@ export function SocialGalleryStage({
               <span className="italic text-[#876637]">Tu propia red social.</span>
             </AureviaTextReveal>
 
-            <p className="mx-auto mt-3.5 max-w-md text-base leading-relaxed text-[#57483D] sm:text-lg lg:mx-0">
+            <AureviaScrollFade
+              reducedMotion={reducedMotion}
+              className="mx-auto mt-3.5 max-w-md text-base leading-relaxed text-[#57483D] sm:text-lg lg:mx-0"
+            >
               Imagina a todos tus invitados compartiendo historias, fotografías y momentos en vivo.
-            </p>
+            </AureviaScrollFade>
 
             <div className="mt-6 flex justify-center lg:justify-start">
               <a

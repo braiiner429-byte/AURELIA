@@ -108,12 +108,12 @@ export const AureviaAmbient3D = memo(function AureviaAmbient3D({
     return Array.from({ length: count }, (_, i) => {
       const left = preset.edgeOnly
         ? i % 2 === 0
-          ? 2 + rand() * 14
-          : 84 + rand() * 14
+          ? 3 + rand() * 20
+          : 77 + rand() * 20
         : 4 + rand() * 92;
-      const top = 8 + rand() * 84;
-      const size = 2.5 + rand() * 4.5;
-      const dur = (7.2 + rand() * 5.2) / preset.energy;
+      const top = 6 + rand() * 88;
+      const size = 3.8 + rand() * 3.2;
+      const dur = (9.2 + rand() * 4.6) / preset.energy;
       return {
         id: i,
         left: `${left.toFixed(1)}%`,
@@ -130,10 +130,10 @@ export const AureviaAmbient3D = memo(function AureviaAmbient3D({
     if (count <= 0) return [];
     const rand = createSeededRandom(`aa3d-b-${section}`);
     return Array.from({ length: count }, (_, i) => {
-      const left = i % 2 === 0 ? 5 + rand() * 12 : 83 + rand() * 12;
-      const top = 16 + (i / Math.max(1, count)) * 68 + (rand() - 0.5) * 10;
-      const size = 120 + rand() * 110;
-      const dur = (9.5 + rand() * 4) / preset.energy;
+      const left = 8 + rand() * 84;
+      const top = 12 + (i / Math.max(1, count)) * 74 + (rand() - 0.5) * 10;
+      const size = 145 + rand() * 115;
+      const dur = (8.2 + rand() * 3.8) / preset.energy;
       return {
         id: i,
         left: `${left.toFixed(1)}%`,
@@ -147,13 +147,13 @@ export const AureviaAmbient3D = memo(function AureviaAmbient3D({
 
   const brandStars = useMemo(() => {
     if (!preset.showGeometry || scale.geometry <= 0) return [];
-    const count = Math.max(2, Math.round(5 * scale.geometry));
+    const count = Math.max(4, Math.round(8 * scale.geometry));
     const rand = createSeededRandom(`aa3d-s-${section}`);
     return Array.from({ length: count }, (_, i) => {
-      const left = i % 2 === 0 ? 6 + rand() * 14 : 80 + rand() * 14;
-      const top = 14 + rand() * 72;
-      const size = 12 + rand() * 10;
-      const dur = (6.8 + rand() * 3.5) / preset.energy;
+      const left = 5 + rand() * 90;
+      const top = 8 + rand() * 84;
+      const size = 9 + rand() * 5.5;
+      const dur = (9.6 + rand() * 4.4) / preset.energy;
       return {
         id: i,
         left: `${left.toFixed(1)}%`,
@@ -189,8 +189,11 @@ export const AureviaAmbient3D = memo(function AureviaAmbient3D({
   }
 
   const isPaused = !inView || tabHidden;
-  const beamAlpha = preset.tone === 'dark' ? '1C' : '14';
-  const bokehAlpha = preset.tone === 'dark' ? '38' : '24';
+  const beamAlpha = preset.tone === 'dark' ? '26' : '1E';
+  const bokehAlpha = preset.tone === 'dark' ? '4C' : '34';
+  const particleCore = preset.tone === 'dark' ? '#FFF8E6' : '#8C6226';
+  const particleGlow = preset.tone === 'dark' ? `${preset.accentColor}B0` : `${preset.accentColor}75`;
+  const starGlow = preset.tone === 'dark' ? `${preset.accentColor}CC` : `${preset.accentColor}88`;
 
   return (
     <div
@@ -205,7 +208,7 @@ export const AureviaAmbient3D = memo(function AureviaAmbient3D({
           <div
             className="aa3d-beam"
             style={{
-              background: `linear-gradient(118deg, transparent 30%, ${preset.accentColor}${beamAlpha} 48%, ${preset.accentColor}0A 58%, transparent 72%)`,
+              background: `linear-gradient(118deg, transparent 30%, ${preset.accentColor}${beamAlpha} 48%, ${preset.accentColor}0F 58%, transparent 72%)`,
             }}
           />
         )}
@@ -219,7 +222,7 @@ export const AureviaAmbient3D = memo(function AureviaAmbient3D({
               top: orb.top,
               width: orb.size,
               height: orb.size,
-              background: `radial-gradient(circle, ${preset.accentColor}${bokehAlpha} 0%, transparent 74%)`,
+              background: `radial-gradient(circle, ${preset.accentColor}${bokehAlpha} 0%, transparent 72%)`,
               animationDelay: orb.delay,
               animationDuration: orb.dur,
             }}
@@ -235,8 +238,8 @@ export const AureviaAmbient3D = memo(function AureviaAmbient3D({
               top: p.top,
               width: p.size,
               height: p.size,
-              background: `radial-gradient(circle, #FFF8E6 0%, ${preset.accentColor} 65%, transparent 100%)`,
-              boxShadow: `0 0 8px ${preset.accentColor}66`,
+              background: `radial-gradient(circle, ${particleCore} 0%, ${preset.accentColor} 62%, transparent 100%)`,
+              boxShadow: `0 0 12px ${particleGlow}`,
               animationDelay: p.delay,
               animationDuration: p.dur,
             }}
@@ -254,15 +257,12 @@ export const AureviaAmbient3D = memo(function AureviaAmbient3D({
               width: st.size,
               height: st.size,
               color: preset.accentColor,
-              filter: `drop-shadow(0 0 8px ${preset.accentColor}88)`,
+              filter: `drop-shadow(0 0 10px ${starGlow})`,
               animationDelay: st.delay,
               animationDuration: st.dur,
             }}
           >
-            <path
-              d="M12 0.8 L14.1 9.9 L23.2 12 L14.1 14.1 L12 23.2 L9.9 14.1 L0.8 12 L9.9 9.9 Z"
-              fill="currentColor"
-            />
+            <polygon points="12,1.5 19.5,12 12,22.5 4.5,12" fill="currentColor" />
           </svg>
         ))}
       </div>

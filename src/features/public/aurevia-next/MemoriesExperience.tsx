@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight } from 'lucide-react';
-import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
+import { AureviaAmbient3D, AureviaScrollFade, AureviaTextReveal } from '@/animations';
 import { EditorialPicture } from './EditorialPicture';
 import { NOISE_MEMORY_SLIDES } from './memories-noise/memoriesNoiseData';
 
@@ -196,9 +196,12 @@ export function MemoriesExperience({ reducedMotion, galleryHref }: MemoriesExper
                   <br />
                   <span className="italic text-[#876637]">los recuerdos permanecen.</span>
                 </AureviaTextReveal>
-                <p className="mx-auto mt-2.5 max-w-xl text-sm font-medium leading-relaxed text-[#4C5751] sm:text-base">
+                <AureviaScrollFade
+                  reducedMotion={reducedMotion}
+                  className="mx-auto mt-2.5 max-w-xl text-sm font-medium leading-relaxed text-[#4C5751] sm:text-base"
+                >
                   La celebración termina. La historia continúa.
-                </p>
+                </AureviaScrollFade>
               </header>
 
               {/* Lienzo editorial de gran formato con proporción armónica (WebGL Noise Displacement) */}

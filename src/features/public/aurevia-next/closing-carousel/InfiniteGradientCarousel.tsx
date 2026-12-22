@@ -15,7 +15,7 @@ import {
 import { Link } from 'react-router-dom';
 import gsap from 'gsap';
 import { ArrowUpRight, ChevronLeft, ChevronRight } from 'lucide-react';
-import { AureviaTextReveal } from '@/animations';
+import { AureviaScrollFade, AureviaTextReveal } from '@/animations';
 import {
   extractImagePaletteCached,
   fallbackFromIndex,
@@ -609,9 +609,12 @@ export function InfiniteGradientCarousel({ reducedMotion }: InfiniteGradientCaro
         >
           Cada detalle cuenta una historia.
         </AureviaTextReveal>
-        <p className="mt-1.5 text-sm text-[#EDE2D2]/78 sm:text-base">
+        <AureviaScrollFade
+          reducedMotion={reducedMotion}
+          className="mt-1.5 text-sm text-[#EDE2D2]/78 sm:text-base"
+        >
           Descubre una pequeña parte de tu próxima celebración.
-        </p>
+        </AureviaScrollFade>
       </div>
 
       {/* Escenario 3D con fondo Canvas reactivo a los colores de la fotografía activa */}

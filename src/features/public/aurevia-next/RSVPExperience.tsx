@@ -13,7 +13,7 @@ import {
   RotateCcw,
   Sparkles,
 } from 'lucide-react';
-import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
+import { AureviaAmbient3D, AureviaScrollFade, AureviaTextReveal } from '@/animations';
 import { navigateToCinematicScene } from './motionDesignSystem';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -279,10 +279,13 @@ export const RSVPExperience = memo(function RSVPExperience({
             </AureviaTextReveal>
           </div>
 
-          <p className="max-w-md text-base leading-relaxed text-[#342D27]/82 sm:text-lg">
+          <AureviaScrollFade
+            reducedMotion={reducedMotion}
+            className="max-w-md text-base leading-relaxed text-[#342D27]/82 sm:text-lg"
+          >
             Tus invitados confirman desde su celular y tú puedes consultar quién asistirá desde tu
             espacio privado. Sin llamadas ni listas interminables de WhatsApp.
-          </p>
+          </AureviaScrollFade>
         </div>
 
         {/* Composición editorial: Escritorio simultáneo (Invitado <-> Anfitrión) | Móvil progresivo */}

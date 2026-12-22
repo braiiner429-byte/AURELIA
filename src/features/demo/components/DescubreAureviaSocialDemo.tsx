@@ -19,6 +19,7 @@ import {
 import { SliceRevealer } from './SliceRevealer';
 import { DescubreAureviaSocialTitleSvg } from './DescubreAureviaSocialTitleSvg';
 import { AureviaElasticTitle } from './AureviaElasticTitle';
+import { BODA_VALERIA_PHOTOS } from '../bodaValeriaMedia';
 import './socialCinematic.css';
 import './aureviaSocialDemo.css';
 
@@ -28,6 +29,7 @@ const OFFICIAL_LOGO_SRC = '/images/brand/aurevia-social-logo-official.png';
 const DESCUBRE_VISUAL_SRC = '/images/social/descubre-aurevia-social.jpg';
 
 export interface DescubreAureviaSocialDemoProps {
+  weddingEdition?: boolean;
   coupleTitle: string;
   monogram: string;
   eventCategoryLabel: string;
@@ -121,6 +123,97 @@ const MEDIA_BY_ID = {
   graduacion: UNIVERSAL_CELEBRATION_LIST[6],
 } as const;
 
+const WEDDING_TOUR_LIST: readonly CelebrationMediaItem[] = [
+  {
+    id: 'w01',
+    src: BODA_VALERIA_PHOTOS['01'].src,
+    fallback: BODA_VALERIA_PHOTOS['01'].src,
+    category: 'Recién casados',
+    label: BODA_VALERIA_PHOTOS['01'].alt,
+    focus: BODA_VALERIA_PHOTOS['01'].focus,
+  },
+  {
+    id: 'w03',
+    src: BODA_VALERIA_PHOTOS['03'].src,
+    fallback: BODA_VALERIA_PHOTOS['03'].src,
+    category: 'En familia',
+    label: BODA_VALERIA_PHOTOS['03'].alt,
+    focus: BODA_VALERIA_PHOTOS['03'].focus,
+  },
+  {
+    id: 'w10',
+    src: BODA_VALERIA_PHOTOS['10'].src,
+    fallback: BODA_VALERIA_PHOTOS['10'].src,
+    category: 'Con la novia',
+    label: BODA_VALERIA_PHOTOS['10'].alt,
+    focus: BODA_VALERIA_PHOTOS['10'].focus,
+  },
+  {
+    id: 'w11',
+    src: BODA_VALERIA_PHOTOS['11'].src,
+    fallback: BODA_VALERIA_PHOTOS['11'].src,
+    category: 'El brindis',
+    label: BODA_VALERIA_PHOTOS['11'].alt,
+    focus: BODA_VALERIA_PHOTOS['11'].focus,
+  },
+  {
+    id: 'w04',
+    src: BODA_VALERIA_PHOTOS['04'].src,
+    fallback: BODA_VALERIA_PHOTOS['04'].src,
+    category: 'Los anillos',
+    label: BODA_VALERIA_PHOTOS['04'].alt,
+    focus: BODA_VALERIA_PHOTOS['04'].focus,
+  },
+  {
+    id: 'w09',
+    src: BODA_VALERIA_PHOTOS['09'].src,
+    fallback: BODA_VALERIA_PHOTOS['09'].src,
+    category: 'El sí en el jardín',
+    label: BODA_VALERIA_PHOTOS['09'].alt,
+    focus: BODA_VALERIA_PHOTOS['09'].focus,
+  },
+  {
+    id: 'w07',
+    src: BODA_VALERIA_PHOTOS['07'].src,
+    fallback: BODA_VALERIA_PHOTOS['07'].src,
+    category: 'Primer baile',
+    label: BODA_VALERIA_PHOTOS['07'].alt,
+    focus: BODA_VALERIA_PHOTOS['07'].focus,
+  },
+  {
+    id: 'w12',
+    src: BODA_VALERIA_PHOTOS['12'].src,
+    fallback: BODA_VALERIA_PHOTOS['12'].src,
+    category: 'Baile en la pista',
+    label: BODA_VALERIA_PHOTOS['12'].alt,
+    focus: BODA_VALERIA_PHOTOS['12'].focus,
+  },
+  {
+    id: 'w08',
+    src: BODA_VALERIA_PHOTOS['08'].src,
+    fallback: BODA_VALERIA_PHOTOS['08'].src,
+    category: 'Abrazo con mamá',
+    label: BODA_VALERIA_PHOTOS['08'].alt,
+    focus: BODA_VALERIA_PHOTOS['08'].focus,
+  },
+  {
+    id: 'w13',
+    src: BODA_VALERIA_PHOTOS['13'].src,
+    fallback: BODA_VALERIA_PHOTOS['13'].src,
+    category: 'Corte de la torta',
+    label: BODA_VALERIA_PHOTOS['13'].alt,
+    focus: BODA_VALERIA_PHOTOS['13'].focus,
+  },
+  {
+    id: 'w06',
+    src: BODA_VALERIA_PHOTOS['06'].src,
+    fallback: BODA_VALERIA_PHOTOS['06'].src,
+    category: 'La fiesta',
+    label: BODA_VALERIA_PHOTOS['06'].alt,
+    focus: BODA_VALERIA_PHOTOS['06'].focus,
+  },
+] as const;
+
 const DESCUBRE_BOKEH = [
   { id: 'db1', left: '49%', top: '12%', size: 54, delay: '0s', dur: '7.5s' },
   { id: 'db2', left: '56%', top: '20%', size: 38, delay: '-2.2s', dur: '9s' },
@@ -173,6 +266,8 @@ const GLOBAL_3D_FLARES = [
 ] as const;
 
 export function DescubreAureviaSocialDemo({
+  weddingEdition = false,
+  monogram,
   theme,
   discoverHref,
   onSkipToFullSocial,
@@ -185,11 +280,60 @@ export function DescubreAureviaSocialDemo({
   const [heroOffscreen, setHeroOffscreen] = useState(false);
   const [lightboxIdx, setLightboxIdx] = useState<number | null>(null);
   const [capturaFlash, setCapturaFlash] = useState(false);
+  const [cameraAltView, setCameraAltView] = useState(false);
+
+  const activeList = weddingEdition ? WEDDING_TOUR_LIST : UNIVERSAL_CELEBRATION_LIST;
+
+  const sceneMedia = useMemo(() => {
+    if (!weddingEdition) {
+      return {
+        capTopLeft: { item: MEDIA_BY_ID.boda, idx: 0 },
+        capBotLeft: { item: MEDIA_BY_ID.babyShower, idx: 3 },
+        capCenter: { item: MEDIA_BY_ID.xv, idx: 1 },
+        capTopRight: { item: MEDIA_BY_ID.cumpleanos, idx: 2 },
+        capBotRight: { item: MEDIA_BY_ID.graduacion, idx: 6 },
+        capThumb: MEDIA_BY_ID.boda.src,
+        compLeftTop: { item: MEDIA_BY_ID.boda, idx: 0 },
+        compLeftBot: { item: MEDIA_BY_ID.cumpleanos, idx: 2 },
+        compCenter: { item: MEDIA_BY_ID.baile, idx: 4 },
+        compRightTop: { item: MEDIA_BY_ID.xv, idx: 1 },
+        compRightBot: { item: MEDIA_BY_ID.babyShower, idx: 3 },
+        dedica: { item: MEDIA_BY_ID.boda, idx: 0 },
+        reviveHero: { item: MEDIA_BY_ID.xv, idx: 1 },
+        reviveTop: { item: MEDIA_BY_ID.boda, idx: 0 },
+        reviveBot: { item: MEDIA_BY_ID.cumpleanos, idx: 2 },
+      };
+    }
+    return {
+      capTopLeft: { item: WEDDING_TOUR_LIST[0], idx: 0 }, // 01 Recién casados
+      capBotLeft: { item: WEDDING_TOUR_LIST[1], idx: 1 }, // 03 En familia
+      capCenter: cameraAltView
+        ? { item: WEDDING_TOUR_LIST[5], idx: 5 } // 09 El sí en el jardín
+        : { item: WEDDING_TOUR_LIST[2], idx: 2 }, // 10 Con la novia
+      capTopRight: { item: WEDDING_TOUR_LIST[3], idx: 3 }, // 11 El brindis
+      capBotRight: { item: WEDDING_TOUR_LIST[4], idx: 4 }, // 04 Los anillos
+      capThumb: WEDDING_TOUR_LIST[0].src,
+      compLeftTop: { item: WEDDING_TOUR_LIST[5], idx: 5 }, // 09
+      compLeftBot: { item: WEDDING_TOUR_LIST[3], idx: 3 }, // 11
+      compCenter: { item: WEDDING_TOUR_LIST[6], idx: 6 }, // 07 vertical center
+      compRightTop: { item: WEDDING_TOUR_LIST[7], idx: 7 }, // 12
+      compRightBot: { item: WEDDING_TOUR_LIST[8], idx: 8 }, // 08
+      dedica: { item: WEDDING_TOUR_LIST[8], idx: 8 }, // 08
+      reviveHero: { item: WEDDING_TOUR_LIST[6], idx: 6 }, // 07 vertical
+      reviveTop: { item: WEDDING_TOUR_LIST[9], idx: 9 }, // 13 horizontal
+      reviveBot: { item: WEDDING_TOUR_LIST[10], idx: 10 }, // 06 horizontal
+    };
+  }, [cameraAltView, weddingEdition]);
 
   const triggerCapturaFlash = useCallback(() => {
     setCapturaFlash(true);
     window.setTimeout(() => setCapturaFlash(false), 260);
   }, []);
+
+  const handleToggleCameraView = useCallback(() => {
+    setCameraAltView((prev) => !prev);
+    triggerCapturaFlash();
+  }, [triggerCapturaFlash]);
 
   const themeVars = useMemo<CSSProperties>(
     () =>
@@ -212,12 +356,15 @@ export function DescubreAureviaSocialDemo({
     setLightboxIdx(null);
   }, []);
 
-  const stepLightbox = useCallback((delta: number) => {
-    setLightboxIdx((prev) => {
-      if (prev === null) return null;
-      return (prev + delta + UNIVERSAL_CELEBRATION_LIST.length) % UNIVERSAL_CELEBRATION_LIST.length;
-    });
-  }, []);
+  const stepLightbox = useCallback(
+    (delta: number) => {
+      setLightboxIdx((prev) => {
+        if (prev === null) return null;
+        return (prev + delta + activeList.length) % activeList.length;
+      });
+    },
+    [activeList.length],
+  );
 
   useEffect(() => {
     if (lightboxIdx === null) return;
@@ -416,7 +563,7 @@ export function DescubreAureviaSocialDemo({
   }, []);
 
   const activeLightboxMedia =
-    lightboxIdx !== null ? UNIVERSAL_CELEBRATION_LIST[lightboxIdx] : null;
+    lightboxIdx !== null ? activeList[lightboxIdx] : null;
 
   return (
     <section
@@ -684,36 +831,36 @@ export function DescubreAureviaSocialDemo({
             <div className="asx-captura-side asx-captura-side--left">
               <button
                 type="button"
-                onClick={() => openLightbox(0)}
+                onClick={() => openLightbox(sceneMedia.capTopLeft.idx)}
                 className="asx-captura-tile asx-interactive-photo"
-                aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.boda.category}`}
+                aria-label={`Ampliar fotografía: ${sceneMedia.capTopLeft.item.category}`}
               >
                 <SliceRevealer orientation="horizontal" origin="left" slicesTotal={4} slicesColor="#092016" delay={0.05}>
                   <img
-                    src={MEDIA_BY_ID.boda.src}
-                    alt={MEDIA_BY_ID.boda.label}
-                    style={{ objectPosition: MEDIA_BY_ID.boda.focus }}
+                    src={sceneMedia.capTopLeft.item.src}
+                    alt={sceneMedia.capTopLeft.item.label}
+                    style={{ objectPosition: sceneMedia.capTopLeft.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>
-                <span className="asx-photo-tag">Boda</span>
+                <span className="asx-photo-tag">{sceneMedia.capTopLeft.item.category}</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => openLightbox(3)}
+                onClick={() => openLightbox(sceneMedia.capBotLeft.idx)}
                 className="asx-captura-tile asx-interactive-photo"
-                aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.babyShower.category}`}
+                aria-label={`Ampliar fotografía: ${sceneMedia.capBotLeft.item.category}`}
               >
                 <SliceRevealer orientation="horizontal" origin="left" slicesTotal={4} slicesColor="#092016" delay={0.14}>
                   <img
-                    src={MEDIA_BY_ID.babyShower.src}
-                    alt={MEDIA_BY_ID.babyShower.label}
-                    style={{ objectPosition: MEDIA_BY_ID.babyShower.focus }}
+                    src={sceneMedia.capBotLeft.item.src}
+                    alt={sceneMedia.capBotLeft.item.label}
+                    style={{ objectPosition: sceneMedia.capBotLeft.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>
-                <span className="asx-photo-tag">Baby Shower</span>
+                <span className="asx-photo-tag">{sceneMedia.capBotLeft.item.category}</span>
               </button>
             </div>
 
@@ -728,15 +875,15 @@ export function DescubreAureviaSocialDemo({
 
                   <button
                     type="button"
-                    onClick={() => openLightbox(1)}
+                    onClick={() => openLightbox(sceneMedia.capCenter.idx)}
                     className="asx-cam-frame"
-                    aria-label="Ampliar fotografía protagonista de XV Años"
+                    aria-label={`Ampliar fotografía protagonista: ${sceneMedia.capCenter.item.category}`}
                   >
                     <SliceRevealer orientation="vertical" origin="alternate" slicesTotal={5} slicesColor="#070d0a">
                       <img
-                        src={MEDIA_BY_ID.xv.src}
-                        alt={MEDIA_BY_ID.xv.label}
-                        style={{ objectPosition: MEDIA_BY_ID.xv.focus }}
+                        src={sceneMedia.capCenter.item.src}
+                        alt={sceneMedia.capCenter.item.label}
+                        style={{ objectPosition: sceneMedia.capCenter.item.focus }}
                         loading="lazy"
                       />
                     </SliceRevealer>
@@ -750,7 +897,7 @@ export function DescubreAureviaSocialDemo({
                       <span>RETRATO</span>
                     </div>
                     <div className="asx-cam-actions">
-                      <img src={MEDIA_BY_ID.boda.src} alt="" className="asx-cam-thumb" aria-hidden="true" />
+                      <img src={sceneMedia.capThumb} alt="" className="asx-cam-thumb" aria-hidden="true" />
                       <button
                         type="button"
                         onClick={triggerCapturaFlash}
@@ -761,7 +908,7 @@ export function DescubreAureviaSocialDemo({
                       </button>
                       <button
                         type="button"
-                        onClick={triggerCapturaFlash}
+                        onClick={handleToggleCameraView}
                         className="asx-cam-flip"
                         aria-label="Cambiar vista de cámara"
                       >
@@ -777,36 +924,36 @@ export function DescubreAureviaSocialDemo({
             <div className="asx-captura-side asx-captura-side--right">
               <button
                 type="button"
-                onClick={() => openLightbox(2)}
+                onClick={() => openLightbox(sceneMedia.capTopRight.idx)}
                 className="asx-captura-tile asx-interactive-photo"
-                aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.cumpleanos.category}`}
+                aria-label={`Ampliar fotografía: ${sceneMedia.capTopRight.item.category}`}
               >
                 <SliceRevealer orientation="horizontal" origin="right" slicesTotal={4} slicesColor="#092016" delay={0.08}>
                   <img
-                    src={MEDIA_BY_ID.cumpleanos.src}
-                    alt={MEDIA_BY_ID.cumpleanos.label}
-                    style={{ objectPosition: MEDIA_BY_ID.cumpleanos.focus }}
+                    src={sceneMedia.capTopRight.item.src}
+                    alt={sceneMedia.capTopRight.item.label}
+                    style={{ objectPosition: sceneMedia.capTopRight.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>
-                <span className="asx-photo-tag">Cumpleaños</span>
+                <span className="asx-photo-tag">{sceneMedia.capTopRight.item.category}</span>
               </button>
 
               <button
                 type="button"
-                onClick={() => openLightbox(6)}
+                onClick={() => openLightbox(sceneMedia.capBotRight.idx)}
                 className="asx-captura-tile asx-interactive-photo"
-                aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.graduacion.category}`}
+                aria-label={`Ampliar fotografía: ${sceneMedia.capBotRight.item.category}`}
               >
                 <SliceRevealer orientation="horizontal" origin="right" slicesTotal={4} slicesColor="#092016" delay={0.18}>
                   <img
-                    src={MEDIA_BY_ID.graduacion.src}
-                    alt={MEDIA_BY_ID.graduacion.label}
-                    style={{ objectPosition: MEDIA_BY_ID.graduacion.focus }}
+                    src={sceneMedia.capBotRight.item.src}
+                    alt={sceneMedia.capBotRight.item.label}
+                    style={{ objectPosition: sceneMedia.capBotRight.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>
-                <span className="asx-photo-tag">Graduación</span>
+                <span className="asx-photo-tag">{sceneMedia.capBotRight.item.category}</span>
               </button>
             </div>
           </div>
@@ -839,34 +986,35 @@ export function DescubreAureviaSocialDemo({
             <div className="asx-converge-col">
               <button
                 type="button"
-                onClick={() => openLightbox(0)}
+                onClick={() => openLightbox(sceneMedia.compLeftTop.idx)}
                 className="asx-converge-card asx-interactive-photo"
-                aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.boda.category}`}
+                aria-label={`Ampliar fotografía: ${sceneMedia.compLeftTop.item.category}`}
               >
                 <SliceRevealer orientation="vertical" origin="top" slicesTotal={4} slicesColor="#faf6ee" delay={0.04}>
                   <img
-                    src={MEDIA_BY_ID.boda.src}
-                    alt={MEDIA_BY_ID.boda.label}
-                    style={{ objectPosition: MEDIA_BY_ID.boda.focus }}
+                    src={sceneMedia.compLeftTop.item.src}
+                    alt={sceneMedia.compLeftTop.item.label}
+                    style={{ objectPosition: sceneMedia.compLeftTop.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>
                 <span className="asx-reaction-chip">
-                  <Heart className="h-3 w-3 fill-[#C23B3B] text-[#C23B3B]" /> 42
+                  <Heart className="h-3 w-3 fill-[#C23B3B] text-[#C23B3B]" />{' '}
+                  {weddingEdition ? 'Recuerdo compartido' : '42'}
                 </span>
               </button>
 
               <button
                 type="button"
-                onClick={() => openLightbox(2)}
+                onClick={() => openLightbox(sceneMedia.compLeftBot.idx)}
                 className="asx-converge-card asx-converge-card--short asx-interactive-photo"
-                aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.cumpleanos.category}`}
+                aria-label={`Ampliar fotografía: ${sceneMedia.compLeftBot.item.category}`}
               >
                 <SliceRevealer orientation="horizontal" origin="left" slicesTotal={4} slicesColor="#faf6ee" delay={0.14}>
                   <img
-                    src={MEDIA_BY_ID.cumpleanos.src}
-                    alt={MEDIA_BY_ID.cumpleanos.label}
-                    style={{ objectPosition: MEDIA_BY_ID.cumpleanos.focus }}
+                    src={sceneMedia.compLeftBot.item.src}
+                    alt={sceneMedia.compLeftBot.item.label}
+                    style={{ objectPosition: sceneMedia.compLeftBot.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>
@@ -875,35 +1023,36 @@ export function DescubreAureviaSocialDemo({
 
             <button
               type="button"
-              onClick={() => openLightbox(4)}
+              onClick={() => openLightbox(sceneMedia.compCenter.idx)}
               className="asx-converge-card asx-converge-center asx-interactive-photo"
-              aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.baile.category}`}
+              aria-label={`Ampliar fotografía: ${sceneMedia.compCenter.item.category}`}
             >
               <SliceRevealer orientation="vertical" origin="alternate" slicesTotal={6} slicesColor="#faf6ee" duration={1.02}>
                 <img
-                  src={MEDIA_BY_ID.baile.src}
-                  alt={MEDIA_BY_ID.baile.label}
-                  style={{ objectPosition: MEDIA_BY_ID.baile.focus }}
+                  src={sceneMedia.compCenter.item.src}
+                  alt={sceneMedia.compCenter.item.label}
+                  style={{ objectPosition: sceneMedia.compCenter.item.focus }}
                   loading="lazy"
                 />
               </SliceRevealer>
               <span className="asx-reaction-chip asx-reaction-chip--live">
-                <Sparkles className="h-3 w-3 text-[#C5A059]" /> Galería viva · +128 recuerdos
+                <Sparkles className="h-3 w-3 text-[#C5A059]" />{' '}
+                {weddingEdition ? 'Galería en vivo' : 'Galería viva · +128 recuerdos'}
               </span>
             </button>
 
             <div className="asx-converge-col">
               <button
                 type="button"
-                onClick={() => openLightbox(1)}
+                onClick={() => openLightbox(sceneMedia.compRightTop.idx)}
                 className="asx-converge-card asx-converge-card--short asx-interactive-photo"
-                aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.xv.category}`}
+                aria-label={`Ampliar fotografía: ${sceneMedia.compRightTop.item.category}`}
               >
                 <SliceRevealer orientation="horizontal" origin="right" slicesTotal={4} slicesColor="#faf6ee" delay={0.08}>
                   <img
-                    src={MEDIA_BY_ID.xv.src}
-                    alt={MEDIA_BY_ID.xv.label}
-                    style={{ objectPosition: MEDIA_BY_ID.xv.focus }}
+                    src={sceneMedia.compRightTop.item.src}
+                    alt={sceneMedia.compRightTop.item.label}
+                    style={{ objectPosition: sceneMedia.compRightTop.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>
@@ -911,20 +1060,21 @@ export function DescubreAureviaSocialDemo({
 
               <button
                 type="button"
-                onClick={() => openLightbox(3)}
+                onClick={() => openLightbox(sceneMedia.compRightBot.idx)}
                 className="asx-converge-card asx-interactive-photo"
-                aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.babyShower.category}`}
+                aria-label={`Ampliar fotografía: ${sceneMedia.compRightBot.item.category}`}
               >
                 <SliceRevealer orientation="vertical" origin="bottom" slicesTotal={4} slicesColor="#faf6ee" delay={0.18}>
                   <img
-                    src={MEDIA_BY_ID.babyShower.src}
-                    alt={MEDIA_BY_ID.babyShower.label}
-                    style={{ objectPosition: MEDIA_BY_ID.babyShower.focus }}
+                    src={sceneMedia.compRightBot.item.src}
+                    alt={sceneMedia.compRightBot.item.label}
+                    style={{ objectPosition: sceneMedia.compRightBot.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>
                 <span className="asx-reaction-chip">
-                  <MessageCircle className="h-3 w-3 text-[#0B2E1E]" /> 14 dedicatorias
+                  <MessageCircle className="h-3 w-3 text-[#0B2E1E]" />{' '}
+                  {weddingEdition ? 'Dedicatorias' : '14 dedicatorias'}
                 </span>
               </button>
             </div>
@@ -959,9 +1109,9 @@ export function DescubreAureviaSocialDemo({
           <div className="asx-dedica-stage">
             <button
               type="button"
-              onClick={() => openLightbox(0)}
+              onClick={() => openLightbox(sceneMedia.dedica.idx)}
               className="asx-dedica-photo-frame asx-interactive-photo"
-              aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.boda.label}`}
+              aria-label={`Ampliar fotografía: ${sceneMedia.dedica.item.label}`}
             >
               <div className="asx-dedica-photo-inner">
                 <SliceRevealer
@@ -973,9 +1123,9 @@ export function DescubreAureviaSocialDemo({
                   stagger={0.075}
                 >
                   <img
-                    src={MEDIA_BY_ID.boda.src}
-                    alt={MEDIA_BY_ID.boda.label}
-                    style={{ objectPosition: MEDIA_BY_ID.boda.focus }}
+                    src={sceneMedia.dedica.item.src}
+                    alt={sceneMedia.dedica.item.label}
+                    style={{ objectPosition: sceneMedia.dedica.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>
@@ -988,7 +1138,7 @@ export function DescubreAureviaSocialDemo({
             <article className="asx-dedica-card" aria-label="Tarjeta de dedicatoria">
               <div className="asx-dedica-card-border">
                 <div className="asx-dedica-monogram" aria-hidden="true">
-                  <span>A</span>
+                  <span>{weddingEdition ? monogram || 'V & A' : 'A'}</span>
                   <div className="asx-dedica-mini-rule">
                     <span />
                     <i />
@@ -997,9 +1147,14 @@ export function DescubreAureviaSocialDemo({
                 </div>
 
                 <blockquote className="asx-dedica-card-msg">
-                  «Gracias por ser parte de este día tan especial. Sus mensajes y compañía lo
-                  hicieron aún más inolvidable.»
+                  {weddingEdition
+                    ? '«Mamá, en ese abrazo volví a sentirme en casa. Gracias por acompañarme hasta aquí.»'
+                    : '«Gracias por ser parte de este día tan especial. Sus mensajes y compañía lo hicieron aún más inolvidable.»'}
                 </blockquote>
+
+                {weddingEdition && (
+                  <p className="mt-2 font-serif text-sm italic text-[#876637]">— Valeria</p>
+                )}
 
                 <div className="asx-dedica-card-heart" aria-hidden="true">
                   <Heart className="h-4 w-4 text-[#B58D42]" />
@@ -1038,9 +1193,9 @@ export function DescubreAureviaSocialDemo({
           <div className="asx-revive-triptych">
             <button
               type="button"
-              onClick={() => openLightbox(1)}
+              onClick={() => openLightbox(sceneMedia.reviveHero.idx)}
               className="asx-revive-frame asx-revive-hero asx-interactive-photo"
-              aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.xv.category} — ${MEDIA_BY_ID.xv.label}`}
+              aria-label={`Ampliar fotografía: ${sceneMedia.reviveHero.item.category} — ${sceneMedia.reviveHero.item.label}`}
             >
               <SliceRevealer
                 orientation="vertical"
@@ -1051,9 +1206,9 @@ export function DescubreAureviaSocialDemo({
                 stagger={0.075}
               >
                 <img
-                  src={MEDIA_BY_ID.xv.src}
-                  alt={MEDIA_BY_ID.xv.label}
-                  style={{ objectPosition: MEDIA_BY_ID.xv.focus }}
+                  src={sceneMedia.reviveHero.item.src}
+                  alt={sceneMedia.reviveHero.item.label}
+                  style={{ objectPosition: sceneMedia.reviveHero.item.focus }}
                   loading="lazy"
                 />
               </SliceRevealer>
@@ -1065,9 +1220,9 @@ export function DescubreAureviaSocialDemo({
             <div className="asx-revive-side-col">
               <button
                 type="button"
-                onClick={() => openLightbox(0)}
+                onClick={() => openLightbox(sceneMedia.reviveTop.idx)}
                 className="asx-revive-frame asx-revive-side-item asx-interactive-photo"
-                aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.boda.category} — ${MEDIA_BY_ID.boda.label}`}
+                aria-label={`Ampliar fotografía: ${sceneMedia.reviveTop.item.category} — ${sceneMedia.reviveTop.item.label}`}
               >
                 <SliceRevealer
                   orientation="horizontal"
@@ -1077,9 +1232,9 @@ export function DescubreAureviaSocialDemo({
                   delay={0.1}
                 >
                   <img
-                    src={MEDIA_BY_ID.boda.src}
-                    alt={MEDIA_BY_ID.boda.label}
-                    style={{ objectPosition: MEDIA_BY_ID.boda.focus }}
+                    src={sceneMedia.reviveTop.item.src}
+                    alt={sceneMedia.reviveTop.item.label}
+                    style={{ objectPosition: sceneMedia.reviveTop.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>
@@ -1090,9 +1245,9 @@ export function DescubreAureviaSocialDemo({
 
               <button
                 type="button"
-                onClick={() => openLightbox(2)}
+                onClick={() => openLightbox(sceneMedia.reviveBot.idx)}
                 className="asx-revive-frame asx-revive-side-item asx-interactive-photo"
-                aria-label={`Ampliar fotografía: ${MEDIA_BY_ID.cumpleanos.category} — ${MEDIA_BY_ID.cumpleanos.label}`}
+                aria-label={`Ampliar fotografía: ${sceneMedia.reviveBot.item.category} — ${sceneMedia.reviveBot.item.label}`}
               >
                 <SliceRevealer
                   orientation="horizontal"
@@ -1102,9 +1257,9 @@ export function DescubreAureviaSocialDemo({
                   delay={0.2}
                 >
                   <img
-                    src={MEDIA_BY_ID.cumpleanos.src}
-                    alt={MEDIA_BY_ID.cumpleanos.label}
-                    style={{ objectPosition: MEDIA_BY_ID.cumpleanos.focus }}
+                    src={sceneMedia.reviveBot.item.src}
+                    alt={sceneMedia.reviveBot.item.label}
+                    style={{ objectPosition: sceneMedia.reviveBot.item.focus }}
                     loading="lazy"
                   />
                 </SliceRevealer>

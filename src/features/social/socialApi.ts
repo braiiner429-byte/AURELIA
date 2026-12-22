@@ -9,6 +9,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAuth } from '@/features/auth/AuthContext';
 import { DEMO_EVENTS } from '@/features/demo/demoEventsData';
+import { BODA_VALERIA_PHOTOS } from '@/features/demo/bodaValeriaMedia';
 import {
   listMyEvents,
   resolveSignedUrlsForPaths,
@@ -311,9 +312,312 @@ const DEMO_SOCIAL_SEED_CONFIGS: Record<
   },
 };
 
+function buildBodaValeriaSeed(slug: string, cfg: (typeof DEMO_SOCIAL_SEED_CONFIGS)[string]): LocalSocialCachePayload {
+  const now = Date.now();
+  const p = (id: keyof typeof BODA_VALERIA_PHOTOS) => BODA_VALERIA_PHOTOS[id].src;
+  const id = (n: number) => `soc-${slug}-${n}`;
+  const amigosKey = `seed_amigos_${slug}`;
+
+  return {
+    photos: [
+      // Priorizadas en historias: 10, 14 (Amigos de siempre) y 09 (Familia Restrepo)
+      {
+        id: id(7),
+        eventId: cfg.eventId,
+        participantName: 'Amigos de siempre',
+        authorKey: amigosKey,
+        tableLabel: 'Mesa 5',
+        caption: '[Momento: Foto con los novios] ¡Alcanzamos a robarle una selfie a Vale!',
+        thumbUrl: p('10'),
+        originalUrl: p('10'),
+        originalPath: p('10'),
+        thumbPath: p('10'),
+        width: 1200,
+        height: 1500,
+        isFeatured: true,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 2 * 60_000).toISOString(),
+      },
+      {
+        id: id(9),
+        eventId: cfg.eventId,
+        participantName: cfg.guestB.name,
+        authorKey: cfg.guestB.key,
+        tableLabel: cfg.guestB.table,
+        caption: '[Momento: Bienvenida] Desde la tercera fila se escuchó clarito ese “sí”.',
+        thumbUrl: p('09'),
+        originalUrl: p('09'),
+        originalPath: p('09'),
+        thumbPath: p('09'),
+        width: 1200,
+        height: 1500,
+        isFeatured: true,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 3 * 60_000).toISOString(),
+      },
+      // Priorizadas en el muro: 11, 12 y 13
+      {
+        id: id(10),
+        eventId: cfg.eventId,
+        participantName: cfg.guestA.name,
+        authorKey: cfg.guestA.key,
+        tableLabel: cfg.guestA.table,
+        caption: '[Momento: Fotografía de mi mesa] ¡Salud por ustedes dos desde la mesa 2!',
+        thumbUrl: p('11'),
+        originalUrl: p('11'),
+        originalPath: p('11'),
+        thumbPath: p('11'),
+        width: 1400,
+        height: 1050,
+        isFeatured: true,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 4 * 60_000).toISOString(),
+      },
+      {
+        id: id(8),
+        eventId: cfg.eventId,
+        participantName: 'Amigos de siempre',
+        authorKey: amigosKey,
+        tableLabel: 'Mesa 5',
+        caption: '[Momento: Foto con los novios] ¡Por fin agarramos al novio para la foto!',
+        thumbUrl: p('14'),
+        originalUrl: p('14'),
+        originalPath: p('14'),
+        thumbPath: p('14'),
+        width: 1200,
+        height: 1500,
+        isFeatured: false,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 5 * 60_000).toISOString(),
+      },
+      {
+        id: id(11),
+        eventId: cfg.eventId,
+        participantName: cfg.guestB.name,
+        authorKey: cfg.guestB.key,
+        tableLabel: cfg.guestB.table,
+        caption: '[Momento: Hora loca] La abuela dijo que solo iba a bailar una canción…',
+        thumbUrl: p('12'),
+        originalUrl: p('12'),
+        originalPath: p('12'),
+        thumbPath: p('12'),
+        width: 1400,
+        height: 1050,
+        isFeatured: true,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 6 * 60_000).toISOString(),
+      },
+      {
+        id: id(12),
+        eventId: cfg.eventId,
+        participantName: cfg.guestA.name,
+        authorKey: cfg.guestA.key,
+        tableLabel: cfg.guestA.table,
+        caption: '[Momento: El momento más divertido] Nos tocó primera fila para la torta.',
+        thumbUrl: p('13'),
+        originalUrl: p('13'),
+        originalPath: p('13'),
+        thumbPath: p('13'),
+        width: 1400,
+        height: 1050,
+        isFeatured: false,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 8 * 60_000).toISOString(),
+      },
+      // 6 publicaciones originales conservando autor, texto, reacciones, comentarios y estado destacado
+      {
+        id: id(6),
+        eventId: cfg.eventId,
+        participantName: 'Amigos de siempre',
+        authorKey: amigosKey,
+        tableLabel: 'Mesa 5',
+        caption: '[Momento: Bienvenida] Un recuerdo que guardaremos toda la vida.',
+        thumbUrl: p('01'),
+        originalUrl: p('01'),
+        originalPath: p('01'),
+        thumbPath: p('01'),
+        width: 1400,
+        height: 950,
+        isFeatured: false,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 11 * 60_000).toISOString(),
+      },
+      {
+        id: id(5),
+        eventId: cfg.eventId,
+        participantName: 'Amigos de siempre',
+        authorKey: amigosKey,
+        tableLabel: 'Mesa 5',
+        caption: '[Momento: Hora loca] ¡La energía del salón está increíble esta noche!',
+        thumbUrl: p('06'),
+        originalUrl: p('06'),
+        originalPath: p('06'),
+        thumbPath: p('06'),
+        width: 1400,
+        height: 950,
+        isFeatured: true,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 14 * 60_000).toISOString(),
+      },
+      {
+        id: id(4),
+        eventId: cfg.eventId,
+        participantName: cfg.guestB.name,
+        authorKey: cfg.guestB.key,
+        tableLabel: cfg.guestB.table,
+        caption: '[Momento: Fotografía de mi mesa] Compartiendo risas y recuerdos inolvidables en nuestra mesa.',
+        thumbUrl: p('03'),
+        originalUrl: p('03'),
+        originalPath: p('03'),
+        thumbPath: p('03'),
+        width: 1400,
+        height: 950,
+        isFeatured: false,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 18 * 60_000).toISOString(),
+      },
+      {
+        id: id(3),
+        eventId: cfg.eventId,
+        participantName: cfg.guestB.name,
+        authorKey: cfg.guestB.key,
+        tableLabel: cfg.guestB.table,
+        caption: `[Momento: Bienvenida] ${cfg.guestB.caption}`,
+        thumbUrl: p('02'),
+        originalUrl: p('02'),
+        originalPath: p('02'),
+        thumbPath: p('02'),
+        width: 1400,
+        height: 950,
+        isFeatured: true,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 24 * 60_000).toISOString(),
+      },
+      {
+        id: id(2),
+        eventId: cfg.eventId,
+        participantName: cfg.guestA.name,
+        authorKey: cfg.guestA.key,
+        tableLabel: cfg.guestA.table,
+        caption: `[Momento: Bienvenida] ${cfg.guestA.caption2}`,
+        thumbUrl: p('04'),
+        originalUrl: p('04'),
+        originalPath: p('04'),
+        thumbPath: p('04'),
+        width: 1400,
+        height: 950,
+        isFeatured: false,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 31 * 60_000).toISOString(),
+      },
+      {
+        id: id(1),
+        eventId: cfg.eventId,
+        participantName: cfg.guestA.name,
+        authorKey: cfg.guestA.key,
+        tableLabel: cfg.guestA.table,
+        caption: `[Momento: Fotografía de mi mesa] ${cfg.guestA.caption1}`,
+        thumbUrl: p('05'),
+        originalUrl: p('05'),
+        originalPath: p('05'),
+        thumbPath: p('05'),
+        width: 1400,
+        height: 950,
+        isFeatured: true,
+        allowBigScreen: true,
+        moderationStatus: 'approved',
+        source: 'editorial_seed',
+        createdAt: new Date(now - 42 * 60_000).toISOString(),
+      },
+    ],
+    dedications: [
+      {
+        id: `ded-${slug}-1`,
+        eventId: cfg.eventId,
+        authorName: cfg.dedication.author,
+        tableLabel: cfg.dedication.table,
+        messageText: cfg.dedication.text,
+        isFeatured: true,
+        moderationStatus: 'approved',
+        createdAt: new Date(now - 22 * 60_000).toISOString(),
+      },
+      {
+        id: `ded-${slug}-2`,
+        eventId: cfg.eventId,
+        authorName: cfg.guestA.name,
+        tableLabel: cfg.guestA.table,
+        messageText:
+          'Gracias por hacernos parte de un día tan lleno de alegría, cariño y detalles inolvidables.',
+        isFeatured: true,
+        moderationStatus: 'approved',
+        createdAt: new Date(now - 11 * 60_000).toISOString(),
+      },
+    ],
+    reactions: {
+      [id(1)]: ['seed_1', 'seed_2', 'seed_3', 'seed_4'],
+      [id(2)]: ['seed_1', 'seed_2'],
+      [id(3)]: ['seed_1', 'seed_2', 'seed_3'],
+      [id(4)]: ['seed_1'],
+      [id(5)]: ['seed_1', 'seed_2'],
+      [id(6)]: ['seed_1'],
+      [id(7)]: ['seed_1', 'seed_2', 'seed_3'],
+      [id(9)]: ['seed_1', 'seed_2'],
+      [id(10)]: ['seed_1', 'seed_2', 'seed_3'],
+      [id(11)]: ['seed_1', 'seed_2', 'seed_3', 'seed_4'],
+    },
+    comments: [
+      {
+        id: `cmt-${slug}-1`,
+        eventId: cfg.eventId,
+        mediaId: id(1),
+        authorKey: 'seed_commenter',
+        authorName: cfg.comment.author,
+        body: cfg.comment.body,
+        moderationStatus: 'approved',
+        createdAt: new Date(now - 15 * 60_000).toISOString(),
+      },
+      {
+        id: `cmt-${slug}-2`,
+        eventId: cfg.eventId,
+        mediaId: id(3),
+        authorKey: 'seed_commenter_2',
+        authorName: cfg.guestA.name,
+        body: '¡Nos encanta cómo quedó este recuerdo!',
+        moderationStatus: 'approved',
+        createdAt: new Date(now - 8 * 60_000).toISOString(),
+      },
+    ],
+  };
+}
+
 function buildDemoSeedForSlug(slug: string): LocalSocialCachePayload | null {
   const cfg = DEMO_SOCIAL_SEED_CONFIGS[slug];
   if (!cfg) return null;
+  if (slug === 'boda-valeria-alejandro' || slug === 'valeria-alejandro') {
+    return buildBodaValeriaSeed(slug, cfg);
+  }
   const now = Date.now();
   const p1Id = `soc-${slug}-1`;
   const p2Id = `soc-${slug}-2`;
@@ -502,11 +806,31 @@ function buildDemoSeedForSlug(slug: string): LocalSocialCachePayload | null {
 
 function readLocalCache(slug: string): LocalSocialCachePayload {
   const clean = slug.trim().toLowerCase();
+  const isBodaValeria = clean === 'boda-valeria-alejandro' || clean === 'valeria-alejandro';
   try {
     const raw = window.localStorage.getItem(cacheKey(clean));
     if (raw) {
       const parsed = JSON.parse(raw) as LocalSocialCachePayload;
-      if (parsed && Array.isArray(parsed.photos) && parsed.photos.length > 0) return parsed;
+      if (parsed && Array.isArray(parsed.photos) && parsed.photos.length > 0) {
+        if (isBodaValeria) {
+          const hasAllWeddingSeeds = parsed.photos.some((p) =>
+            p.originalPath?.includes('/images/demo/boda-valeria-alejandro/14-selfie-con-alejandro.webp'),
+          );
+          if (!hasAllWeddingSeeds) {
+            const seeded = buildDemoSeedForSlug(clean)!;
+            const userPhotos = parsed.photos.filter((p) => p.source !== 'editorial_seed');
+            const merged: LocalSocialCachePayload = {
+              photos: [...userPhotos, ...seeded.photos],
+              dedications: parsed.dedications?.length ? parsed.dedications : seeded.dedications,
+              reactions: { ...seeded.reactions, ...(parsed.reactions ?? {}) },
+              comments: parsed.comments?.length ? parsed.comments : seeded.comments,
+            };
+            writeLocalCache(clean, merged);
+            return merged;
+          }
+        }
+        return parsed;
+      }
     }
   } catch {
     // ignore

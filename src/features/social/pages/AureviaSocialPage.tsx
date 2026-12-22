@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import { SIGNATURE_DEMO } from '@/features/demo/signatureDemo';
+import { BODA_VALERIA_SOCIAL_COVERS } from '@/features/demo/bodaValeriaMedia';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { AureviaBrand, AureviaDiamond } from '@/components/brand';
 import {
@@ -121,10 +122,12 @@ export function AureviaSocialPage({
   initialTab,
   slugOverride,
   embeddedInDemo = false,
+  demoPaletteOverride = false,
 }: {
   initialTab?: SocialTabId;
   slugOverride?: string;
   embeddedInDemo?: boolean;
+  demoPaletteOverride?: boolean;
 } = {}) {
   const { eventSlug, slug: legacySlug } = useParams<{ eventSlug?: string; slug?: string }>();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -408,10 +411,26 @@ export function AureviaSocialPage({
     return () => window.removeEventListener('keydown', onKey);
   }, [activeLightboxPool.length, lightboxIndex]);
 
-  const themeTokens = useMemo(
-    () => resolveEventTheme(resolvedEvent?.invitationConfig, resolvedEvent?.socialConfig),
-    [resolvedEvent?.invitationConfig, resolvedEvent?.socialConfig],
-  );
+  const themeTokens = useMemo(() => {
+    const base = resolveEventTheme(resolvedEvent?.invitationConfig, resolvedEvent?.socialConfig);
+    if (!demoPaletteOverride) return base;
+    return {
+      ...base,
+      bg: '#F7F1E5',
+      surface: '#FFFFFF',
+      primary: '#193B32',
+      secondary: '#E6EEE8',
+      accent: '#C5A568',
+      text: '#193B32',
+      isDark: false,
+      mutedText: 'rgba(25, 59, 50, 0.72)',
+      hairline: 'rgba(197, 165, 104, 0.36)',
+      headerBg: '#193B32',
+      headerText: '#FFFFFF',
+      ctaBg: '#193B32',
+      ctaText: '#FFFFFF',
+    };
+  }, [demoPaletteOverride, resolvedEvent?.invitationConfig, resolvedEvent?.socialConfig]);
 
   const myPhotos = useMemo(() => {
     const norm = identity.displayName.trim().toLowerCase();
@@ -736,9 +755,11 @@ export function AureviaSocialPage({
       <header
         className="sticky top-0 z-30 border-b px-4 py-3 backdrop-blur-md"
         style={{
-          backgroundColor: themeTokens.isDark
-            ? 'rgba(14,18,16,0.88)'
-            : 'rgba(250,248,243,0.9)',
+          backgroundColor: demoPaletteOverride
+            ? 'rgba(247, 241, 229, 0.94)'
+            : themeTokens.isDark
+              ? 'rgba(14,18,16,0.88)'
+              : 'rgba(250,248,243,0.9)',
           borderColor: themeTokens.hairline,
         }}
       >
@@ -813,12 +834,27 @@ export function AureviaSocialPage({
           <div key="inicio" className="social-scene-enter space-y-6">
             {/* Portada Dinámica con Fotografías Autorizadas del Evento */}
             {(() => {
-              const dynamicSlides = wallItems
-                .filter((p) => p.moderationStatus === 'approved' && Boolean(p.thumbUrl))
-                .slice(0, 4)
-                .map((p) => p.thumbUrl as string);
+              const isBodaValeriaCovers =
+                resolvedEvent.slug === 'boda-valeria-alejandro' ||
+                resolvedEvent.slug === 'valeria-alejandro';
+              const dynamicSlides = isBodaValeriaCovers
+                ? BODA_VALERIA_SOCIAL_COVERS.map((item) => ({
+                    src: item.src,
+                    alt: item.alt,
+                    objectPosition: item.panoramicFocus,
+                  }))
+                : wallItems
+                    .filter((p) => p.moderationStatus === 'approved' && Boolean(p.thumbUrl))
+                    .slice(0, 4)
+                    .map((p) => ({
+                      src: p.thumbUrl as string,
+                      alt: inv.honorees || resolvedEvent.title,
+                      objectPosition: '50% 35%',
+                    }));
               const heroSlides =
-                dynamicSlides.length > 0 ? dynamicSlides : [heroCover];
+                dynamicSlides.length > 0
+                  ? dynamicSlides
+                  : [{ src: heroCover, alt: inv.honorees || resolvedEvent.title, objectPosition: '50% 35%' }];
               const activeHeroIdx = heroSlideIdx % heroSlides.length;
 
               return (
@@ -827,15 +863,16 @@ export function AureviaSocialPage({
                   style={{ borderColor: themeTokens.hairline }}
                 >
                   <div className="relative min-h-[248px] w-full sm:min-h-[300px]">
-                    {heroSlides.map((slideSrc, slideIdx) => (
+                    {heroSlides.map((slide, slideIdx) => (
                       <img
-                        key={`${slideSrc}-${slideIdx}`}
-                        src={slideSrc}
-                        alt={inv.honorees || resolvedEvent.title}
+                        key={`${slide.src}-${slideIdx}`}
+                        src={slide.src}
+                        alt={slide.alt}
                         onError={(e) => {
                           e.currentTarget.src = heroCover;
                         }}
-                        className={`absolute inset-0 h-full w-full object-cover object-center transition-opacity duration-1000 ${
+                        style={{ objectPosition: slide.objectPosition }}
+                        className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-1000 ${
                           slideIdx === activeHeroIdx ? 'opacity-100' : 'opacity-0'
                         }`}
                       />
@@ -904,13 +941,18 @@ export function AureviaSocialPage({
                               <button
                                 type="button"
                                 onClick={() => selectTab('camara')}
-                                className="inline-flex min-h-[42px] items-center gap-2 rounded-full px-5 py-2 text-xs font-bold uppercase tracking-[0.16em] shadow-lg transition hover:brightness-105 active:scale-[0.98]"
+                                className="inline-flex min-h-[42px] items-center gap-2 rounded-full border px-5 py-2 text-xs font-bold uppercase tracking-[0.16em] shadow-lg transition hover:brightness-105 active:scale-[0.98]"
                                 style={{
-                                  backgroundColor: themeTokens.accent,
-                                  color: '#211C18',
+                                  backgroundColor: demoPaletteOverride ? '#193B32' : themeTokens.accent,
+                                  color: demoPaletteOverride ? '#FFFFFF' : '#211C18',
+                                  borderColor: demoPaletteOverride ? '#C5A568' : 'transparent',
                                 }}
                               >
-                                <Camera className="h-4 w-4" aria-hidden="true" />
+                                <Camera
+                                  className="h-4 w-4"
+                                  style={demoPaletteOverride ? { color: '#C5A568' } : undefined}
+                                  aria-hidden="true"
+                                />
                                 Capturar momento
                               </button>
                             )}
@@ -2403,11 +2445,23 @@ export function AureviaSocialPage({
                     type="button"
                     onClick={() => selectTab(id)}
                     aria-current={active ? 'page' : undefined}
-                    className="-mt-4 flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-4 py-2 text-[10px] font-bold shadow-[0_12px_28px_rgba(33,28,24,0.28)] transition active:scale-95"
+                    className="-mt-4 flex min-h-12 flex-col items-center justify-center gap-0.5 rounded-full px-4 py-2 text-[10px] font-bold shadow-[0_12px_28px_rgba(25,59,50,0.28)] transition active:scale-95"
                     style={{
-                      backgroundColor: active ? '#B99A65' : '#342D27',
-                      color: active ? '#211C18' : '#FAF7F2',
-                      border: '2px solid #DFCFAE',
+                      backgroundColor: demoPaletteOverride
+                        ? active
+                          ? '#C5A568'
+                          : '#193B32'
+                        : active
+                          ? '#B99A65'
+                          : '#342D27',
+                      color: demoPaletteOverride
+                        ? active
+                          ? '#193B32'
+                          : '#FFFFFF'
+                        : active
+                          ? '#211C18'
+                          : '#FAF7F2',
+                      border: demoPaletteOverride ? '2px solid #C5A568' : '2px solid #DFCFAE',
                     }}
                   >
                     <Icon className="h-5 w-5" aria-hidden="true" />
@@ -2423,16 +2477,32 @@ export function AureviaSocialPage({
                   aria-current={active ? 'page' : undefined}
                   className="relative flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-full py-1.5 text-[10px] font-semibold transition"
                   style={{
-                    backgroundColor: active ? '#EDE2D2' : 'transparent',
-                    color: active ? '#211C18' : '#68574A',
+                    backgroundColor: active
+                      ? demoPaletteOverride
+                        ? '#E6EEE8'
+                        : '#EDE2D2'
+                      : 'transparent',
+                    color: active
+                      ? demoPaletteOverride
+                        ? '#193B32'
+                        : '#211C18'
+                      : demoPaletteOverride
+                        ? 'rgba(25, 59, 50, 0.68)'
+                        : '#68574A',
                   }}
                 >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
+                  <Icon
+                    className="h-4 w-4"
+                    style={
+                      active && demoPaletteOverride ? { color: '#193B32' } : undefined
+                    }
+                    aria-hidden="true"
+                  />
                   <span>{label}</span>
                   {id === 'inicio' && newPhotosNotice && (
                     <span
                       aria-label="Nuevas publicaciones disponibles"
-                      className="absolute right-3 top-1.5 h-2 w-2 rounded-full bg-[#B99A65]"
+                      className="absolute right-3 top-1.5 h-2 w-2 rounded-full bg-[#C5A568]"
                     />
                   )}
                 </button>

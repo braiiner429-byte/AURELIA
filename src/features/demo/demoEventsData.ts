@@ -2,6 +2,8 @@ import { createDefaultInvitationConfig, type InvitationConfig, type TemplateId }
 import { createDefaultPlayV2Config } from '@/features/play-v2/types';
 import { CATEGORY_LIGHT_IDENTITIES } from '@/lib/luxuryLightTheme';
 import { getShowcaseByPreset } from '@/features/templates/data/newCategoryTemplates';
+import { BODA_VALERIA_INVITATION_GALLERY, BODA_VALERIA_PHOTOS } from './bodaValeriaMedia';
+import { createDefaultSocialConfig, DEFAULT_CELEBRATION_MOMENTS } from '@/features/social/types';
 
 export type DemoSlug =
   | 'boda-valeria-alejandro'
@@ -139,7 +141,7 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
     cardText: '#202320',
     cardAccent: '#B99A61',
     heroSvgDataUri: makeEditorialArtwork('#FAF8F3', '#EDE5D8', '#826735', 'V & A', 'EDICIÓN MARFIL & ORO'),
-    coverPhotoUrl: '/images/editorial/demo-wedding-cover.jpg',
+    coverPhotoUrl: BODA_VALERIA_PHOTOS['01'].src,
     config: (() => {
       const cfg = createDefaultInvitationConfig('luxury_classic', {
         title: 'Valeria & Alejandro',
@@ -147,7 +149,8 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
         honorees: 'Valeria & Alejandro',
         stylePresetId: 'romantic_ivory',
         monogram: 'V & A',
-        heroPhotoPath: '/images/editorial/demo-wedding-cover.jpg',
+        heroPhotoPath: BODA_VALERIA_PHOTOS['01'].src,
+        galleryPhotos: BODA_VALERIA_INVITATION_GALLERY,
         eventType: 'wedding',
         eventDate: '2027-12-19T16:30:00-05:00',
         timezone: 'America/Bogota',
@@ -185,6 +188,18 @@ export const DEMO_EVENTS: Record<DemoSlug, DemoEventDefinition> = {
         textColor: identity.ink,
       };
       cfg.sections = cfg.sections.map((s) => ({ ...s, enabled: true }));
+      cfg.social = {
+        ...createDefaultSocialConfig({ enabled: true }),
+        moments: DEFAULT_CELEBRATION_MOMENTS.map((m) =>
+          m.id === 'homenajeados'
+            ? {
+                ...m,
+                title: 'Foto con los novios',
+                description: 'El retrato especial junto a Valeria y Alejandro.',
+              }
+            : m,
+        ),
+      };
       const play = createDefaultPlayV2Config(cfg.honorees, cfg.title, { enabled: true });
       cfg.playV2 = {
         ...play,

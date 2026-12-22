@@ -1,4 +1,5 @@
 export { AureviaTextReveal, type AureviaTextRevealProps } from './AureviaTextReveal';
+export { AureviaScrollFade, type AureviaScrollFadeProps } from './AureviaScrollFade';
 export { AureviaAmbient3D, type AureviaAmbient3DProps } from './AureviaAmbient3D';
 export { AureviaMotionProvider, useAureviaMotion } from './AureviaMotionProvider';
 export {

@@ -4,7 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { ArrowUpRight, ChevronDown, Lock, Mail, MessageCircle } from 'lucide-react';
-import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
+import { AureviaAmbient3D, AureviaScrollFade, AureviaTextReveal } from '@/animations';
 import { AUREVIA_CONTACT } from '@/lib/brandConfig';
 import { AureviaBrand } from '@/components/brand';
 import { InfiniteGradientCarousel } from './closing-carousel/InfiniteGradientCarousel';
@@ -144,10 +144,13 @@ export const CinematicFooter = memo(function CinematicFooter({
             >
               Claridad total antes de tu celebración.
             </AureviaTextReveal>
-            <p className="mt-3 text-sm leading-relaxed text-[#EDE2D2]/72">
+            <AureviaScrollFade
+              reducedMotion={reducedMotion}
+              className="mt-3 text-sm leading-relaxed text-[#EDE2D2]/72"
+            >
               Acompañamos cada etapa desde la personalización de tu invitación hasta la entrega de
               tus recuerdos.
-            </p>
+            </AureviaScrollFade>
           </div>
 
           <div className="divide-y divide-[#EDE2D2]/12 border-y border-[#EDE2D2]/12 lg:col-span-7">

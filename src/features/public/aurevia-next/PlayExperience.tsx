@@ -270,6 +270,7 @@ export function PlayExperience({ reducedMotion }: { reducedMotion: boolean }) {
             <div className="pointer-events-auto mt-7 flex flex-col items-center text-center sm:mt-9">
               <AureviaTextReveal
                 as="p"
+                variant="subtitle"
                 reducedMotion={reducedMotion}
                 delay={0.12}
                 className="font-serif text-xl font-light tracking-wide text-[#FAF7F2] drop-shadow-[0_4px_16px_rgba(0,0,0,0.8)] sm:text-2xl"

@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
+import { AureviaAmbient3D, AureviaScrollFade, AureviaTextReveal } from '@/animations';
 import { AureviaAnimatedTitle } from '@/components/brand';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
@@ -328,9 +328,12 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
                       >
                         {PLAN_EDITORIAL_HEADLINE[plan.code]}
                       </AureviaTextReveal>
-                      <p className="mt-2 max-w-xl text-sm leading-relaxed text-[#57483D] sm:text-base">
+                      <AureviaScrollFade
+                        reducedMotion={reducedMotion}
+                        className="mt-2 max-w-xl text-sm leading-relaxed text-[#57483D] sm:text-base"
+                      >
                         {plan.shortDescription}
-                      </p>
+                      </AureviaScrollFade>
                     </div>
 
                     <div className="shrink-0 sm:text-right">

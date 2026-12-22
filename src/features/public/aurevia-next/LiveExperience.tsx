@@ -4,7 +4,7 @@ import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
 import { ArrowUpRight, Heart, ShieldCheck, Sparkles, Trophy } from 'lucide-react';
-import { AureviaAmbient3D, AureviaTextReveal } from '@/animations';
+import { AureviaAmbient3D, AureviaScrollFade, AureviaTextReveal } from '@/animations';
 import { EditorialPicture } from './EditorialPicture';
 import { MOTION_EASING, useSceneViewportActive } from './motionDesignSystem';
 import { getMediaById } from './media/celebrationMediaLibrary';
@@ -220,14 +220,23 @@ export const LiveExperience = memo(function LiveExperience({
             <span className="italic text-[#DFC69C]">a la gran pantalla.</span>
           </AureviaTextReveal>
 
-          <p className="mt-3 font-serif text-lg italic text-[#EDE2D2]/90 sm:text-2xl">
+          <AureviaTextReveal
+            as="p"
+            variant="subtitle"
+            delay={0.1}
+            reducedMotion={reducedMotion}
+            className="mt-3 font-serif text-lg italic text-[#EDE2D2]/90 sm:text-2xl"
+          >
             Momentos que todos pueden vivir juntos.
-          </p>
+          </AureviaTextReveal>
 
-          <p className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[#EDE2D2]/78 sm:text-base">
+          <AureviaScrollFade
+            reducedMotion={reducedMotion}
+            className="mx-auto mt-3 max-w-2xl text-sm leading-relaxed text-[#EDE2D2]/78 sm:text-base"
+          >
             Sorprende a tus invitados proyectando sus fotografías, dedicatorias y resultados de los
             juegos en la pantalla del salón, mientras sucede la celebración.
-          </p>
+          </AureviaScrollFade>
         </div>
 
         {/* Escena cinematográfica del salón: Pantalla LED 16:9 + Celular emisor en primer plano */}
