@@ -111,8 +111,16 @@ export function sanitizeReturnTo(raw: string | null | undefined): string | null 
       ? '/lite'
       : cleanPath;
 
-  const queryPart = rawQuery ? `?${rawQuery}` : '';
-  const hashPart = rawHash ? `#${rawHash}` : '';
+  // Elimina parámetros heredados (?cat=, ?plan=, ?exp=, ?returnTo=) de cualquier origen o sessionStorage previo
+  const params = new URLSearchParams(rawQuery);
+  params.delete('cat');
+  params.delete('plan');
+  params.delete('exp');
+  params.delete('returnTo');
+  const cleanedQuery = params.toString();
+  const queryPart = cleanedQuery ? `?${cleanedQuery}` : '';
+  const cleanedHash = rawHash.startsWith('plan-editorial-') ? 'planes' : rawHash;
+  const hashPart = cleanedHash ? `#${cleanedHash}` : '';
   return `${normalizedPath}${queryPart}${hashPart}`;
 }
 

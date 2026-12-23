@@ -50,6 +50,23 @@ export function HomePage() {
   const perfEnabled = new URLSearchParams(location.search).get('perf') === '1';
   const vitals = useWebVitalsProbe(perfEnabled);
 
+  // Si el navegador llega con parámetros heredados (?cat=, ?plan=, ?returnTo=), limpia la barra de direcciones al instante
+  useEffect(() => {
+    if (!location.search) return;
+    const params = new URLSearchParams(location.search);
+    if (!params.has('cat') && !params.has('plan') && !params.has('returnTo') && !params.has('exp')) {
+      return;
+    }
+    params.delete('cat');
+    params.delete('plan');
+    params.delete('returnTo');
+    params.delete('exp');
+    const nextSearch = params.toString();
+    const nextHash = location.hash.startsWith('#plan-editorial-') ? '#planes' : location.hash;
+    const cleanUrl = `${location.pathname}${nextSearch ? `?${nextSearch}` : ''}${nextHash}`;
+    window.history.replaceState(window.history.state, '', cleanUrl);
+  }, [location.pathname, location.search, location.hash]);
+
   useEffect(() => {
     const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const updatePreference = () => setSystemReducedMotion(preference.matches);
