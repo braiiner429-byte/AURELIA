@@ -99,7 +99,7 @@ export function DemoEventPortalPage({
   const { demoSlug = 'boda-valeria-alejandro' } = useParams<{ demoSlug: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { hash } = useLocation();
+  const { pathname, search, hash } = useLocation();
 
   const resolvedSlug: DemoSlug =
     ((forcedSlug ?? demoSlug) as DemoSlug) in DEMO_EVENTS
@@ -415,6 +415,31 @@ export function DemoEventPortalPage({
 
   const fallbackReturnHref = buildPlanReturnHref(showroomCategory, effectivePlanCode);
   const resolvedReturn = resolveContextualReturn(searchParams, fallbackReturnHref);
+
+  // Canonicaliza automáticamente cualquier enlace antiguo `/demo/...` o con `?plan=`/`?exp=`/`?returnTo=`
+  // a su ruta limpia en raíz (`/boda`, `/boda/recuerda/social`, etc.) conservando el regreso en sessionStorage.
+  useEffect(() => {
+    if (presentation || requestedOpening || showSignatureMotion || perfEnabled) return;
+    const cleanPath = buildCleanDemoHref(resolvedSlug, effectivePlanCode, activeView);
+    const hasLegacyPrefix = pathname.startsWith('/demo/');
+    const hasNoisyParams =
+      search.includes('plan=') || search.includes('exp=') || search.includes('returnTo=');
+    if ((hasLegacyPrefix || hasNoisyParams) && (pathname !== cleanPath || search.length > 0)) {
+      navigate(`${cleanPath}${hash}`, { replace: true });
+    }
+  }, [
+    presentation,
+    requestedOpening,
+    showSignatureMotion,
+    perfEnabled,
+    resolvedSlug,
+    effectivePlanCode,
+    activeView,
+    pathname,
+    search,
+    hash,
+    navigate,
+  ]);
   const rawScreenHref =
     isSignatureDemo ? SIGNATURE_DEMO.live
     : planCode === 'signature'
