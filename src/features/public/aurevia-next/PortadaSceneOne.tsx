@@ -30,7 +30,7 @@ const MANIFESTO_WORDS = [
 const MOSAIC_COL_LEFT = [
   { src: '/images/editorial/demo-wedding-cover.jpg', alt: 'Boda editorial Aurevia', to: '/boda', label: 'BODAS' },
   { src: '/images/editorial/baby-shower-cover.jpg', alt: 'Baby Shower Aurevia', to: '/baby-shower', label: 'BABY' },
-  { src: '/images/editorial/wedding-moment-2.jpg', alt: 'Brindis de celebración', to: '/experiencias?cat=wedding', label: 'VER' },
+  { src: '/images/editorial/wedding-moment-2.jpg', alt: 'Brindis de celebración', to: '/boda', label: 'VER' },
   { src: '/images/editorial/corporate-cover.jpg', alt: 'Encuentro corporativo Aurevia', to: '/corporativo/celebra', label: 'CORP' },
 ];
 

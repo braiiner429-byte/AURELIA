@@ -4,6 +4,7 @@ import { formatCop } from '@/features/commercial/api/commercialApi';
 import { RESTRUCTURED_PLANS } from '@/features/commercial/commercialCatalog';
 import { CELEBRATION_CATEGORY_LABELS } from '@/features/demo/experiencesCatalog';
 import { buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
+import { buildCleanDemoHref } from '@/lib/demoReturnNavigation';
 import { scrollToScene } from './CinematicNavHeader';
 import {
   PLAN_INCLUDED_ITEMS,
@@ -153,7 +154,7 @@ export function Scene06CommercialPlans({ journey }: Scene06CommercialPlansProps)
                     </button>
 
                     <Link
-                      to={`/demo/${demoSlug}?plan=${code}`}
+                      to={buildCleanDemoHref(demoSlug, code)}
                       className="inline-flex items-center gap-1 font-semibold text-[#C6A56B] hover:text-[#FAF6EE]"
                     >
                       <span>Abrir demo</span>

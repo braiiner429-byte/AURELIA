@@ -19,7 +19,7 @@ import {
   CATEGORY_LIGHT_IDENTITIES,
   EXPERIENCE_PLAN_COVERS,
 } from '@/lib/luxuryLightTheme';
-import { appendReturnTo, buildPlanReturnHref } from '@/lib/demoReturnNavigation';
+import { appendReturnTo, buildCleanDemoHref, buildPlanReturnHref } from '@/lib/demoReturnNavigation';
 
 export const JOURNEY_STORAGE_KEY = 'aurevia_experiencias_journey_v3';
 
@@ -131,7 +131,7 @@ export function useCommercialExperienceJourney(
   options: UseCommercialExperienceJourneyOptions = {},
 ) {
   const { alwaysSyncUrl = false } = options;
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
 
   const [selectedCategory, setSelectedCategoryState] = useState<CelebrationCategoryId>(() => {
     const urlCat = searchParams.get('cat');
@@ -153,7 +153,7 @@ export function useCommercialExperienceJourney(
   const [previewingStyle, setPreviewingStyle] = useState<ShowroomStyleEntry | null>(null);
 
   const syncUrlAndStorage = useCallback(
-    (cat: CelebrationCategoryId, plan: PortalPlanCode, writeUrl: boolean) => {
+    (cat: CelebrationCategoryId, plan: PortalPlanCode, _writeUrl: boolean) => {
       try {
         window.sessionStorage.setItem(
           JOURNEY_STORAGE_KEY,
@@ -162,27 +162,13 @@ export function useCommercialExperienceJourney(
       } catch {
         // ignorar errores de almacenamiento
       }
-
-      if (writeUrl) {
-        setSearchParams(
-          (prev) => {
-            const next = new URLSearchParams(prev);
-            next.set('cat', cat);
-            next.set('plan', plan);
-            return next;
-          },
-          { replace: true },
-        );
-      }
     },
-    [setSearchParams],
+    [],
   );
 
   useEffect(() => {
     if (!alwaysSyncUrl) return;
-    if (!searchParams.get('cat') || !searchParams.get('plan')) {
-      syncUrlAndStorage(selectedCategory, selectedPlan, true);
-    }
+    syncUrlAndStorage(selectedCategory, selectedPlan, false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alwaysSyncUrl]);
 
@@ -249,18 +235,25 @@ export function useCommercialExperienceJourney(
 
   const demoSlug = CATEGORY_TO_DEMO_SLUG[selectedCategory];
   const demoEvent = DEMO_EVENTS[demoSlug];
-  const liveDemoPlan = selectedPlan === 'signature' ? 'signature' : 'experience';
   const configuratorReturn = buildPlanReturnHref(selectedCategory, selectedPlan);
-  const rawScreenRoute = `${SLUG_TO_SCREEN_ROUTE[demoSlug]}?plan=${liveDemoPlan}`;
+  const rawScreenRoute = SLUG_TO_SCREEN_ROUTE[demoSlug];
   const screenRoute = appendReturnTo(rawScreenRoute, configuratorReturn);
   const planSpec = RESTRUCTURED_PLANS[selectedPlan];
   const planPrice = resolvePlanPrice(selectedPlan);
   const activeCover = EXPERIENCE_PLAN_COVERS[selectedCategory][selectedPlan];
   const categoryIdentity = CATEGORY_LIGHT_IDENTITIES[selectedCategory];
 
-  const rawPortalHref = `/demo/${demoSlug}?plan=${selectedPlan}`;
-  const rawSocialHref = `/demo/${demoSlug}?plan=${selectedPlan === 'essential' ? 'memories' : selectedPlan}&exp=social`;
-  const rawPlayHref = `/demo/${demoSlug}?plan=${selectedPlan === 'signature' ? 'signature' : 'experience'}&exp=play`;
+  const rawPortalHref = buildCleanDemoHref(demoSlug, selectedPlan);
+  const rawSocialHref = buildCleanDemoHref(
+    demoSlug,
+    selectedPlan === 'essential' ? 'memories' : selectedPlan,
+    'social',
+  );
+  const rawPlayHref = buildCleanDemoHref(
+    demoSlug,
+    selectedPlan === 'signature' ? 'signature' : 'experience',
+    'play',
+  );
   const demoPortalHref = appendReturnTo(rawPortalHref, configuratorReturn);
   const socialDemoHref = appendReturnTo(rawSocialHref, configuratorReturn);
   const playDemoHref = appendReturnTo(rawPlayHref, configuratorReturn);

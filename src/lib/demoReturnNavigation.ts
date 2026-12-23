@@ -22,11 +22,8 @@ export const HOME_SECTION_ROUTES = {
   contratar: '/#contratar',
 } as const;
 
-export function buildPlanReturnHref(category: string, planCode: string): string {
-  const params = new URLSearchParams();
-  if (category) params.set('cat', category);
-  if (planCode) params.set('plan', planCode);
-  return `/?${params.toString()}#plan-editorial-${planCode}`;
+export function buildPlanReturnHref(_category: string, _planCode: string): string {
+  return HOME_SECTION_ROUTES.planes;
 }
 
 export const DEMO_CATEGORY_PORTAL_ROUTES: Record<string, string> = {

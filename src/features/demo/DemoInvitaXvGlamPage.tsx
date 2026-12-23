@@ -128,7 +128,7 @@ export function DemoInvitaXvGlamPage() {
         <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
             <Link
-              to="/experiencias?cat=quinceanera&plan=essential"
+              to="/experiencias"
               className="inline-flex items-center gap-1.5 rounded-full border border-[#D9C8B3] bg-[#FFFDFA] px-3 py-1 font-semibold text-[#68574A] transition hover:border-[#B99A65]"
             >
               <ArrowLeft className="h-3.5 w-3.5 text-[#B99A65]" />
@@ -150,7 +150,7 @@ export function DemoInvitaXvGlamPage() {
               <span>Ver apertura</span>
             </button>
             <Link
-              to="/experiencias?plan=essential#planes"
+              to="/#planes"
               className="rounded-full bg-[#D4AF37] px-3 py-1 text-[11px] font-bold text-[#0B0B0D] hover:bg-[#E7C873]"
             >
               Elegir Plan Invita

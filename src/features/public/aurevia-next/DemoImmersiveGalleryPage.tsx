@@ -151,7 +151,7 @@ export function DemoImmersiveGalleryPage() {
             </button>
 
             <Link
-              to="/experiencias?cat=wedding&plan=memories"
+              to="/boda/recuerda"
               className="inline-flex min-h-[34px] items-center gap-1.5 border border-[#C6A56B] bg-[#C6A56B] px-3 text-[10px] font-bold tracking-[0.16em] text-[#020202] uppercase transition hover:bg-[#DFC08A]"
             >
               <span>Selector</span>

@@ -44,8 +44,8 @@ export function HomePage() {
   );
   const reducedMotion = reduceMotion || systemReducedMotion;
   const journey = useCommercialExperienceJourney({ alwaysSyncUrl: false });
-  const { selectedCategory, selectedPlan } = journey;
-  const experiencesHref = `/experiencias?cat=${selectedCategory}&plan=${selectedPlan}`;
+  const { selectedCategory } = journey;
+  const experiencesHref = '/experiencias';
 
   const perfEnabled = new URLSearchParams(location.search).get('perf') === '1';
   const vitals = useWebVitalsProbe(perfEnabled);
