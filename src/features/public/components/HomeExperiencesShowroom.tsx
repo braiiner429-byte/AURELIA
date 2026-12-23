@@ -95,9 +95,9 @@ export function HomeExperiencesShowroom() {
 
   const ctaByExperience: Record<ExperienceId, { label: string; to: string }> = {
     invitaciones: { label: 'Ver invitación completa', to: '/boda' },
-    guest: { label: 'Explorar planes con Guest', to: '/experiencias#planes' },
-    social: { label: 'Probar Aurevia Social', to: '/social/valeria-alejandro' },
-    play: { label: 'Probar Aurevia Play', to: '/play/valeria-alejandro' },
+    guest: { label: 'Explorar planes con Guest', to: '/#planes' },
+    social: { label: 'Probar Aurevia Social', to: '/boda/social' },
+    play: { label: 'Probar Aurevia Play', to: '/boda/play' },
     live: { label: 'Ver pantalla gigante 16:9', to: '/boda/pantalla' },
   };
 

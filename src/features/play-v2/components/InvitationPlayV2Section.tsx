@@ -3,7 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { useGSAP } from '@gsap/react';
-import { appendReturnTo, sanitizeReturnTo } from '@/lib/demoReturnNavigation';
+import { appendReturnTo, buildCleanDemoHref, sanitizeReturnTo } from '@/lib/demoReturnNavigation';
 import {
   ArrowRight,
   Brain,
@@ -155,9 +155,11 @@ export function InvitationPlayV2Section({
   const openingLabel = formatOpeningSchedule(publicStatus.startsAt);
   const [searchParams] = useSearchParams();
   const safeIdx = ((activeIdx % chapters.length) + chapters.length) % chapters.length;
-  const rawDemoHref = slug
-    ? `/play/${encodeURIComponent(slug)}${guestToken && guestContext ? `?t=${encodeURIComponent(guestToken)}` : ''}`
-    : '/demo/play';
+  const rawDemoHref = isDemoMode && slug
+    ? buildCleanDemoHref(slug, undefined, 'play')
+    : slug
+      ? `/play/${encodeURIComponent(slug)}${guestToken && guestContext ? `?t=${encodeURIComponent(guestToken)}` : ''}`
+      : '/boda/play';
   const currentReturnTo = sanitizeReturnTo(searchParams.get('returnTo')) ?? '/#play';
   const demoHref = appendReturnTo(rawDemoHref, currentReturnTo);
 

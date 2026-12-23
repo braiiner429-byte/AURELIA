@@ -7,7 +7,7 @@
  */
 import { Link, useSearchParams } from 'react-router-dom';
 import { ArrowRight, Camera, Heart, Lock, QrCode, Sparkles } from 'lucide-react';
-import { appendReturnTo, sanitizeReturnTo } from '@/lib/demoReturnNavigation';
+import { appendReturnTo, buildCleanDemoHref, sanitizeReturnTo } from '@/lib/demoReturnNavigation';
 import { SignatureAmbientField } from '@/features/play-v2/components/SignaturePrimitives';
 import { resolvePlayV2Theme } from '@/features/play-v2/themeAdapter';
 import type { IntegratedNavSection } from '@/features/templates/components/InvitationBottomNav';
@@ -53,9 +53,9 @@ export function IntegratedExperiencesHub({
   if (tableNum) queryParts.push(`table=${encodeURIComponent(`Mesa ${tableNum}`)}`);
 
   const targetSocialSlug = slug || 'boda-valeria-alejandro';
-  const rawDemoSocialHref = `/social/${targetSocialSlug}${
-    queryParts.length > 0 ? `?${queryParts.join('&')}` : ''
-  }`;
+  const rawDemoSocialHref = isDemoMode
+    ? buildCleanDemoHref(targetSocialSlug, undefined, 'social')
+    : `/social/${targetSocialSlug}${queryParts.length > 0 ? `?${queryParts.join('&')}` : ''}`;
   const currentReturnTo = sanitizeReturnTo(searchParams.get('returnTo')) ?? '/#social';
   const demoSocialHref = appendReturnTo(rawDemoSocialHref, currentReturnTo);
 
