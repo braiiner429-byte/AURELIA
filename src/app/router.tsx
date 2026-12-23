@@ -277,7 +277,55 @@ export const router = createBrowserRouter([
     path: '/boda',
     element: (
       <RouteLoader>
-        <DemoEventPortalPage forcedSlug="boda-valeria-alejandro" />
+        <DemoEventPortalPage forcedSlug="boda-valeria-alejandro" planCode="experience" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/boda/invita',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="boda-valeria-alejandro" planCode="essential" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/boda/recuerda',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="boda-valeria-alejandro" planCode="memories" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/boda/recuerda/social',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="boda-valeria-alejandro" planCode="memories" initialExp="social" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/boda/impresiona',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="boda-valeria-alejandro" planCode="signature" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/boda/social',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="boda-valeria-alejandro" planCode="experience" initialExp="social" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/boda/play',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="boda-valeria-alejandro" planCode="experience" initialExp="play" />
       </RouteLoader>
     ),
   },
@@ -290,10 +338,66 @@ export const router = createBrowserRouter([
     ),
   },
   {
+    path: '/marble',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="marble-signature" planCode="experience" />
+      </RouteLoader>
+    ),
+  },
+  {
     path: '/xv',
     element: (
       <RouteLoader>
-        <DemoEventPortalPage forcedSlug="xv-isabella" />
+        <DemoEventPortalPage forcedSlug="xv-isabella" planCode="experience" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/xv/invita',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="xv-isabella" planCode="essential" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/xv/recuerda',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="xv-isabella" planCode="memories" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/xv/recuerda/social',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="xv-isabella" planCode="memories" initialExp="social" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/xv/impresiona',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="xv-isabella" planCode="signature" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/xv/social',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="xv-isabella" planCode="experience" initialExp="social" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/xv/play',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="xv-isabella" planCode="experience" initialExp="play" />
       </RouteLoader>
     ),
   },
@@ -309,7 +413,55 @@ export const router = createBrowserRouter([
     path: '/cumpleanos',
     element: (
       <RouteLoader>
-        <DemoEventPortalPage forcedSlug="cumpleanos-golden-night" />
+        <DemoEventPortalPage forcedSlug="cumpleanos-golden-night" planCode="signature" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/cumpleanos/invita',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="cumpleanos-golden-night" planCode="essential" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/cumpleanos/recuerda',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="cumpleanos-golden-night" planCode="memories" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/cumpleanos/celebra',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="cumpleanos-golden-night" planCode="experience" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/cumpleanos/celebra/play',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="cumpleanos-golden-night" planCode="experience" initialExp="play" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/cumpleanos/social',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="cumpleanos-golden-night" planCode="signature" initialExp="social" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/cumpleanos/play',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="cumpleanos-golden-night" planCode="signature" initialExp="play" />
       </RouteLoader>
     ),
   },
@@ -318,6 +470,118 @@ export const router = createBrowserRouter([
     element: (
       <RouteLoader>
         <DemoBigScreenPage forcedSlug="cumpleanos-golden-night" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/baby-shower',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="baby-shower-emma" planCode="memories" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/baby-shower/invita',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="baby-shower-emma" planCode="essential" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/baby-shower/celebra',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="baby-shower-emma" planCode="experience" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/baby-shower/impresiona',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="baby-shower-emma" planCode="signature" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/graduacion',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="graduacion-valentina" planCode="experience" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/graduacion/invita',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="graduacion-valentina" planCode="essential" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/graduacion/recuerda',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="graduacion-valentina" planCode="memories" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/graduacion/impresiona',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="graduacion-valentina" planCode="signature" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/graduacion/pantalla',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="graduacion-valentina" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/corporativo',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="aurevia-business-summit-2027" planCode="signature" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/corporativo/invita',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="aurevia-business-summit-2027" planCode="essential" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/corporativo/recuerda',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="aurevia-business-summit-2027" planCode="memories" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/corporativo/celebra',
+    element: (
+      <RouteLoader>
+        <DemoEventPortalPage forcedSlug="aurevia-business-summit-2027" planCode="experience" />
+      </RouteLoader>
+    ),
+  },
+  {
+    path: '/corporativo/pantalla',
+    element: (
+      <RouteLoader>
+        <DemoBigScreenPage forcedSlug="aurevia-business-summit-2027" />
       </RouteLoader>
     ),
   },

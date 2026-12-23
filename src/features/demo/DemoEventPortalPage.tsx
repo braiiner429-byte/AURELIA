@@ -7,7 +7,7 @@
  * - Entorno estrictamente aislado: nunca toca datos reales ni otorga permisos administrativos.
  */
 import { useEffect, useLayoutEffect, useMemo, useState } from 'react';
-import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import QRCode from 'qrcode';
 import { CheckCircle2, X } from 'lucide-react';
 import { useDemoRsvp } from './demoRsvp';
@@ -31,7 +31,12 @@ import {
 } from '@/lib/luxuryLightTheme';
 import { useWebVitalsProbe } from '@/features/public/aurevia-next/useWebVitalsProbe';
 import { usePageSeo } from '@/lib/seo';
-import { appendReturnTo, buildPlanReturnHref, resolveContextualReturn } from '@/lib/demoReturnNavigation';
+import {
+  appendReturnTo,
+  buildCleanDemoHref,
+  buildPlanReturnHref,
+  resolveContextualReturn,
+} from '@/lib/demoReturnNavigation';
 import { SIGNATURE_DEMO } from './signatureDemo';
 import { resolveSignedUrlsForPaths, validateGuestEventAccess } from '@/features/events/api/eventsApi';
 import type { GuestInvitationContext } from '@/types/rsvp.types';
@@ -76,21 +81,24 @@ const SLUG_TO_SCREEN_ROUTE: Record<DemoSlug, string> = {
   'xv-isabella': '/xv/pantalla',
   'cumpleanos-golden-night': '/cumpleanos/pantalla',
   'baby-shower-emma': '/demo/baby-shower-emma/screen',
-  'graduacion-valentina': '/demo/graduacion/pantalla',
-  'aurevia-business-summit-2027': '/demo/corporativo/pantalla',
+  'graduacion-valentina': '/graduacion/pantalla',
+  'aurevia-business-summit-2027': '/corporativo/pantalla',
 };
 
 export function DemoEventPortalPage({
   forcedSlug,
   planCode,
+  initialExp,
   presentation,
 }: {
   forcedSlug?: DemoSlug;
   planCode?: PlanCode;
+  initialExp?: DemoExperienceView;
   presentation?: InvitationPresentation;
 } = {}) {
   const { demoSlug = 'boda-valeria-alejandro' } = useParams<{ demoSlug: string }>();
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
+  const navigate = useNavigate();
   const { hash } = useLocation();
 
   const resolvedSlug: DemoSlug =
@@ -132,7 +140,7 @@ export function DemoEventPortalPage({
     noindex: Boolean(presentation),
   });
 
-  const requestedView = searchParams.get('exp') as DemoExperienceView | null;
+  const requestedView = (searchParams.get('exp') as DemoExperienceView | null) ?? initialExp ?? null;
   const activeView: DemoExperienceView =
     requestedView === 'social' && perms.liveGallery ? 'social'
       : requestedView === 'play' && perms.games ? 'play'
@@ -230,10 +238,7 @@ export function DemoEventPortalPage({
   }, [confirmedGuest, def.exampleGuest.passCode, perms.tables, resolvedSlug]);
 
   const selectExperienceView = (next: DemoExperienceView) => {
-    const params = new URLSearchParams(searchParams);
-    if (next === 'invitation') params.delete('exp');
-    else params.set('exp', next);
-    setSearchParams(params, { replace: true });
+    navigate(buildCleanDemoHref(resolvedSlug, effectivePlanCode, next), { replace: true });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -413,8 +418,8 @@ export function DemoEventPortalPage({
   const rawScreenHref =
     isSignatureDemo ? SIGNATURE_DEMO.live
     : planCode === 'signature'
-      ? '/demo/impresiona/pantalla'
-      : `${SLUG_TO_SCREEN_ROUTE[resolvedSlug]}?plan=${effectivePlanCode === 'memories' ? 'memories' : 'experience'}`;
+      ? '/cumpleanos/pantalla'
+      : SLUG_TO_SCREEN_ROUTE[resolvedSlug];
   const screenHref = appendReturnTo(rawScreenHref, resolvedReturn.href);
 
   return (
@@ -473,10 +478,7 @@ export function DemoEventPortalPage({
                     key={code}
                     type="button"
                     onClick={() => {
-                      const next = new URLSearchParams(searchParams);
-                      next.set('plan', code);
-                      next.delete('exp');
-                      setSearchParams(next, { replace: true });
+                      navigate(buildCleanDemoHref(resolvedSlug, code, 'invitation'), { replace: true });
                     }}
                     className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider transition ${
                       active

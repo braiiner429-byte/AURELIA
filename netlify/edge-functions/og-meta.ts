@@ -12,6 +12,10 @@ const RESERVED_PREFIXES = new Set([
   'boda',
   'xv',
   'cumpleanos',
+  'baby-shower',
+  'graduacion',
+  'corporativo',
+  'marble',
   'screen',
   'privacidad',
   'terminos',
@@ -77,6 +81,26 @@ const STATIC_OG_META: Record<string, { title: string; description: string; image
     title: 'Golden Night · Pantalla Gigante',
     description: 'Proyección en vivo de gala nocturna Golden Night.',
     image: '/images/og/og-cumpleanos.jpg',
+  },
+  '/baby-shower': {
+    title: 'Baby Shower de Emma · Demostración Aurevia',
+    description: 'Invitación digital, confirmación por WhatsApp y álbum colaborativo privado.',
+    image: '/images/og/og-experiencias.jpg',
+  },
+  '/graduacion': {
+    title: 'Graduación de Valentina · Demostración Aurevia',
+    description: 'Invitación digital y experiencia interactiva para celebrar tu graduación.',
+    image: '/images/og/og-experiencias.jpg',
+  },
+  '/corporativo': {
+    title: 'Aurevia Business Summit · Demostración Corporativa',
+    description: 'Experiencia digital integral para eventos corporativos, acreditación QR y pantalla en vivo.',
+    image: '/images/og/og-experiencias.jpg',
+  },
+  '/marble': {
+    title: 'Marble Signature · Boda Editorial Aurevia',
+    description: 'Invitación digital editorial de lujo con confirmación y experiencia interactiva.',
+    image: '/images/og/og-boda.jpg',
   },
 };
 

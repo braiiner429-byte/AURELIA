@@ -28,24 +28,24 @@ const MANIFESTO_WORDS = [
 ];
 
 const MOSAIC_COL_LEFT = [
-  { src: '/images/editorial/demo-wedding-cover.jpg', alt: 'Boda editorial Aurevia', to: '/demo/boda-valeria-alejandro?plan=experience', label: 'BODAS' },
-  { src: '/images/editorial/baby-shower-cover.jpg', alt: 'Baby Shower Aurevia', to: '/demo/baby-shower-emma?plan=memories', label: 'BABY' },
+  { src: '/images/editorial/demo-wedding-cover.jpg', alt: 'Boda editorial Aurevia', to: '/boda', label: 'BODAS' },
+  { src: '/images/editorial/baby-shower-cover.jpg', alt: 'Baby Shower Aurevia', to: '/baby-shower', label: 'BABY' },
   { src: '/images/editorial/wedding-moment-2.jpg', alt: 'Brindis de celebración', to: '/experiencias?cat=wedding', label: 'VER' },
-  { src: '/images/editorial/corporate-cover.jpg', alt: 'Encuentro corporativo Aurevia', to: '/demo/aurevia-business-summit-2027?plan=experience', label: 'CORP' },
+  { src: '/images/editorial/corporate-cover.jpg', alt: 'Encuentro corporativo Aurevia', to: '/corporativo/celebra', label: 'CORP' },
 ];
 
 const MOSAIC_COL_CENTER = [
-  { src: '/images/editorial/demo-xv-cover.jpg', alt: 'XV Años Isabella', to: '/demo/xv-isabella?plan=experience', label: 'XV AÑOS' },
+  { src: '/images/editorial/demo-xv-cover.jpg', alt: 'XV Años Isabella', to: '/xv', label: 'XV AÑOS' },
   { src: '/images/editorial/hero-celebration.jpg', alt: 'Escena principal de gala', to: '/experiencias', label: 'GALA' },
-  { src: '/images/editorial/demo-birthday-cover.jpg', alt: 'Cumpleaños Golden Night', to: '/demo/cumpleanos-golden-night?plan=experience', label: 'FIESTA' },
-  { src: '/images/demo/xv-glam-gala.jpg', alt: 'Noche de celebración', to: '/demo/xv-isabella?plan=memories', label: 'ABRIR' },
+  { src: '/images/editorial/demo-birthday-cover.jpg', alt: 'Cumpleaños Golden Night', to: '/cumpleanos/celebra', label: 'FIESTA' },
+  { src: '/images/demo/xv-glam-gala.jpg', alt: 'Noche de celebración', to: '/xv/recuerda', label: 'ABRIR' },
 ];
 
 const MOSAIC_COL_RIGHT = [
-  { src: '/images/editorial/graduation-cover.jpg', alt: 'Graduación Valentina', to: '/demo/graduacion-valentina?plan=memories', label: 'GRADOS' },
-  { src: '/images/editorial/wedding-moment-1.jpg', alt: 'Recuerdos compartidos en vivo', to: '/experiencias', label: 'SOCIAL' },
-  { src: '/images/editorial/birthday-moment-1.jpg', alt: 'Momentos espontáneos', to: '/demo/cumpleanos-golden-night?plan=memories', label: 'LIVE' },
-  { src: '/images/editorial/corporate-moment-1.jpg', alt: 'Experiencia ejecutiva', to: '/experiencias?cat=corporate', label: 'SUMMIT' },
+  { src: '/images/editorial/graduation-cover.jpg', alt: 'Graduación Valentina', to: '/graduacion/recuerda', label: 'GRADOS' },
+  { src: '/images/editorial/wedding-moment-1.jpg', alt: 'Recuerdos compartidos en vivo', to: '/boda/social', label: 'SOCIAL' },
+  { src: '/images/editorial/birthday-moment-1.jpg', alt: 'Momentos espontáneos', to: '/cumpleanos/recuerda', label: 'LIVE' },
+  { src: '/images/editorial/corporate-moment-1.jpg', alt: 'Experiencia ejecutiva', to: '/corporativo', label: 'SUMMIT' },
 ];
 
 /**
@@ -116,7 +116,7 @@ export function PortadaSceneOne({
           <div className="relative my-auto py-6 sm:py-8">
             {/* CAPA Z-2 (DETRÁS DE LAS LETRAS): Placas fotográficas asimétricas sin marcos */}
             <Link
-              to="/demo/xv-isabella?plan=experience"
+              to="/xv"
               data-cursor-label="XV AÑOS"
               className="an-parallax-mid-right an-shutter-reveal absolute right-0 top-[2%] z-10 w-[38vw] max-w-[210px] overflow-hidden sm:right-[4%] sm:top-[0%] sm:w-[18vw] sm:max-w-[245px]"
             >
@@ -128,7 +128,7 @@ export function PortadaSceneOne({
             </Link>
 
             <Link
-              to="/demo/graduacion-valentina?plan=memories"
+              to="/graduacion/recuerda"
               data-cursor-label="GRADOS"
               className="an-parallax-mid-left an-shutter-reveal absolute bottom-[0%] left-0 z-10 hidden w-[16vw] max-w-[215px] overflow-hidden md:block lg:left-[3%]"
             >
@@ -158,7 +158,7 @@ export function PortadaSceneOne({
             {/* CAPA Z-4 (PRIMER PLANO — DELANTE DE LA TIPOGRAFÍA MONUMENTAL) */}
             <div className="pointer-events-none relative z-30 mx-auto -mt-[8.5vw] flex justify-center sm:-mt-[7vw]">
               <Link
-                to="/demo/boda-valeria-alejandro?plan=experience"
+                to="/boda"
                 data-cursor-label="ABRIR OBRA"
                 className="an-parallax-foreground an-shutter-reveal pointer-events-auto relative w-[58vw] max-w-[290px] overflow-hidden shadow-[0_38px_90px_-36px_rgba(28,23,20,0.55)] sm:w-[23vw] sm:max-w-[335px]"
               >

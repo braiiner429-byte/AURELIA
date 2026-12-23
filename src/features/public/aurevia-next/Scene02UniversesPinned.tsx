@@ -11,6 +11,7 @@ import {
 import { CATEGORY_LIGHT_IDENTITIES } from '@/lib/luxuryLightTheme';
 import { scrollToScene } from './CinematicNavHeader';
 import { EditorialPicture } from './EditorialPicture';
+import { buildCleanDemoHref } from '@/lib/demoReturnNavigation';
 import { CATEGORY_TO_DEMO_SLUG } from './useCommercialExperienceJourney';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -108,7 +109,7 @@ export function Scene02UniversesPinned({
   const activeCategory = CELEBRATION_SHOWROOM_CATEGORIES[activeIndex] ?? CELEBRATION_SHOWROOM_CATEGORIES[0];
   const activeMeta = UNIVERSE_MEDIA[activeCategory.id];
   const activeSlug = CATEGORY_TO_DEMO_SLUG[activeCategory.id];
-  const demoHref = `/demo/${activeSlug}?plan=${activeMeta.defaultPlan}`;
+  const demoHref = buildCleanDemoHref(activeSlug, activeMeta.defaultPlan);
 
   return (
     <section

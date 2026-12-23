@@ -82,7 +82,7 @@ export const INVITATION_FRAGMENTS_POOL: readonly InvitationFragmentItem[] = [
     categoryLabel: 'Bodas',
     sectionKind: 'marble_cover',
     sectionLabel: 'Portada editorial',
-    href: appendReturnTo('/demo/marble-signature', CLOSING_RETURN),
+    href: appendReturnTo('/marble', CLOSING_RETURN),
     paletteSeedSrc: '/images/editorial/demo-wedding-cover.jpg',
     photos: [
       {
@@ -150,7 +150,7 @@ export const INVITATION_FRAGMENTS_POOL: readonly InvitationFragmentItem[] = [
     categoryLabel: 'Baby Shower',
     sectionKind: 'story',
     sectionLabel: 'Historia y mensaje',
-    href: appendReturnTo('/demo/baby-shower-emma', CLOSING_RETURN),
+    href: appendReturnTo('/baby-shower', CLOSING_RETURN),
     paletteSeedSrc: '/images/editorial/baby-shower-cover.jpg',
     photos: [
       {
@@ -224,7 +224,7 @@ export const INVITATION_FRAGMENTS_POOL: readonly InvitationFragmentItem[] = [
     categoryLabel: 'Graduaciones',
     sectionKind: 'monogram_cover',
     sectionLabel: 'Portada y monograma',
-    href: appendReturnTo('/demo/graduacion', CLOSING_RETURN),
+    href: appendReturnTo('/graduacion', CLOSING_RETURN),
     paletteSeedSrc: '/images/editorial/graduation-cover.jpg',
     photos: [
       {
@@ -260,7 +260,7 @@ export const INVITATION_FRAGMENTS_POOL: readonly InvitationFragmentItem[] = [
     categoryLabel: 'Corporativos',
     sectionKind: 'schedule',
     sectionLabel: 'Itinerario y agenda',
-    href: appendReturnTo('/demo/corporativo', CLOSING_RETURN),
+    href: appendReturnTo('/corporativo', CLOSING_RETURN),
     paletteSeedSrc: '/images/editorial/corporate-cover.jpg',
     photos: [
       {
@@ -296,7 +296,7 @@ export const INVITATION_FRAGMENTS_POOL: readonly InvitationFragmentItem[] = [
     categoryLabel: 'Bodas',
     sectionKind: 'marble_gallery',
     sectionLabel: 'Galería interactiva',
-    href: appendReturnTo('/demo/marble-signature', CLOSING_RETURN),
+    href: appendReturnTo('/marble', CLOSING_RETURN),
     paletteSeedSrc: '/images/editorial/wedding-moment-2.jpg',
     photos: [
       {
@@ -364,7 +364,7 @@ export const INVITATION_FRAGMENTS_POOL: readonly InvitationFragmentItem[] = [
     categoryLabel: 'XV años',
     sectionKind: 'social',
     sectionLabel: 'Aurevia Social',
-    href: appendReturnTo('/xv?plan=memories&exp=social', CLOSING_RETURN),
+    href: appendReturnTo('/xv/recuerda/social', CLOSING_RETURN),
     paletteSeedSrc: '/images/demo/xv-glam-gala.jpg',
     photos: [
       {
@@ -396,7 +396,7 @@ export const INVITATION_FRAGMENTS_POOL: readonly InvitationFragmentItem[] = [
     categoryLabel: 'Cumpleaños',
     sectionKind: 'play',
     sectionLabel: 'Aurevia Play',
-    href: appendReturnTo('/cumpleanos?plan=experience&exp=play', CLOSING_RETURN),
+    href: appendReturnTo('/cumpleanos/celebra/play', CLOSING_RETURN),
     paletteSeedSrc: '/images/editorial/birthday-moment-1.jpg',
     photos: [
       {
@@ -432,7 +432,7 @@ export const INVITATION_FRAGMENTS_POOL: readonly InvitationFragmentItem[] = [
     categoryLabel: 'Baby Shower',
     sectionKind: 'calendar',
     sectionLabel: 'Calendario editorial',
-    href: appendReturnTo('/demo/baby-shower-emma', CLOSING_RETURN),
+    href: appendReturnTo('/baby-shower', CLOSING_RETURN),
     paletteSeedSrc: '/images/editorial/baby-shower-moment-2.jpg',
     photos: [
       {
@@ -459,7 +459,7 @@ export const INVITATION_FRAGMENTS_POOL: readonly InvitationFragmentItem[] = [
     categoryLabel: 'Graduaciones',
     sectionKind: 'closing',
     sectionLabel: 'Cierre emocional',
-    href: appendReturnTo('/demo/graduacion', CLOSING_RETURN),
+    href: appendReturnTo('/graduacion', CLOSING_RETURN),
     paletteSeedSrc: '/images/steps/step-5-conserva.jpg',
     photos: [
       {

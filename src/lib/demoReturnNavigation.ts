@@ -30,13 +30,52 @@ export function buildPlanReturnHref(category: string, planCode: string): string 
 }
 
 export const DEMO_CATEGORY_PORTAL_ROUTES: Record<string, string> = {
-  wedding: '/demo/boda-valeria-alejandro',
-  quinceanera: '/demo/xv-isabella',
-  birthday: '/demo/cumpleanos-golden-night',
-  baby_shower: '/demo/baby-shower-emma',
-  graduation: '/demo/graduacion-valentina',
-  corporate: '/demo/aurevia-business-summit-2027',
+  wedding: '/boda',
+  quinceanera: '/xv',
+  birthday: '/cumpleanos',
+  baby_shower: '/baby-shower',
+  graduation: '/graduacion',
+  corporate: '/corporativo',
 };
+
+const SLUG_TO_CLEAN_ROOT: Record<string, { root: string; defaultPlan: string }> = {
+  'boda-valeria-alejandro': { root: '/boda', defaultPlan: 'experience' },
+  'marble-signature': { root: '/marble', defaultPlan: 'experience' },
+  'xv-isabella': { root: '/xv', defaultPlan: 'experience' },
+  'cumpleanos-golden-night': { root: '/cumpleanos', defaultPlan: 'signature' },
+  'baby-shower-emma': { root: '/baby-shower', defaultPlan: 'memories' },
+  'graduacion-valentina': { root: '/graduacion', defaultPlan: 'experience' },
+  'aurevia-business-summit-2027': { root: '/corporativo', defaultPlan: 'signature' },
+};
+
+const PLAN_TO_SEGMENT: Record<string, string> = {
+  essential: 'invita',
+  memories: 'recuerda',
+  experience: 'celebra',
+  signature: 'impresiona',
+};
+
+/**
+ * Construye una URL limpia y elegante en raíz sin parámetros `?plan=` ni `?exp=`.
+ * Ej.: `/boda`, `/boda/social`, `/boda/recuerda`, `/xv`, `/cumpleanos/play`.
+ */
+export function buildCleanDemoHref(
+  slug: string,
+  planCode?: string,
+  exp?: 'invitation' | 'social' | 'play',
+): string {
+  const entry = SLUG_TO_CLEAN_ROOT[slug];
+  if (!entry) return `/demo/${slug}`;
+
+  const effectivePlan = planCode || entry.defaultPlan;
+  const planSeg = effectivePlan === entry.defaultPlan ? '' : PLAN_TO_SEGMENT[effectivePlan] || '';
+  const expSeg = exp && exp !== 'invitation' ? exp : '';
+
+  const parts = [entry.root];
+  if (planSeg) parts.push(planSeg);
+  if (expSeg) parts.push(expSeg);
+  return parts.join('/');
+}
 
 const ORIGIN_STORAGE_KEY = 'aurevia_demo_origin_v1';
 
@@ -80,16 +119,10 @@ export function sanitizeReturnTo(raw: string | null | undefined): string | null 
   return `${normalizedPath}${queryPart}${hashPart}`;
 }
 
-export function appendReturnTo(targetHref: string, returnTo: string | null | undefined): string {
-  const safeReturn = sanitizeReturnTo(returnTo);
-  if (!safeReturn) return targetHref;
-
-  const [baseAndQuery, hash = ''] = targetHref.split('#', 2);
-  const [pathname, query = ''] = baseAndQuery.split('?', 2);
-  const params = new URLSearchParams(query);
-  params.set('returnTo', safeReturn);
-  const nextQuery = params.toString();
-  return `${pathname}${nextQuery ? `?${nextQuery}` : ''}${hash ? `#${hash}` : ''}`;
+export function appendReturnTo(targetHref: string, _returnTo: string | null | undefined): string {
+  // Mantiene las URLs limpias sin `?returnTo=...`; el regreso contextual se resuelve vía
+  // `document.referrer`, `sessionStorage` y respaldo por sección en `resolveContextualReturn`.
+  return targetHref;
 }
 
 function readReferrerOrigin(): string | null {

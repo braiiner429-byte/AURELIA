@@ -28,7 +28,7 @@ import {
 } from '@/features/demo/experiencesCatalog';
 import { SIGNATURE_DEMO } from '@/features/demo/signatureDemo';
 import { buildAureviaWhatsAppUrl } from '@/lib/brandConfig';
-import { appendReturnTo, buildPlanReturnHref } from '@/lib/demoReturnNavigation';
+import { appendReturnTo, buildCleanDemoHref, buildPlanReturnHref } from '@/lib/demoReturnNavigation';
 import { navigateToCinematicScene } from './motionDesignSystem';
 import { PlanProductStage } from './plans-parallax/PlanProductStage';
 import {
@@ -272,7 +272,7 @@ export function EditorialPlans({ journey }: EditorialPlansProps) {
         <div className="mt-10 space-y-16 sm:mt-14 sm:space-y-24">
           {NARRATIVE_PLANS.map((plan, idx) => {
             const visual = getCategoryVisualForPlan(selectedCategory, plan.code);
-            const rawDemoHref = `/demo/${demoSlug}?plan=${plan.code}`;
+            const rawDemoHref = buildCleanDemoHref(demoSlug, plan.code);
             const planReturnOrigin = buildPlanReturnHref(selectedCategory, plan.code);
             const demoHref = appendReturnTo(rawDemoHref, planReturnOrigin);
             const isExpanded = Boolean(openDetails[plan.code]);
