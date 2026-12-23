@@ -7,12 +7,6 @@ import './aureviaAnimations.css';
 
 gsap.registerPlugin(ScrollTrigger, SplitText);
 
-const MAX_SCALE_Y = 1.65;
-const MIN_SCALE_Y = 0.75;
-const ELASTIC_DROP_OFF = 0.8;
-const RETURN_DURATION = 0.7;
-const RETURN_EASE = 'elastic.out(0.35, 0.18)';
-
 export interface AureviaTextRevealProps {
   children: ReactNode;
   as?: 'h1' | 'h2' | 'h3' | 'p' | 'div';
@@ -23,18 +17,16 @@ export interface AureviaTextRevealProps {
   reducedMotion?: boolean;
   /** Optional entrance delay in seconds */
   delay?: number;
-  /** 'title' (default) uses full elastic drop + interactive stretch; 'subtitle' uses refined drop for body/subtitles */
+  /** 'title' (default) or 'subtitle' — adjusts typewriter cadence */
   variant?: 'title' | 'subtitle';
 }
 
 /**
- * Reusable GSAP SplitText + ScrollTrigger elastic falling-letter typography system
- * replicating the signature Aurevia Social effect (`AureviaElasticTitle`):
- * - Characters drop from above (`yPercent: -140`, `scaleY: 1.8`, `scaleX: 0.88`, `opacity: 0`)
- * - Elastic landing with `elastic.out(0.35, 0.18)` & random stagger (`amount: 0.32`)
- * - Bidirectional ScrollTrigger (`restart reset restart reset`, `once: false`)
- * - Interactive elastic drag-stretch on desktop & brief non-blocking tap pulse on mobile (for titles)
- * - Instant static final state when `reducedMotion` or `prefers-reduced-motion` is active
+ * Editorial Typewriter Reveal powered by GSAP SplitText + ScrollTrigger:
+ * - Reveals characters progressively left-to-right at a brisk, refined cadence.
+ * - Zero vertical drop, bounce, scale distortion, or layout shift (characters remain
+ *   in their exact final DOM flow, preserving italics, colors, and line wrapping).
+ * - Respects `reducedMotion` and `prefers-reduced-motion: reduce`.
  */
 export function AureviaTextReveal({
   children,
@@ -67,11 +59,8 @@ export function AureviaTextReveal({
     let ctx: gsap.Context | null = null;
     let resizeTimer: number | null = null;
     let lastWidth = window.innerWidth;
-    let cleanups: Array<() => void> = [];
 
     const teardown = () => {
-      cleanups.forEach((fn) => fn());
-      cleanups = [];
       if (ctx) {
         ctx.revert();
         ctx = null;
@@ -98,161 +87,33 @@ export function AureviaTextReveal({
           if (chars.length === 0) return;
 
           const isSubtitle = variant === 'subtitle';
+          // Brisk, fluid editorial typewriter cadence: short titles ~0.45–0.65s, longer titles ~0.75–0.95s
+          const charStep = isSubtitle
+            ? Math.min(0.02, Math.max(0.009, 0.55 / chars.length))
+            : Math.min(0.03, Math.max(0.015, 0.72 / chars.length));
 
           gsap.set(chars, {
-            transformOrigin: 'center bottom',
-            display: 'inline-block',
+            opacity: 0,
           });
 
-          gsap.fromTo(
-            chars,
-            {
-              yPercent: isSubtitle ? -105 : -140,
-              scaleY: isSubtitle ? 1.5 : 1.8,
-              scaleX: isSubtitle ? 0.92 : 0.88,
-              opacity: 0,
+          gsap.to(chars, {
+            opacity: 1,
+            duration: 0.06,
+            delay,
+            ease: 'power1.out',
+            stagger: {
+              each: charStep,
+              from: 'start',
             },
-            {
-              yPercent: 0,
-              scaleY: 1,
-              scaleX: 1,
-              opacity: 1,
-              duration: isSubtitle ? 0.85 : 0.95,
-              delay,
-              ease: RETURN_EASE,
-              stagger: {
-                amount: isSubtitle ? 0.28 : 0.32,
-                from: 'random',
-              },
-              scrollTrigger: {
-                trigger: el,
-                start: 'top bottom',
-                end: 'bottom top',
-                toggleActions: 'restart reset restart reset',
-                once: false,
-                invalidateOnRefresh: true,
-              },
+            scrollTrigger: {
+              trigger: el,
+              start: 'top 90%',
+              end: 'bottom top',
+              toggleActions: 'play none none reset',
+              once: false,
+              invalidateOnRefresh: true,
             },
-          );
-
-          // Interactive elastic stretch for headlines (matching AureviaElasticTitle)
-          if (!isSubtitle) {
-            let isDragging = false;
-            let selectedIdx = -1;
-            let startY = 0;
-            const numTargets = chars.length;
-            const spreadDenom = Math.max(2, Math.min(numTargets, 9) * ELASTIC_DROP_OFF);
-
-            const applyDragStretch = (clientY: number) => {
-              const baseH = Math.max(44, el.offsetHeight * 0.65);
-              const maxDragDist = baseH * (MAX_SCALE_Y - 1);
-              const distY = startY - clientY;
-              let dragDelta = distY / maxDragDist;
-              if (dragDelta > MAX_SCALE_Y - 1) dragDelta = MAX_SCALE_Y - 1;
-              if (dragDelta < MIN_SCALE_Y - 1) dragDelta = MIN_SCALE_Y - 1;
-
-              gsap.to(chars, {
-                scaleY: (idx: number) => {
-                  const dispersion = Math.max(0, 1 - Math.abs(idx - selectedIdx) / spreadDenom);
-                  const val = 1 + dispersion * dragDelta;
-                  return Math.max(MIN_SCALE_Y, Math.min(MAX_SCALE_Y, val));
-                },
-                scaleX: (idx: number) => {
-                  const dispersion = Math.max(0, 1 - Math.abs(idx - selectedIdx) / spreadDenom);
-                  return Math.max(0.82, Math.min(1.12, 1 - dispersion * dragDelta * 0.22));
-                },
-                y: (idx: number) => {
-                  const dispersion = Math.max(0, 1 - Math.abs(idx - selectedIdx) / spreadDenom);
-                  return dispersion * dragDelta * -22;
-                },
-                duration: 0.35,
-                ease: 'power3.out',
-                overwrite: 'auto',
-              });
-            };
-
-            const snapBack = () => {
-              const originIdx = selectedIdx >= 0 ? selectedIdx : Math.floor(numTargets / 2);
-              isDragging = false;
-              selectedIdx = -1;
-              el.classList.remove('is-aurevia-elastic-grabbing');
-              gsap.to(chars, {
-                y: 0,
-                scaleY: 1,
-                scaleX: 1,
-                duration: RETURN_DURATION,
-                ease: RETURN_EASE,
-                stagger: {
-                  each: 0.018,
-                  from: originIdx,
-                },
-                overwrite: 'auto',
-              });
-            };
-
-            const triggerTouchPulse = (idx: number) => {
-              gsap.fromTo(
-                chars,
-                {
-                  scaleY: (i: number) => {
-                    const d = Math.max(0, 1 - Math.abs(i - idx) / Math.min(spreadDenom, 4));
-                    return 1 + d * 0.28;
-                  },
-                  scaleX: (i: number) => {
-                    const d = Math.max(0, 1 - Math.abs(i - idx) / Math.min(spreadDenom, 4));
-                    return 1 - d * 0.08;
-                  },
-                },
-                {
-                  scaleY: 1,
-                  scaleX: 1,
-                  duration: 0.65,
-                  ease: RETURN_EASE,
-                  stagger: { each: 0.015, from: idx },
-                  overwrite: 'auto',
-                },
-              );
-            };
-
-            chars.forEach((charEl, idx) => {
-              const onPointerDown = (e: PointerEvent) => {
-                if (e.pointerType === 'touch') {
-                  triggerTouchPulse(idx);
-                  return;
-                }
-                if (e.button !== 0) return;
-                isDragging = true;
-                selectedIdx = idx;
-                startY = e.clientY;
-                el.classList.add('is-aurevia-elastic-grabbing');
-              };
-
-              charEl.addEventListener('pointerdown', onPointerDown);
-              cleanups.push(() => charEl.removeEventListener('pointerdown', onPointerDown));
-            });
-
-            const onWindowPointerMove = (e: PointerEvent) => {
-              if (!isDragging) return;
-              applyDragStretch(e.clientY);
-            };
-
-            const onWindowPointerUp = () => {
-              if (!isDragging) return;
-              snapBack();
-            };
-
-            window.addEventListener('pointermove', onWindowPointerMove, { passive: true });
-            window.addEventListener('pointerup', onWindowPointerUp);
-            window.addEventListener('pointercancel', onWindowPointerUp);
-            window.addEventListener('blur', onWindowPointerUp);
-
-            cleanups.push(() => {
-              window.removeEventListener('pointermove', onWindowPointerMove);
-              window.removeEventListener('pointerup', onWindowPointerUp);
-              window.removeEventListener('pointercancel', onWindowPointerUp);
-              window.removeEventListener('blur', onWindowPointerUp);
-            });
-          }
+          });
         }, el);
       } catch {
         teardown();
@@ -296,7 +157,7 @@ export function AureviaTextReveal({
     <Tag
       ref={elRef as React.RefObject<HTMLHeadingElement & HTMLParagraphElement & HTMLDivElement>}
       id={id}
-      className={`${variant === 'title' ? 'aurevia-elastic-heading' : ''} ${className}`.trim()}
+      className={className}
       style={style}
     >
       {children}
